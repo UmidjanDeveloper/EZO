@@ -219,3 +219,35 @@ def test_free_storage_policy_verification_cannot_target_another_database_project
     s = free_settings(dsn, EZO_ENV="production", EZO_CORS_ORIGINS="https://owner.example.test")
     with pytest.raises(DeploymentError, match="same Supabase project"):
         validate_production(s)
+
+
+async def test_supabase_400_not_found_is_a_missing_object_not_an_outage():
+    """Supabase Storage answers a missing object with HTTP 400 and {"statusCode": "404"}.
+    A first artifact write checks existence; that must not fail as "storage unavailable"."""
+    cloud = CloudFixture()
+    p = cloud.provider()
+    try:
+        assert not await p.exists("artifacts/user/ab/new.pptx")
+        with pytest.raises(StorageError) as missing:
+            await p.get("uploads/user/missing.txt")
+        assert not isinstance(missing.value, StorageUnavailableError)
+        await p.put("artifacts/user/ab/new.pptx", b"slides")
+        assert await p.exists("artifacts/user/ab/new.pptx")
+    finally:
+        await p.aclose()
+
+
+async def test_a_400_that_is_not_not_found_stays_an_outage():
+    def handle(request):
+        if request.url.path.endswith("/bucket/ezo-private"):
+            return httpx.Response(
+                200, json={"id": "ezo-private", "public": False, "file_size_limit": 5_000_000}
+            )
+        return httpx.Response(400, json={"statusCode": "400", "error": "InvalidJWT"})
+
+    p = SupabaseStorageProvider(URL, KEY, "ezo-private", transport=httpx.MockTransport(handle))
+    try:
+        with pytest.raises(StorageUnavailableError):
+            await p.exists("uploads/user/hash.txt")
+    finally:
+        await p.aclose()
