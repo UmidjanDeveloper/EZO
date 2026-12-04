@@ -500,6 +500,7 @@ class EzoCore:
             tool_calls=[],
         )
         conversation.updated_at = utcnow()
+        conversation.archived_at = None  # writing in an archived conversation brings it back
         session.add_all([user_message, run])
         await session.commit()
 
