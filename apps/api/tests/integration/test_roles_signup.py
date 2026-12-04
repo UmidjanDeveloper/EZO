@@ -176,3 +176,42 @@ async def test_disabling_signs_the_employee_out(api: AsyncClient) -> None:
     assert (await api.get("/api/me", headers=staff)).status_code == 200
     await api.patch(f"/api/admin/users/{user_id}", headers=admin, json={"status": "disabled"})
     assert (await api.get("/api/me", headers=staff)).status_code == 401
+
+
+ADMIN_ENV_PASS = "-".join(("Hokimiyat", "Admin", "2026"))
+
+
+@pytest.fixture
+async def admin_api(database_url: str) -> AsyncIterator[AsyncClient]:
+    settings = make_settings(
+        database_url,
+        EZO_AUTH_MODE="token",
+        EZO_API_TOKEN=OWNER_TOKEN,
+        EZO_ADMIN_PASSWORD=ADMIN_ENV_PASS,
+    )
+    app = create_app(settings, providers={"anthropic": FakeProvider("anthropic")})
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://t") as client:
+        yield client
+    await app.state.services.db.dispose()
+
+
+async def test_admin_signs_in_with_the_configured_password_without_signing_up(
+    admin_api: AsyncClient,
+) -> None:
+    # No sign-up, no setup key: the owner email and EZO_ADMIN_PASSWORD are enough.
+    headers = await _login(admin_api, "OWNER@ezo.local", ADMIN_ENV_PASS)
+    me = await admin_api.get("/api/me", headers=headers)
+    assert me.json()["role"] == "super_admin"
+    assert (await admin_api.get("/api/admin/users", headers=headers)).status_code == 200
+    # A wrong password, or the admin password with another email, is a normal failure.
+    for email, password in [
+        ("owner@ezo.local", "Notthe-password-1"),
+        ("jasur@hokimiyat.uz", ADMIN_ENV_PASS),
+    ]:
+        bad = await admin_api.post("/api/auth/login", json={"email": email, "password": password})
+        assert bad.status_code == 401 and bad.json()["error"]["code"] == "login_failed"
+
+
+async def test_the_admin_password_does_nothing_when_unset(api: AsyncClient) -> None:
+    bad = await api.post("/api/auth/login", json={"email": "owner@ezo.local", "password": ""})
+    assert bad.status_code in (401, 422)

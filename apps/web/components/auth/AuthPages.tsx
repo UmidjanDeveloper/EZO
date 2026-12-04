@@ -126,9 +126,6 @@ export function LoginPage() {
             {t.toSignup}
           </Link>
         </p>
-        <Link href="/setup" className="text-xs text-ink-faint hover:text-ink hover:underline">
-          {t.adminSetup}
-        </Link>
       </Footer>
     </Frame>
   );
