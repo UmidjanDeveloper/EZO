@@ -5,11 +5,12 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { api, storedToken } from "@/lib/api";
 import { useI18n } from "@/lib/i18n/context";
+import { EzoLogo } from "../brand/EzoLogo";
 
 function Frame({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <div className="flex min-h-full flex-col items-center justify-center gap-4 p-4">
-      <p className="text-base font-semibold tracking-[0.35em] text-ink-muted">EZO</p>
+      <EzoLogo size={88} />
       <Card className="w-full max-w-md p-6">
         <h1 className="mb-3 text-xl font-semibold">{title}</h1>
         {children}

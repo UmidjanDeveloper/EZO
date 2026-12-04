@@ -30,6 +30,7 @@ import { ClapRow, useClap } from "./ClapControls";
 import { CALLED_REPLY, type HandsFreeTrigger } from "@/lib/voice/handsfree";
 import { useHandsFree } from "@/lib/voice/use-hands-free";
 import type { useChatSession } from "./useChatSession";
+import { EzoLogo } from "../brand/EzoLogo";
 
 type Session = ReturnType<typeof useChatSession>;
 
@@ -391,7 +392,10 @@ export function VoiceStage({
 
       <div className="pointer-events-none absolute inset-x-0 top-0 z-30 flex items-start justify-between gap-3 bg-gradient-to-b from-[#030814]/80 to-transparent p-4 pt-[max(1rem,env(safe-area-inset-top))]">
         <div className="text-[11px] tracking-wide text-sky-100/70" aria-live="polite">
-          <span className="text-sm font-semibold tracking-[0.35em] text-sky-100">EZO</span>
+          <span className="flex items-center gap-2">
+            <EzoLogo size={28} />
+            <span className="text-sm font-semibold tracking-[0.35em] text-sky-100">EZO</span>
+          </span>
           {offline ? <p className="mt-2 text-amber-300" data-testid="voice-offline">{m.chat.offlineTitle}</p> : null}
           <p className="mt-2" data-testid="voice-sensor-status" data-handsfree={handsFree.status}>
             {handsFree.enabled ? m.voice.handsFree[handsFree.status] : clap.text}
