@@ -17,7 +17,6 @@ def test_available_agents_are_exactly_the_implemented_ones() -> None:
         "research",
         "document",
         "presentation",
-        "language_coach",
         "visual",
         "legal_research",
         "knowledge_os",

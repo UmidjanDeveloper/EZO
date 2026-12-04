@@ -37,14 +37,6 @@ from ezo_api.db.models.knowledge import (
     OcrPage,
     VectorEntry,
 )
-from ezo_api.db.models.language import (
-    LanguageGoal,
-    LanguageMetric,
-    LanguageMistake,
-    LanguageSession,
-    LanguageTurn,
-    LanguageVocabularyItem,
-)
 from ezo_api.db.models.learning import (
     KnowledgeLibrary,
     LearnedSource,
@@ -91,12 +83,6 @@ __all__ = [
     "KnowledgeDocument",
     "KnowledgeLibrary",
     "KnowledgeSource",
-    "LanguageGoal",
-    "LanguageMetric",
-    "LanguageMistake",
-    "LanguageSession",
-    "LanguageTurn",
-    "LanguageVocabularyItem",
     "LearnedSource",
     "LegalDocument",
     "LegalRevision",

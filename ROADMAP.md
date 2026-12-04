@@ -81,20 +81,10 @@ images) plus the extended local checks listed for that phase.
 - Docker images built and smoke-tested in CI, dependency audits, `docs/SECURITY.md`,
   Git workflow and licence decision documented for the owner
 
-### Phase 1 — Language Coach + IELTS — alpha
-- LanguageCoachAgent with persistent sessions, turns, metrics, mistakes, goals, vocabulary
-  (migration 0004); an active session keeps learner answers with the coach
-- Modes: free conversation, IELTS-style speaking (Parts 1–3, original questions, *estimated*
-  bands), teacher, grammar, vocabulary, debate, job interview, travel, business English
-- CEFR adaptation, recurring-mistake practice without nagging, feedback after the session,
-  report artifact, progress answers from stored facts, goals
-- Exact computed metrics (incl. words per minute from measured voice time); pronunciation
-  only transcript-assisted and excluded from bands; licensed knowledge via the user's own files
-- Read-aloud pronunciation check (2026-11-19): the learner reads a sentence, the recognizer
-  (told the language) transcribes it, each word is marked ok / close / wrong / missed with a
-  0–100 estimate and speaking pace; recognition-based, not phoneme-level; audio not kept
-  (`POST /api/voice/pronunciation`, “Talaffuz” card)
-- “Til mashg'ulotlari” page; details in [docs/LANGUAGE_COACH.md](docs/LANGUAGE_COACH.md)
+### Phase 1 — Language Coach + IELTS — removed (2026-12-04)
+- EZO is for hokimiyats only: the language coach, IELTS simulator, multi-language examiner
+  and read-aloud pronunciation check were removed with their API, pages and tables
+  (migration 0031). Translation stays (Phase 5).
 
 ### Phase 2 — Visual Agent — alpha
 - `ImageProvider` / `ImageEditProvider` with OpenAI and Gemini adapters; model IDs, quality
@@ -254,8 +244,7 @@ business) → Phases 8–13 · J single-user beta · K SaaS (deferred until the 
   access review); a verified change feed; scheduled re-checks; publication/effective dates
 
 ### Phase 8 — Realtime voice
-- Streaming STT → streaming response → streaming TTS, barge-in, turn detection, low latency;
-  stronger pronunciation analysis for the Language Coach
+- Streaming STT → streaming response → streaming TTS, barge-in, turn detection, low latency
 
 ### Phase 9 — Developer Agent + website builder
 - Sandboxed repository tools (no unrestricted shell), approvals for push/deploy/destructive

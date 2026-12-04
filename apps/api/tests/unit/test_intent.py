@@ -7,12 +7,10 @@ from ezo_api.core.intent import Intent, classify_intent
     ("text", "expected"),
     [
         # Examples from the EZO specification.
-        ("Ezo, English speaking qilamiz.", Intent.LANGUAGE_COACH),
         ("Ezo, 15 slide presentation tayyorla.", Intent.PRESENTATION),
         ("Ezo, GitHub projectimdagi bugni top.", Intent.DEVELOPER),
         ("Ezo, oxirgi prezident qarorini tushuntirib ber.", Intent.LEGAL_RESEARCH),
         # More languages and agents.
-        ("Let's practice for IELTS speaking part 2", Intent.LANGUAGE_COACH),
         ("Сделай презентацию на 10 слайдов", Intent.PRESENTATION),
         ("Объясни новый указ президента", Intent.LEGAL_RESEARCH),
         ("Bu PDF hujjatni qisqacha mazmunini yoz", Intent.DOCUMENT),

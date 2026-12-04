@@ -62,7 +62,7 @@ _ANALYZE_CAPABILITIES = re.compile(
 _LIBRARY = re.compile(r"(kutubxona|library|librar|библиотек|кутубхона)", re.I)
 # These agents own their requests: a URL or the word "imkoniyat" inside a presentation,
 # image or speaking-practice request is part of that task, never a Knowledge OS command.
-_OWN_TASK = frozenset({Intent.PRESENTATION, Intent.VISUAL, Intent.LANGUAGE_COACH})
+_OWN_TASK = frozenset({Intent.PRESENTATION, Intent.VISUAL})
 
 INSTRUCTIONS = (
     "Role: EZO's Knowledge OS. Report what EZO did with the user's source or library, "

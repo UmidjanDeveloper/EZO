@@ -47,16 +47,6 @@ AGENTS: dict[Intent, AgentSpec] = {
             route="chat",
         ),
         AgentSpec(
-            "language_coach",
-            Intent.LANGUAGE_COACH,
-            {"uz": "Til murabbiyi", "en": "Language Coach", "ru": "Языковой тренер"},
-            "Practice sessions, IELTS-style speaking simulator (estimated bands), progress.",
-            maturity="alpha",
-            phase="Phase 1",
-            context_mode="teacher",
-            route="chat",
-        ),
-        AgentSpec(
             "presentation",
             Intent.PRESENTATION,
             {"uz": "Taqdimot agenti", "en": "Presentation Agent", "ru": "Агент презентаций"},

@@ -65,13 +65,6 @@ FEATURES: tuple[Feature, ...] = (
         "in-memory, not started from chat yet",
     ),
     Feature(
-        "language_coach",
-        "Language Coach, IELTS-style simulator, progress",
-        "Phase 1",
-        "alpha",
-        "estimated bands only; pronunciation transcript-assisted",
-    ),
-    Feature(
         "visual",
         "Images, image edits, diagrams, social graphics, logo concepts, deck visuals",
         "Phase 2",
