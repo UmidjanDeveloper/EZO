@@ -211,3 +211,13 @@ body {
   background: radial-gradient(ellipse at 50% 32%, #0b1a3a 0%, #050c1f 55%, #01040c 100%);
   color: #dbeafe;
 }
+
+/* iPhone Safari zooms the whole page into any field whose text is under 16px and stays
+   zoomed, so EZO looked "bigger" after one tap. Fields keep 16px on iOS touch devices. */
+@supports (-webkit-touch-callout: none) {
+  input,
+  textarea,
+  select {
+    font-size: max(16px, 1em) !important;
+  }
+}
