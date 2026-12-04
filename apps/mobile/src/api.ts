@@ -46,29 +46,6 @@ export interface Artifact {
   updated_at: string;
   current_version: { version_number: number; filename: string; mime_type: string; file_size: number } | null;
 }
-export interface CueCard {
-  id: string;
-  task: string;
-  points: string[];
-}
-export interface IeltsSession {
-  id: string;
-  status: string;
-  ielts_part: number | null;
-  current_prompt: string | null;
-  answered_count: number;
-  finished: boolean;
-  feedback: string | null;
-}
-export interface IeltsAdvance {
-  session_id: string;
-  part: number;
-  instruction: string;
-  finished: boolean;
-  feedback: string | null;
-  explanation_uz: string | null;
-  metrics: { words: number; unique_words: number; fillers: number; repeated: string[]; observations_uz: string[]; observations_en: string[]; heuristic_notice_uz: string; heuristic_notice_en: string } | null;
-}
 export interface JarvisStep {
   id: string;
   position: number;
@@ -228,13 +205,6 @@ export function createApi(baseUrl: string, token: string | null, fetchImpl: type
       return { blob: await response.blob(), filename };
     },
 
-    // --- IELTS speaking practice ---
-    cueCards: () => json<CueCard[]>("/api/ielts/cue-cards"),
-    startIelts: (cueCard: string | null) => json<IeltsSession>("/api/ielts/sessions", post({ cue_card: cueCard })),
-    ieltsSession: (sessionId: string) => json<IeltsSession>(`/api/ielts/sessions/${id(sessionId)}`),
-    ieltsAdvance: (sessionId: string, answer: string, speechSeconds: number | null) =>
-      json<IeltsAdvance>(`/api/ielts/sessions/${id(sessionId)}/advance`, post({ answer, speech_seconds: speechSeconds })),
-    ieltsHistory: () => json<unknown[]>("/api/ielts/history"),
 
     // --- JARVIS governed tasks (approvals and cancellation from the phone) ---
     jarvisTasks: () => json<JarvisTask[]>("/api/jarvis/tasks"),

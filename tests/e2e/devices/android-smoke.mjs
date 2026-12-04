@@ -111,13 +111,10 @@ try {
   step("phone message stored in the same server conversation");
   await device.screenshot({ path: path.join(shotsDir, "3-continued.png") });
 
-  // 5. The other screens render against the real server: tasks, IELTS, files, and English words.
+  // 5. The other screens render against the real server: tasks, files, and English words.
   await page.click('nav button[data-go="tasks"]');
   await page.locator("#taskList li").first().waitFor({ timeout: 30_000 });
   step("tasks screen", (await page.textContent("#taskCapabilities"))?.slice(0, 160) ?? "");
-  await page.click('nav button[data-go="learn"]');
-  await page.waitForFunction(() => document.querySelectorAll("#cueCard option").length > 1, undefined, { timeout: 30_000 });
-  step("IELTS cue cards loaded", String(await page.locator("#cueCard option").count()));
   await page.click('nav button[data-go="files"]');
   await page.locator("#fileList li").first().waitFor({ timeout: 30_000 });
   step("files screen", (await page.textContent("#fileList li")) ?? "");

@@ -19,10 +19,6 @@ from ezo_api.core.intent import Intent, classify_intent
 
 
 def test_smart_router_prompt_classifications() -> None:
-    # 1. IELTS speaking qilaylik -> Language coach (IELTS)
-    res_ielts = classify_intent("IELTS speaking qilaylik")
-    assert res_ielts.intent == Intent.LANGUAGE_COACH
-
     # 2. Prezentatsiya tayyorla -> Presentation
     res_pres = classify_intent("Prezentatsiya tayyorla")
     assert res_pres.intent == Intent.PRESENTATION
@@ -66,11 +62,6 @@ def test_student_adapter_agent_spec_and_plan() -> None:
 
 def test_registry_maps_intents_to_active_agents() -> None:
     registry = AgentRegistry()
-
-    # IELTS / Language Coach
-    sel_ielts = registry.select(Intent.LANGUAGE_COACH)
-    assert sel_ielts.agent.spec.key == "language_coach"
-    assert not sel_ielts.is_fallback
 
     # Presentation
     sel_pres = registry.select(Intent.PRESENTATION)

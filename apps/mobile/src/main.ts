@@ -4,7 +4,7 @@ import { LocalNotifications } from "@capacitor/local-notifications";
 import { FilePicker } from "@capawesome/capacitor-file-picker";
 import { createLevelMeter, createVoiceFrame, EzoAvatar, type AvatarState, type LevelMeter, type VoiceFrame } from "@ezo/avatar";
 import { AcknowledgementSpeaker, acknowledgement, ClapSession, VoiceReaction, type Diagnostics, type MicrophoneStatus } from "@ezo/perception-client";
-import { ApiError, createApi, type Api, type IeltsAdvance, type JarvisTask, type Lang, type Message, type ServerStatus } from "./api";
+import { ApiError, createApi, type Api, type JarvisTask, type Lang, type Message, type ServerStatus } from "./api";
 import { base64Bytes, documentPrompt, isStudentDocument, jobMessage, MAX_STUDENT_BYTES } from "./documents";
 import { Recorder } from "./recorder";
 import { openOrShare } from "./share";
@@ -62,8 +62,6 @@ function applyStrings(): void {
   $("mic").setAttribute("aria-label", t.chat.speak);
   $<HTMLInputElement>("input").placeholder = t.chat.placeholder;
   $<HTMLInputElement>("taskText").placeholder = t.tasks.placeholder;
-  $<HTMLTextAreaElement>("ieltsAnswer").placeholder = t.ielts.answerPlaceholder;
-  $("ieltsMic").textContent = `🎤 ${t.ielts.speakAnswer}`;
   $<HTMLInputElement>("projectName").placeholder = t.more.newProject;
   $<HTMLInputElement>("memoryInput").placeholder = t.more.memoryPlaceholder;
   $<HTMLInputElement>("reminderText").placeholder = t.more.reminderPlaceholder;
@@ -125,7 +123,6 @@ function showTab(name: string): void {
   document.querySelector("nav")!.hidden = name === "welcome";
   if (name === "chat") void refreshConversations();
   if (name === "tasks") void loadTasks();
-  if (name === "learn") void loadIelts();
   if (name === "files") void loadFiles();
   if (name === "more") {
     void loadProjects();
@@ -638,152 +635,6 @@ async function createTask(): Promise<void> {
   }
 }
 
-// ---------- IELTS speaking practice ----------
-let ielts: { id: string; part: number } | null = null;
-let ieltsSpeechStart = 0;
-let ieltsSpeechSeconds: number | null = null;
-
-async function loadIelts(): Promise<void> {
-  if (!api) return;
-  try {
-    const [cards, history] = await Promise.all([api.cueCards(), api.ieltsHistory().catch(() => [])]);
-    const select = $<HTMLSelectElement>("cueCard");
-    const any = document.createElement("option");
-    any.value = "";
-    any.textContent = t.ielts.anyCard;
-    select.replaceChildren(
-      any,
-      ...cards.map((card) => {
-        const option = document.createElement("option");
-        option.value = card.id;
-        option.textContent = card.task;
-        return option;
-      }),
-    );
-    $("ieltsHistory").textContent = format(t.ielts.history, { n: history.length });
-  } catch (error) {
-    setStatus(errorText(error), "error");
-  }
-}
-
-function showIeltsPrompt(part: number, prompt: string | null): void {
-  $("ieltsPart").textContent = format(t.ielts.part, { part });
-  $("ieltsPrompt").textContent = prompt ?? "";
-}
-
-async function beginIelts(): Promise<void> {
-  if (!api) return;
-  try {
-    const session = await api.startIelts($<HTMLSelectElement>("cueCard").value || null);
-    ielts = { id: session.id, part: session.ielts_part ?? 1 };
-    $("ieltsStart").hidden = true;
-    $("ieltsRun").hidden = false;
-    $("ieltsMetrics").hidden = true;
-    $("ieltsDone").hidden = true;
-    $("ieltsNew").hidden = true;
-    $("ieltsForm").hidden = false;
-    $("ieltsHeard").textContent = "";
-    $("ieltsStatus").textContent = server.voice ? "" : t.ielts.voiceNote;
-    showIeltsPrompt(ielts.part, session.current_prompt);
-  } catch (error) {
-    setStatus(errorText(error), "error");
-  }
-}
-
-function renderIeltsMetrics(result: IeltsAdvance): void {
-  const box = $("ieltsMetrics");
-  const m = result.metrics;
-  if (!m) {
-    box.hidden = true;
-    return;
-  }
-  const notes = prefs.language === "en" ? m.observations_en : m.observations_uz;
-  const notice = prefs.language === "en" ? m.heuristic_notice_en : m.heuristic_notice_uz;
-  box.replaceChildren();
-  const title = document.createElement("p");
-  title.className = "title";
-  title.textContent = t.ielts.metrics;
-  const lines = [
-    format(t.ielts.words, { words: m.words, unique: m.unique_words }),
-    format(t.ielts.fillers, { fillers: m.fillers }),
-    ...(m.repeated.length ? [format(t.ielts.repeated, { list: m.repeated.join(", ") })] : []),
-    ...(ieltsSpeechSeconds !== null ? [format(t.ielts.speechSeconds, { seconds: ieltsSpeechSeconds.toFixed(1) })] : []),
-    ...notes,
-  ];
-  box.append(title, ...lines.map((line) => Object.assign(document.createElement("p"), { textContent: line })));
-  const small = document.createElement("p");
-  small.className = "muted";
-  small.textContent = notice;
-  box.append(small);
-  box.hidden = false;
-}
-
-async function submitIelts(): Promise<void> {
-  const answer = $<HTMLTextAreaElement>("ieltsAnswer").value.trim();
-  if (!answer || !ielts || !api) return;
-  $("ieltsStatus").textContent = t.status.thinking;
-  try {
-    const result = await api.ieltsAdvance(ielts.id, answer, ieltsSpeechSeconds);
-    $<HTMLTextAreaElement>("ieltsAnswer").value = "";
-    $("ieltsHeard").textContent = "";
-    ieltsSpeechSeconds = null;
-    renderIeltsMetrics(result);
-    $("ieltsStatus").textContent = "";
-    if (result.finished) {
-      const done = $("ieltsDone");
-      done.replaceChildren(
-        Object.assign(document.createElement("p"), { className: "title", textContent: t.ielts.finished }),
-        Object.assign(document.createElement("p"), { textContent: `${t.ielts.feedback} ${result.feedback ?? result.explanation_uz ?? ""}` }),
-        Object.assign(document.createElement("p"), { className: "muted", textContent: t.ielts.band }),
-      );
-      done.hidden = false;
-      $("ieltsForm").hidden = true;
-      $("ieltsNew").hidden = false;
-      ielts = null;
-      return;
-    }
-    ielts.part = result.part;
-    // The session holds the next question for the learner; `instruction` is examiner-facing.
-    const session = await api.ieltsSession(ielts.id).catch(() => null);
-    showIeltsPrompt(session?.ielts_part ?? result.part, session?.current_prompt ?? result.instruction);
-  } catch (error) {
-    $("ieltsStatus").textContent = errorText(error);
-  }
-}
-
-/** Speak an IELTS answer: the phone measures the speaking time; the server transcribes. */
-async function ieltsMic(): Promise<void> {
-  if (!api) return;
-  const button = $("ieltsMic");
-  if (recorder.active) {
-    const seconds = (Date.now() - ieltsSpeechStart) / 1000;
-    button.textContent = `🎤 ${t.ielts.speakAnswer}`;
-    $("ieltsStatus").textContent = t.ielts.recognizing;
-    try {
-      const audio = await recorder.stop();
-      if (!audio) return void ($("ieltsStatus").textContent = t.voice.nothingRecorded);
-      const { text } = await api.transcribe(audio, "en");
-      if (!text) return void ($("ieltsStatus").textContent = t.voice.nothingHeard);
-      ieltsSpeechSeconds = Math.round(seconds * 10) / 10;
-      $<HTMLTextAreaElement>("ieltsAnswer").value = text;
-      $("ieltsHeard").textContent = format(t.ielts.heard, { text });
-      $("ieltsStatus").textContent = format(t.ielts.speechSeconds, { seconds: ieltsSpeechSeconds.toFixed(1) });
-    } catch (error) {
-      $("ieltsStatus").textContent = errorText(error);
-    }
-    return;
-  }
-  try {
-    await recorder.start();
-    ieltsSpeechStart = Date.now();
-    button.textContent = `■ ${t.voice.stop}`;
-    $("ieltsStatus").textContent = t.ielts.listening;
-  } catch (error) {
-    const denied = error instanceof DOMException && error.name === "NotAllowedError";
-    $("ieltsStatus").textContent = denied ? t.voice.micDenied : t.voice.micMissing;
-  }
-}
-
 // ---------- generated files ----------
 async function loadFiles(): Promise<void> {
   if (!api) return;
@@ -996,17 +847,6 @@ function wire(): void {
   $("taskForm").addEventListener("submit", (event) => {
     event.preventDefault();
     void createTask();
-  });
-  $("ieltsBegin").addEventListener("click", () => void beginIelts());
-  $("ieltsForm").addEventListener("submit", (event) => {
-    event.preventDefault();
-    void submitIelts();
-  });
-  $("ieltsMic").addEventListener("click", () => void ieltsMic());
-  $("ieltsNew").addEventListener("click", () => {
-    $("ieltsRun").hidden = true;
-    $("ieltsStart").hidden = false;
-    void loadIelts();
   });
   $("addProject").addEventListener("submit", async (event) => {
     event.preventDefault();

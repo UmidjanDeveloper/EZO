@@ -26,10 +26,6 @@ import type {
   KnowledgeOverview,
   KnowledgeSearchResult,
   KnowledgeUploadResult,
-  LanguageGoal,
-  LanguageProgress,
-  LanguageSession,
-  LanguageSessionDetail,
   Memory,
   MemoryCategory,
   Message,
@@ -39,7 +35,6 @@ import type {
   StorySummary,
   SystemStatus,
   User,
-  VocabularyItem,
   VoiceStatus,
   VoiceTranscript,
   CareerProfile,
@@ -51,7 +46,6 @@ import type {
   Appeal,
   GovMeeting,
   GovTask,
-  PronunciationResult,
   ScheduledJobInfo,
   ScheduledRunInfo,
   ScheduleKind,
@@ -441,16 +435,6 @@ export function createApiClient(options: ApiClientOptions) {
       if (language) form.append("language", language);
       return request<VoiceTranscript>("/api/voice/transcribe", { method: "POST", body: form, signal });
     },
-    pronunciationSamples: () => request<Record<string, string[]>>("/api/voice/pronunciation/samples"),
-    /** Read-aloud check: the recording is transcribed (not kept) and compared with `reference`. */
-    pronunciation: (audio: Blob, filename: string, reference: string, language: string, durationMs: number) => {
-      const form = new FormData();
-      form.append("audio", audio, filename);
-      form.append("reference", reference);
-      form.append("language", language);
-      form.append("duration_ms", String(Math.round(durationMs)));
-      return request<PronunciationResult>("/api/voice/pronunciation", { method: "POST", body: form });
-    },
     /** Read text aloud with the server voice; resolves to MP3 audio. */
     speak: async (text: string, language?: string | null, signal?: AbortSignal): Promise<Blob> => {
       const response = await send("/api/voice/speak", { method: "POST", ...json({ text, language }), signal });
@@ -505,15 +489,6 @@ export function createApiClient(options: ApiClientOptions) {
     getStory: (id: string) => request<Story>(`/api/stories/${id}`),
 
     getAgentRun: (id: string) => request<AgentRun>(`/api/agent-runs/${id}`),
-
-    languageProgress: () => request<LanguageProgress>("/api/language/progress"),
-    listLanguageSessions: () => request<LanguageSession[]>("/api/language/sessions"),
-    getLanguageSession: (id: string) => request<LanguageSessionDetail>(`/api/language/sessions/${id}`),
-    deleteLanguageSession: (id: string) =>
-      request<void>(`/api/language/sessions/${id}?confirm=true`, { method: "DELETE" }),
-    setLanguageGoal: (goal: { description: string; target_band?: number | null; cefr_target?: string | null }) =>
-      request<LanguageGoal>("/api/language/goals", { method: "POST", ...json(goal) }),
-    listVocabulary: () => request<VocabularyItem[]>("/api/language/vocabulary"),
 
     /**
      * Send a chat message and receive the reply as a stream of events.

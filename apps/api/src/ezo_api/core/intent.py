@@ -13,12 +13,10 @@ from enum import StrEnum
 
 from ezo_api.core.text import normalize
 from ezo_api.developer.requests import is_build_request
-from ezo_api.language.targets import LANGUAGE_ACTIVITY
 
 
 class Intent(StrEnum):
     GENERAL = "general"
-    LANGUAGE_COACH = "language_coach"
     PRESENTATION = "presentation"
     DEVELOPER = "developer"
     LEGAL_RESEARCH = "legal_research"
@@ -48,43 +46,6 @@ class Intent(StrEnum):
 # Each signal is a regex (matched against normalized text) and a weight.
 # Patterns start at a word boundary so "kod" does not match "kodeks".
 _SIGNALS: dict[Intent, list[tuple[str, float]]] = {
-    Intent.LANGUAGE_COACH: [
-        (r"\bielts\b", 3),
-        (r"\bcefr\b", 2),
-        (r"\benglish speaking\b", 3),
-        (r"\bspeaking\b", 2),
-        (r"\bingliz tili", 3),
-        (r"\binglizcha\b", 2),
-        (r"\bpractice english\b", 3),
-        (r"\bpractise english\b", 3),
-        (r"\bgrammar\b", 1.5),
-        (r"\bgrammar(im|ingiz|imni)\b", 3),
-        (r"\bgrammatika", 1.5),
-        (r"\b(eng ko'p\b.{0,30}\bxato|xatolarim|my (english )?mistakes|мои ошибки)", 2.5),
-        (r"\b(job interview|interview practice|mock interview|собеседован)", 2.5),
-        (r"\b(business english|biznes ingliz|деловой английский)", 3),
-        (r"\b(debate practice|travel role-?play|role-?play in english)", 2.5),
-        (r"\bspeaking session", 2),
-        (r"\bvocabulary\b", 1.5),
-        (r"\bpronunciation\b", 2),
-        (r"\btalaffuz", 2),
-        (r"\bанглийск", 3),
-        (r"\bразговорн", 1.5),
-        (r"\bпроизношени", 2),
-        (r"\bspeak english\b", 3),
-        (r"\bjob interview\b", 1.5),
-        (r"\btil o'rgan", 2),
-        # Any practice language with an exam or practice word: "rus tilidan imtihon ol",
-        # "nemis tilida gaplashamiz", "test my French", "проверь мой испанский уровень".
-        (LANGUAGE_ACTIVITY, 3.5),
-        (
-            r"\b(imtihon ol|imtihonchi|examiner bo'l|be my examiner|darajamni (aniqla|tekshir|bil)|"
-            r"test my level|check my level|placement test|level test|проэкзаменуй|экзаменатор|"
-            r"провер\w* (мой )?уровень)",
-            3,
-        ),
-        (r"\bлексик", 1),
-    ],
     Intent.PRESENTATION: [
         (r"\bpresentation", 3),
         (r"\bprezentatsiya", 3),

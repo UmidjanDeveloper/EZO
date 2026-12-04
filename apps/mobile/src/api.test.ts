@@ -79,7 +79,7 @@ describe("EZO Student from the phone", () => {
   });
 });
 
-describe("createApi: status, files, IELTS, JARVIS, cancellation", () => {
+describe("createApi: status, files, JARVIS, cancellation", () => {
   it("reads the server's real capabilities and never assumes an AI provider", async () => {
     const { impl } = fakeFetch(() => Response.json({ offline_mode: true, providers: [{ name: "openai", configured: false }] }));
     expect(await createApi("https://x", "t", impl).status()).toEqual({ online: true, ai: false, voice: false, providers: [] });
@@ -93,16 +93,6 @@ describe("createApi: status, files, IELTS, JARVIS, cancellation", () => {
     expect(file.filename).toBe("Hisobot oktyabr.docx");
     expect(file.blob.size).toBe(4);
     expect(calls[0]!.url).toBe("https://x/api/artifacts/a1/download");
-  });
-
-  it("starts an IELTS session with a chosen cue card and sends the phone-measured speaking time", async () => {
-    const { calls, impl } = fakeFetch(() => Response.json({ session_id: "s", part: 1, instruction: "", finished: false, metrics: null }));
-    const api = createApi("https://x", "t", impl);
-    await api.startIelts("place");
-    expect(JSON.parse(String(calls[0]!.init.body))).toEqual({ cue_card: "place" });
-    await api.ieltsAdvance("s", "My name is Umid.", 4.2);
-    expect(calls[1]!.url).toBe("https://x/api/ielts/sessions/s/advance");
-    expect(JSON.parse(String(calls[1]!.init.body))).toEqual({ answer: "My name is Umid.", speech_seconds: 4.2 });
   });
 
   it("approves a JARVIS step only with the server's scope hash, and cancels through the server", async () => {
