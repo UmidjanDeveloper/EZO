@@ -53,8 +53,20 @@ Ikkalasi alohida Vercel loyihasi bo‘ladi, ma'lumotlar bazasi va fayllar esa Su
 2. Environment Variables: `EZO_API_URL=https://<api>.vercel.app`.
 3. **Deploy** qiling. So‘ng veb manzilini API loyihasidagi `EZO_CORS_ORIGINS`'ga yozib,
    API'ni qayta deploy qiling.
-4. Vebga kirib, **Sozlamalar** bo‘limidagi API token maydoniga `EZO_API_TOKEN` qiymatini
-   kiriting.
+4. Vebga kirganda kirish sahifasi chiqadi. Birinchi marta **«Administrator: birinchi marta
+   sozlash»** havolasini bosing (`/setup`), o‘rnatish kaliti sifatida `EZO_API_TOKEN`
+   qiymatini kiriting va administrator parolini qo‘ying. Shundan keyin `EZO_OWNER_EMAIL`
+   va shu parol bilan kirasiz.
+
+## Rollar
+
+- **Administrator** — hamma narsani boshqaradi: xodimlar, rollar, texnik sozlamalar.
+- **Hokim** — xodimlarni tasdiqlaydi yoki o‘chiradi, barcha ish bo‘limlarini ko‘radi;
+  texnik sozlamalar (ko‘nikmalar, JARVIS, boshqaruv) unga ko‘rinmaydi.
+- **Xodim** — `/signup` sahifasida o‘zi ro‘yxatdan o‘tadi; administrator yoki hokim
+  tasdiqlagach kiradi. Chat, prezentatsiya, ofis hujjatlari, bilimlar, qarorlar,
+  devonxona va jadvaldan foydalanadi.
+- Hokim rolini faqat administrator beradi (**Admin → Hisoblar → Rol**).
 
 ## 4. GitHub: har 10 daqiqalik cron
 

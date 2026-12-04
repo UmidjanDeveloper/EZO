@@ -40,6 +40,9 @@ PUBLIC_PATHS = frozenset(
         "/api/auth/invite",
         "/api/auth/accept-invite",
         "/api/auth/login",
+        # Self sign-up (creates a pending account only) and the owner's setup-key sign-in.
+        "/api/auth/signup",
+        "/api/auth/owner-setup",
         # Its own secret (EZO_CRON_SECRET), checked in the route.
         "/api/cron/tick",
     }
