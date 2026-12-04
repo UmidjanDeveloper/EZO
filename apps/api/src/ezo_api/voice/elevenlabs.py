@@ -9,6 +9,8 @@ EZO_ELEVENLABS_TTS_MODEL_UZ/_EN/_RU), each falling back to the single setting.
 from __future__ import annotations
 
 import asyncio
+import json
+import logging
 import re
 from typing import Any
 
@@ -26,6 +28,18 @@ from ezo_api.voice.base import (
 # EZO's languages as Scribe language codes (ISO 639-3), and back.
 STT_LANGUAGES = {"uz": "uzb", "en": "eng", "ru": "rus"}
 _FROM_STT = {code: key for key, code in STT_LANGUAGES.items()}
+
+logger = logging.getLogger(__name__)
+
+
+def _error_code(body: bytes) -> str:
+    """ElevenLabs' short machine code (e.g. "paid_plan_required"), never its free text."""
+    try:
+        detail = json.loads(body).get("detail")
+        code = detail.get("status") or detail.get("code") if isinstance(detail, dict) else None
+    except (ValueError, AttributeError):
+        return "-"
+    return code if isinstance(code, str) and re.fullmatch(r"[a-z0-9_]{1,64}", code) else "-"
 
 
 class ElevenLabsProvider(SpeechToTextProvider, TextToSpeechProvider):
@@ -73,6 +87,19 @@ class ElevenLabsProvider(SpeechToTextProvider, TextToSpeechProvider):
                     client.stream("POST", path, **kwargs) as response,
                 ):
                     if response.status_code != 200:
+                        small = bytearray()
+                        async for chunk in response.aiter_bytes(chunk_size=4096):
+                            small.extend(chunk)
+                            if len(small) > 4096:
+                                break
+                        # Status and ElevenLabs' short code only: enough to tell a bad voice,
+                        # plan limit or quota apart, without echoing text or credentials.
+                        logger.warning(
+                            "ElevenLabs %s answered HTTP %s (%s)",
+                            path.split("/")[2],
+                            response.status_code,
+                            _error_code(bytes(small[:4096])),
+                        )
                         kind: VoiceErrorKind = (
                             "auth"
                             if response.status_code in (401, 403)
