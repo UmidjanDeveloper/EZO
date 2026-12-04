@@ -170,7 +170,9 @@ async def test_official_api_source_is_read_with_the_server_token(
     project = await make_project(api, source_kind="api", source=source)
     assert "test-token-123" not in str(project)  # only the variable NAME is stored
     synced = await api.post(f"/api/district/projects/{project['id']}/sync")
-    assert synced.json() == {"ok": True, "error": None, "updated": 2, "created_people": 2}
+    assert synced.json() == {
+        "ok": True, "error": None, "updated": 2, "created_people": 2, "indicators": 0
+    }  # fmt: skip
     assert web.headers[-1]["authorization"] == "Bearer test-token-123"
 
     fake_anthropic.reply = "Sodiqov hali boshlamagan."
@@ -233,3 +235,126 @@ async def test_eskiz_client_logs_in_once_and_confirms_the_message() -> None:
     ]
     assert calls[1][1] == {"mobile_phone": "998901112233", "message": "Salom", "from": "4546"}
     assert calls[1][2] == "Bearer T0K"
+
+
+# --- a connected platform (IDROK statistics, e.g. the Xatirchi Bandlik platform) ------------
+
+PLATFORM = "https://www.bandlik.example.uz/api/idrok/stats"
+
+IDROK_STATS: dict[str, Any] = {
+    "manba": "bandlik.example.uz",
+    "nomi": "Xatirchi bandlik platformasi",
+    "vaqt": "2026-12-04T09:00:00.000Z",
+    "korsatkichlar": [
+        {"kalit": "mahallalar_soni", "nomi": "Mahallalar (MFY) soni", "qiymat": 70, "birlik": "ta"},
+        {"kalit": "xatlov_boshlamagan_mahallalar", "nomi": "Xatlovni boshlamagan mahallalar",
+         "qiymat": 12, "birlik": "ta"},
+        {"kalit": "baza_xonadonlar", "nomi": "Xonadonlar soni (svod jadvali)", "qiymat": 506,
+         "birlik": "ta"},
+        {"kalit": "xatlovdan_otgan_xonadonlar", "nomi": "Xatlovdan o'tgan xonadonlar",
+         "qiymat": 38, "birlik": "ta"},
+        {"kalit": "xatlov_qamrovi", "nomi": "Xatlov qamrovi", "qiymat": 7.5, "birlik": "foiz"},
+        {"kalit": "hafta_xatlov", "nomi": "So'nggi 7 kunda xatlovdan o'tgan xonadonlar",
+         "qiymat": 3, "birlik": "ta"},
+        {"kalit": "bad key!", "nomi": "ignored", "qiymat": 1, "birlik": "ta"},
+    ],
+    "jadvallar": [
+        {
+            "nomi": "Mahallalar kesimida xatlov: eng past qamrov (orqada qolganlar)",
+            "ustunlar": ["Mahalla", "Xatlov qamrovi (foiz)", "Xatlovdan o'tgan xonadon",
+                         "Xonadonlar (svod jadvali)"],
+            "qatorlar": [["Uyshun", 0, 0, 40], ["Chechakota", 1.2, 1, 80], ["Navbahor", 3, 2, 66]],
+        },
+        {"nomi": "Kasb-hunar kursiga talab", "ustunlar": ["Kasb", "Fuqarolar soni"],
+         "qatorlar": [["Tikuvchi", 14]]},
+    ],
+    "havolalar": {"mahallalar": [], "sahifalar": {"xatlov": "/xatlov", "tablo": "/tablo"}},
+}  # fmt: skip
+
+
+async def test_connected_platform_answers_why_and_drafts_a_request_letter(
+    api: AsyncClient,
+    district_app: FastAPI,
+    web: FakeWeb,
+    fake_anthropic: FakeProvider,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("EZO_DISTRICT_API_TOKEN_XATIRCHI", "idrok-key-456")
+    web.add(PLATFORM, IDROK_STATS, content_type="application/json")
+    source = {
+        "url": PLATFORM,
+        "format": "idrok",
+        "token_env": "EZO_DISTRICT_API_TOKEN_XATIRCHI",
+        "auth_header": "X-IDROK-Key",
+        "auth_prefix": "",
+    }
+    created = await api.post(
+        "/api/district/projects",
+        json={"name": "Bandlik", "aliases": ["xatlov"], "source_kind": "api", "source": source},
+    )
+    assert created.status_code == 201, created.text
+    project = created.json()
+    assert project["source"]["format"] == "idrok" and project["source"]["fields"] == {}
+
+    synced = await api.post(f"/api/district/projects/{project['id']}/sync")
+    assert synced.json()["ok"] is True and synced.json()["indicators"] == 6
+    assert web.headers[-1]["x-idrok-key"] == "idrok-key-456"  # no "Bearer" prefix
+    detail = (await api.get(f"/api/district/projects/{project['id']}")).json()
+    assert detail["project"]["connected"] is True
+    assert detail["snapshot"]["indicators"][4] == {
+        "key": "xatlov_qamrovi", "name": "Xatlov qamrovi", "value": 7.5, "unit": "foiz"
+    }  # fmt: skip
+
+    # The person the hokim will write to is an EZO contact, not a platform user.
+    madamin = await api.post(
+        "/api/district/members",
+        json={"full_name": "Qodirov Madamin Ergashevich", "position": "Bandlik bo'limi boshlig'i",
+              "phone": "+998 91 555 66 77"},
+    )  # fmt: skip
+    assert madamin.status_code == 201, madamin.text
+
+    # "Why is xatlov not moving?": answered from the platform's own numbers.
+    fake_anthropic.reply = "Xatlov qamrovi 7,5%, 12 ta mahalla boshlamagan."
+    events = await stream_chat(api, message="Nega bandlikda xatlov ketmayapti?")
+    assert events[0][1]["agent"] == "district"
+    system = fake_anthropic.requests[-1].system or ""
+    assert "Xatlov qamrovi: 7,5%" in system and "Xatlovni boshlamagan mahallalar: 12 ta" in system
+    assert "- Uyshun: Xatlov qamrovi (foiz): 0" in system
+    assert "https://www.bandlik.example.uz/xatlov" in system
+
+    # "Send it to Madamin": a request letter DRAFT with those numbers, sent only on approval.
+    fake_anthropic.reply = "So'rov xati qoralamasi tayyor."
+    events = await stream_chat(
+        api,
+        message="Shu bo'yicha Madaminga so'rov xati yubor",
+        conversation_id=events[0][1]["conversation_id"],
+    )
+    assert events[0][1]["agent"] == "district"
+    [card] = events[-1][1]["message"]["metadata"]["district_notices"]
+    assert card["recipient_name"] == "Qodirov Madamin Ergashevich"
+    assert card["channels"] == ["sms"] and card["status"] == "draft"
+    text = card["text"]
+    assert text.startswith("Hurmatli Qodirov Madamin Ergashevich! «Bandlik» bo‘yicha xonadonlarni")
+    assert "xatlov qamrovi 7,5% (506 tadan 38 ta xonadon)" in text
+    assert "12 ta mahalla xatlovni hali boshlamagan" in text
+    assert "eng orqada: Uyshun (0%), Chechakota (1,2%), Navbahor (3%)" in text
+    assert "sababini" in text and len(text) <= 900
+
+    fake_sms = FakeSms()
+    district_app.state.services.district_sms = fake_sms
+    sent = await api.post(f"/api/district/notices/{card['id']}/send", json={})
+    assert sent.status_code == 200 and sent.json()["status"] == "sent"
+    assert fake_sms.sent == [("998915556677", text)]
+
+
+async def test_a_platform_answer_in_another_shape_is_reported_not_stored(
+    api: AsyncClient, web: FakeWeb, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    web.add(PLATFORM, {"items": []}, content_type="application/json")
+    project = await make_project(
+        api, name="Bandlik", source_kind="api", source={"url": PLATFORM, "format": "idrok"}
+    )
+    synced = (await api.post(f"/api/district/projects/{project['id']}/sync")).json()
+    assert synced["ok"] is False and "IDROK" in synced["error"]
+    detail = (await api.get(f"/api/district/projects/{project['id']}")).json()
+    assert detail["snapshot"] is None and detail["project"]["connected"] is False

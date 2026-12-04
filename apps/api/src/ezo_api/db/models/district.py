@@ -65,6 +65,9 @@ class DistrictProject(UUIDPrimaryKey, Timestamps, Base):
     """For "api": url, token_env, items_path and the field mapping (no secret values)."""
     last_sync_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
     last_sync_error: Mapped[str | None] = mapped_column(Text, nullable=True)
+    snapshot: Mapped[dict[str, Any] | None] = mapped_column(JSONType, nullable=True)
+    """For a connected platform (source format "idrok"): the latest statistics it
+    published, numbers only (see ezo_api.district.platform)."""
 
 
 class DistrictMember(UUIDPrimaryKey, Timestamps, Base):

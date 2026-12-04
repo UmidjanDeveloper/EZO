@@ -59,6 +59,7 @@ import type {
   DistrictPerson,
   DistrictProject,
   DistrictProjectInput,
+  DistrictSnapshot,
   DistrictSummary,
 } from "./types";
 
@@ -264,7 +265,7 @@ export function createApiClient(options: ApiClientOptions) {
     districtChannels: () => request<DistrictChannels>("/api/district/channels"),
     districtProjects: () => request<DistrictProject[]>("/api/district/projects"),
     districtProject: (id: string) =>
-      request<{ project: DistrictProject; summary: DistrictSummary; people: DistrictPerson[] }>(
+      request<{ project: DistrictProject; summary: DistrictSummary; people: DistrictPerson[]; snapshot?: DistrictSnapshot | null }>(
         `/api/district/projects/${id}`,
       ),
     createDistrictProject: (body: DistrictProjectInput) =>
@@ -281,7 +282,7 @@ export function createApiClient(options: ApiClientOptions) {
       );
     },
     syncDistrictProject: (id: string) =>
-      request<{ ok: boolean; error: string | null; updated: number; created_people: number }>(
+      request<{ ok: boolean; error: string | null; updated: number; created_people: number; indicators?: number }>(
         `/api/district/projects/${id}/sync`,
         { method: "POST" },
       ),
@@ -291,6 +292,8 @@ export function createApiClient(options: ApiClientOptions) {
         ...json(body),
       }),
     districtMembers: () => request<DistrictMember[]>("/api/district/members"),
+    createDistrictMember: (body: Omit<DistrictMember, "id">) =>
+      request<DistrictMember>("/api/district/members", { method: "POST", ...json(body) }),
     updateDistrictMember: (id: string, body: Omit<DistrictMember, "id">) =>
       request<DistrictMember>(`/api/district/members/${id}`, { method: "PATCH", ...json(body) }),
     districtNotices: () => request<DistrictNotice[]>("/api/district/notices"),

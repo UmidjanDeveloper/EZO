@@ -29,7 +29,9 @@ from ezo_api.district.progress import describe
 
 WARN = re.compile(
     r"\b(ogohlantir\w*|eslat\w*|tanbeh\w*|sms\s+(yubor|jo'nat|tashla)\w*|xabar\s+(yubor|jo'nat|ber)\w*|"
-    r"огоҳлантир\w*|предупреди\w*|напомни\w*|отправь\s+смс|warn\w*|remind\w*|send (an? )?(sms|message))"
+    r"so'rov\w*|xat\s+(yoz|yubor|jo'nat)\w*|\w{3,}(ga|ka|qa)\s+(\w+\s+){0,2}(yubor|jo'nat|yoz)\w*|"
+    r"огоҳлантир\w*|предупреди\w*|напомни\w*|отправь\s+(смс|письмо|запрос)|запрос\w*|"
+    r"warn\w*|remind\w*|send (an? )?(sms|message|letter|request))"
 )
 BEHIND = re.compile(
     r"\b(orqada qol\w*|ortda qol\w*|bajarmagan\w*|qilmagan\w*|qilmayotgan\w*|barcha\w*|hammas\w*|"
@@ -42,7 +44,8 @@ GENERAL_STATUS = re.compile(
 INSTRUCTIONS = """Role: EZO's district center assistant for the hokimiyat (district administration).
 - Answer ONLY from the numbers in EZO's notes (they come from the official API, an imported table or manual entries). Never invent people, numbers or dates. If a number is missing, say so.
 - Be brief and concrete: overall progress, pace against the deadline, then who is behind (name, area, done of plan).
-- Warnings: EZO only prepared DRAFTS. Say clearly that nothing was sent yet and that the owner must check the text and press “Yuborish” on the card under this message. Never say a message was sent unless the notes say it was.
+- A connected platform (e.g. the Bandlik platform) gives indicators and tables by mahalla. To "why is X not moving" answer with the numbers that show it: the coverage, how many mahallas have not started, the pace of the last 7 days, the mahallas furthest behind, overdue tasks. Say what the numbers show; do not invent causes the numbers do not show (you may name likely reasons only as questions to ask the responsible person). Names of people are not in these numbers; the lists open on the platform itself.
+- Warnings and request letters: EZO only prepared DRAFTS. Say clearly that nothing was sent yet and that the owner must check the text and press “Yuborish” on the card under this message. Never say a message was sent unless the notes say it was.
 - Personal data (phones) are not repeated in the answer.
 - Answer in the user's language."""
 
@@ -56,6 +59,11 @@ def wants_district(text: str, project_names: list[str]) -> bool:
         return True
     stems = district._stems(text)
     return any(district._stems(name) & stems for name in project_names)
+
+
+def wants_district_follow_up(text: str) -> bool:
+    """A short follow-up asking to warn or write to someone about the project just discussed."""
+    return bool(WARN.search(normalize(text)))
 
 
 class DistrictAgent(Agent):
@@ -114,6 +122,9 @@ class DistrictAgent(Agent):
                 "error": None,
             }
         )
+        if row.snapshot is not None or (row.source or {}).get("format") == "idrok":
+            await self._platform(ctx, gathered, row, warn=warn)
+            return
         status = await district.status(db, row, settings)
         source = {
             "api": f"the official API (last read {row.last_sync_at:%Y-%m-%d %H:%M} UTC)"
@@ -148,6 +159,64 @@ class DistrictAgent(Agent):
                 "The user asked for a warning but EZO could not tell to whom: no person of this project was named and nobody is behind. Ask who should be warned."
             )
             return
+        await self._drafts(ctx, gathered, row, targets)
+
+    async def _platform(
+        self, ctx: GatherContext, gathered: Gathered, row: DistrictProject, *, warn: bool
+    ) -> None:
+        """A project that runs on its own platform: its published statistics, and request
+        letters to the people the owner names (they are EZO contacts, not platform users)."""
+        from ezo_api.district import platform
+
+        question = f"{ctx.history_hint}\n{ctx.turn.text}" if warn else ctx.turn.text
+        if row.snapshot is None:
+            gathered.notes.append(
+                f"«{row.name}» is connected to a platform, but EZO has not read its statistics yet"
+                + (f" (the last read FAILED: {row.last_sync_error})" if row.last_sync_error else "")
+                + ". Say so; the owner can press “Yangilash” on the Tuman markazi page."
+            )
+        else:
+            read = f"{row.last_sync_at:%Y-%m-%d %H:%M} UTC" if row.last_sync_at else "unknown"
+            gathered.notes.append(
+                f"Project «{row.name}» runs on a connected platform. EZO read its statistics at {read}.\n"
+                + platform.describe(
+                    row.snapshot,
+                    question,
+                    base_url=platform.base_url(str((row.source or {}).get("url") or "")),
+                )
+            )
+            if row.last_sync_error:
+                gathered.notes.append(
+                    f"The latest read FAILED: {row.last_sync_error} — say the numbers may be out of date."
+                )
+        if not warn:
+            return
+        people = list(
+            await ctx.tools.session.scalars(
+                select(DistrictMember).where(DistrictMember.user_id == ctx.tools.user_id)
+            )
+        )
+        targets = district.match_people(ctx.turn.text, people)
+        if not targets:
+            gathered.notes.append(
+                "The user asked to send a request letter but EZO could not tell to whom: nobody "
+                "named in the message is among the contacts on the Tuman markazi page. Ask who "
+                "should get it, or tell them to add the person (name, phone or Telegram) there."
+            )
+            return
+        await self._drafts(ctx, gathered, row, targets, question=question)
+
+    async def _drafts(
+        self,
+        ctx: GatherContext,
+        gathered: Gathered,
+        row: DistrictProject,
+        targets: list[DistrictMember],
+        *,
+        question: str = "",
+    ) -> None:
+        db = ctx.tools.session
+        settings = ctx.tools.services.settings
         drafts = []
         by_member = {
             a.member_id: a
@@ -156,7 +225,9 @@ class DistrictAgent(Agent):
             )
         }
         for person in targets[: district.MAX_DRAFTS_PER_TURN]:
-            notice = await district.draft(db, settings, row, person, by_member.get(person.id))
+            notice = await district.draft(
+                db, settings, row, person, by_member.get(person.id), question=question
+            )
             drafts.append(notice)
             gathered.notices.append(district.notice_out(notice))
         gathered.tool_calls.append(
