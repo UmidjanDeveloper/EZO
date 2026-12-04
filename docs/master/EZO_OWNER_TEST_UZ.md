@@ -9,7 +9,7 @@ Tayyorgarlik (5 daqiqa, bir marta):
 - Serveringizda (`.env`) ovoz uchun kalit bo‘lsin: `OPENAI_API_KEY` (o‘zbekcha ham
   gapiradi) yoki/va `ELEVENLABS_API_KEY` + `EZO_ELEVENLABS_VOICE_ID` (en/ru). O‘zbekcha
   ElevenLabs — faqat siz eshitib tasdiqlagandan keyin (`EZO_ELEVENLABS_TTS_LANGUAGES=en,ru,uz`,
-  `EZO_ELEVENLABS_TTS_MODEL_UZ=eleven_v3`, `EZO_ELEVENLABS_VOICE_ID_UZ=...`).
+  `EZO_ELEVENLABS_TTS_MODEL_UZ=eleven_v4`, `EZO_ELEVENLABS_VOICE_ID_UZ=...`).
 - Artefaktlarni yuklab oling: GitHub → PR → «Checks» → **Devices** ishga tushishi →
   «Artifacts»: `ezo-windows` (ichida `EZO-Setup-0.1.0.exe`) va `ezo-android`
   (ichida `EZO-0.1.0-debug.apk`).

@@ -281,7 +281,7 @@ async def test_eleven_v3_is_told_the_language_but_multilingual_v2_is_not() -> No
     assert bodies[1] == {"text": "Hello", "model_id": "eleven_multilingual_v2"}
 
 
-def test_defaults_speak_uzbek_with_eleven_v3_and_listen_with_scribe_v3() -> None:
+def test_defaults_speak_uzbek_with_eleven_v4_and_listen_with_scribe_v3() -> None:
     conf = Settings(
         _env_file=None,
         ELEVENLABS_API_KEY="fixture-secret",
@@ -294,7 +294,7 @@ def test_defaults_speak_uzbek_with_eleven_v3_and_listen_with_scribe_v3() -> None
     assert isinstance(provider, ElevenLabsProvider)
     assert provider.stt_model == "scribe_v3"
     assert all(provider.supports_language(lang) for lang in ("uz", "en", "ru"))
-    assert provider.model_for("uz") == "eleven_v3"
+    assert provider.model_for("uz") == "eleven_v4"
     assert provider.model_for("ru") == "eleven_multilingual_v2"
 
 

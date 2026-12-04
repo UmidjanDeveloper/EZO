@@ -64,9 +64,9 @@ _TEXT: dict[str, dict[str, str]] = {
     "uz_on": {"uz": "yoqilgan", "en": "on"},
     "uz_off": {
         "uz": "o‘chiq (yoqish: EZO_ELEVENLABS_TTS_LANGUAGES=uz,en,ru va "
-        "EZO_ELEVENLABS_TTS_MODEL_UZ=eleven_v3, yoki OPENAI_API_KEY)",
+        "EZO_ELEVENLABS_TTS_MODEL_UZ=eleven_v4, yoki OPENAI_API_KEY)",
         "en": "off (turn on: EZO_ELEVENLABS_TTS_LANGUAGES=uz,en,ru and "
-        "EZO_ELEVENLABS_TTS_MODEL_UZ=eleven_v3, or OPENAI_API_KEY)",
+        "EZO_ELEVENLABS_TTS_MODEL_UZ=eleven_v4, or OPENAI_API_KEY)",
     },
     "docs": {"uz": "Hujjatlar", "en": "Documents"},
     "ocr": {"uz": "skan/rasm matnini o‘qish (OCR)", "en": "reading scans/images (OCR)"},
