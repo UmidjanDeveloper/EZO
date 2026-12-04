@@ -236,7 +236,7 @@ function ProjectDetail({
 
   if (!detail) return <Spinner label={m.common.loading} />;
   const { project, summary, people, snapshot } = detail;
-  const isPlatform = project.source.format === "idrok";
+  const isPlatform = project.source.format === "platform";
 
   async function run(action: () => Promise<string>) {
     setBusy(true);
@@ -390,7 +390,7 @@ function SourceForm({ project, onSaved }: { project: DistrictProject; onSaved: (
     ...project.source,
     fields: { ...(project.source.fields ?? {}) },
   });
-  const platform = source.format === "idrok";
+  const platform = source.format === "platform";
   const labels: Record<(typeof FIELDS)[number], string> = {
     name: t.fieldName,
     target: t.fieldTarget,
@@ -426,24 +426,24 @@ function SourceForm({ project, onSaved }: { project: DistrictProject; onSaved: (
             value={source.format ?? "records"}
             data-testid="district-format"
             onChange={(e) => {
-              const format = e.target.value as "records" | "idrok";
+              const format = e.target.value as "records" | "platform";
               setSource(
-                format === "idrok"
-                  ? { ...source, format, auth_header: "X-IDROK-Key", auth_prefix: "", token_env: "EZO_DISTRICT_API_TOKEN_XATIRCHI" }
+                format === "platform"
+                  ? { ...source, format, auth_header: "X-EZO-Key", auth_prefix: "", token_env: "EZO_DISTRICT_API_TOKEN_XATIRCHI" }
                   : { ...source, format, auth_header: "Authorization", auth_prefix: "Bearer", token_env: "EZO_DISTRICT_API_TOKEN" },
               );
             }}
           >
             <option value="records">{t.formatRecords}</option>
-            <option value="idrok">{t.formatIdrok}</option>
+            <option value="platform">{t.formatPlatform}</option>
           </SelectField>
         ) : null}
         {kind === "api" && platform ? (
           <>
-            <TextField label={t.apiUrl} value={source.url ?? ""} onChange={(e) => setSource({ ...source, url: e.target.value })} placeholder="https://www.xatirchibandlik.uz/api/idrok/stats" />
+            <TextField label={t.apiUrl} value={source.url ?? ""} onChange={(e) => setSource({ ...source, url: e.target.value })} placeholder="https://www.xatirchibandlik.uz/api/ezo/stats" />
             <TextField label={t.tokenEnv} value={source.token_env ?? ""} onChange={(e) => setSource({ ...source, token_env: e.target.value })} />
-            <TextField label={t.authHeader} value={source.auth_header ?? "X-IDROK-Key"} onChange={(e) => setSource({ ...source, auth_header: e.target.value })} />
-            <p className="text-xs text-ink-faint sm:col-span-2">{t.idrokHint}</p>
+            <TextField label={t.authHeader} value={source.auth_header ?? "X-EZO-Key"} onChange={(e) => setSource({ ...source, auth_header: e.target.value })} />
+            <p className="text-xs text-ink-faint sm:col-span-2">{t.platformHint}</p>
           </>
         ) : null}
         {kind === "api" && !platform ? (

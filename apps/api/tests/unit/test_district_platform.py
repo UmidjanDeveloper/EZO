@@ -1,4 +1,4 @@
-"""A connected platform's IDROK statistics: parsing bounds, number style, topics, letters."""
+"""A connected platform's platform statistics: parsing bounds, number style, topics, letters."""
 
 from __future__ import annotations
 

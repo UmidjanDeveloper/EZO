@@ -66,7 +66,7 @@ class DistrictProject(UUIDPrimaryKey, Timestamps, Base):
     last_sync_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
     last_sync_error: Mapped[str | None] = mapped_column(Text, nullable=True)
     snapshot: Mapped[dict[str, Any] | None] = mapped_column(JSONType, nullable=True)
-    """For a connected platform (source format "idrok"): the latest statistics it
+    """For a connected platform (source format "platform"): the latest statistics it
     published, numbers only (see ezo_api.district.platform)."""
 
 

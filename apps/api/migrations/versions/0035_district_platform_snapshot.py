@@ -1,8 +1,8 @@
 """District projects read from a connected platform's statistics API
 
 - district_projects.snapshot: the latest statistics read from a connected platform in
-  the IDROK format (indicators and tables, numbers only, no personal data), e.g. the
-  Xatirchi Bandlik platform's /api/idrok/stats. EZO answers "why is X behind" from it.
+  the EZO statistics format (indicators and tables, numbers only, no personal data), e.g. the
+  Xatirchi Bandlik platform's /api/ezo/stats. EZO answers "why is X behind" from it.
 
 Revision ID: 0035
 Revises: 0034

@@ -1,8 +1,8 @@
-"""A connected platform's statistics in the IDROK format.
+"""A connected platform's statistics (the EZO statistics format).
 
 Some district projects already run on their own platform (e.g. the Xatirchi Bandlik
 platform, xatirchibandlik.uz). Such a platform publishes a read-only statistics endpoint
-for the hokimiyat's AI assistant (`GET /api/idrok/stats` with an `X-IDROK-Key` header):
+for the hokimiyat's AI assistant (`GET /api/ezo/stats` with an `X-EZO-Key` header):
 
     {"manba": "...", "nomi": "...", "vaqt": "<ISO time>",
      "korsatkichlar": [{"kalit": "xatlov_qamrovi", "nomi": "...", "qiymat": 7.5,
@@ -27,7 +27,7 @@ from urllib.parse import urlsplit
 
 from ezo_api.core.text import normalize, tokenize
 
-FORMAT = "idrok"
+FORMAT = "platform"
 MAX_INDICATORS = 200
 MAX_TABLES = 30
 MAX_ROWS = 30
@@ -66,7 +66,7 @@ def parse_snapshot(body: Any) -> dict[str, Any]:
     if not isinstance(body, dict) or not isinstance(body.get("korsatkichlar"), list):
         raise PlatformError(
             "bad_platform_shape",
-            "The platform's answer is not in the IDROK statistics format (no «korsatkichlar»).",
+            "The platform's answer is not in the platform statistics format (no «korsatkichlar»).",
         )
     indicators = []
     for item in body["korsatkichlar"][:MAX_INDICATORS]:

@@ -57,12 +57,12 @@ test("district center: connect a platform's statistics and add the person to wri
   const detail = page.getByTestId("district-detail");
   await expect(detail).toContainText("Bandlik E2E");
 
-  // Source: a connected platform in the IDROK format (here a fixture file, no key).
+  // Source: a connected platform in the EZO statistics format (here a fixture file, no key).
   const source = detail.getByTestId("district-source");
   await source.locator("summary").click();
   await source.getByLabel("Ma’lumot manbai").selectOption("api");
-  await source.getByTestId("district-format").selectOption("idrok");
-  await source.getByLabel("API manzili (https://…)").fill("http://localhost:8200/idrok/stats.json");
+  await source.getByTestId("district-format").selectOption("platform");
+  await source.getByLabel("API manzili (https://…)").fill("http://localhost:8200/ezo/stats.json");
   await source.getByLabel("Token o‘zgaruvchisi (.env da)").fill("");
   await source.getByRole("button", { name: "Manbani saqlash" }).click();
   await expect(detail.getByTestId("district-message")).toContainText("✓");

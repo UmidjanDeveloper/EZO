@@ -824,8 +824,8 @@ export interface LibraryCapabilityReport {
 
 export interface DistrictSource {
   url?: string;
-  /** "records": a list of people; "idrok": a connected platform's statistics. */
-  format?: "records" | "idrok";
+  /** "records": a list of people; "platform": a connected platform's statistics. */
+  format?: "records" | "platform";
   token_env?: string;
   auth_header?: string;
   auth_prefix?: string;
@@ -874,7 +874,7 @@ export interface DistrictProject {
 
 /** A connected platform's latest statistics (numbers only, no personal data). */
 export interface DistrictSnapshot {
-  format: "idrok";
+  format: "platform";
   source: string;
   title: string;
   time: string;

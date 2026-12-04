@@ -122,7 +122,7 @@ class DistrictAgent(Agent):
                 "error": None,
             }
         )
-        if row.snapshot is not None or (row.source or {}).get("format") == "idrok":
+        if row.snapshot is not None or (row.source or {}).get("format") == "platform":
             await self._platform(ctx, gathered, row, warn=warn)
             return
         status = await district.status(db, row, settings)

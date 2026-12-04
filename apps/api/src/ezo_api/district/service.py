@@ -97,8 +97,8 @@ async def assignments(
 def check_source(source: dict[str, Any]) -> dict[str, Any]:
     """An API source as stored: https URL, the NAME of an EZO_DISTRICT_API_TOKEN* variable
     (never its value), an optional header name and the answer's format: "records" (a list
-    of people, with the list path and field mapping) or "idrok" (a connected platform's
-    statistics, e.g. the Xatirchi Bandlik platform's /api/idrok/stats)."""
+    of people, with the list path and field mapping) or "platform" (a connected platform's
+    statistics, e.g. the Xatirchi Bandlik platform's /api/ezo/stats)."""
     url = str(source.get("url") or "").strip()
     if not url.startswith("https://") and not url.startswith("http://localhost"):
         raise DistrictError("bad_source", "The API address must start with https://.")

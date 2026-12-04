@@ -237,11 +237,11 @@ async def test_eskiz_client_logs_in_once_and_confirms_the_message() -> None:
     assert calls[1][2] == "Bearer T0K"
 
 
-# --- a connected platform (IDROK statistics, e.g. the Xatirchi Bandlik platform) ------------
+# --- a connected platform (platform statistics, e.g. the Xatirchi Bandlik platform) ------------
 
-PLATFORM = "https://www.bandlik.example.uz/api/idrok/stats"
+PLATFORM = "https://www.bandlik.example.uz/api/ezo/stats"
 
-IDROK_STATS: dict[str, Any] = {
+PLATFORM_STATS: dict[str, Any] = {
     "manba": "bandlik.example.uz",
     "nomi": "Xatirchi bandlik platformasi",
     "vaqt": "2026-12-04T09:00:00.000Z",
@@ -279,13 +279,13 @@ async def test_connected_platform_answers_why_and_drafts_a_request_letter(
     fake_anthropic: FakeProvider,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setenv("EZO_DISTRICT_API_TOKEN_XATIRCHI", "idrok-key-456")
-    web.add(PLATFORM, IDROK_STATS, content_type="application/json")
+    monkeypatch.setenv("EZO_DISTRICT_API_TOKEN_XATIRCHI", "platform-key-456")
+    web.add(PLATFORM, PLATFORM_STATS, content_type="application/json")
     source = {
         "url": PLATFORM,
-        "format": "idrok",
+        "format": "platform",
         "token_env": "EZO_DISTRICT_API_TOKEN_XATIRCHI",
-        "auth_header": "X-IDROK-Key",
+        "auth_header": "X-EZO-Key",
         "auth_prefix": "",
     }
     created = await api.post(
@@ -294,11 +294,11 @@ async def test_connected_platform_answers_why_and_drafts_a_request_letter(
     )
     assert created.status_code == 201, created.text
     project = created.json()
-    assert project["source"]["format"] == "idrok" and project["source"]["fields"] == {}
+    assert project["source"]["format"] == "platform" and project["source"]["fields"] == {}
 
     synced = await api.post(f"/api/district/projects/{project['id']}/sync")
     assert synced.json()["ok"] is True and synced.json()["indicators"] == 6
-    assert web.headers[-1]["x-idrok-key"] == "idrok-key-456"  # no "Bearer" prefix
+    assert web.headers[-1]["x-ezo-key"] == "platform-key-456"  # no "Bearer" prefix
     detail = (await api.get(f"/api/district/projects/{project['id']}")).json()
     assert detail["project"]["connected"] is True
     assert detail["snapshot"]["indicators"][4] == {
@@ -352,9 +352,9 @@ async def test_a_platform_answer_in_another_shape_is_reported_not_stored(
 ) -> None:
     web.add(PLATFORM, {"items": []}, content_type="application/json")
     project = await make_project(
-        api, name="Bandlik", source_kind="api", source={"url": PLATFORM, "format": "idrok"}
+        api, name="Bandlik", source_kind="api", source={"url": PLATFORM, "format": "platform"}
     )
     synced = (await api.post(f"/api/district/projects/{project['id']}/sync")).json()
-    assert synced["ok"] is False and "IDROK" in synced["error"]
+    assert synced["ok"] is False and "statistics format" in synced["error"]
     detail = (await api.get(f"/api/district/projects/{project['id']}")).json()
     assert detail["snapshot"] is None and detail["project"]["connected"] is False
