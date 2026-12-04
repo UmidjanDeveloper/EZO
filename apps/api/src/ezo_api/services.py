@@ -139,7 +139,7 @@ def build_services(
         context_char_budget=settings.context_char_budget,
         max_output_tokens=routing.max_output_tokens,
     )
-    db = Database(settings.database_url, small_pool=settings.deployment_profile == "free-beta")
+    db = Database(settings.database_url, small_pool=settings.deployment_profile != "full")
     storage = storage or build_storage(settings)
     embeddings = EmbeddingService(routing.embeddings, model_providers)
     vectors = VectorStoreResolver(settings.vector_store)

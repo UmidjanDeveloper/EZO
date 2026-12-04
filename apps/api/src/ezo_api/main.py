@@ -28,6 +28,7 @@ from ezo_api.api.routes import (
     chancery,
     chat,
     conversations,
+    cron,
     district,
     document_jobs,
     governance,
@@ -212,7 +213,7 @@ def create_app(
                     name,
                     name,
                 )
-            if settings.deployment_profile != "free-beta":
+            if settings.deployment_profile == "full":
                 async with services.db.sessionmaker() as session:
                     interrupted = await services.official.recover_interrupted(session)
                 if interrupted:
@@ -229,13 +230,14 @@ def create_app(
                 if settings.telegram_bot_token
                 and settings.telegram_poll_seconds > 0
                 and settings.environment != "test"
+                and not settings.serverless
                 else None
             )
             scheduler = (
                 asyncio.create_task(_scheduler(services))
                 if settings.scheduler_seconds > 0
                 and settings.environment != "test"
-                and settings.deployment_profile != "free-beta"
+                and settings.deployment_profile == "full"
                 else None
             )
             yield
@@ -364,6 +366,7 @@ def create_app(
         skills,
         schedule,
         auth,
+        cron,
     ):
         app.include_router(module.router)
 
