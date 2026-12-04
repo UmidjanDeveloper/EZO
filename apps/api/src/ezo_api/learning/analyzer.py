@@ -337,6 +337,7 @@ EZO_AGENT_PROFILES: dict[str, dict[str, Any]] = {
     "computer": {"title": "Computer (JARVIS)", "domain": "device"},
     "skill": {"title": "Skills (SkillForge)", "domain": "coding"},
     "schedule": {"title": "Schedule (Jadval)", "domain": "productivity"},
+    "decisions": {"title": "New decisions (Yangi qarorlar)", "domain": "government"},
     "data_analyst": {"title": "Data Analyst", "domain": "research"},
 }
 

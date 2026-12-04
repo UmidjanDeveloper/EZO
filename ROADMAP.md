@@ -295,6 +295,16 @@ business) → Phases 8–13 · J single-user beta · K SaaS (deferred until the 
   page and, since 2026-11-19, straight from chat.
 - Upstream status per project: [docs/master/UPSTREAM_IMPLEMENTATION_MATRIX.md](docs/master/UPSTREAM_IMPLEMENTATION_MATRIX.md).
 
+### Hokimiyat hand-over (2026-12)
+- **Done (2026-12-04):** «Yangi qarorlar» — LEX.UZ's public feed of new acts is checked
+  every 30 minutes under the source's rules and scored for the owner's region, district and
+  topics; an act's (or pasted meeting minutes') assignments for local hokimiyats are read by
+  the AI provider (acts published only as scanned PDFs: the first 10 pages as images), and
+  chosen ones become Devonxona tasks. Chat: «Yangi qarorlar bormi?», «PQ-411 bo'yicha
+  topshiriqlar». Serverless hosting (Vercel + Supabase) runs this from the cron entry point.
+- Next: president.uz (after an access review from the deployed server), connecting the
+  owner's other projects, optional Firecrawl provider.
+
 ## Known limitations (current)
 
 - Intent and language detection are rule-based (transparent, can misread unusual phrasing).
