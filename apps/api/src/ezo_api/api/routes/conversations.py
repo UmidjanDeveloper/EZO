@@ -6,9 +6,11 @@ import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from sqlalchemy import select
+from sqlalchemy.orm.attributes import flag_modified
 
 from ezo_api.api.deps import CurrentUser, SessionDep, rate_limit
 from ezo_api.api.serializers import message_out
+from ezo_api.db.base import utcnow
 from ezo_api.db.models import Conversation, KnowledgeLibrary, Message, Project
 from ezo_api.schemas.api import ConversationOut, ConversationUpdate, MessageOut
 from ezo_api.security.audit import audit
@@ -35,14 +37,27 @@ async def list_conversations(
     user: CurrentUser,
     project_id: uuid.UUID | None = None,
     library_id: uuid.UUID | None = None,
+    archived: bool = False,
     limit: int = Query(default=50, ge=1, le=200),
 ) -> list[ConversationOut]:
+    """The history: pinned conversations first, then the most recent. Archived ones are
+    listed only when asked for (`archived=true`), most recently archived first."""
     query = select(Conversation).where(Conversation.user_id == user.id)
     if project_id is not None:
         query = query.where(Conversation.project_id == project_id)
     if library_id is not None:
         query = query.where(Conversation.library_id == library_id)
-    query = query.order_by(Conversation.updated_at.desc()).limit(limit)
+    if archived:
+        query = query.where(Conversation.archived_at.is_not(None)).order_by(
+            Conversation.archived_at.desc()
+        )
+    else:
+        query = query.where(Conversation.archived_at.is_(None)).order_by(
+            Conversation.pinned_at.is_(None),
+            Conversation.pinned_at.desc(),
+            Conversation.updated_at.desc(),
+        )
+    query = query.limit(limit)
     rows = (await session.scalars(query)).all()
     return [ConversationOut.model_validate(row) for row in rows]
 
@@ -92,6 +107,17 @@ async def update_conversation(
             if library is None or library.user_id != user.id:
                 raise HTTPException(404, detail="Library not found.")
         conversation.library_id = body.library_id
+    # Pinning or archiving is not activity: keep updated_at (the history order) as it was.
+    updated_at = conversation.updated_at
+    if body.pinned is not None:
+        conversation.pinned_at = (conversation.pinned_at or utcnow()) if body.pinned else None
+    if body.archived is not None:
+        conversation.archived_at = (conversation.archived_at or utcnow()) if body.archived else None
+        if body.archived:
+            conversation.pinned_at = None
+    if body.pinned is not None or body.archived is not None:
+        conversation.updated_at = updated_at
+        flag_modified(conversation, "updated_at")  # written as is, so onupdate does not run
     await session.commit()
     return ConversationOut.model_validate(conversation)
 

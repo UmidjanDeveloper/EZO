@@ -39,6 +39,8 @@ export interface Conversation {
   title: string;
   project_id: string | null;
   library_id?: string | null;
+  pinned_at?: string | null;
+  archived_at?: string | null;
   created_at: string;
   updated_at: string;
 }

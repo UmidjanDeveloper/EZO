@@ -310,11 +310,15 @@ export function createApiClient(options: ApiClientOptions) {
       request<Conversation[]>(
         `/api/conversations${projectId ? `?project_id=${encodeURIComponent(projectId)}` : ""}`,
       ),
+    listArchivedConversations: () => request<Conversation[]>("/api/conversations?archived=true"),
     getConversation: (id: string) => request<Conversation>(`/api/conversations/${id}`),
     listMessages: (id: string) => request<Message[]>(`/api/conversations/${id}/messages`),
     renameConversation: (id: string, title: string) =>
       request<Conversation>(`/api/conversations/${id}`, { method: "PATCH", ...json({ title }) }),
-    updateConversation: (id: string, changes: { title?: string; project_id?: string | null; library_id?: string | null }) =>
+    updateConversation: (
+      id: string,
+      changes: { title?: string; project_id?: string | null; library_id?: string | null; pinned?: boolean; archived?: boolean },
+    ) =>
       request<Conversation>(`/api/conversations/${id}`, { method: "PATCH", ...json(changes) }),
     deleteConversation: (id: string) =>
       request<void>(`/api/conversations/${id}`, { method: "DELETE" }),
