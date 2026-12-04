@@ -175,8 +175,28 @@ let currentAudio: HTMLAudioElement | null = null;
  * EZO's reply arrives seconds after the tap, so on the first tap one audio element is
  * "unlocked" with a moment of silence and every server reply is then played through it.
  */
-const SILENCE =
-  "data:audio/wav;base64,UklGRnQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YVAAAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgA==";
+// 10 ms of 8-bit silence. Played from a blob: URL, which the page's CSP allows for media
+// (data: URLs are not).
+function silence(): string {
+  const samples = 80;
+  const bytes = new Uint8Array(44 + samples);
+  const view = new DataView(bytes.buffer);
+  const text = (offset: number, value: string) => [...value].forEach((c, i) => view.setUint8(offset + i, c.charCodeAt(0)));
+  text(0, "RIFF");
+  view.setUint32(4, 36 + samples, true);
+  text(8, "WAVEfmt ");
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true); // PCM
+  view.setUint16(22, 1, true); // mono
+  view.setUint32(24, 8000, true);
+  view.setUint32(28, 8000, true);
+  view.setUint16(32, 1, true);
+  view.setUint16(34, 8, true);
+  text(36, "data");
+  view.setUint32(40, samples, true);
+  bytes.fill(0x80, 44);
+  return URL.createObjectURL(new Blob([bytes], { type: "audio/wav" }));
+}
 let sharedAudio: HTMLAudioElement | null = null;
 let unlocked = false;
 
@@ -187,7 +207,7 @@ export function unlockVoiceOutput(): void {
   try {
     sharedAudio = new Audio();
     sharedAudio.setAttribute("playsinline", "");
-    sharedAudio.src = SILENCE;
+    sharedAudio.src = silence();
     void sharedAudio.play()?.catch(() => undefined);
   } catch {
     sharedAudio = null;
