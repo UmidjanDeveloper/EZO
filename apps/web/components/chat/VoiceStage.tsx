@@ -27,6 +27,8 @@ import { createStoredValue } from "@/lib/stored-value";
 import type { EzoAvatar } from "@ezo/avatar";
 import { EzoHumanoid } from "../robot/EzoHumanoid";
 import { ClapRow, useClap } from "./ClapControls";
+import { CALLED_REPLY, type HandsFreeTrigger } from "@/lib/voice/handsfree";
+import { useHandsFree } from "@/lib/voice/use-hands-free";
 import type { useChatSession } from "./useChatSession";
 
 type Session = ReturnType<typeof useChatSession>;
@@ -47,7 +49,20 @@ let greetedThisPage = false;
  * Hands-free conversation with EZO: tap the robot, speak, hear the answer.
  * After EZO finishes speaking it listens again, like talking to a person.
  */
-export function VoiceStage({ session, onExit, offline = false }: { session: Session; onExit: () => void; offline?: boolean }) {
+export function VoiceStage({
+  session,
+  onExit,
+  offline = false,
+  called = null,
+  onCallHandled,
+}: {
+  session: Session;
+  onExit: () => void;
+  offline?: boolean;
+  /** The stage was opened by a clap, a snap or "EZO" on the chat page. */
+  called?: HandsFreeTrigger | null;
+  onCallHandled?: () => void;
+}) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -63,6 +78,7 @@ export function VoiceStage({ session, onExit, offline = false }: { session: Sess
   const [lastHeardLanguage, setLastHeardLanguage] = useState<LanguageCode | null>(null);
 
   const [phase, setPhase] = useState<VoicePhase>("idle");
+  const [greetingLine, setGreetingLine] = useState<string | null>(null);
   const [heard, setHeard] = useState("");
   const [notice, setNotice] = useState<string | null>(null);
   // Interpreter mode: two people take turns; each turn is translated and spoken in the other language.
@@ -105,6 +121,9 @@ export function VoiceStage({ session, onExit, offline = false }: { session: Sess
   const turnRef = useRef(0); // increments on every user action; stale callbacks check it
   const mountedRef = useRef(true);
   const listenRef = useRef<() => void>(() => undefined);
+  const respondRef = useRef<(text: string, turn: number, speechSeconds: number | null, language: LanguageCode | null) => Promise<void>>(
+    async () => undefined,
+  );
 
   const { send, stop: stopStreaming, messages } = session;
   const visible = voicePresence(phase, session.presence);
@@ -173,7 +192,7 @@ export function VoiceStage({ session, onExit, offline = false }: { session: Sess
         gotText = true;
         setHeard(text);
         const heardLanguage = info?.language ?? (interpreting || choice === "auto" ? listenLanguage : choice);
-        void respond(text, turn, info?.speechSeconds ?? null, heardLanguage ?? null);
+        void respondRef.current(text, turn, info?.speechSeconds ?? null, heardLanguage ?? null);
       },
       onEnd: (error) => {
         stopListeningRef.current = null;
@@ -193,63 +212,107 @@ export function VoiceStage({ session, onExit, offline = false }: { session: Sess
       },
     });
 
-    async function respond(text: string, currentTurn: number, speechSeconds: number | null, heardLanguage: LanguageCode | null) {
-      const command = parseInterpreterCommand(text, heardLanguage);
-      const active = interpRef.current;
-      if (command?.kind === "start" || (command?.kind === "stop" && active)) {
-        await switchInterpreter(command.kind === "start" ? command.pair : null, currentTurn);
-        return;
-      }
-      if (active) {
-        await interpretTurn(text, heardLanguage, active, currentTurn);
-        return;
-      }
-      setPhase("thinking");
-      const reply = await send(text, "voice", { speechSeconds, languageHint: heardLanguage });
-      if (!mountedRef.current || currentTurn !== turnRef.current) return;
-      if (!reply || !reply.content) {
-        setPhase("idle");
-        return;
-      }
-      const replyLanguage = reply.language ?? heardLanguage ?? uiLanguage;
-      lastHeardRef.current = replyLanguage;
-      setLastHeardLanguage(replyLanguage);
-      const serverSpeech = (voiceStatus?.text_to_speech.length ?? 0) > 0;
-      if (!serverSpeech && !hasVoiceFor(replyLanguage)) {
-        setNotice(f(m.voice.noVoice, { language: m.voice.languages[replyLanguage] }));
-      }
-      setPhase("speaking");
-      await speakReply(toSpeakableText(reply.content), replyLanguage, voiceStatus);
-      if (!mountedRef.current || currentTurn !== turnRef.current) return;
-      listenRef.current(); // keep the conversation going
-    }
+  }, [choice, errorNotice, m.voice, uiLanguage, voiceStatus]);
 
-    /** One interpreted turn: what was said is translated and spoken in the other language. */
-    async function interpretTurn(text: string, heardLanguage: LanguageCode | null, active: { pair: LanguagePair; next: LanguageCode }, currentTurn: number) {
-      const from = speakerSide(active.pair, heardLanguage, active.next);
-      const into = otherSide(active.pair, from);
-      setPhase("thinking");
-      try {
-        const result = await api.translate({ text, source: from, target: into });
+
+  /** EZO answers what was heard (or interprets it), speaks, then listens again. */
+  const respond = useCallback(
+    async (text: string, currentTurn: number, speechSeconds: number | null, heardLanguage: LanguageCode | null) => {
+      /** One interpreted turn: what was said is translated and spoken in the other language. */
+      async function interpretTurn(text: string, heardLanguage: LanguageCode | null, active: { pair: LanguagePair; next: LanguageCode }, currentTurn: number) {
+        const from = speakerSide(active.pair, heardLanguage, active.next);
+        const into = otherSide(active.pair, from);
+        setPhase("thinking");
+        try {
+          const result = await api.translate({ text, source: from, target: into });
+          if (!mountedRef.current || currentTurn !== turnRef.current) return;
+          setInterpLine({ original: text, translated: result.text });
+          const next = { pair: active.pair, next: into }; // the other person answers next
+          interpRef.current = next;
+          setInterp(next);
+          setPhase("speaking");
+          await speakReply(result.text, into, voiceStatus);
+        } catch (error) {
+          if (!mountedRef.current || currentTurn !== turnRef.current) return;
+          setNotice(f(m.voice.interpreter.failed, { detail: error instanceof Error ? error.message : String(error) }));
+        }
         if (!mountedRef.current || currentTurn !== turnRef.current) return;
-        setInterpLine({ original: text, translated: result.text });
-        const next = { pair: active.pair, next: into }; // the other person answers next
-        interpRef.current = next;
-        setInterp(next);
-        setPhase("speaking");
-        await speakReply(result.text, into, voiceStatus);
-      } catch (error) {
-        if (!mountedRef.current || currentTurn !== turnRef.current) return;
-        setNotice(f(m.voice.interpreter.failed, { detail: error instanceof Error ? error.message : String(error) }));
+        listenRef.current();
       }
-      if (!mountedRef.current || currentTurn !== turnRef.current) return;
-      listenRef.current();
-    }
-  }, [choice, errorNotice, f, m.voice, send, switchInterpreter, uiLanguage, voiceStatus]);
+
+        const command = parseInterpreterCommand(text, heardLanguage);
+        const active = interpRef.current;
+        if (command?.kind === "start" || (command?.kind === "stop" && active)) {
+          await switchInterpreter(command.kind === "start" ? command.pair : null, currentTurn);
+          return;
+        }
+        if (active) {
+          await interpretTurn(text, heardLanguage, active, currentTurn);
+          return;
+        }
+        setPhase("thinking");
+        const reply = await send(text, "voice", { speechSeconds, languageHint: heardLanguage });
+        if (!mountedRef.current || currentTurn !== turnRef.current) return;
+        if (!reply || !reply.content) {
+          setPhase("idle");
+          return;
+        }
+        const replyLanguage = reply.language ?? heardLanguage ?? uiLanguage;
+        lastHeardRef.current = replyLanguage;
+        setLastHeardLanguage(replyLanguage);
+        const serverSpeech = (voiceStatus?.text_to_speech.length ?? 0) > 0;
+        if (!serverSpeech && !hasVoiceFor(replyLanguage)) {
+          setNotice(f(m.voice.noVoice, { language: m.voice.languages[replyLanguage] }));
+        }
+        setPhase("speaking");
+        await speakReply(toSpeakableText(reply.content), replyLanguage, voiceStatus);
+        if (!mountedRef.current || currentTurn !== turnRef.current) return;
+        listenRef.current(); // keep the conversation going
+    },
+    [f, m.voice, send, switchInterpreter, uiLanguage, voiceStatus],
+  );
+  useEffect(() => {
+    respondRef.current = respond;
+  }, [respond]);
 
   useEffect(() => {
     listenRef.current = listen;
   }, [listen]);
+
+  /** Called by a clap, a snap or "EZO": answer "Labbay" and listen (or answer what followed the name). */
+  const answerCall = useCallback(
+    async (trigger: HandsFreeTrigger) => {
+      const turn = ++turnRef.current;
+      stopVoice();
+      setNotice(null);
+      setGreetingLine(null);
+      if (trigger.kind === "wake" && trigger.rest) {
+        setHeard(trigger.rest);
+        await respondRef.current(trigger.rest, turn, null, choice === "auto" ? null : choice);
+        return;
+      }
+      setHeard("");
+      const language = acknowledgementLanguage(choice, lastHeardRef.current, uiLanguage);
+      setPhase("speaking");
+      await speakReply(CALLED_REPLY[language], language, voiceStatus ?? null);
+      if (!mountedRef.current || turn !== turnRef.current) return;
+      listenRef.current();
+    },
+    [choice, uiLanguage, voiceStatus],
+  );
+  const handsFree = useHandsFree(
+    supported && phase === "idle" && !called,
+    (trigger) => void answerCall(trigger),
+    (voiceStatus?.speech_to_text.length ?? 0) > 0,
+  );
+  // Opened by a call on the chat page: answer it once the voice settings are known.
+  const answeredCallRef = useRef(false);
+  useEffect(() => {
+    if (!called || answeredCallRef.current || (!voiceStatus && !voiceStatusError)) return;
+    answeredCallRef.current = true;
+    greetedThisPage = true;
+    void answerCall(called).finally(() => onCallHandled?.());
+  }, [answerCall, called, onCallHandled, voiceStatus, voiceStatusError]);
 
   /** One button for everything: start, stop listening, stop thinking, interrupt speaking. */
   const toggle = useCallback(() => {
@@ -286,10 +349,9 @@ export function VoiceStage({ session, onExit, offline = false }: { session: Sess
 
   // A short spoken greeting when the stage opens (the click that opened it allows audio).
   const greeting = storedGreeting.useValue();
-  const [greetingLine, setGreetingLine] = useState<string | null>(null);
   useEffect(() => {
     // Wait for the voice status so the greeting uses the server voice when there is one.
-    if (greeting === "off" || greetedThisPage || (!voiceStatus && !voiceStatusError)) return;
+    if (greeting === "off" || greetedThisPage || called || (!voiceStatus && !voiceStatusError)) return;
     greetedThisPage = true;
     const turn = ++turnRef.current;
     const line = m.voice.greeting.line;
@@ -303,7 +365,7 @@ export function VoiceStage({ session, onExit, offline = false }: { session: Sess
       .finally(() => {
         if (mountedRef.current && turn === turnRef.current) setPhase("idle");
       });
-  }, [greeting, m.voice.greeting.line, uiLanguage, voiceStatus, voiceStatusError]);
+  }, [called, greeting, m.voice.greeting.line, uiLanguage, voiceStatus, voiceStatusError]);
 
   const status = !supported
     ? m.voice.unsupported
@@ -331,7 +393,9 @@ export function VoiceStage({ session, onExit, offline = false }: { session: Sess
         <div className="text-[11px] tracking-wide text-sky-100/70" aria-live="polite">
           <span className="text-sm font-semibold tracking-[0.35em] text-sky-100">EZO</span>
           {offline ? <p className="mt-2 text-amber-300" data-testid="voice-offline">{m.chat.offlineTitle}</p> : null}
-          <p className="mt-2" data-testid="voice-sensor-status">{clap.text}</p>
+          <p className="mt-2" data-testid="voice-sensor-status" data-handsfree={handsFree.status}>
+            {handsFree.enabled ? m.voice.handsFree[handsFree.status] : clap.text}
+          </p>
           {interp ? (
             <div className="pointer-events-auto mt-3 flex flex-wrap items-center gap-2" data-testid="voice-interpreter">
               <span className="flex items-center gap-1.5 rounded-full border border-amber-300/40 bg-amber-400/10 px-3 py-1 text-xs font-semibold text-amber-200">
@@ -418,6 +482,19 @@ export function VoiceStage({ session, onExit, offline = false }: { session: Sess
         </span>
       </button>
       <label className="mb-2 flex items-center justify-between gap-2 rounded-xl border border-sky-100/10 px-3 py-2 text-xs text-sky-100">
+        <span>
+          <span className="block font-semibold">{m.voice.handsFree.toggle}</span>
+          <span className="block text-sky-100/60">{m.voice.handsFree.hint}</span>
+        </span>
+        <input
+          type="checkbox"
+          data-testid="voice-handsfree-toggle"
+          checked={handsFree.enabled}
+          onChange={(event) => handsFree.setEnabled(event.target.checked)}
+          className="h-4 w-4 accent-sky-300"
+        />
+      </label>
+      <label className="mb-2 flex items-center justify-between gap-2 rounded-xl border border-sky-100/10 px-3 py-2 text-xs text-sky-100">
         <span>{m.voice.greeting.toggle}</span>
         <input
           type="checkbox"
@@ -427,7 +504,7 @@ export function VoiceStage({ session, onExit, offline = false }: { session: Sess
           className="h-4 w-4 accent-sky-300"
         />
       </label>
-      <ClapRow clap={clap} />
+      {handsFree.enabled ? null : <ClapRow clap={clap} />}
       </details>
       <div className="absolute inset-0" data-testid="voice-scene"
         onPointerMove={(event) => { const r = event.currentTarget.getBoundingClientRect(); avatar?.setGaze({ yaw: (event.clientX-r.left)/r.width*2-1, pitch: (1-(event.clientY-r.top)/r.height*2)*0.6 }); }}

@@ -534,6 +534,15 @@ const uz = {
     serverFallback: "Server ovozi hozir ishlamayapti — brauzer ovozidan foydalanaman. Qayta gapiring.",
     auto: "Auto",
     autoHint: "O‘zbekcha, inglizcha yoki ruscha gapiring — EZO o‘sha tilda javob beradi",
+    handsFree: {
+      toggle: "Chapak, shilchoq yoki «EZO» bilan chaqirish",
+      hint: "Tugma bosmasdan: chapak, barmoq shiqillatish yoki «EZO» desangiz, EZO «Labbay» deb tinglaydi. «EZO» so‘zini tekshirish uchun faqat qisqa iboralar serverga yuboriladi.",
+      off: "Chaqiruv o‘chiq",
+      starting: "Mikrofon ochilmoqda…",
+      waiting: "Kutyapman: chapak, shilchoq yoki «EZO»",
+      denied: "Mikrofonga ruxsat berilmadi — brauzer sozlamalarida ruxsat bering.",
+      error: "Mikrofon ishlamadi — EZO’ga bosib gaplashing.",
+    },
     clap: {
       title: "Qarsak",
       listen: "Qarsakni tinglash",
@@ -1493,6 +1502,15 @@ const en: Messages = {
     serverFallback: "The server voice is not working right now — I’m switching to the browser’s voice. Please speak again.",
     auto: "Auto",
     autoHint: "Speak Uzbek, English or Russian — EZO answers in the language you use",
+    handsFree: {
+      toggle: "Call EZO with a clap, a snap or «EZO»",
+      hint: "No button needed: clap, snap your fingers or say «EZO» and EZO answers and listens. Only short phrases are sent to the server to check for «EZO».",
+      off: "Calling is off",
+      starting: "Opening the microphone…",
+      waiting: "Waiting: clap, snap or «EZO»",
+      denied: "Microphone permission refused — allow it in the browser settings.",
+      error: "The microphone did not start — tap EZO to talk.",
+    },
     clap: {
       title: "Clap",
       listen: "Listen for a clap",
@@ -2450,6 +2468,15 @@ const ru: Messages = {
     serverFallback: "Серверный голос сейчас не работает — переключаюсь на голос браузера. Повторите, пожалуйста.",
     auto: "Авто",
     autoHint: "Говорите по-узбекски, по-английски или по-русски — EZO ответит на вашем языке",
+    handsFree: {
+      toggle: "Звать EZO хлопком, щелчком или словом «EZO»",
+      hint: "Без кнопки: хлопните, щёлкните пальцами или скажите «EZO» — EZO ответит и начнёт слушать. Для проверки слова «EZO» на сервер отправляются только короткие фразы.",
+      off: "Вызов выключен",
+      starting: "Открываю микрофон…",
+      waiting: "Жду: хлопок, щелчок или «EZO»",
+      denied: "Доступ к микрофону отклонён — разрешите его в настройках браузера.",
+      error: "Микрофон не запустился — нажмите на EZO, чтобы говорить.",
+    },
     clap: {
       title: "Хлопок",
       listen: "Слушать хлопок",
