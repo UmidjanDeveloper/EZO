@@ -10,7 +10,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Annotated, Literal
 
-from pydantic import Field, SecretStr, field_validator
+from pydantic import AliasChoices, Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 API_DIR = Path(__file__).resolve().parents[2]
@@ -35,8 +35,13 @@ class Settings(BaseSettings):
     environment: Literal["development", "production", "test"] = Field(
         default="development", alias="EZO_ENV"
     )
-    deployment_profile: Literal["full", "free-beta"] = Field(
+    deployment_profile: Literal["full", "free-beta", "serverless"] = Field(
         default="full", alias="EZO_DEPLOYMENT_PROFILE"
+    )
+    """"serverless" (Vercel): every feature, but no in-process background loops. A cron call
+    to /api/cron/tick (EZO_CRON_SECRET) runs the scheduler and Telegram reading instead."""
+    cron_secret: SecretStr | None = Field(
+        default=None, validation_alias=AliasChoices("EZO_CRON_SECRET", "CRON_SECRET")
     )
     storage_provider: Literal["local", "supabase"] = Field(
         default="local", alias="EZO_STORAGE_PROVIDER"
@@ -362,6 +367,10 @@ class Settings(BaseSettings):
     @property
     def max_upload_bytes(self) -> int:
         return self.max_upload_mb * 1024 * 1024
+
+    @property
+    def serverless(self) -> bool:
+        return self.deployment_profile == "serverless"
 
     @property
     def is_sqlite(self) -> bool:
