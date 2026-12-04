@@ -8,6 +8,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "@/lib/api";
 import { useApp } from "@/lib/app-state";
 import { useI18n } from "@/lib/i18n/context";
+import { unlockVoiceOutput } from "@/lib/voice/engine";
 import { HistoryButton } from "../layout/shell-context";
 import { EzoStatus } from "../robot/EzoPresence";
 import { AttachmentList, useAttachments } from "./Attachments";
@@ -85,7 +86,12 @@ export function ChatView({ conversationId, projectId }: ChatViewProps) {
   }, [libraryMenuOpen]);
 
   const attachments = useAttachments(project?.id ?? projectId);
-  const [mode, setMode] = useState<Mode>("text");
+  const [mode, setModeState] = useState<Mode>("text");
+  const setMode = (next: Mode) => {
+    // The tap that opens the voice stage is what lets a phone play EZO's greeting and replies.
+    if (next === "voice") unlockVoiceOutput();
+    setModeState(next);
+  };
   const [traceRunId, setTraceRunId] = useState<string | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const stickToBottom = useRef(true);

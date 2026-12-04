@@ -296,3 +296,35 @@ def test_defaults_speak_uzbek_with_eleven_v3_and_listen_with_scribe_v3() -> None
     assert all(provider.supports_language(lang) for lang in ("uz", "en", "ru"))
     assert provider.model_for("uz") == "eleven_v3"
     assert provider.model_for("ru") == "eleven_multilingual_v2"
+
+
+async def test_refusal_logs_status_and_short_code_but_not_text(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    def handle(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            402,
+            json={"detail": {"status": "paid_plan_required", "message": "fixture-secret private"}},
+        )
+
+    with (
+        caplog.at_level("WARNING", logger="ezo_api.voice.elevenlabs"),
+        pytest.raises(VoiceError) as caught,
+    ):
+        await adapter(handle).synthesize("Hello", "en")
+    assert caught.value.kind == "unavailable"
+    assert "HTTP 402 (paid_plan_required)" in caplog.text
+    assert "text-to-speech" in caplog.text
+    assert "fixture-secret" not in caplog.text and "reviewed_voice" not in caplog.text
+
+
+async def test_refusal_with_free_text_code_logs_a_dash(caplog: pytest.LogCaptureFixture) -> None:
+    def handle(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(400, json={"detail": {"status": "Bad thing: fixture-secret"}})
+
+    with (
+        caplog.at_level("WARNING", logger="ezo_api.voice.elevenlabs"),
+        pytest.raises(VoiceError),
+    ):
+        await adapter(handle).synthesize("Hello", "en")
+    assert "HTTP 400 (-)" in caplog.text and "fixture-secret" not in caplog.text

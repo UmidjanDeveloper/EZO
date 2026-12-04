@@ -169,6 +169,31 @@ export const listenWithServer = (
 export const listenWithBrowser: Listen = (language, handlers) => listenOnce(language ?? "uz", handlers);
 
 let currentAudio: HTMLAudioElement | null = null;
+
+/**
+ * Phones (iOS Safari above all) only let a page play sound that starts inside a tap.
+ * EZO's reply arrives seconds after the tap, so on the first tap one audio element is
+ * "unlocked" with a moment of silence and every server reply is then played through it.
+ */
+const SILENCE =
+  "data:audio/wav;base64,UklGRnQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YVAAAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgA==";
+let sharedAudio: HTMLAudioElement | null = null;
+let unlocked = false;
+
+/** Call synchronously from a tap/click handler, before any await. Safe to call often. */
+export function unlockVoiceOutput(): void {
+  if (unlocked || typeof window === "undefined" || typeof Audio === "undefined") return;
+  unlocked = true;
+  try {
+    sharedAudio = new Audio();
+    sharedAudio.setAttribute("playsinline", "");
+    sharedAudio.src = SILENCE;
+    void sharedAudio.play()?.catch(() => undefined);
+  } catch {
+    sharedAudio = null;
+  }
+}
+
 /** EZO's voice volume 0..1 (the stage slider); applied to every server-voice playback. */
 export const storedVoiceVolume = createStoredValue<string>("ezo-voice-volume", "1", (value): value is string => /^(0(\.\d+)?|1)$/.test(value));
 export function voiceVolume(): number {
@@ -176,16 +201,21 @@ export function voiceVolume(): number {
   return Number.isFinite(value) ? Math.min(1, Math.max(0, value)) : 1;
 }
 let currentRequest: AbortController | null = null;
+let finishCurrent: (() => void) | null = null;
 
 /** Stop whatever EZO is saying (server or browser voice). */
 export function stopVoice(): void {
   currentRequest?.abort();
   currentRequest = null;
-  if (currentAudio) {
-    currentAudio.pause();
-    currentAudio.src = "";
-    currentAudio = null;
+  const audio = currentAudio;
+  // Settle the reply first, so the element's late pause/error events reach no one.
+  finishCurrent?.();
+  if (audio) {
+    audio.pause();
+    audio.removeAttribute("src");
+    audio.load();
   }
+  currentAudio = null;
   stopSpeaking();
 }
 
@@ -214,9 +244,11 @@ export async function speakReply(text: string, language: LanguageCode, status: V
 }
 
 function playBlob(blob: Blob): Promise<void> {
+  finishCurrent?.(); // never two replies on the one shared element
   return new Promise((resolve, reject) => {
     const url = URL.createObjectURL(blob);
-    const audio = new Audio(url);
+    const audio = sharedAudio ?? new Audio();
+    audio.src = url;
     audio.volume = voiceVolume();
     currentAudio = audio;
     let frame = 0;
@@ -231,16 +263,24 @@ function playBlob(blob: Blob): Promise<void> {
       };
       if (meter && !frame) frame = requestAnimationFrame(tick);
     };
+    let settled = false;
     const done = (error?: unknown) => {
+      if (settled) return;
+      settled = true;
+      if (finishCurrent === finish) finishCurrent = null;
       cancelAnimationFrame(frame);
       meter?.close();
       meter = null;
       publishVoiceLevel(0);
+      // The shared element is reused for the next reply: drop this reply's handlers.
+      audio.onplaying = audio.onended = audio.onpause = audio.onerror = null;
       URL.revokeObjectURL(url);
       if (currentAudio === audio) currentAudio = null;
       if (error) reject(error);
       else resolve();
     };
+    const finish = () => done();
+    finishCurrent = finish;
     audio.onended = () => done();
     audio.onpause = () => done(); // stopVoice() pauses: the reply was interrupted
     audio.onerror = () => done(new Error("audio playback failed"));

@@ -18,6 +18,7 @@ import {
   speakReply,
   stopVoice,
   storedVoiceVolume,
+  unlockVoiceOutput,
 } from "@/lib/voice/engine";
 import { acknowledgementLanguage } from "@/lib/perception";
 import { otherSide, parseInterpreterCommand, speakerSide, type LanguagePair } from "@/lib/voice/interpreter";
@@ -319,7 +320,7 @@ export function VoiceStage({ session, onExit, offline = false }: { session: Sess
           : m.voice.idle;
 
   return (
-    <dialog ref={dialogRef} onCancel={(event) => { event.preventDefault(); onExit(); }} aria-label={m.voice.modeVoice} className="fixed inset-0 m-0 h-dvh max-h-none w-screen max-w-none border-0 bg-[#030814] p-0 text-slate-100 backdrop:bg-black">
+    <dialog ref={dialogRef} onClickCapture={unlockVoiceOutput} onCancel={(event) => { event.preventDefault(); onExit(); }} aria-label={m.voice.modeVoice} className="fixed inset-0 m-0 h-dvh max-h-none w-screen max-w-none border-0 bg-[#030814] p-0 text-slate-100 backdrop:bg-black">
     <div
       className="ezo-night relative isolate h-dvh w-full overflow-hidden"
       data-testid="voice-stage"
