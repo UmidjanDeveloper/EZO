@@ -73,6 +73,8 @@ const UZ: Record<string, string> = {
   login_failed: "Kirish muvaffaqiyatsiz: login yoki parol noto‘g‘ri.",
   invite_invalid: "Taklif havolasi noto‘g‘ri yoki muddati tugagan. Egadan yangisini so‘rang.",
   weak_password: "Parol juda oddiy: kamida 8 belgi, faqat raqam bo‘lmasin.",
+  pending_approval: "Hisobingiz hali tasdiqlanmagan. Administrator yoki hokim tasdiqlashini kuting.",
+  setup_key_invalid: "O‘rnatish kaliti noto‘g‘ri.",
   local_mode: "Bu imkoniyat uchun EZO_AUTH_MODE=token kerak (hozir hammasi egasi nomidan ishlaydi).",
 };
 
@@ -148,6 +150,8 @@ const RU: Record<string, string> = {
   login_failed: "Вход не удался: неверный логин или пароль.",
   invite_invalid: "Ссылка-приглашение неверна или устарела. Попросите у владельца новую.",
   weak_password: "Пароль слишком простой: не меньше 8 символов и не только цифры.",
+  pending_approval: "Аккаунт ещё не одобрен. Дождитесь одобрения администратора или хокима.",
+  setup_key_invalid: "Неверный ключ установки.",
   local_mode: "Для этого нужен EZO_AUTH_MODE=token (сейчас всё работает от имени владельца).",
 };
 

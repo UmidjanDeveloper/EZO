@@ -196,6 +196,15 @@ export function createApiClient(options: ApiClientOptions) {
         ...json({ email, password }),
       }),
     logout: () => request<void>("/api/auth/logout", { method: "POST" }),
+    /** Self sign-up: the account waits until the admin or the hokim approves it. */
+    signup: (body: { email: string; display_name: string; password: string; position?: string }) =>
+      request<{ status: "pending"; message: string }>("/api/auth/signup", { method: "POST", ...json(body) }),
+    /** First admin sign-in: the installation key (EZO_API_TOKEN) sets the admin password. */
+    ownerSetup: (setupKey: string, password: string) =>
+      request<{ token: string; user: { email: string; display_name: string } }>("/api/auth/owner-setup", {
+        method: "POST",
+        ...json({ setup_key: setupKey, password }),
+      }),
 
     // Yangi qarorlar (decisions watch)
     decisions: (params: { important?: boolean; status?: DecisionInfo["status"] } = {}) => {

@@ -15,7 +15,8 @@ class User(UUIDPrimaryKey, Timestamps, Base):
     __tablename__ = "users"
     __table_args__ = (
         CheckConstraint("tier IN ('free','pro','premium')", name="tier"),
-        CheckConstraint("status IN ('active','disabled')", name="status"),
+        CheckConstraint("status IN ('active','disabled','pending')", name="status"),
+        CheckConstraint("role IN ('user','hokim','super_admin')", name="role"),
     )
 
     email: Mapped[str] = mapped_column(String(320), unique=True, nullable=False)

@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { apiUrl, storedToken } from "@/lib/api";
+import { useApp } from "@/lib/app-state";
 import { useI18n } from "@/lib/i18n/context";
 import { AccountsPanel } from "@/components/admin/AccountsPanel";
 import { PageFrame } from "./PageFrame";
@@ -78,6 +79,24 @@ interface ImprovementProposal {
 }
 
 export function AdminPage() {
+  const { role } = useApp();
+  // The hokim manages employees only; technical governance stays with the admin.
+  if (role === "hokim") return <HokimPanel />;
+  return <FullAdminPage />;
+}
+
+function HokimPanel() {
+  const { m } = useI18n();
+  return (
+    <PageFrame title={m.accounts.title} subtitle={m.auth.hokimNote}>
+      <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 p-4 sm:p-6">
+        <AccountsPanel manager="hokim" />
+      </div>
+    </PageFrame>
+  );
+}
+
+function FullAdminPage() {
   const { m, f, language } = useI18n();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);

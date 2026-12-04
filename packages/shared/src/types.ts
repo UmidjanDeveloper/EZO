@@ -19,7 +19,11 @@ export interface User {
   email: string;
   display_name: string;
   preferences: Preferences;
+  /** "super_admin" (admin), "hokim" or "user" (xodim). */
+  role?: UserRole;
 }
+
+export type UserRole = "user" | "hokim" | "super_admin";
 
 export interface Project {
   id: string;
@@ -263,6 +267,8 @@ export interface ImageProviderInfo {
 
 export interface SystemStatus {
   deployment_profile?: "full" | "free-beta";
+  /** "local": one owner without sign-in; "token": accounts sign in with roles. */
+  auth_mode?: "local" | "token";
   disabled_capabilities?: string[];
   version: string;
   environment: string;
