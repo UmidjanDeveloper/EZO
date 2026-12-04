@@ -53,10 +53,10 @@ Ikkalasi alohida Vercel loyihasi bo‘ladi, ma'lumotlar bazasi va fayllar esa Su
 2. Environment Variables: `EZO_API_URL=https://<api>.vercel.app`.
 3. **Deploy** qiling. So‘ng veb manzilini API loyihasidagi `EZO_CORS_ORIGINS`'ga yozib,
    API'ni qayta deploy qiling.
-4. Vebga kirganda kirish sahifasi chiqadi. Birinchi marta **«Administrator: birinchi marta
-   sozlash»** havolasini bosing (`/setup`), o‘rnatish kaliti sifatida `EZO_API_TOKEN`
-   qiymatini kiriting va administrator parolini qo‘ying. Shundan keyin `EZO_OWNER_EMAIL`
-   va shu parol bilan kirasiz.
+4. API loyihasiga `EZO_ADMIN_PASSWORD` (Secret, kamida 8 belgi) qo‘shing va API'ni qayta
+   deploy qiling. Vebda kirish sahifasida `EZO_OWNER_EMAIL` va shu parol bilan kirasiz —
+   ro‘yxatdan o‘tish ham, kalit ham kerak emas. Parolni almashtirish uchun Vercel'da
+   qiymatni o‘zgartirib, API'ni qayta deploy qilasiz.
 
 ## Rollar
 

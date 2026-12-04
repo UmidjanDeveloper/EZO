@@ -19,6 +19,7 @@ public routes are rate limited per address and per account; wrong answers all lo
 
 from __future__ import annotations
 
+import hmac
 import secrets
 from datetime import timedelta
 from typing import Any
@@ -171,6 +172,9 @@ async def login(
     _token_mode(services)
     email = body.email.strip().lower()
     _limit(services, request, f"auth-email:{email}")
+    admin = await _admin_login(body.password, email, session, services)
+    if admin is not None:
+        return admin
     user = await session.scalar(select(User).where(User.email == email))
     ok = verify_password(body.password, user.password_hash if user else None)
     if user is not None and ok and user.status == "pending":
@@ -188,6 +192,27 @@ async def login(
         )
     signed = await _sign_in(session, user, "Veb (parol)")
     audit(session, user.id, "account.login", "user", user.id, {})
+    await session.commit()
+    return signed
+
+
+async def _admin_login(
+    password: str, email: str, session: SessionDep, services: ServicesDep
+) -> dict[str, Any] | None:
+    """The administrator signs in with EZO_OWNER_EMAIL and EZO_ADMIN_PASSWORD, both set by
+    the owner in the hosting settings. Nothing to sign up for or approve. Returns None when
+    this is not the administrator, so the normal sign-in runs (same error either way)."""
+    configured = services.settings.admin_password
+    if configured is None or email != services.settings.owner_email.strip().lower():
+        return None
+    expected = configured.get_secret_value()
+    if len(expected) < 8 or not hmac.compare_digest(password.encode(), expected.encode()):
+        return None
+    owner = await services.auth.ensure_owner(session)
+    owner.role = "super_admin"
+    owner.status = "active"
+    signed = await _sign_in(session, owner, "Veb (admin)")
+    audit(session, owner.id, "account.admin_login", "user", owner.id, {})
     await session.commit()
     return signed
 

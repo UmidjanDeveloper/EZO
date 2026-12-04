@@ -67,6 +67,9 @@ class Settings(BaseSettings):
     api_token: SecretStr | None = Field(default=None, alias="EZO_API_TOKEN")
     owner_email: str = Field(default="owner@ezo.local", alias="EZO_OWNER_EMAIL")
     owner_name: str = Field(default="Owner", alias="EZO_OWNER_NAME")
+    admin_password: SecretStr | None = Field(default=None, alias="EZO_ADMIN_PASSWORD")
+    """With EZO_AUTH_MODE=token: the administrator (EZO_OWNER_EMAIL) signs in on /login with
+    this password. No sign-up and no setup key; changing it in the hosting settings resets it."""
 
     # Model providers. Leave empty to disable a provider.
     openai_api_key: SecretStr | None = Field(default=None, alias="OPENAI_API_KEY")
@@ -285,6 +288,7 @@ class Settings(BaseSettings):
         "anthropic_api_key",
         "gemini_api_key",
         "api_token",
+        "admin_password",
         "tavily_api_key",
         "voicestudio_api_key",
         mode="before",
