@@ -17,10 +17,11 @@ depends_on: str | Sequence[str] | None = None
 
 def upgrade() -> None:
     # Language practice (IELTS, coach/examiner, pronunciation) was removed from EZO.
-    # Children first: turns, mistakes and metrics reference language_sessions.
+    # Children first: mistakes reference turns; turns, mistakes, metrics and vocabulary
+    # reference language_sessions (PostgreSQL refuses to drop a referenced table).
     for table in (
-        "language_turns",
         "language_mistakes",
+        "language_turns",
         "language_metrics",
         "language_vocabulary",
         "language_goals",
