@@ -320,7 +320,6 @@ EZO_TOOL_PROFILES: dict[str, dict[str, Any]] = {
 # a planned agent is never reported as existing.
 EZO_AGENT_PROFILES: dict[str, dict[str, Any]] = {
     "general": {"title": "General Companion", "domain": "conversation"},
-    "language_coach": {"title": "Language Coach", "domain": "education"},
     "presentation": {"title": "Presentation Agent", "domain": "presentation"},
     "developer": {
         "title": "Developer Agent",
@@ -338,6 +337,7 @@ EZO_AGENT_PROFILES: dict[str, dict[str, Any]] = {
     "computer": {"title": "Computer (JARVIS)", "domain": "device"},
     "skill": {"title": "Skills (SkillForge)", "domain": "coding"},
     "schedule": {"title": "Schedule (Jadval)", "domain": "productivity"},
+    "decisions": {"title": "New decisions (Yangi qarorlar)", "domain": "government"},
     "data_analyst": {"title": "Data Analyst", "domain": "research"},
 }
 

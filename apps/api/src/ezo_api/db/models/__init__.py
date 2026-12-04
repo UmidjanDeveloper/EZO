@@ -12,6 +12,7 @@ from ezo_api.db.models.artifacts import (
 from ezo_api.db.models.career import CareerProfile
 from ezo_api.db.models.chancery import Appeal, GovTask, Meeting
 from ezo_api.db.models.conversation import Conversation, Message
+from ezo_api.db.models.decisions import Decision, DecisionWatch
 from ezo_api.db.models.district import (
     DistrictAssignment,
     DistrictMember,
@@ -36,14 +37,6 @@ from ezo_api.db.models.knowledge import (
     LongDocPart,
     OcrPage,
     VectorEntry,
-)
-from ezo_api.db.models.language import (
-    LanguageGoal,
-    LanguageMetric,
-    LanguageMistake,
-    LanguageSession,
-    LanguageTurn,
-    LanguageVocabularyItem,
 )
 from ezo_api.db.models.learning import (
     KnowledgeLibrary,
@@ -73,6 +66,8 @@ __all__ = [
     "AuditLog",
     "CareerProfile",
     "Conversation",
+    "Decision",
+    "DecisionWatch",
     "DistrictAssignment",
     "DistrictMember",
     "DistrictNotice",
@@ -91,12 +86,6 @@ __all__ = [
     "KnowledgeDocument",
     "KnowledgeLibrary",
     "KnowledgeSource",
-    "LanguageGoal",
-    "LanguageMetric",
-    "LanguageMistake",
-    "LanguageSession",
-    "LanguageTurn",
-    "LanguageVocabularyItem",
     "LearnedSource",
     "LegalDocument",
     "LegalRevision",

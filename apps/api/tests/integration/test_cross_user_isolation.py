@@ -101,10 +101,6 @@ async def test_every_owner_scoped_resource_is_invisible_to_other_accounts(
     assert goal.status_code == 201, goal.text
     record("goal", "/api/personal/goals", f"/api/personal/goals/{goal.json()['id']}")
 
-    ielts = await api.post("/api/ielts/sessions", headers=a, json={"target_band": 7.0})
-    assert ielts.status_code in (200, 201), ielts.text
-    record("ielts session", "/api/ielts/history", f"/api/ielts/sessions/{ielts.json()['id']}")
-
     library = await api.post("/api/learning/libraries", headers=a, json={"name": "A kutubxonasi"})
     assert library.status_code == 201, library.text
     record("library", "/api/learning/libraries", f"/api/learning/libraries/{library.json()['id']}")
@@ -132,6 +128,14 @@ async def test_every_owner_scoped_resource_is_invisible_to_other_accounts(
     doc_id = document.json().get("id") or document.json().get("document", {}).get("id")
     assert doc_id, document.text
     record("knowledge document", "/api/knowledge/documents", f"/api/knowledge/documents/{doc_id}")
+
+    decision = await api.post(
+        "/api/decisions/manual",
+        headers=a,
+        json={"title": "A yig'ilishi", "text": "A ning yig'ilish bayonnomasi matni. " * 5},
+    )
+    assert decision.status_code == 201, decision.text
+    record("decision", "/api/decisions", f"/api/decisions/{decision.json()['id']}")
 
     assert len(created) == 9
 

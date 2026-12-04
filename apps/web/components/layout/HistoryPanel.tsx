@@ -2,7 +2,6 @@
 
 import { cn } from "@ezo/ui";
 import {
-  Award,
   Bot,
   Brain,
   CalendarClock,
@@ -11,11 +10,11 @@ import {
   FolderKanban,
   Inbox,
   Landmark,
-  GraduationCap,
   Layers,
   PanelLeftClose,
   Plus,
   Presentation,
+  ScrollText,
   ShieldCheck,
   Trash2,
   Wrench,
@@ -46,12 +45,11 @@ export function HistoryPanel({ onNavigate, onClose }: { onNavigate?: () => void;
     { href: "/student", label: "Student", icon: FileStack },
     { href: "/presentations", label: m.nav.presentations, icon: Presentation },
     { href: "/office", label: m.nav.office, icon: FileSpreadsheet },
-    { href: "/ielts", label: m.nav.ielts, icon: Award },
-    { href: "/language", label: m.nav.language, icon: GraduationCap },
     { href: "/knowledge", label: m.nav.knowledge, icon: FileStack },
     { href: "/memory", label: m.nav.memory, icon: Brain },
     { href: "/projects", label: m.nav.projects, icon: FolderKanban },
     { href: "/district", label: m.nav.district, icon: Landmark },
+    { href: "/decisions", label: m.nav.decisions, icon: ScrollText },
     { href: "/chancery", label: m.nav.chancery, icon: Inbox },
     { href: "/schedule", label: m.nav.schedule, icon: CalendarClock },
     { href: "/skills", label: m.nav.skills, icon: Wrench },
@@ -60,7 +58,7 @@ export function HistoryPanel({ onNavigate, onClose }: { onNavigate?: () => void;
   ].filter(
     (item) =>
       status?.deployment_profile !== "free-beta" ||
-      !["/student", "/presentations", "/language", "/knowledge", "/jarvis", "/admin", "/district", "/chancery", "/schedule", "/skills"].includes(item.href)
+      !["/student", "/presentations", "/knowledge", "/jarvis", "/admin", "/district", "/decisions", "/chancery", "/schedule", "/skills"].includes(item.href)
   );
 
   return (

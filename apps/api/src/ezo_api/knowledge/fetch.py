@@ -27,6 +27,8 @@ import httpx
 
 USER_AGENT = "EZO/0.2 (personal AI assistant; respects robots.txt)"
 MAX_BYTES = 10 * 1024 * 1024
+LARGE_MAX_BYTES = 32 * 1024 * 1024
+"""Hard ceiling for callers that ask for more than MAX_BYTES (official acts published as scans)."""
 MAX_REDIRECTS = 5
 TIMEOUT = httpx.Timeout(15.0, connect=8.0)
 ALLOWED_CONTENT_TYPES = (
@@ -36,6 +38,7 @@ ALLOWED_CONTENT_TYPES = (
     "text/markdown",
     "application/pdf",
 )
+FEED_CONTENT_TYPES = ("application/rss+xml", "application/atom+xml", "application/xml", "text/xml")
 
 
 class FetchError(Exception):
@@ -218,7 +221,11 @@ class SafeFetcher:
     ) -> FetchedPage:
         if respect_robots and not await self.allowed_by_robots(url):
             raise FetchError("robots", "The website does not allow automated access to this page.")
-        return await self._get(url, min(max_bytes, MAX_BYTES))
+        return await self._get(url, min(max_bytes, LARGE_MAX_BYTES))
+
+    async def fetch_feed(self, url: str, max_bytes: int = 3_000_000) -> FetchedPage:
+        """An RSS/Atom feed (same SSRF and size protections; only XML feed types)."""
+        return await self._get(url, max_bytes, accept=FEED_CONTENT_TYPES)
 
     async def fetch_json(
         self, url: str, max_bytes: int = 2_000_000, headers: dict[str, str] | None = None

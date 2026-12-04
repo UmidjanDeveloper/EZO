@@ -64,7 +64,6 @@ from ezo_api.knowledge.retrieval.citations import (
     verify_citations,
 )
 from ezo_api.knowledge.retrieval.sources import number_sources
-from ezo_api.language.service import active_session as active_language_session
 from ezo_api.memory.consent import memory_policy
 from ezo_api.memory.service import MemoryIndex, MemoryService, RetrievedMemory
 from ezo_api.personality.profile import HumorLevel, PersonalityProfile
@@ -349,16 +348,6 @@ class EzoCore:
         with tracer.step("classify_intent") as step:
             intent = classify_intent(turn.text)
             if (
-                intent.intent == Intent.GENERAL
-                and turn.forced_agent is None
-                and await active_language_session(session, user.id, conversation.id) is not None
-            ):
-                # An ongoing practice session keeps the coach: learner answers are ordinary
-                # sentences that would otherwise look like general chat.
-                intent = IntentResult(
-                    Intent.LANGUAGE_COACH, 1.0, ("active_language_session",), intent.scores
-                )
-            elif (
                 turn.forced_agent is None
                 and not turn.attachments
                 and wants_learning(turn.text, intent.intent)
@@ -418,14 +407,12 @@ class EzoCore:
                 intent.intent
                 in (
                     Intent.GENERAL,
-                    Intent.LANGUAGE_COACH,
                     Intent.LEGAL_RESEARCH,
                     Intent.RESEARCH,
                     Intent.BUSINESS,
                 )
                 and turn.forced_agent is None
                 and wants_translation(turn.text)
-                and await active_language_session(session, user.id, conversation.id) is None
             ):
                 # "Inglizchaga tarjima qil: …", "Kirillga o'gir", "Glossariyga qo'sh: …":
                 # translation work, whatever the text is about (not language practice;
@@ -434,9 +421,7 @@ class EzoCore:
             elif (
                 turn.forced_agent is None
                 and (wants_research_plan(turn.text) or citation_request(turn.text) is not None)
-                and intent.intent
-                in (Intent.GENERAL, Intent.RESEARCH, Intent.LANGUAGE_COACH, Intent.BUSINESS)
-                and await active_language_session(session, user.id, conversation.id) is None
+                and intent.intent in (Intent.GENERAL, Intent.RESEARCH, Intent.BUSINESS)
             ):
                 # "Ilmiy manbalarni top, tadqiqot rejasini tuz", "APA formatiga o'tkaz":
                 # literature, plan and reference list as files.
@@ -445,11 +430,9 @@ class EzoCore:
                 turn.forced_agent is None
                 and (education := wants_education(turn.text)) is not None
                 and (
-                    intent.intent
-                    in (Intent.GENERAL, Intent.LANGUAGE_COACH, Intent.RESEARCH, Intent.BUSINESS)
+                    intent.intent in (Intent.GENERAL, Intent.RESEARCH, Intent.BUSINESS)
                     or (intent.intent == Intent.PRESENTATION and education.key == "lesson")
                 )
-                and await active_language_session(session, user.id, conversation.id) is None
             ):
                 # "Test tuz", "dars ishlanmasi (taqdimoti bilan)", "o'qish rejasi":
                 # teaching materials (Word + Excel, slides for lessons).
@@ -469,11 +452,7 @@ class EzoCore:
                 # Files attached to the message (or a recognised PDF operation such as
                 # "2-betni o'chir"): the request is about documents.
                 intent = IntentResult(Intent.DOCUMENT, 1.0, ("attached_files",), intent.scores)
-            elif (
-                turn.forced_agent is None
-                and wants_student(turn.text)
-                and await active_language_session(session, user.id, conversation.id) is None
-            ):
+            elif turn.forced_agent is None and wants_student(turn.text):
                 intent = IntentResult(Intent.GENERAL, 1.0, ("student",), intent.scores)
             step.summary = f"{intent.intent.value} ({intent.confidence:.2f})" + (
                 f" signals={list(intent.signals)}" if intent.signals else ""
@@ -483,9 +462,7 @@ class EzoCore:
             if self.services and self.services.settings.deployment_profile == "free-beta":
                 selection = self.agents.select(Intent.GENERAL, "general")
             elif turn.forced_agent == "student" or (
-                turn.forced_agent is None
-                and wants_student(turn.text)
-                and await active_language_session(session, user.id, conversation.id) is None
+                turn.forced_agent is None and wants_student(turn.text)
             ):
                 selection = AgentSelection(agent=StudentAdapterAgent(), requested=STUDENT_SPEC)
             else:

@@ -47,16 +47,6 @@ AGENTS: dict[Intent, AgentSpec] = {
             route="chat",
         ),
         AgentSpec(
-            "language_coach",
-            Intent.LANGUAGE_COACH,
-            {"uz": "Til murabbiyi", "en": "Language Coach", "ru": "Языковой тренер"},
-            "Practice sessions, IELTS-style speaking simulator (estimated bands), progress.",
-            maturity="alpha",
-            phase="Phase 1",
-            context_mode="teacher",
-            route="chat",
-        ),
-        AgentSpec(
             "presentation",
             Intent.PRESENTATION,
             {"uz": "Taqdimot agenti", "en": "Presentation Agent", "ru": "Агент презентаций"},
@@ -150,6 +140,18 @@ AGENTS: dict[Intent, AgentSpec] = {
             "by EZO — and returns an Excel file with charts.",
             maturity="alpha",
             phase="Phase 10 — Data Analyst",
+            context_mode="technical",
+            route="chat",
+        ),
+        AgentSpec(
+            "decisions",
+            Intent.DECISIONS,
+            {"uz": "Yangi qarorlar", "en": "New decisions", "ru": "Новые решения"},
+            "Watches LEX.UZ for new decrees, resolutions and laws, scores them for the owner's "
+            "district, reads an act's (or pasted meeting minutes') assignments for local "
+            "hokimiyats and turns chosen ones into Devonxona tasks.",
+            maturity="alpha",
+            phase="Hokimiyat hand-over (2026-12)",
             context_mode="technical",
             route="chat",
         ),
