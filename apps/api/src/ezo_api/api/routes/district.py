@@ -103,6 +103,7 @@ def _project_out(row: DistrictProject) -> dict[str, Any]:
         "source": row.source or {},
         "last_sync_at": row.last_sync_at.isoformat() if row.last_sync_at else None,
         "last_sync_error": row.last_sync_error,
+        "connected": row.snapshot is not None,
     }
 
 
@@ -222,7 +223,12 @@ async def get_project(
         raise _fail(exc) from exc
     progress = await _status_out(session, services, row)
     people = progress.pop("people")
-    return {"project": _project_out(row), "summary": progress, "people": people}
+    return {
+        "project": _project_out(row),
+        "summary": progress,
+        "people": people,
+        "snapshot": row.snapshot,
+    }
 
 
 @router.patch("/projects/{project_id}")
@@ -310,6 +316,7 @@ async def sync_project(
         "error": row.last_sync_error,
         "updated": result.updated if result else 0,
         "created_people": result.created_people if result else 0,
+        "indicators": len((row.snapshot or {}).get("indicators") or []),
     }
 
 

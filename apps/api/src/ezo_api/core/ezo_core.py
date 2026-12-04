@@ -27,8 +27,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ezo_api.academic.requests import citation_request, wants_research_plan
 from ezo_api.agents.base import AgentPlan, AgentTurn, GatherContext, Gathered
+from ezo_api.agents.catalog import AGENTS
 from ezo_api.agents.developer import wants_project_edit
-from ezo_api.agents.district import wants_district
+from ezo_api.agents.district import wants_district, wants_district_follow_up
 from ezo_api.agents.learning import wants_learning
 from ezo_api.agents.references import latest_artifact
 from ezo_api.agents.registry import AgentRegistry, AgentSelection
@@ -269,6 +270,18 @@ async def _names_district_project(session: AsyncSession, user_id: uuid.UUID, tex
     return bool(names) and wants_district(text, names)
 
 
+async def _follows_district(session: AsyncSession, conversation_id: uuid.UUID, text: str) -> bool:
+    """The previous answer in this conversation came from the District Center and this
+    message asks to warn or write to someone ("Madaminga yubor", "uni ogohlantir")."""
+    previous = await session.scalar(
+        select(Message.agent)
+        .where(Message.conversation_id == conversation_id, Message.role == "assistant")
+        .order_by(Message.created_at.desc())
+        .limit(1)
+    )
+    return previous == AGENTS[Intent.DISTRICT].key and wants_district_follow_up(text)
+
+
 async def _latest_artifact_is_project(
     session: AsyncSession, user_id: uuid.UUID, conversation_id: uuid.UUID
 ) -> bool:
@@ -369,6 +382,15 @@ class EzoCore:
             ):
                 # "Kredit kalkulyatori: 50 mln, 24 oy" names an approved skill of the owner.
                 intent = IntentResult(Intent.SKILL, 1.0, ("approved_skill",), intent.scores)
+            elif (
+                turn.forced_agent is None
+                and not turn.attachments
+                and not created
+                and await _follows_district(session, conversation.id, turn.text)
+            ):
+                # "Nega bandlikda xatlov ketmayapti?" … then "Shu bo'yicha Madaminga yubor":
+                # the request goes to the person about the project just discussed.
+                intent = IntentResult(Intent.DISTRICT, 1.0, ("district_follow_up",), intent.scores)
             elif (
                 turn.forced_agent is None
                 and not turn.attachments

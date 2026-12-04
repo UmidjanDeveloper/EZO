@@ -48,3 +48,41 @@ test("district center: add a project, import a table, see who is behind, draft a
   await expect(card).toContainText("Aloqa yo‘q");
   await expect(card.getByTestId("notice-send")).toBeDisabled();
 });
+
+test("district center: connect a platform's statistics and add the person to write to", async ({ page }) => {
+  await page.goto("/district");
+  await page.getByTestId("district-new").click();
+  await page.getByTestId("district-name").fill("Bandlik E2E");
+  await page.getByTestId("district-create").click();
+  const detail = page.getByTestId("district-detail");
+  await expect(detail).toContainText("Bandlik E2E");
+
+  // Source: a connected platform in the EZO statistics format (here a fixture file, no key).
+  const source = detail.getByTestId("district-source");
+  await source.locator("summary").click();
+  await source.getByLabel("Ma’lumot manbai").selectOption("api");
+  await source.getByTestId("district-format").selectOption("platform");
+  await source.getByLabel("API manzili (https://…)").fill("http://localhost:8200/ezo/stats.json");
+  await source.getByLabel("Token o‘zgaruvchisi (.env da)").fill("");
+  await source.getByRole("button", { name: "Manbani saqlash" }).click();
+  await expect(detail.getByTestId("district-message")).toContainText("✓");
+  await expect(detail.getByTestId("district-platform")).toHaveCount(0);
+  await expect(detail).toContainText("hali o‘qilmagan");
+
+  await detail.getByRole("button", { name: "API’dan yangilash" }).click();
+  await expect(detail.getByTestId("district-message")).toContainText("Platformadan o‘qildi: 2 ta ko‘rsatkich.");
+  const indicators = detail.getByTestId("district-indicator");
+  await expect(indicators).toHaveCount(2);
+  await expect(indicators.filter({ hasText: "Xatlov qamrovi" })).toContainText("7,5%");
+  await expect(detail.getByTestId("district-summary")).toHaveCount(0);
+
+  // The person EZO will write to is added by hand (the platform has no names).
+  const contacts = detail.getByTestId("district-contacts");
+  await contacts.locator("summary").click();
+  const form = contacts.getByTestId("district-add-person");
+  await form.getByLabel("F.I.Sh. (familiya, ism)").fill("Qodirov Madamin");
+  await form.getByLabel("Telefon").fill("+998 91 555 66 77");
+  await form.getByRole("button", { name: "Qo‘shish" }).click();
+  await expect(form).toContainText("Qodirov Madamin qo‘shildi.");
+  await expect(contacts).toContainText("Qodirov Madamin");
+});
