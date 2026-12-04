@@ -72,6 +72,7 @@ async def status(services: ServicesDep, session: SessionDep, _: CurrentUser) -> 
 
     return SystemStatus(
         deployment_profile=services.settings.deployment_profile,
+        auth_mode=services.settings.auth_mode,
         disabled_capabilities=DISABLED
         if services.settings.deployment_profile == "free-beta"
         else [],

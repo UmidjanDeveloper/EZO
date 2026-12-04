@@ -1,22 +1,23 @@
 "use client";
 
 import { Button, Card } from "@ezo/ui";
-import { KeyRound, Link2, UserPlus, Users } from "lucide-react";
+import { Check, KeyRound, Link2, UserPlus, Users } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { apiUrl, storedToken } from "@/lib/api";
 import { useI18n } from "@/lib/i18n/context";
 
-// Owner-managed accounts (P8 foundation). The server enforces everything: only the
-// Super Admin may call these routes, a tier never grants authority, and a token secret
-// is returned exactly once and never stored.
+// Accounts. The server enforces everything: the admin (super_admin) manages accounts,
+// roles, tiers and tokens; the hokim only approves or disables employees; a tier never
+// grants authority, and a token secret is returned exactly once and never stored.
 
 interface Account {
   id: string;
   email: string;
   display_name: string;
-  role: string;
+  role: "user" | "hokim" | "super_admin";
   tier: "free" | "pro" | "premium";
-  status: "active" | "disabled";
+  status: "active" | "disabled" | "pending";
+  position?: string | null;
 }
 
 interface AccountToken {
@@ -45,8 +46,10 @@ async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
   return (await res.json()) as T;
 }
 
-export function AccountsPanel() {
+/** `manager="hokim"` shows only approving and disabling employees (no technical tools). */
+export function AccountsPanel({ manager = "admin" }: { manager?: "admin" | "hokim" }) {
   const { m, f } = useI18n();
+  const isAdmin = manager === "admin";
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [tokens, setTokens] = useState<Record<string, AccountToken[]>>({});
   const [secret, setSecret] = useState<{ email: string; token: string; invite?: boolean } | null>(null);
@@ -58,7 +61,8 @@ export function AccountsPanel() {
   const reload = useCallback(
     () =>
       call<Account[]>("/api/admin/users")
-        .then(setAccounts)
+        // Requests waiting for approval first.
+        .then((list) => setAccounts([...list].sort((a, b) => Number(b.status === "pending") - Number(a.status === "pending"))))
         .catch((e: Error) => setError(e.message)),
     []
   );
@@ -104,7 +108,7 @@ export function AccountsPanel() {
           {m.accounts.title}
         </h3>
         <p className="text-xs text-ink-muted mt-0.5">
-          {m.accounts.subtitle}
+          {isAdmin ? m.accounts.subtitle : m.auth.hokimNote}
         </p>
       </div>
 
@@ -125,6 +129,7 @@ export function AccountsPanel() {
         </div>
       )}
 
+      {isAdmin ? (
       <form
         className="flex flex-col sm:flex-row gap-2"
         onSubmit={(e) => {
@@ -173,19 +178,53 @@ export function AccountsPanel() {
           {m.accounts.add}
         </Button>
       </form>
+      ) : null}
 
       <ul className="flex flex-col gap-2">
         {accounts.map((a) => (
           <li key={a.id} className="p-3 rounded-xl border border-line bg-surface flex flex-col gap-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-sm text-ink">
-                <strong>{a.display_name}</strong> · {a.email} ·{" "}
-                <span className="font-mono text-xs">{a.role}</span>
+                <strong>{a.display_name}</strong> · {a.email}
+                {a.position ? <> · {a.position}</> : null} ·{" "}
+                <span className="text-xs text-ink-muted">{m.auth.roles[a.role] ?? a.role}</span>
+                {a.status === "pending" ? (
+                  <span className="ml-2 rounded-full bg-warning/15 px-2 py-0.5 text-xs text-warning" data-testid="account-pending">
+                    {m.auth.pending}
+                  </span>
+                ) : null}
               </span>
               {a.role === "super_admin" ? (
                 <span className="text-xs text-ink-faint">{m.accounts.ownerUnlimited}</span>
-              ) : (
+              ) : !isAdmin && a.role !== "user" ? null : (
                 <div className="flex flex-wrap items-center gap-2">
+                  {a.status === "pending" ? (
+                    <Button
+                      className="h-7 text-xs gap-1"
+                      data-testid="account-approve"
+                      onClick={() =>
+                        void run(call(`/api/admin/users/${a.id}`, { method: "PATCH", body: JSON.stringify({ status: "active" }) }))
+                      }
+                    >
+                      <Check size={12} />
+                      {m.auth.approve}
+                    </Button>
+                  ) : null}
+                  {isAdmin ? (
+                    <select
+                      className="rounded-md border border-line bg-surface px-2 py-1 text-xs"
+                      value={a.role}
+                      aria-label={`${m.auth.role}: ${a.email}`}
+                      data-testid="account-role"
+                      onChange={(e) =>
+                        void run(call(`/api/admin/users/${a.id}`, { method: "PATCH", body: JSON.stringify({ role: e.target.value }) }))
+                      }
+                    >
+                      <option value="user">{m.auth.roles.user}</option>
+                      <option value="hokim">{m.auth.roles.hokim}</option>
+                    </select>
+                  ) : null}
+                  {isAdmin ? (
                   <select
                     className="rounded-md border border-line bg-surface px-2 py-1 text-xs"
                     value={a.tier}
@@ -205,6 +244,8 @@ export function AccountsPanel() {
                       </option>
                     ))}
                   </select>
+                  ) : null}
+                  {a.status !== "pending" ? (
                   <Button
                     variant="secondary"
                     className="h-7 text-xs"
@@ -221,21 +262,24 @@ export function AccountsPanel() {
                   >
                     {a.status === "active" ? m.accounts.disable : m.accounts.enable}
                   </Button>
-                  {a.status === "active" && (
+                  ) : null}
+                  {isAdmin && a.status === "active" && (
                     <Button variant="secondary" className="h-7 text-xs gap-1" onClick={() => void invite(a)} data-testid="account-invite">
                       <Link2 size={12} />
                       {m.accounts.invite}
                     </Button>
                   )}
-                  {a.status === "active" && (
+                  {isAdmin && a.status === "active" && (
                     <Button variant="secondary" className="h-7 text-xs gap-1" onClick={() => void issue(a)}>
                       <KeyRound size={12} />
                       {m.accounts.issueToken}
                     </Button>
                   )}
-                  <Button variant="secondary" className="h-7 text-xs" onClick={() => void loadTokens(a.id)}>
-                    {m.accounts.tokens}
-                  </Button>
+                  {isAdmin ? (
+                    <Button variant="secondary" className="h-7 text-xs" onClick={() => void loadTokens(a.id)}>
+                      {m.accounts.tokens}
+                    </Button>
+                  ) : null}
                 </div>
               )}
             </div>

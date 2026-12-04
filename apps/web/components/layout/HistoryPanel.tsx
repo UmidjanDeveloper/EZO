@@ -11,6 +11,7 @@ import {
   Inbox,
   Landmark,
   Layers,
+  LogOut,
   PanelLeftClose,
   Plus,
   Presentation,
@@ -21,8 +22,9 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { api } from "@/lib/api";
+import { api, storedToken } from "@/lib/api";
 import { useApp } from "@/lib/app-state";
+import { canSee } from "@/lib/roles";
 import { useI18n } from "@/lib/i18n/context";
 import { EzoRobot } from "../robot/EzoRobot";
 
@@ -31,7 +33,17 @@ export function HistoryPanel({ onNavigate, onClose }: { onNavigate?: () => void;
   const { m } = useI18n();
   const pathname = usePathname();
   const router = useRouter();
-  const { conversations, refreshConversations, status } = useApp();
+  const { conversations, refreshConversations, status, me, role } = useApp();
+
+  async function signOut() {
+    try {
+      await api.logout();
+    } catch {
+      // The session may already be gone; forgetting the token is what matters.
+    }
+    storedToken.set("");
+    window.location.replace(`${window.location.origin}/login`);
+  }
 
   async function remove(id: string) {
     if (!window.confirm(m.common.confirmDelete)) return;
@@ -57,8 +69,9 @@ export function HistoryPanel({ onNavigate, onClose }: { onNavigate?: () => void;
     { href: "/admin", label: m.nav.admin, icon: ShieldCheck },
   ].filter(
     (item) =>
-      status?.deployment_profile !== "free-beta" ||
-      !["/student", "/presentations", "/knowledge", "/jarvis", "/admin", "/district", "/decisions", "/chancery", "/schedule", "/skills"].includes(item.href)
+      canSee(role, item.href) &&
+      (status?.deployment_profile !== "free-beta" ||
+      !["/student", "/presentations", "/knowledge", "/jarvis", "/admin", "/district", "/decisions", "/chancery", "/schedule", "/skills"].includes(item.href)),
   );
 
   return (
@@ -146,6 +159,24 @@ export function HistoryPanel({ onNavigate, onClose }: { onNavigate?: () => void;
           </Link>
         ))}
       </div>
+
+      {status?.auth_mode === "token" && me ? (
+        <div className="flex items-center gap-2 border-t border-line px-1 pt-2" data-testid="signed-in-user">
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-sm font-medium">{me.display_name}</p>
+            <p className="truncate text-xs text-ink-faint">{m.auth.roles[role]}</p>
+          </div>
+          <button
+            type="button"
+            onClick={() => void signOut()}
+            aria-label={m.auth.logout}
+            title={m.auth.logout}
+            className="rounded-lg p-2 text-ink-faint transition-colors hover:bg-surface-2 hover:text-ink"
+          >
+            <LogOut size={16} />
+          </button>
+        </div>
+      ) : null}
     </nav>
   );
 }

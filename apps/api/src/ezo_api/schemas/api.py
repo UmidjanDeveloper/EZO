@@ -252,6 +252,8 @@ class ImageProviderInfo(BaseModel):
 
 class SystemStatus(BaseModel):
     deployment_profile: str = "full"
+    auth_mode: str = "local"
+    """"local": one owner, no sign-in; "token": accounts sign in (admin, hokim, xodim)."""
     disabled_capabilities: list[str] = []
     version: str
     environment: str
