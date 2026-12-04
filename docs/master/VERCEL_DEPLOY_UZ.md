@@ -39,6 +39,11 @@ Ikkalasi alohida Vercel loyihasi bo‘ladi, ma'lumotlar bazasi va fayllar esa Su
    - `EZO_API_TOKEN` va `EZO_CRON_SECRET` uchun kamida 32 belgili tasodifiy qatorlar
      yarating (masalan `openssl rand -hex 32`).
    - `CRON_SECRET` qiymati `EZO_CRON_SECRET` bilan bir xil bo‘lsin.
+   - `DATABASE_URL` oxiri: `sslmode=verify-full&sslrootcert=/var/task/certs/supabase-root-2021.crt`.
+     Supabase pooler sertifikati tizim ishonch ro‘yxatida yo‘q (`sslrootcert=system`
+     "certificate verify failed" beradi); sertifikat `apps/api/certs/` ichida keladi.
+   - Paroldagi `@ : / ? # %` belgilari manzilni buzadi: ularni `%40 %3A %2F %3F %23 %25`
+     ko‘rinishida yozing yoki parolni faqat harf va raqamdan tuzing.
 4. **Deploy** tugmasini bosing. Tekshirish: `https://<api>.vercel.app/api/health` sahifasi
    `{"status":"ok"}` qaytarishi kerak.
 
