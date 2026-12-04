@@ -169,7 +169,7 @@ class Settings(BaseSettings):
         default="", pattern=r"^[A-Za-z0-9_-]{0,100}$", alias="EZO_ELEVENLABS_VOICE_ID"
     )
     elevenlabs_stt_model: str = Field(
-        default="scribe_v1", pattern=r"^[A-Za-z0-9_-]{1,100}$", alias="EZO_ELEVENLABS_STT_MODEL"
+        default="scribe_v3", pattern=r"^[A-Za-z0-9_-]{1,100}$", alias="EZO_ELEVENLABS_STT_MODEL"
     )
     elevenlabs_tts_model: str = Field(
         default="eleven_multilingual_v2",
@@ -177,10 +177,11 @@ class Settings(BaseSettings):
         alias="EZO_ELEVENLABS_TTS_MODEL",
     )
     elevenlabs_tts_languages: Annotated[list[str], NoDecode] = Field(
-        default=["en", "ru"], alias="EZO_ELEVENLABS_TTS_LANGUAGES"
+        default=["uz", "en", "ru"], alias="EZO_ELEVENLABS_TTS_LANGUAGES"
     )
-    # Per-language voice and model (each falls back to the single setting above). Uzbek is
-    # only spoken by ElevenLabs once the owner heard it and added "uz" to the languages list.
+    # Per-language voice and model (each falls back to the single setting above). Uzbek
+    # needs a model that speaks it: Eleven v3 does (multilingual v2 does not), so it is the
+    # Uzbek default. A language with no voice is never spoken by ElevenLabs.
     elevenlabs_voice_id_uz: str = Field(
         default="", pattern=r"^[A-Za-z0-9_-]{0,100}$", alias="EZO_ELEVENLABS_VOICE_ID_UZ"
     )
@@ -191,7 +192,7 @@ class Settings(BaseSettings):
         default="", pattern=r"^[A-Za-z0-9_-]{0,100}$", alias="EZO_ELEVENLABS_VOICE_ID_RU"
     )
     elevenlabs_tts_model_uz: str = Field(
-        default="", pattern=r"^[A-Za-z0-9_-]{0,100}$", alias="EZO_ELEVENLABS_TTS_MODEL_UZ"
+        default="eleven_v3", pattern=r"^[A-Za-z0-9_-]{0,100}$", alias="EZO_ELEVENLABS_TTS_MODEL_UZ"
     )
     elevenlabs_tts_model_en: str = Field(
         default="", pattern=r"^[A-Za-z0-9_-]{0,100}$", alias="EZO_ELEVENLABS_TTS_MODEL_EN"
