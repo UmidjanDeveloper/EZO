@@ -64,7 +64,8 @@ class CloudFixture:
             for key in json.loads(request.content)["prefixes"]:
                 self.objects.pop(key, None)
             return httpx.Response(200, json=[])
-        key = path.removeprefix("object/ezo-private/")
+        info = path.startswith("object/info/ezo-private/")
+        key = path.removeprefix("object/info/ezo-private/").removeprefix("object/ezo-private/")
         if request.method == "POST":
             assert request.headers["x-upsert"] == "false"
             if key in self.objects:
@@ -72,7 +73,14 @@ class CloudFixture:
             self.objects[key] = request.content
             return httpx.Response(200, json={"Key": key})
         if key not in self.objects:
-            return httpx.Response(404)
+            # What Supabase Storage really answers for a missing object.
+            if request.method == "HEAD":
+                return httpx.Response(400)
+            return httpx.Response(
+                400, json={"statusCode": "404", "error": "not_found", "message": "Object not found"}
+            )
+        if info:
+            return httpx.Response(200, json={"name": key, "size": len(self.objects[key])})
         return httpx.Response(200, content=self.objects[key] if request.method == "GET" else b"")
 
     def provider(self):
