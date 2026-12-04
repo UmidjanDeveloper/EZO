@@ -1,6 +1,5 @@
 import Image from "next/image";
 import { cn } from "@ezo/ui";
-import mark from "./ezo-mark.png";
 
 /**
  * EZO's logo mark (the glowing head in a hexagon). `busy` adds a soft pulse while EZO
@@ -18,7 +17,7 @@ export function EzoLogo({ size = 32, busy = false, className }: { size?: number;
       data-testid="ezo-logo"
       data-busy={busy ? "true" : "false"}
     >
-      <Image src={mark} alt="EZO" width={size} height={size} priority={size >= 30} />
+      <Image src="/brand/ezo-mark.png" alt="EZO" width={size} height={size} priority={size >= 30} />
     </span>
   );
 }
