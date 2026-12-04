@@ -51,6 +51,7 @@ const pages: [string, string][] = [
   ["memory", "/memory"],
   ["district center", "/district"],
   ["devonxona", "/chancery"],
+  ["new decisions", "/decisions"],
 ];
 
 for (const [name, url] of pages) {

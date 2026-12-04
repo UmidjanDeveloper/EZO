@@ -29,6 +29,7 @@ from ezo_api.api.routes import (
     chat,
     conversations,
     cron,
+    decisions,
     district,
     document_jobs,
     governance,
@@ -146,6 +147,7 @@ async def _telegram_poller(services: Services) -> None:
 async def _scheduler(services: Services) -> None:
     """Jadval: run due jobs every `EZO_SCHEDULER_SECONDS`. Each job is claimed with a lease,
     so a second API process never runs the same job at the same time."""
+    from ezo_api.decisions.service import watch_due
     from ezo_api.schedule.service import tick
 
     while True:
@@ -157,6 +159,16 @@ async def _scheduler(services: Services) -> None:
             raise
         except Exception:
             logger.exception("Scheduler tick failed")
+        try:
+            found = await watch_due(services)  # checks each watch at most every 30 minutes
+            if found.get("new"):
+                logger.info(
+                    "Decisions: %s new act(s), %s important", found["new"], found["important"]
+                )
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            logger.exception("Decisions watch failed")
         await asyncio.sleep(services.settings.scheduler_seconds)
 
 
@@ -359,6 +371,7 @@ def create_app(
         accounts,
         district,
         chancery,
+        decisions,
         skills,
         schedule,
         auth,

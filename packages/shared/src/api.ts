@@ -46,6 +46,8 @@ import type {
   Appeal,
   GovMeeting,
   GovTask,
+  DecisionInfo,
+  DecisionWatchInfo,
   ScheduledJobInfo,
   ScheduledRunInfo,
   ScheduleKind,
@@ -195,6 +197,36 @@ export function createApiClient(options: ApiClientOptions) {
       }),
     logout: () => request<void>("/api/auth/logout", { method: "POST" }),
 
+    // Yangi qarorlar (decisions watch)
+    decisions: (params: { important?: boolean; status?: DecisionInfo["status"] } = {}) => {
+      const query = new URLSearchParams();
+      if (params.important) query.set("important", "true");
+      if (params.status) query.set("status", params.status);
+      const qs = query.toString();
+      return request<{ items: DecisionInfo[]; important_new: number; watch: DecisionWatchInfo }>(
+        `/api/decisions${qs ? `?${qs}` : ""}`,
+      );
+    },
+    decision: (id: string) => request<DecisionInfo>(`/api/decisions/${id}`),
+    checkDecisions: () =>
+      request<{ new: number; important: number; notified: boolean }>("/api/decisions/check", { method: "POST" }),
+    analyseDecision: (id: string) => request<DecisionInfo>(`/api/decisions/${id}/analyse`, { method: "POST" }),
+    decisionTasks: (id: string, picks: { index: number; assignee?: string }[]) =>
+      request<{ created: { id: string; number: string; title: string }[]; decision: DecisionInfo }>(
+        `/api/decisions/${id}/tasks`,
+        { method: "POST", ...json({ picks }) },
+      ),
+    setDecisionStatus: (id: string, status: "new" | "seen" | "dismissed") =>
+      request<DecisionInfo>(`/api/decisions/${id}`, { method: "PATCH", ...json({ status }) }),
+    addMeetingText: (body: { title: string; text: string; kind?: string }) =>
+      request<DecisionInfo>("/api/decisions/manual", { method: "POST", ...json(body) }),
+    decisionWatch: () => request<DecisionWatchInfo>("/api/decisions/watch"),
+    updateDecisionWatch: (
+      body: Partial<Pick<DecisionWatchInfo, "enabled" | "region" | "keywords" | "min_score">> & {
+        notify_recipient_id?: string | null;
+        clear_recipient?: boolean;
+      },
+    ) => request<DecisionWatchInfo>("/api/decisions/watch", { method: "PUT", ...json(body) }),
     // Jadval (schedule)
     schedule: () => request<{ jobs: ScheduledJobInfo[]; runs: ScheduledRunInfo[] }>("/api/schedule"),
     createScheduledJob: (body: {

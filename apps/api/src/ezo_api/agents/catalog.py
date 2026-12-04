@@ -144,6 +144,18 @@ AGENTS: dict[Intent, AgentSpec] = {
             route="chat",
         ),
         AgentSpec(
+            "decisions",
+            Intent.DECISIONS,
+            {"uz": "Yangi qarorlar", "en": "New decisions", "ru": "Новые решения"},
+            "Watches LEX.UZ for new decrees, resolutions and laws, scores them for the owner's "
+            "district, reads an act's (or pasted meeting minutes') assignments for local "
+            "hokimiyats and turns chosen ones into Devonxona tasks.",
+            maturity="alpha",
+            phase="Hokimiyat hand-over (2026-12)",
+            context_mode="technical",
+            route="chat",
+        ),
+        AgentSpec(
             "schedule",
             Intent.SCHEDULE,
             {"uz": "Jadval", "en": "Schedule", "ru": "Расписание"},

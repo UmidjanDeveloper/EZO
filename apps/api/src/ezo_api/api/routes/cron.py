@@ -1,5 +1,6 @@
 """Cron entry point for serverless hosting (Vercel): the work that a long-running server
-does in background loops — due Jadval jobs and reading the Telegram bot — runs here when
+does in background loops — due Jadval jobs, the new-decisions watch and reading the
+Telegram bot — runs here when
 the platform's scheduler calls it.
 
 Protected by its own secret (EZO_CRON_SECRET, sent as `Authorization: Bearer …`, as Vercel
@@ -47,6 +48,14 @@ async def tick(request: Request, services: ServicesDep) -> dict[str, Any]:
     except Exception:
         logger.exception("Cron: scheduler failed")
         result["jobs"] = "failed"
+
+    from ezo_api.decisions.service import watch_due
+
+    try:
+        result["decisions"] = await watch_due(services)
+    except Exception:
+        logger.exception("Cron: decisions watch failed")
+        result["decisions"] = "failed"
 
     bot_token = (
         settings.telegram_bot_token.get_secret_value().strip()

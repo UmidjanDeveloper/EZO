@@ -981,6 +981,46 @@ export interface SkillDetail extends SkillSummary {
 }
 
 // Jadval: EZO's recurring jobs (never message other people).
+export interface DecisionAssignment {
+  title: string;
+  responsible: string;
+  due_on: string | null;
+  deadline_text: string;
+  for_us: boolean;
+  task_id: string | null;
+  task_number?: string;
+}
+
+export interface DecisionInfo {
+  id: string;
+  source: "lexuz" | "manual";
+  title: string;
+  url: string;
+  issuer: string;
+  doc_type: string;
+  number: string;
+  adopted_on: string | null;
+  score: number;
+  reasons: string[];
+  status: "new" | "seen" | "analysed" | "dismissed";
+  summary: string;
+  assignments: DecisionAssignment[];
+  created_at: string;
+  analysed_at: string | null;
+  text?: string;
+  analysis_error?: { code: string; message: string };
+}
+
+export interface DecisionWatchInfo {
+  enabled: boolean;
+  region: string;
+  keywords: string;
+  min_score: number;
+  notify_recipient_id: string | null;
+  last_checked_at: string | null;
+  last_error: string;
+}
+
 export type ScheduleKind = "weekly_report" | "monthly_report" | "deadline_digest" | "district_sync" | "lexuz_recheck";
 
 export interface ScheduledJobInfo {
