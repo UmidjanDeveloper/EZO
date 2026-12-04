@@ -328,3 +328,37 @@ async def test_refusal_with_free_text_code_logs_a_dash(caplog: pytest.LogCapture
     ):
         await adapter(handle).synthesize("Hello", "en")
     assert "HTTP 400 (-)" in caplog.text and "fixture-secret" not in caplog.text
+
+
+async def test_uzbek_refused_with_its_language_code_is_spoken_without_it() -> None:
+    bodies: list[dict[str, str]] = []
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        body = json.loads(request.content)
+        bodies.append(body)
+        if "language_code" in body:
+            return httpx.Response(400, json={"detail": {"status": "unsupported_language"}})
+        return httpx.Response(200, content=b"ID3audio", headers={"content-type": "audio/mpeg"})
+
+    provider = adapter(
+        handle, languages=["uz"], voice_ids={"uz": "uz_voice"}, tts_models={"uz": "eleven_v3"}
+    )
+    assert (await provider.synthesize("Salom", "uz")).data == b"ID3audio"
+    assert [body.get("language_code") for body in bodies] == ["uz", None]
+    assert bodies[1]["model_id"] == "eleven_v3" and bodies[1]["text"] == "Salom"
+
+
+async def test_other_refusals_are_not_retried() -> None:
+    calls = 0
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        nonlocal calls
+        calls += 1
+        return httpx.Response(402, json={"detail": {"status": "paid_plan_required"}})
+
+    provider = adapter(
+        handle, languages=["uz"], voice_ids={"uz": "uz_voice"}, tts_models={"uz": "eleven_v3"}
+    )
+    with pytest.raises(VoiceError) as caught:
+        await provider.synthesize("Salom", "uz")
+    assert caught.value.kind == "unavailable" and calls == 1

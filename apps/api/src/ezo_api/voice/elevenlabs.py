@@ -32,6 +32,14 @@ _FROM_STT = {code: key for key, code in STT_LANGUAGES.items()}
 logger = logging.getLogger(__name__)
 
 
+class _Refused(VoiceError):
+    """A non-200 answer, with ElevenLabs' short error code ("-" when it gave none)."""
+
+    def __init__(self, kind: VoiceErrorKind, code: str) -> None:
+        super().__init__(kind, "ElevenLabs could not complete this request.")
+        self.code = code
+
+
 def _error_code(body: bytes) -> str:
     """ElevenLabs' short machine code (e.g. "paid_plan_required"), never its free text."""
     try:
@@ -94,11 +102,12 @@ class ElevenLabsProvider(SpeechToTextProvider, TextToSpeechProvider):
                                 break
                         # Status and ElevenLabs' short code only: enough to tell a bad voice,
                         # plan limit or quota apart, without echoing text or credentials.
+                        code = _error_code(bytes(small[:4096]))
                         logger.warning(
                             "ElevenLabs %s answered HTTP %s (%s)",
                             path.split("/")[2],
                             response.status_code,
-                            _error_code(bytes(small[:4096])),
+                            code,
                         )
                         kind: VoiceErrorKind = (
                             "auth"
@@ -107,7 +116,7 @@ class ElevenLabsProvider(SpeechToTextProvider, TextToSpeechProvider):
                             if response.status_code == 429
                             else "unavailable"
                         )
-                        raise VoiceError(kind, "ElevenLabs could not complete this request.")
+                        raise _Refused(kind, code)
                     if response.headers.get("content-encoding", "identity") != "identity":
                         raise VoiceError("failed", "ElevenLabs returned unsupported encoding.")
                     data = bytearray()
@@ -193,12 +202,27 @@ class ElevenLabsProvider(SpeechToTextProvider, TextToSpeechProvider):
             raise VoiceError("unavailable", "This ElevenLabs model language has not been verified.")
         if not text.strip() or len(text) > self.max_text:
             raise VoiceError("bad_audio", "Speech text exceeds the configured limit.")
-        data, mime = await self._request(
-            "/v1/text-to-speech/" + voice,
-            self.max_audio,
-            params={"output_format": "mp3_44100_128"},
-            json=self._tts_body(text, language),
-        )
+        body = self._tts_body(text, language)
+        try:
+            data, mime = await self._request(
+                "/v1/text-to-speech/" + voice,
+                self.max_audio,
+                params={"output_format": "mp3_44100_128"},
+                json=body,
+            )
+        except _Refused as refused:
+            # Some voices/models refuse an explicit language code they otherwise speak
+            # (seen in production for Uzbek on Eleven v3). Without the code the model
+            # takes the language from the text itself, so ask once more without it.
+            if refused.code != "unsupported_language" or "language_code" not in body:
+                raise
+            body.pop("language_code")
+            data, mime = await self._request(
+                "/v1/text-to-speech/" + voice,
+                self.max_audio,
+                params={"output_format": "mp3_44100_128"},
+                json=body,
+            )
         if mime != "audio/mpeg" or not data:
             raise VoiceError("failed", "ElevenLabs returned invalid audio.")
         return SpeechAudio(data, mime, self.name)
