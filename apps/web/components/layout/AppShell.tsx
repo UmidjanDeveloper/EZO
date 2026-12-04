@@ -83,6 +83,7 @@ function SignedInShell({ children }: { children: ReactNode }) {
               />
               <motion.aside
                 className="fixed inset-y-0 left-0 z-50 w-72 border-r border-line bg-bg md:hidden"
+                data-testid="history-drawer"
                 initial={{ x: "-100%" }}
                 animate={{ x: 0 }}
                 exit={{ x: "-100%" }}
