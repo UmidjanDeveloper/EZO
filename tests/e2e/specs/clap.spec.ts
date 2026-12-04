@@ -6,6 +6,8 @@ import path from "node:path";
 // add an extra utterance to every count.
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem("ezo-voice-greeting", "off"));
+  // These tests drive the manual clap button; hands-free calling has its own spec.
+  await page.addInitScript(() => localStorage.setItem("ezo-handsfree", "off"));
 });
 
 

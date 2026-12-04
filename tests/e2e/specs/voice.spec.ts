@@ -5,6 +5,8 @@ import { expect, test } from "@playwright/test";
  * the "microphone" hears one sentence, and spoken replies are recorded.
  */
 test.beforeEach(async ({ page }) => {
+  // Hands-free calling has its own spec; here only taps start a turn.
+  await page.addInitScript(() => localStorage.setItem("ezo-handsfree", "off"));
   await page.addInitScript(() => {
     // The greeting is tested on its own below; the other tests count EZO's replies.
     if (!sessionStorage.getItem("ezo-test-greeting")) localStorage.setItem("ezo-voice-greeting", "off");
