@@ -16,6 +16,9 @@
     }
   ],
   "git": {
-    "deploymentEnabled": false
+    "deploymentEnabled": {
+      "**": false,
+      "claude/gifted-goodall-bpf01s": true
+    }
   }
 }

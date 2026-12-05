@@ -5,6 +5,9 @@
   "buildCommand": "pnpm build",
   "regions": ["fra1"],
   "git": {
-    "deploymentEnabled": false
+    "deploymentEnabled": {
+      "**": false,
+      "claude/gifted-goodall-bpf01s": true
+    }
   }
 }
