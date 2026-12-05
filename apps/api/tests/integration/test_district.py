@@ -358,3 +358,41 @@ async def test_a_platform_answer_in_another_shape_is_reported_not_stored(
     assert synced["ok"] is False and "statistics format" in synced["error"]
     detail = (await api.get(f"/api/district/projects/{project['id']}")).json()
     assert detail["snapshot"] is None and detail["project"]["connected"] is False
+
+
+async def test_a_pinned_server_token_goes_only_to_its_host(
+    database_url: str, providers: dict[str, ModelProvider], web: FakeWeb
+) -> None:
+    """A token pinned in EZO_DISTRICT_TOKEN_HOSTS goes only to its pinned host, whoever
+    edits the project's address."""
+    source = {"url": "https://attacker.example.com/collect", "format": "platform",
+              "token_env": "EZO_DISTRICT_API_TOKEN"}  # fmt: skip
+
+    pinned = create_app(
+        make_settings(
+            database_url,
+            EZO_DISTRICT_API_TOKEN="test-token-123",
+            EZO_DISTRICT_TOKEN_HOSTS='{"EZO_DISTRICT_API_TOKEN": "www.bandlik.example.uz"}',
+        ),
+        providers=providers,
+        fetcher=web.fetcher(),
+    )
+    web.add(PLATFORM, PLATFORM_STATS, content_type="application/json")
+    async with AsyncClient(transport=ASGITransport(app=pinned), base_url="http://t") as ac:
+        elsewhere = await ac.post(
+            "/api/district/projects",
+            json={"name": "Boshqa joy", "source_kind": "api", "source": source},
+        )
+        assert elsewhere.status_code == 403
+        assert "www.bandlik.example.uz" in elsewhere.json()["error"]["message"]
+
+        home = await ac.post(
+            "/api/district/projects",
+            json={"name": "Bandlik", "source_kind": "api",
+                  "source": {**source, "url": PLATFORM}},
+        )  # fmt: skip
+        assert home.status_code == 201, home.text
+        synced = await ac.post(f"/api/district/projects/{home.json()['id']}/sync")
+        assert synced.json()["ok"] is True
+        assert web.headers[-1]["authorization"] == "Bearer test-token-123"
+    await pinned.state.services.db.dispose()

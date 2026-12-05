@@ -9,6 +9,9 @@ from ezo_api.knowledge.retrieval.sources import SourceRef
 
 _MARKER = re.compile(r"\[(\d{1,3}(?:\s*[,;]\s*\d{1,3})*)\]")
 _TAG = re.compile(r"<(/?)\s*source", re.IGNORECASE)
+# Code is quoted verbatim: `items[0]` or a fenced `x = [1, 2]` is never a citation.
+# A fence runs to its closing fence (or to the end of an unfinished answer).
+_CODE = re.compile(r"(```|~~~)[\s\S]*?(?:\1|\Z)|(`+)[^`\n]*?\2")
 
 
 def _data(text: str) -> str:
@@ -81,8 +84,23 @@ def verify_citations(answer: str, sources: list[SourceRef]) -> CitationCheck:
             cited.setdefault(n, by_number[n])
         return "".join(f"[{n}]" for n in valid)
 
-    text = _MARKER.sub(replace, answer) if sources or _MARKER.search(answer) else answer
-    text = re.sub(r"[ \t]+([.,;:!?])", r"\1", text) if invalid else text
+    def outside_code(segment: str) -> str:
+        before = len(invalid)
+        segment = _MARKER.sub(replace, segment)
+        # A removed marker leaves "word ." behind; tidy only where one was removed.
+        return re.sub(r"[ \t]+([.,;:!?])", r"\1", segment) if len(invalid) > before else segment
+
+    if sources or _MARKER.search(answer):
+        parts: list[str] = []
+        last = 0
+        for code in _CODE.finditer(answer):
+            parts.append(outside_code(answer[last : code.start()]))
+            parts.append(code.group(0))
+            last = code.end()
+        parts.append(outside_code(answer[last:]))
+        text = "".join(parts)
+    else:
+        text = answer
     return CitationCheck(
         text=text,
         cited=[cited[n] for n in sorted(cited)],

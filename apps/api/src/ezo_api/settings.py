@@ -6,6 +6,7 @@ repository root). Secrets are never hardcoded: see `.env.example`.
 
 from __future__ import annotations
 
+import json
 from functools import lru_cache
 from pathlib import Path
 from typing import Annotated, Literal
@@ -91,6 +92,11 @@ class Settings(BaseSettings):
     eskiz_password: SecretStr | None = Field(default=None, alias="EZO_ESKIZ_PASSWORD")
     eskiz_sender: str = Field(default="4546", alias="EZO_ESKIZ_SENDER")
     district_api_token: SecretStr | None = Field(default=None, alias="EZO_DISTRICT_API_TOKEN")
+    district_token_hosts: dict[str, str] = Field(
+        default_factory=dict, alias="EZO_DISTRICT_TOKEN_HOSTS"
+    )
+    """Pins a district token to one host, as JSON: {"EZO_DISTRICT_API_TOKEN_X": "api.x.uz"}.
+    A pinned token is sent only to that exact host, whoever edits the project's URL."""
     preferred_provider: Literal["openai", "anthropic", "gemini"] | None = Field(
         default=None, alias="EZO_PREFERRED_PROVIDER"
     )
@@ -359,6 +365,14 @@ class Settings(BaseSettings):
         # `EZO_STORAGE_DIR=` (empty, as in .env.example) must not mean "current folder".
         if value is None or (isinstance(value, str) and not value.strip()):
             return API_DIR / "storage"
+        return value
+
+    @field_validator("district_token_hosts", mode="before")
+    @classmethod
+    def _token_hosts(cls, value: object) -> object:
+        """JSON text ({"EZO_DISTRICT_API_TOKEN_X": "api.x.uz"}) or a mapping; empty = none."""
+        if isinstance(value, str):
+            return json.loads(value) if value.strip() else {}
         return value
 
     @field_validator("cors_origins", mode="before")

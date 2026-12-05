@@ -145,6 +145,13 @@ va 80% dan kam bajarganlarni «Orqada» deb belgilaydi.
   EZO_DISTRICT_API_TOKEN=...
   ```
   (bir nechta API bo‘lsa: `EZO_DISTRICT_API_TOKEN_BANDLIK=...` va sahifada shu nomni yozasiz).
+  Tokenni API manziliga faqat egasi (yoki Super Admin) ulay oladi: xodim o‘zi tanlagan
+  manzilga server kalitini yubora olmaydi. Yana ham xavfsiz qilish uchun har bir tokenni
+  bitta domenga bog‘lang:
+  ```
+  EZO_DISTRICT_TOKEN_HOSTS={"EZO_DISTRICT_API_TOKEN_BANDLIK": "api.bandlik.uz"}
+  ```
+  Shunda bu token boshqa hech qaysi manzilga yuborilmaydi.
   EZO API’ni chatda so‘ralganda (10 daqiqada bir martadan ko‘p emas) yoki «API’dan yangilash»
   tugmasi bosilganda o‘qiydi. API hujjatini bersangiz, maydonlarni aniq moslab beraman.
 - **Excel/CSV** — ustunlar: F.I.Sh, Telefon, Mahalla, Reja, Bajarildi (lotin, kirill, rus
