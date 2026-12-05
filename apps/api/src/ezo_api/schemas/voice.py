@@ -64,6 +64,16 @@ class RealtimeGeminiOut(BaseModel):
     max_seconds: int
 
 
+class RealtimeElevenLabsIn(BaseModel):
+    language: VoiceLanguage | None = None
+
+
+class RealtimeElevenLabsOut(BaseModel):
+    conversation_token: str
+    token: str
+    max_seconds: int
+
+
 class RealtimeToolIn(BaseModel):
     token: str = Field(min_length=10, max_length=2000)
     name: str = Field(max_length=80)

@@ -9,6 +9,8 @@ describe("content security policy", () => {
     expect(csp).not.toContain("worker-src");
     expect(STATIC_SECURITY_HEADERS["Permissions-Policy"]).toContain("camera=()");
     expect(csp).toContain("connect-src 'self' https://api.ezo.example wss://generativelanguage.googleapis.com");
+    expect(csp).toContain("wss://livekit.rtc.elevenlabs.io");
+    expect(csp).toContain("https://api.elevenlabs.io");
     expect(csp).toContain("frame-ancestors 'none'");
     expect(csp).toContain("object-src 'none'");
     expect(csp).toContain("upgrade-insecure-requests");

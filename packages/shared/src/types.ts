@@ -387,7 +387,7 @@ export interface VoiceStatus {
   browser_fallback: boolean;
 }
 
-export type RealtimeProvider = "gemini" | "openai";
+export type RealtimeProvider = "elevenlabs" | "gemini" | "openai";
 
 /** OpenAI Realtime: the answer to the browser's WebRTC offer and the signed session. */
 export interface RealtimeOpenAISession {
@@ -397,6 +397,12 @@ export interface RealtimeOpenAISession {
 }
 
 /** Gemini Live: a single-use socket address and the setup locked into it. */
+export interface RealtimeElevenLabsSession {
+  conversation_token: string;
+  token: string;
+  max_seconds: number;
+}
+
 export interface RealtimeGeminiSession {
   ws_url: string;
   setup: Record<string, unknown>;
