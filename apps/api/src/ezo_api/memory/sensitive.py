@@ -11,7 +11,10 @@ _KEYWORDS = re.compile(
     r"api key|api_key|token|токен|seed phrase|private key|shaxsiy kalit|"
     r"passport|pasport|паспорт|jshshir|pinfl|инн|tin raqam)"
 )
-_API_KEY = re.compile(r"\b(sk|pk|rk|ghp|gho|xox[abp]|AIza)[-_A-Za-z0-9]{16,}")
+_API_KEY = re.compile(
+    r"\b(?:(?:sk|pk|rk|ghp|gho|xox[abp]|AIza)[-_A-Za-z0-9]{16,}"
+    r"|AQ\.[-_.A-Za-z0-9]{20,})"  # Google AI Studio keys in the newer format
+)
 _PASSPORT_UZ = re.compile(r"\b[A-Z]{2}\s?\d{7}\b")
 _DIGITS = re.compile(r"(?:\d[ -]?){13,19}")
 _IBAN = re.compile(r"\b[A-Z]{2}\d{2}[A-Z0-9]{11,30}\b")

@@ -13,10 +13,25 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from fastapi.responses import Response
 
 from ezo_api.api.deps import CurrentUser, ServicesDep, rate_limit
+from ezo_api.api.routes.chat import run_chat
 from ezo_api.core.language import DEFAULT_LANGUAGE, Language, as_language, detect_language
-from ezo_api.schemas.voice import SpeakIn, TranscriptOut, VoiceAttemptOut, VoiceStatusOut
+from ezo_api.schemas.api import ChatIn
+from ezo_api.schemas.voice import (
+    RealtimeGeminiIn,
+    RealtimeGeminiOut,
+    RealtimeHangupIn,
+    RealtimeOpenAIIn,
+    RealtimeOpenAIOut,
+    RealtimeToolIn,
+    RealtimeToolOut,
+    SpeakIn,
+    TranscriptOut,
+    VoiceAttemptOut,
+    VoiceStatusOut,
+)
 from ezo_api.translation.translit import detect_script, to_latin
 from ezo_api.voice.audio import sniff_audio
+from ezo_api.voice.realtime import TOOL_NAME, RealtimeError, SessionClaims
 from ezo_api.voice.service import AllVoiceProvidersFailedError, VoiceAttempt
 
 router = APIRouter(prefix="/api/voice", tags=["voice"])
@@ -79,10 +94,13 @@ def heard_language(
 @router.get("/status", dependencies=[Depends(rate_limit("default"))])
 async def voice_status(services: ServicesDep, _: CurrentUser) -> VoiceStatusOut:
     voice = services.voice
+    live = services.realtime.providers
     return VoiceStatusOut(
         speech_to_text=[p.name for p in voice.stt],
         text_to_speech=[p.name for p in voice.tts],
-        realtime=False,
+        realtime=bool(live),
+        realtime_providers=list(live),
+        realtime_max_minutes=services.realtime.config.max_minutes,
         max_audio_mb=services.settings.voice_max_audio_mb,
         stores_audio=False,
         browser_fallback=True,
@@ -147,3 +165,113 @@ async def speak(body: SpeakIn, services: ServicesDep, _: CurrentUser) -> Respons
         media_type=audio.mime_type,
         headers={"X-EZO-Voice-Provider": audio.provider, "Cache-Control": "no-store"},
     )
+
+
+# ── Live speech-to-speech (voice/realtime.py) ──
+
+MAX_TOOL_OUTPUT = 6000
+
+
+def _realtime_error(exc: RealtimeError) -> HTTPException:
+    return HTTPException(exc.status, detail={"code": exc.code, "message": exc.message})
+
+
+def _start_session(services: ServicesDep, user_id: str) -> None:
+    """Counts a new live session against the user's daily allowance (cost control)."""
+    config = services.realtime.config
+    services.daily_limiter.check(f"realtime:{user_id}", config.sessions_per_day)
+
+
+@router.post("/realtime/openai", dependencies=[Depends(rate_limit("chat"))])
+async def realtime_openai(
+    body: RealtimeOpenAIIn, services: ServicesDep, current: CurrentUser
+) -> RealtimeOpenAIOut:
+    """WebRTC: forward the browser's SDP offer with EZO's Uzbek session settings."""
+    if "openai" not in services.realtime.providers:
+        raise _realtime_error(
+            RealtimeError("not_configured", "OpenAI Realtime is off.", status=503)
+        )
+    _start_session(services, str(current.id))
+    try:
+        answer, call_id = await services.realtime.openai_connect(body.sdp, body.language)
+    except RealtimeError as exc:
+        raise _realtime_error(exc) from exc
+    claims = SessionClaims(str(current.id), "openai", call_id, services.realtime.expires_at())
+    return RealtimeOpenAIOut(
+        sdp=answer,
+        token=services.realtime.sign(claims),
+        max_seconds=services.realtime.config.max_minutes * 60,
+    )
+
+
+@router.post("/realtime/gemini", dependencies=[Depends(rate_limit("chat"))])
+async def realtime_gemini(
+    body: RealtimeGeminiIn, services: ServicesDep, current: CurrentUser
+) -> RealtimeGeminiOut:
+    """WebSocket: a single-use Gemini Live token with EZO's settings locked into it."""
+    if "gemini" not in services.realtime.providers:
+        raise _realtime_error(RealtimeError("not_configured", "Gemini Live is off.", status=503))
+    _start_session(services, str(current.id))
+    try:
+        ws_url, setup = await services.realtime.gemini_connect(body.language)
+    except RealtimeError as exc:
+        raise _realtime_error(exc) from exc
+    claims = SessionClaims(str(current.id), "gemini", "", services.realtime.expires_at())
+    return RealtimeGeminiOut(
+        ws_url=ws_url,
+        setup=setup,
+        token=services.realtime.sign(claims),
+        max_seconds=services.realtime.config.max_minutes * 60,
+    )
+
+
+@router.post("/realtime/tool", dependencies=[Depends(rate_limit("chat"))])
+async def realtime_tool(
+    body: RealtimeToolIn, services: ServicesDep, current: CurrentUser
+) -> RealtimeToolOut:
+    """The live voice's `ezo` tool: one ordinary chat turn for the signed-in user."""
+    try:
+        services.realtime.read(body.token, user_id=str(current.id))
+    except RealtimeError as exc:
+        raise _realtime_error(exc) from exc
+    request = body.arguments.get("request")
+    if body.name != TOOL_NAME or not isinstance(request, str) or not request.strip():
+        return RealtimeToolOut(ok=False, output="Noma'lum asbob yoki bo'sh so'rov.")
+    try:
+        reply = await run_chat(
+            ChatIn(
+                message=request.strip()[: services.settings.max_message_chars],
+                conversation_id=body.conversation_id,
+                channel="voice",
+                language_hint=body.language,
+            ),
+            services,
+            current,
+        )
+    except HTTPException as exc:
+        detail = exc.detail
+        message = detail.get("message") if isinstance(detail, dict) else str(detail)
+        return RealtimeToolOut(
+            ok=False,
+            output=f"EZO javob bera olmadi ({exc.status_code}): {message}. Bajarildi dema.",
+            conversation_id=body.conversation_id,
+        )
+    return RealtimeToolOut(
+        ok=True,
+        output=reply.message.content[:MAX_TOOL_OUTPUT],
+        conversation_id=reply.conversation_id,
+    )
+
+
+@router.post("/realtime/hangup", status_code=204, dependencies=[Depends(rate_limit("default"))])
+async def realtime_hangup(
+    body: RealtimeHangupIn, services: ServicesDep, current: CurrentUser
+) -> Response:
+    """End a live session on the provider's side too (the browser has already closed)."""
+    try:
+        claims = services.realtime.read(body.token, user_id=str(current.id))
+    except RealtimeError:
+        return Response(status_code=204)  # expired or foreign: nothing to end
+    if claims.provider == "openai" and claims.call_id:
+        await services.realtime.openai_hangup(claims.call_id)
+    return Response(status_code=204)

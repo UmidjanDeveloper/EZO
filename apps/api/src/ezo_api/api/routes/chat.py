@@ -159,6 +159,11 @@ async def chat_stream(
 @router.post("", dependencies=[Depends(rate_limit("chat"))])
 async def chat(body: ChatIn, services: ServicesDep, current: CurrentUser) -> ChatOut:
     """Non-streaming chat: waits for the full reply."""
+    return await run_chat(body, services, current)
+
+
+async def run_chat(body: ChatIn, services: Services, current: User) -> ChatOut:
+    """One full chat turn (also used by the live voice's `ezo` tool)."""
     turn = _validate(body, services)
     async with services.db.sessionmaker() as session:
         prepared = await _prepare(services, session, current, turn)

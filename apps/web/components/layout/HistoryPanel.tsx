@@ -27,6 +27,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
 import { api, storedToken } from "@/lib/api";
 import { useApp } from "@/lib/app-state";
+import { announceNewChat } from "@/lib/new-chat";
 import { canSee } from "@/lib/roles";
 import { useI18n } from "@/lib/i18n/context";
 import { EzoLogo } from "../brand/EzoLogo";
@@ -102,7 +103,14 @@ export function HistoryPanel({ onNavigate, onClose }: { onNavigate?: () => void;
   return (
     <nav className="flex h-full flex-col gap-3 p-3" aria-label={m.nav.history}>
       <div className="flex items-center justify-between px-1">
-        <Link href="/" onClick={onNavigate} className="flex items-center gap-2">
+        <Link
+          href="/"
+          onClick={() => {
+            announceNewChat();
+            onNavigate?.();
+          }}
+          className="flex items-center gap-2"
+        >
           <EzoLogo size={30} />
           <span className="text-base font-semibold tracking-[0.25em]">EZO</span>
         </Link>
@@ -121,7 +129,10 @@ export function HistoryPanel({ onNavigate, onClose }: { onNavigate?: () => void;
 
       <Link
         href="/"
-        onClick={onNavigate}
+        onClick={() => {
+          announceNewChat();
+          onNavigate?.();
+        }}
         className="flex h-10 items-center gap-2 rounded-xl border border-line bg-surface px-3 text-sm font-medium transition-colors hover:border-accent/50"
         data-testid="new-chat"
       >
