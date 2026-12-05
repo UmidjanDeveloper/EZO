@@ -7,6 +7,8 @@ from typing import Any, Literal
 
 from ezo_api.academic.scholar import OpenAlexClient, ScholarSearch
 from ezo_api.agents.registry import AgentRegistry
+from ezo_api.apis.core import ApiHub
+from ezo_api.apis.tool import api_tools, build_hub
 from ezo_api.artifacts.service import ArtifactService
 from ezo_api.auth.local import LocalOwnerAuth
 from ezo_api.core.ezo_core import EzoCore
@@ -94,6 +96,8 @@ class Services:
     # Tests inject fakes here.
     district_telegram: Any = None
     district_sms: Any = None
+    apis: ApiHub | None = None
+    """Public data APIs (exchange rates, weather, statistics, papers, ...)."""
 
 
 def build_services(
@@ -201,6 +205,7 @@ def build_services(
                 SheetOpsTool(),
                 OfficePdfTool(),
                 VerifyOfficialDocumentTool(),
+                *api_tools(),
             ]
         ),
         memory_index=memory_index,
@@ -235,10 +240,12 @@ def build_services(
             settings.ingestion_mode,
         ),
     )
+    services.apis = build_hub(settings, getattr(safe_fetcher, "_transport", None))
     if settings.deployment_profile == "free-beta":
         if model_providers:
             raise ConfigurationError("Free beta requires offline mode without model providers.")
         services.tools = ToolRegistry()
+        services.apis = None
     core.services = services
     core.memory_index = memory_index
     return services
