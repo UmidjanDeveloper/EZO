@@ -60,3 +60,29 @@ def test_metadata_is_serialisable() -> None:
     meta = _sources()[0].to_metadata()
     assert meta["location"] == "p. 3, revision 2, chunk 5"
     assert meta["n"] == 1
+
+
+def test_code_is_never_treated_as_a_citation() -> None:
+    answer = (
+        "Ro'yxat [1]:\n\n```python\nitems = [1, 2, 3]\nprint(items[0])\n```\n\n"
+        "Qisqasi `items[0]` birinchi element [5]."
+    )
+    check = verify_citations(answer, _sources())
+    assert "items = [1, 2, 3]" in check.text
+    assert "print(items[0])" in check.text
+    assert "`items[0]`" in check.text
+    assert check.text.startswith("Ro'yxat [1]:")
+    assert check.text.endswith("birinchi element.")
+    assert check.invalid_numbers == [5]
+
+
+def test_code_without_sources_is_left_intact() -> None:
+    answer = "Mana: `x[2] = y[3]` va\n~~~\nz = [7]\n~~~"
+    check = verify_citations(answer, [])
+    assert check.text == answer
+    assert check.invalid_numbers == []
+
+
+def test_unfinished_fence_keeps_its_code() -> None:
+    check = verify_citations("Kod:\n```\na = [9]", [])
+    assert check.text == "Kod:\n```\na = [9]"

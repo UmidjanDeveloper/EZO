@@ -304,8 +304,12 @@ class RefreshQueue:
             raise JobError("busy", "A refresh run is already queued or running.")
         # Serialize quota admission for this owner across different sources.
         # All enqueue callers hold only this source's locks at this point.
+        # FOR NO KEY UPDATE, not FOR UPDATE: creating the refresh policy already took a
+        # FOR KEY SHARE lock on this user row (its user_id foreign key). Two admissions
+        # upgrading those shared locks to FOR UPDATE would deadlock each other; NO KEY
+        # UPDATE still serializes them but does not conflict with KEY SHARE.
         owner = await session.scalar(
-            select(User.id).where(User.id == source.user_id).with_for_update()
+            select(User.id).where(User.id == source.user_id).with_for_update(key_share=True)
         )
         if owner is None:
             raise JobError("not_found", "Owner not found.", 404)

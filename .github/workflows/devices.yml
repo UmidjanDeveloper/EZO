@@ -148,6 +148,14 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
+      # The emulator's data partition needs ~7.4 GB on the runner's disk; recent runner images
+      # leave less free, so drop toolchains this job never uses (not the Android SDK).
+      - name: Free disk space for the emulator
+        run: |
+          df -h /
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/share/swift \
+            /usr/local/share/boost /opt/hostedtoolcache/CodeQL /usr/local/julia* /usr/share/miniconda
+          df -h /
       - name: Boot an Android 34 emulator (headless)
         timeout-minutes: 20
         run: |
