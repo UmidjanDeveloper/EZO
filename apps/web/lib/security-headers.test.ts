@@ -8,7 +8,7 @@ describe("content security policy", () => {
     expect(csp).not.toContain("unsafe-eval");
     expect(csp).not.toContain("worker-src");
     expect(STATIC_SECURITY_HEADERS["Permissions-Policy"]).toContain("camera=()");
-    expect(csp).toContain("connect-src 'self' https://api.ezo.example");
+    expect(csp).toContain("connect-src 'self' https://api.ezo.example wss://generativelanguage.googleapis.com");
     expect(csp).toContain("frame-ancestors 'none'");
     expect(csp).toContain("object-src 'none'");
     expect(csp).toContain("upgrade-insecure-requests");

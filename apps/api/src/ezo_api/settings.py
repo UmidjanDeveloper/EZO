@@ -228,6 +228,30 @@ class Settings(BaseSettings):
     voice_calls_per_day: int = Field(default=100, ge=1, le=10000, alias="EZO_VOICE_CALLS_PER_DAY")
     voice_concurrency: int = Field(default=1, ge=1, le=4, alias="EZO_VOICE_CONCURRENCY")
     voice_max_text_chars: int = Field(default=4000, ge=1, le=4000, alias="EZO_VOICE_MAX_TEXT_CHARS")
+    # Live speech-to-speech (voice/realtime.py). "auto": Gemini Live when GEMINI_API_KEY is
+    # set, then OpenAI Realtime (OPENAI_API_KEY) as the fallback; "off" keeps turn-by-turn voice.
+    realtime_provider: Literal["auto", "openai", "gemini", "off"] = Field(
+        default="auto", alias="EZO_REALTIME_PROVIDER"
+    )
+    realtime_openai_model: str = Field(
+        default="gpt-realtime",
+        pattern=r"^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$",
+        alias="EZO_REALTIME_OPENAI_MODEL",
+    )
+    realtime_openai_voice: str = Field(
+        default="cedar", pattern=r"^[a-z0-9_-]{1,40}$", alias="EZO_REALTIME_OPENAI_VOICE"
+    )
+    # Empty: the best Live model the key has (the default model when available).
+    realtime_gemini_model: str = Field(
+        default="", pattern=r"^([A-Za-z0-9][A-Za-z0-9._-]{0,99})?$", alias="EZO_GEMINI_LIVE_MODEL"
+    )
+    realtime_gemini_voice: str = Field(
+        default="", pattern=r"^[A-Za-z0-9_-]{0,40}$", alias="EZO_GEMINI_LIVE_VOICE"
+    )
+    realtime_max_minutes: int = Field(default=15, ge=1, le=60, alias="EZO_REALTIME_MAX_MINUTES")
+    realtime_sessions_per_day: int = Field(
+        default=60, ge=1, le=1000, alias="EZO_REALTIME_SESSIONS_PER_DAY"
+    )
     voicestudio_url: str | None = Field(default=None, alias="VOICESTUDIO_URL")
     voicestudio_api_key: SecretStr | None = Field(default=None, alias="VOICESTUDIO_API_KEY")
     voicestudio_voice: str = Field(default="default", alias="VOICESTUDIO_VOICE")

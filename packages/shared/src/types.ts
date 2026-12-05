@@ -379,9 +379,35 @@ export interface VoiceStatus {
   speech_to_text: string[];
   text_to_speech: string[];
   realtime: boolean;
+  /** Live speech-to-speech providers in the order to try; [] = turn-by-turn voice only. */
+  realtime_providers?: RealtimeProvider[];
+  realtime_max_minutes?: number;
   max_audio_mb: number;
   stores_audio: boolean;
   browser_fallback: boolean;
+}
+
+export type RealtimeProvider = "gemini" | "openai";
+
+/** OpenAI Realtime: the answer to the browser's WebRTC offer and the signed session. */
+export interface RealtimeOpenAISession {
+  sdp: string;
+  token: string;
+  max_seconds: number;
+}
+
+/** Gemini Live: a single-use socket address and the setup locked into it. */
+export interface RealtimeGeminiSession {
+  ws_url: string;
+  setup: Record<string, unknown>;
+  token: string;
+  max_seconds: number;
+}
+
+export interface RealtimeToolResult {
+  output: string;
+  ok: boolean;
+  conversation_id: string | null;
 }
 
 export interface VoiceTranscript {

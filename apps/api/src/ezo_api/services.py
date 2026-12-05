@@ -55,6 +55,7 @@ from ezo_api.tools.research_tools import KnowledgeSearchTool, WebFetchTool, WebS
 from ezo_api.tools.visual_tools import CreateGraphicTool, EditImageTool, GenerateImageTool
 from ezo_api.tools.web_search import WebSearchProvider, build_web_search
 from ezo_api.visual.service import VisualService, build_visual_service
+from ezo_api.voice.realtime import RealtimeService, build_realtime_service
 from ezo_api.voice.service import VoiceService, build_voice_service
 
 
@@ -84,6 +85,7 @@ class Services:
     tools: ToolRegistry
     memory_index: MemoryIndex
     voice: VoiceService
+    realtime: RealtimeService
     artifacts: ArtifactService
     stories: StoryService
     visual: VisualService
@@ -106,6 +108,7 @@ def build_services(
     web_search: WebSearchProvider | Literal["auto"] | None = "auto",
     fetcher: SafeFetcher | None = None,
     voice: VoiceService | None = None,
+    realtime: RealtimeService | None = None,
     visual: VisualService | None = None,
     ocr: OCRProvider | None = None,
     office: OfficeConverter | Literal["auto"] | None = "auto",
@@ -210,6 +213,7 @@ def build_services(
         ),
         memory_index=memory_index,
         voice=voice or build_voice_service(settings),
+        realtime=realtime or build_realtime_service(settings),
         artifacts=ArtifactService(storage),
         stories=StoryService(),
         visual=visual or build_visual_service(settings),

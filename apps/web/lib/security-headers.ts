@@ -16,7 +16,8 @@ export function contentSecurityPolicy(nonce: string, apiOrigin: string, dev = fa
     "style-src 'self' 'unsafe-inline'",
     `img-src 'self' blob: data:${api}`,
     `media-src 'self' blob:${api}`,
-    `connect-src 'self'${api}${dev ? " ws: wss:" : ""}`,
+    // Gemini Live: the browser opens its own socket with a single-use token from the API.
+    `connect-src 'self'${api} wss://generativelanguage.googleapis.com${dev ? " ws: wss:" : ""}`,
     "font-src 'self' data:",
     "object-src 'none'",
     "base-uri 'self'",

@@ -36,6 +36,10 @@ import type {
   SystemStatus,
   User,
   VoiceStatus,
+  LanguageCode,
+  RealtimeGeminiSession,
+  RealtimeOpenAISession,
+  RealtimeToolResult,
   VoiceTranscript,
   CareerProfile,
   GlossaryTerm,
@@ -425,6 +429,19 @@ export function createApiClient(options: ApiClientOptions) {
       request<SourceCapabilityAnalysis>(`/api/learning/sources/${id}/capabilities`),
 
     voiceStatus: () => request<VoiceStatus>("/api/voice/status"),
+    /** Live voice (OpenAI Realtime): send the WebRTC offer, get the answer. */
+    realtimeOpenAI: (sdp: string, language: LanguageCode | null, signal?: AbortSignal) =>
+      request<RealtimeOpenAISession>("/api/voice/realtime/openai", { method: "POST", signal, ...json({ sdp, language }) }),
+    /** Live voice (Gemini Live): a single-use socket address with the setup locked in. */
+    realtimeGemini: (language: LanguageCode | null, signal?: AbortSignal) =>
+      request<RealtimeGeminiSession>("/api/voice/realtime/gemini", { method: "POST", signal, ...json({ language }) }),
+    /** The live voice asks EZO itself (one ordinary chat turn). */
+    realtimeTool: (
+      body: { token: string; name: string; arguments: Record<string, unknown>; conversation_id: string | null; language: LanguageCode | null },
+      signal?: AbortSignal,
+    ) => request<RealtimeToolResult>("/api/voice/realtime/tool", { method: "POST", signal, ...json(body) }),
+    realtimeHangup: (token: string) =>
+      request<void>("/api/voice/realtime/hangup", { method: "POST", keepalive: true, ...json({ token }) }),
     organizations: () => request<OrganizationProfile[]>("/api/writing/organizations"),
     createOrganization: (body: OrganizationProfileInput) =>
       request<OrganizationProfile>("/api/writing/organizations", { method: "POST", ...json(body) }),
