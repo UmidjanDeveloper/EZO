@@ -85,6 +85,13 @@ export function startLiveConversation(options: {
   let sayText: ((text: string) => void) | null = null;
   let token = "";
   let conversationId: string | null = options.conversationId ?? null;
+  // The current exchange, reported when EZO finishes answering (small talk never reaches
+  // EZO through the tool, so this is how it lands in the chat and in memory).
+  let turnHeard = "";
+  let turnSaid = "";
+  let turnUsedTool = false;
+  // Reports and tool calls run one after another: a new chat is created only once.
+  let pending: Promise<unknown> = Promise.resolve();
   let lastActivity = performance.now();
   let maxTimer: ReturnType<typeof setTimeout> | undefined;
   let idleTimer: ReturnType<typeof setInterval> | undefined;
@@ -95,6 +102,7 @@ export function startLiveConversation(options: {
 
   const finish = (reason: LiveEndReason | null, failure: LiveFailure | null, detail?: string) => {
     if (ended) return;
+    turnDone(); // the last exchange counts even when the session ends right after it
     ended = true;
     clearTimeout(maxTimer);
     clearInterval(idleTimer);
@@ -109,16 +117,57 @@ export function startLiveConversation(options: {
     events.onEnd(reason, failure, detail);
   };
 
+  const follow = (id: string | null) => {
+    if (!id) return;
+    conversationId = id;
+    options.onConversation?.(id);
+  };
+
+  const tracked: LiveEvents = {
+    ...events,
+    onHeard(text) {
+      if (text.trim()) turnHeard = text;
+      events.onHeard(text);
+    },
+    onReply(text) {
+      turnSaid = text;
+      events.onReply(text);
+    },
+  };
+
+  const turnDone = () => {
+    const heard = turnHeard.trim();
+    const said = turnSaid.trim();
+    const usedTool = turnUsedTool;
+    turnHeard = "";
+    turnSaid = "";
+    turnUsedTool = false;
+    if (!heard || !token) return; // EZO spoke first (greeting) or nothing was heard
+    const sessionToken = token;
+    pending = pending
+      .then(() =>
+        api.realtimeTurn({
+          token: sessionToken,
+          heard,
+          said,
+          tool_used: usedTool,
+          conversation_id: conversationId,
+          language: options.language,
+        }),
+      )
+      .then((result) => follow(result.conversation_id))
+      .catch(() => undefined);
+  };
+
   const tool = async (sessionToken: string, name: string, args: Record<string, unknown>, signal: AbortSignal) => {
+    turnUsedTool = true;
+    await pending;
     try {
       const result = await api.realtimeTool(
         { token: sessionToken, name, arguments: args, conversation_id: conversationId, language: options.language },
         signal,
       );
-      if (result.conversation_id) {
-        conversationId = result.conversation_id;
-        options.onConversation?.(result.conversation_id);
-      }
+      follow(result.conversation_id);
       return result.output;
     } catch (error) {
       const message = error instanceof Error ? error.message : "unknown error";
@@ -145,7 +194,7 @@ export function startLiveConversation(options: {
       language: options.language,
       stream,
       audio,
-      events,
+      events: tracked,
       firstText: options.firstText ?? null,
       tool,
       connected(sessionToken) {
@@ -172,6 +221,9 @@ export function startLiveConversation(options: {
       },
       activity() {
         lastActivity = performance.now();
+      },
+      turnDone() {
+        if (context === current) turnDone();
       },
       ended() {
         if (context === current) finish("provider-ended", null);

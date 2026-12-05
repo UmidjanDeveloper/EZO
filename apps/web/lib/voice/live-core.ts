@@ -39,6 +39,8 @@ export interface ProviderContext {
   fail(failure: LiveFailure, detail: string | undefined, retryable: boolean): void;
   /** The user spoke (keeps the session from ending as idle). */
   activity(): void;
+  /** EZO finished answering: the exchange (what was heard and said) is reported to EZO. */
+  turnDone(): void;
   /** The provider ended the conversation normally (e.g. the agent said goodbye). */
   ended(): void;
 }

@@ -88,5 +88,20 @@ class RealtimeToolOut(BaseModel):
     conversation_id: uuid.UUID | None = None
 
 
+class RealtimeTurnIn(BaseModel):
+    token: str = Field(min_length=10, max_length=2000)
+    heard: str = Field(default="", max_length=8000)
+    said: str = Field(default="", max_length=20_000)
+    tool_used: bool = False
+    conversation_id: uuid.UUID | None = None
+    language: VoiceLanguage | None = None
+
+
+class RealtimeTurnOut(BaseModel):
+    conversation_id: uuid.UUID | None = None
+    saved: bool = False
+    memories_saved: int = 0
+
+
 class RealtimeHangupIn(BaseModel):
     token: str = Field(min_length=10, max_length=2000)

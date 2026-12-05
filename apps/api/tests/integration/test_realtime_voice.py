@@ -149,3 +149,82 @@ async def test_live_voice_is_off_without_keys(client: AsyncClient) -> None:
     assert off.status_code == 503
     assert (await client.post("/api/voice/realtime/gemini", json={})).status_code == 503
     assert (await client.post("/api/voice/realtime/elevenlabs", json={})).status_code == 503
+
+
+async def test_live_small_talk_is_kept_in_the_chat_and_remembered(live) -> None:  # type: ignore[no-untyped-def]
+    """The live voice answers small talk itself: the browser reports each exchange, which
+    lands in the open chat, and facts the user said about themselves become memories
+    that the next live session already knows."""
+    _, client, _ = live
+    await client.post("/api/personal/consent", json={"consent": True, "auto_memory": True})
+    token = (await client.post("/api/voice/realtime/gemini", json={})).json()["token"]
+
+    first = await client.post(
+        "/api/voice/realtime/turn",
+        json={
+            "token": token,
+            "heard": "Mening ismim Shoniyoz, Xatirchi hokimiyatida ishlayman.",
+            "said": "Tanishganimdan xursandman, Shoniyoz!",
+            "language": "uz",
+        },
+    )
+    assert first.status_code == 200, first.text
+    reported = first.json()
+    assert reported["saved"] is True and reported["memories_saved"] >= 1
+    conversation = reported["conversation_id"]
+
+    # A turn the `ezo` tool already saved is not written twice, but still read for memories.
+    second = await client.post(
+        "/api/voice/realtime/turn",
+        json={
+            "token": token,
+            "heard": "Bugun ob-havo qanday?",
+            "said": "Quyoshli.",
+            "tool_used": True,
+            "conversation_id": conversation,
+        },
+    )
+    assert second.json() == {"conversation_id": conversation, "saved": False, "memories_saved": 0}
+    messages = (await client.get(f"/api/conversations/{conversation}/messages")).json()
+    assert [(m["role"], m["metadata"]["channel"]) for m in messages] == [
+        ("user", "voice"),
+        ("assistant", "voice"),
+    ]
+
+    # The chat is deleted; the memory is not, and the next live session is told about it.
+    assert (await client.delete(f"/api/conversations/{conversation}")).status_code == 204
+    memories = (await client.get("/api/memories")).json()
+    assert any("Shoniyoz" in m["content"] for m in memories)
+    setup = (await client.post("/api/voice/realtime/gemini", json={})).json()["setup"]
+    assert "Shoniyoz" in setup["systemInstruction"]["parts"][0]["text"]
+
+
+async def test_live_turn_reports_need_a_session_and_respect_consent(live) -> None:  # type: ignore[no-untyped-def]
+    _, client, _ = live
+    forged = await client.post(
+        "/api/voice/realtime/turn",
+        json={"token": "abcdefghijk.lmnop", "heard": "Ismim Ali", "said": "Salom"},
+    )
+    assert forged.status_code == 403
+
+    token = (await client.post("/api/voice/realtime/gemini", json={})).json()["token"]
+    # No memory consent: the exchange is still kept in the chat, nothing is remembered.
+    reply = await client.post(
+        "/api/voice/realtime/turn",
+        json={"token": token, "heard": "Mening ismim Ali.", "said": "Salom, Ali!"},
+    )
+    assert reply.json()["saved"] is True and reply.json()["memories_saved"] == 0
+    assert (await client.get("/api/memories")).json() == []
+    setup = (await client.post("/api/voice/realtime/gemini", json={})).json()["setup"]
+    assert "FOYDALANUVCHI HAQIDA" not in setup["systemInstruction"]["parts"][0]["text"]
+
+    foreign = await client.post(
+        "/api/voice/realtime/turn",
+        json={
+            "token": token,
+            "heard": "Salom",
+            "said": "Salom",
+            "conversation_id": "00000000-0000-0000-0000-000000000001",
+        },
+    )
+    assert foreign.status_code == 404

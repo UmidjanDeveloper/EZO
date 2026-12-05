@@ -120,7 +120,8 @@ test("live voice: EZO stops as soon as the user talks over it, tools run through
   serverSays({ serverContent: { modelTurn: { parts: [{ inlineData: { mimeType: "audio/pcm;rate=24000", data: toneBase64(6) } }] } } });
   serverSays({ serverContent: { outputTranscription: { text: "Labbay, eshitaman. Bugun sizga nima kerak?" } } });
   await expect(page.getByTestId("voice-status")).toHaveText("Gapiryapman — istalgan payt gapimni bo‘lishingiz mumkin");
-  await expect(page.getByTestId("voice-caption")).toContainText("Labbay, eshitaman");
+  // Subtitles: only the sentence being spoken stays on screen.
+  await expect(page.getByTestId("voice-caption")).toHaveText("Bugun sizga nima kerak?");
   // While EZO speaks, its own voice is not streamed back as the user's.
   await page.waitForTimeout(400);
   const whileSpeaking = received.length;

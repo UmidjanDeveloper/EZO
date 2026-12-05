@@ -416,6 +416,14 @@ export interface RealtimeToolResult {
   conversation_id: string | null;
 }
 
+/** One finished live-voice exchange as the server kept it. */
+export interface RealtimeTurnResult {
+  conversation_id: string | null;
+  /** The exchange was written into the chat (not already saved by the `ezo` tool). */
+  saved: boolean;
+  memories_saved: number;
+}
+
 export interface VoiceTranscript {
   text: string;
   language: string | null;

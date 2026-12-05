@@ -41,6 +41,7 @@ import type {
   RealtimeGeminiSession,
   RealtimeOpenAISession,
   RealtimeToolResult,
+  RealtimeTurnResult,
   VoiceTranscript,
   CareerProfile,
   GlossaryTerm,
@@ -444,6 +445,15 @@ export function createApiClient(options: ApiClientOptions) {
       body: { token: string; name: string; arguments: Record<string, unknown>; conversation_id: string | null; language: LanguageCode | null },
       signal?: AbortSignal,
     ) => request<RealtimeToolResult>("/api/voice/realtime/tool", { method: "POST", signal, ...json(body) }),
+    /** A finished live-voice exchange: kept in the chat and read for facts about the user. */
+    realtimeTurn: (body: {
+      token: string;
+      heard: string;
+      said: string;
+      tool_used: boolean;
+      conversation_id: string | null;
+      language: LanguageCode | null;
+    }) => request<RealtimeTurnResult>("/api/voice/realtime/turn", { method: "POST", keepalive: true, ...json(body) }),
     realtimeHangup: (token: string) =>
       request<void>("/api/voice/realtime/hangup", { method: "POST", keepalive: true, ...json({ token }) }),
     organizations: () => request<OrganizationProfile[]>("/api/writing/organizations"),

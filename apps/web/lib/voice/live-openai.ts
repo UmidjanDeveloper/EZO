@@ -194,7 +194,12 @@ export function startOpenAILive(context: ProviderContext): ProviderSession {
           fail("dropped", "response failed");
           break;
         }
-        if (Array.isArray(response.output)) void runTools(response.output);
+        const output: unknown[] = Array.isArray(response.output) ? response.output : [];
+        // A response that only asks for the tool is not an answer yet.
+        if (!output.some((item) => typeof item === "object" && item !== null && (item as Json).type === "function_call")) {
+          context.turnDone();
+        }
+        if (output.length) void runTools(output);
         if (!speaking && !toolAbort) events.onPhase("listening");
         break;
       }
