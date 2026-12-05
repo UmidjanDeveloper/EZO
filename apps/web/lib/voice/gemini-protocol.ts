@@ -48,6 +48,7 @@ export function cleanProviderText(text: string): string {
   return text
     .replace(/auth_tokens\/\S+/g, "auth_tokens/***")
     .replace(/AIza[\w-]{10,}/g, "***")
+    .replace(/AQ\.[\w.-]{10,}/g, "***")
     .replace(/\s+/g, " ")
     .trim()
     .slice(0, 300);

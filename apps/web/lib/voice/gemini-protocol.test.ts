@@ -49,8 +49,8 @@ describe("Gemini Live protocol", () => {
     ).toEqual([{ kind: "tool", id: "c1", name: "ezo", args: { request: "Ob-havo?" } }]);
     expect(parseGeminiMessage({ toolCallCancellation: { ids: ["c1", 5] } })).toEqual([{ kind: "tool-cancel", ids: ["c1"] }]);
     expect(parseGeminiMessage({ goAway: { timeLeft: "5s" } })).toEqual([{ kind: "go-away" }]);
-    expect(parseGeminiMessage({ error: { message: "Bad token auth_tokens/abc123 key AIzaSyAbcdefghijklmn" } })).toEqual([
-      { kind: "error", message: "Bad token auth_tokens/*** key ***" },
+    expect(parseGeminiMessage({ error: { message: "Bad token auth_tokens/abc123 key AIzaSyAbcdefghijklmn or AQ.Ab8RN6abcdefghijk" } })).toEqual([
+      { kind: "error", message: "Bad token auth_tokens/*** key *** or ***" },
     ]);
     expect(parseGeminiMessage("{broken")).toEqual([]);
     expect(parseGeminiMessage(42)).toEqual([]);

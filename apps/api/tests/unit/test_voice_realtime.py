@@ -170,3 +170,19 @@ async def test_gemini_quota_error_is_reported() -> None:
     with pytest.raises(RealtimeError) as caught:
         await FakeRealtimeApi(token_name="bogus").service().gemini_connect(None)
     assert caught.value.code == "bad_answer"
+
+
+def test_provider_errors_never_echo_a_key_of_either_google_format() -> None:
+    import httpx
+
+    from ezo_api.voice.realtime import _provider_message
+
+    body = {
+        "error": {
+            "message": "API key AIzaSyAbcdefghijklmnop or AQ.Ab8RN6abcdefghijk "
+            "and auth_tokens/xyz are not valid"
+        }
+    }
+    message = _provider_message(httpx.Response(400, json=body))
+    assert "AIzaSy" not in message and "AQ.Ab8" not in message and "xyz" not in message
+    assert message.count("***") == 3

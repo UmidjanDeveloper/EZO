@@ -377,7 +377,7 @@ def _provider_message(response: httpx.Response) -> str:
     if not isinstance(message, str):
         return ""
     # Never echo anything that looks like a key or token.
-    message = re.sub(r"(sk-|AIza)[\w-]{6,}|auth_tokens/\S+", "***", message)
+    message = re.sub(r"(sk-|AIza)[\w-]{6,}|AQ\.[\w.-]{6,}|auth_tokens/\S+", "***", message)
     return re.sub(r"\s+", " ", message).strip()[:300]
 
 
