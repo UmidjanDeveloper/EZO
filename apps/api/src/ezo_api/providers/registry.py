@@ -17,9 +17,10 @@ KNOWN_PROVIDERS: dict[str, str] = {
 
 
 # Key shapes the providers issue today. A mismatch is a warning, never a refusal: shapes
-# can change, and the provider's own answer stays the final word.
+# can change, and the provider's own answer stays the final word. Google AI Studio issues
+# both the classic "AIza…" keys and the newer "AQ.…" keys.
 _KEY_PREFIXES: dict[str, tuple[str, ...]] = {
-    "gemini": ("AIza",),
+    "gemini": ("AIza", "AQ."),
     "openai": ("sk-",),
     "anthropic": ("sk-ant-",),
 }

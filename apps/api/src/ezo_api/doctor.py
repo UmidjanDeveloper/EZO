@@ -93,7 +93,7 @@ _TEXT: dict[str, dict[str, str]] = {
     },
 }
 
-_PREFIX = {"gemini": "AIza", "openai": "sk-", "anthropic": "sk-ant-"}
+_PREFIX = {"gemini": "AIza» / «AQ.", "openai": "sk-", "anthropic": "sk-ant-"}
 
 
 def _t(lang: str) -> Callable[..., str]:
