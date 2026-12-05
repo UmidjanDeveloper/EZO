@@ -147,6 +147,12 @@ export function VoiceStage({
   const lastAssistant = [...messages].reverse().find((message) => message.role === "assistant");
   const chatCaption = lastAssistant?.error ? lastAssistant.error.message : lastAssistant?.content ?? "";
   const caption = liveUsed ? liveReply : chatCaption;
+  // Like lyrics: the line being spoken stays in view; earlier lines scroll up and fade.
+  const captionRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const box = captionRef.current;
+    if (box) box.scrollTop = box.scrollHeight;
+  }, [caption]);
   const canLive = liveSetting === "on" && liveSupported && liveProviders.length > 0 && !liveFailed && !interp;
 
   const errorNotice = useCallback(
@@ -302,6 +308,13 @@ export function VoiceStage({
    * Live conversation: the provider hears the microphone all the time and EZO stops as
    * soon as the user talks over it. If it cannot start, the turn-by-turn voice takes over.
    */
+  const conversationRef = useRef(session.conversationId);
+  const followVoiceRef = useRef(session.followVoice);
+  useEffect(() => {
+    conversationRef.current = session.conversationId;
+    followVoiceRef.current = session.followVoice;
+  }, [session.conversationId, session.followVoice]);
+
   const startLive = useCallback(
     (firstText: string | null = null) => {
       turnRef.current += 1;
@@ -323,6 +336,9 @@ export function VoiceStage({
         language: choice === "auto" ? null : choice,
         maxSeconds: (voiceStatus?.realtime_max_minutes ?? 15) * 60,
         firstText,
+        // Refs, not deps: a new conversation id must not restart a running live session.
+        conversationId: conversationRef.current ?? null,
+        onConversation: (id) => followVoiceRef.current(id),
         events: {
           onPhase: (next) => {
             if (!isCurrent()) return;
@@ -687,7 +703,8 @@ export function VoiceStage({
           </div>
         ) : !interp && caption && phase !== "listening" ? (
           <div
-            className="pointer-events-auto max-h-[12dvh] w-full max-w-2xl overflow-y-auto text-center text-lg leading-relaxed text-slate-50 [text-shadow:0_1px_8px_rgba(0,0,0,0.8)]"
+            ref={captionRef}
+            className="pointer-events-auto max-h-[12dvh] w-full max-w-2xl overflow-y-auto scroll-smooth text-center text-lg leading-relaxed text-slate-50 [mask-image:linear-gradient(to_bottom,transparent,black_30%)] [text-shadow:0_1px_8px_rgba(0,0,0,0.8)]"
             data-testid="voice-caption"
           >
             {toSpeakableText(caption)}

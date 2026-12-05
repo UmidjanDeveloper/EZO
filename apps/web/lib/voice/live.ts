@@ -72,6 +72,10 @@ export function startLiveConversation(options: {
   maxSeconds: number;
   events: LiveEvents;
   firstText?: string | null;
+  /** The chat that is open: voice turns continue it instead of starting a new one. */
+  conversationId?: string | null;
+  /** Called after each voice turn with the conversation it was saved in. */
+  onConversation?: (id: string) => void;
 }): LiveHandle {
   const { events } = options;
   const queue = options.providers.filter(providerSupported);
@@ -80,7 +84,7 @@ export function startLiveConversation(options: {
   let session: ProviderSession | null = null;
   let sayText: ((text: string) => void) | null = null;
   let token = "";
-  let conversationId: string | null = null;
+  let conversationId: string | null = options.conversationId ?? null;
   let lastActivity = performance.now();
   let maxTimer: ReturnType<typeof setTimeout> | undefined;
   let idleTimer: ReturnType<typeof setInterval> | undefined;
@@ -111,7 +115,10 @@ export function startLiveConversation(options: {
         { token: sessionToken, name, arguments: args, conversation_id: conversationId, language: options.language },
         signal,
       );
-      if (result.conversation_id) conversationId = result.conversation_id;
+      if (result.conversation_id) {
+        conversationId = result.conversation_id;
+        options.onConversation?.(result.conversation_id);
+      }
       return result.output;
     } catch (error) {
       const message = error instanceof Error ? error.message : "unknown error";

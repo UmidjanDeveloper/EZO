@@ -69,6 +69,7 @@ from ezo_api.knowledge.retrieval.citations import (
 )
 from ezo_api.knowledge.retrieval.sources import number_sources
 from ezo_api.memory.consent import memory_policy
+from ezo_api.memory.model_extraction import extract_with_model
 from ezo_api.memory.service import MemoryIndex, MemoryService, RetrievedMemory
 from ezo_api.personality.profile import HumorLevel, PersonalityProfile
 from ezo_api.personality.prompt import PromptContext, PromptMemory, build_system_prompt
@@ -1039,11 +1040,14 @@ class EzoCore:
             if policy.capture and not (
                 self.services and self.services.settings.deployment_profile == "free-beta"
             ):
+                # Facts about the user said in their own words ("Men hokimiyatda ...").
+                found = await extract_with_model(self.router, prepared.user_message.content)
                 capture = await MemoryService(session, self.memory_index).capture_from_message(
                     prepared.user.id,
                     prepared.user_message.content,
                     prepared.conversation.id,
                     prepared.conversation.project_id,
+                    extra=found,
                 )
                 saved_memories = len(capture.created)
                 step.summary = (

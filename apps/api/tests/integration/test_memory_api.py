@@ -156,3 +156,39 @@ async def test_without_consent_saved_memories_are_not_recalled_by_default(
     await client.patch("/api/me/preferences", json={"memory_recall": True})
     await stream_chat(client, message="Yana dizayn maslahati: minimalist teal")
     assert "minimalist teal" in (fake_anthropic.requests[-1].system or "")
+
+
+async def test_facts_said_in_own_words_are_remembered_in_a_new_chat(
+    client: AsyncClient, fake_anthropic: FakeProvider
+) -> None:
+    """No "eslab qol" and no fixed phrase: the model lists the lasting facts about the user."""
+    await client.post("/api/personal/consent", json={"consent": True, "auto_memory": True})
+    fake_anthropic.replies = [
+        "Tanishganimdan xursandman, Umid!",
+        '{"memories": [{"content": "Foydalanuvchining ismi Umid.", "category": "personal",'
+        ' "importance": 0.9}, {"content": "Foydalanuvchi Xatirchi hokimiyatida bosh'
+        ' mutaxassis.", "category": "personal", "importance": 0.9}]}',
+    ]
+    await stream_chat(client, message="Men Umidman, Xatirchi hokimiyatida bosh mutaxassisman.")
+
+    contents = sorted(m["content"] for m in (await client.get("/api/memories")).json())
+    assert contents == [
+        "Foydalanuvchi Xatirchi hokimiyatida bosh mutaxassis.",
+        "Foydalanuvchining ismi Umid.",
+    ]
+    # A new chat (the old one may be deleted) still knows the name.
+    fake_anthropic.reply = "Sizning ismingiz Umid."
+    await stream_chat(client, message="Ismim nima edi?")
+    chat_request = next(r for r in fake_anthropic.requests[::-1] if "ismi Umid" in (r.system or ""))
+    assert chat_request.messages[-1].content == "Ismim nima edi?"
+
+
+async def test_a_model_that_finds_nothing_keeps_the_pattern_memories(
+    client: AsyncClient, fake_anthropic: FakeProvider
+) -> None:
+    await client.post("/api/personal/consent", json={"consent": True, "auto_memory": True})
+    fake_anthropic.replies = ["Xo'p.", '{"memories": []}']
+    await stream_chat(client, message="Mening ismim Umid.")
+    assert [m["content"] for m in (await client.get("/api/memories")).json()] == [
+        "Mening ismim Umid."
+    ]
