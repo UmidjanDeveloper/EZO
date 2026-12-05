@@ -170,6 +170,8 @@ def build_services(
             settings.web_search_model,
             settings.gemini_api_key.get_secret_value() if settings.gemini_api_key else None,
             settings.web_search_gemini_model,
+            fallback=settings.web_search_fallback,
+            contact=settings.api_contact,
         )
     memory_index = MemoryIndex(embeddings, vectors)
     services = Services(

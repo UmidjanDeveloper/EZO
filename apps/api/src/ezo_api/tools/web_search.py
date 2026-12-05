@@ -9,6 +9,10 @@
   research agent then opens those pages itself (the search model's own wording
   is never treated as a source).
 
+- WikipediaSearch: the MediaWiki search API of uz/ru/en Wikipedia, no key. Used as
+  a fallback (`FallbackWebSearch`) when the main provider fails or is missing, so a
+  rejected key or a used-up quota still leaves EZO real pages to read.
+
 Every failure carries a `kind` so EZO can tell "not configured", "key rejected",
 "quota used up", "network down" and "provider error" apart. "No results" is not
 an error: it is an empty list.
@@ -16,10 +20,14 @@ an error: it is an empty list.
 
 from __future__ import annotations
 
+import html
 import logging
+import re
+import time
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from typing import Any, Literal
+from urllib.parse import quote
 
 import anthropic
 import httpx
@@ -244,16 +252,36 @@ class GeminiWebSearch(WebSearchProvider):
             raise WebSearchError(
                 f"Google Search (Gemini) is unreachable ({type(exc).__name__}).", "network"
             ) from exc
-        kind = _status_kind(response.status_code)
-        if response.status_code == 400 and "API_KEY_INVALID" in response.text:
-            kind = "auth"
-        if kind == "auth":
-            raise WebSearchError("The Gemini key (GEMINI_API_KEY) was rejected.", kind)
-        if kind == "quota":
-            raise WebSearchError("The Gemini Google Search quota is used up.", kind)
         if response.status_code >= 400:
+            status, reason = google_error(response)
+            # Google's error status and message say why (never the key): logged so the
+            # owner can see "PERMISSION_DENIED" from "RESOURCE_EXHAUSTED" in the logs.
+            logger.warning(
+                "Gemini web search failed: http=%s status=%s message=%s",
+                response.status_code,
+                status,
+                reason,
+            )
+            kind = _status_kind(response.status_code)
+            if "API_KEY_INVALID" in response.text:
+                kind = "auth"
+            if status == "RESOURCE_EXHAUSTED":
+                kind = "quota"
+            if kind == "auth":
+                why = (
+                    "is not allowed to use Google Search"
+                    if status == "PERMISSION_DENIED"
+                    else "was rejected"
+                )
+                raise WebSearchError(f"The Gemini key (GEMINI_API_KEY) {why} ({status}).", kind)
+            if kind == "quota":
+                raise WebSearchError(
+                    "The Gemini Google Search quota is used up (RESOURCE_EXHAUSTED).", kind
+                )
             raise WebSearchError(
-                f"Google Search (Gemini) failed with status {response.status_code}."
+                f"Google Search (Gemini) failed with status {response.status_code}"
+                + (f" ({status}: {reason})" if status else "")
+                + "."
             )
         try:
             payload = response.json()
@@ -298,6 +326,140 @@ def grounding_results(payload: Any, max_results: int, provider: str) -> list[Web
     return results
 
 
+def google_error(response: httpx.Response) -> tuple[str, str]:
+    """Google API error `status` and a short message (they never contain the key)."""
+    try:
+        error = response.json().get("error") or {}
+    except (ValueError, AttributeError):
+        return "", ""
+    if not isinstance(error, dict):
+        return "", ""
+    message = " ".join(str(error.get("message") or "").split())[:200]
+    return str(error.get("status") or ""), message
+
+
+_CYRILLIC = re.compile(r"[\u0400-\u04ff]")
+_UZBEK_LATIN = re.compile(
+    r"(o'|g'|o‘|g‘|\b(tumani|viloyati|haqida|nechta|qancha|hokimi|shahri|yangiliklari|"
+    r"maktab|aholisi|tarixi)\b)",
+    re.IGNORECASE,
+)
+_OPERATORS = re.compile(r"\b(site|inurl|intitle|filetype):\S+", re.IGNORECASE)
+_TAGS = re.compile(r"<[^>]+>")
+
+
+def wiki_language(query: str) -> str:
+    if _CYRILLIC.search(query):
+        return "ru"
+    return "uz" if _UZBEK_LATIN.search(query) else "en"
+
+
+class WikipediaSearch(WebSearchProvider):
+    """Wikipedia's own search API (uz, ru or en by the query's language); no key needed.
+
+    Wikipedia is an encyclopedia: fine for history, geography and administrative facts,
+    not for today's news or current figures (the research agent's freshness checks still
+    apply). Requests carry EZO's contact (EZO_API_CONTACT) when the owner set one.
+    """
+
+    name = "wikipedia"
+
+    def __init__(
+        self, contact: str = "", transport: httpx.AsyncBaseTransport | None = None
+    ) -> None:
+        agent = "EZO/0.2 (AI assistant; MediaWiki search API"
+        self._user_agent = agent + (f"; {contact})" if contact else ")")
+        self._transport = transport
+
+    async def search(
+        self, query: str, max_results: int = 5, recent: bool = False
+    ) -> list[WebResult]:
+        text = " ".join(_OPERATORS.sub(" ", query).split())[:250]
+        if not text:
+            return []
+        lang = wiki_language(text)
+        params = {
+            "action": "query",
+            "list": "search",
+            "srsearch": text,
+            "srlimit": str(max(1, min(max_results, 10))),
+            "format": "json",
+            "utf8": "1",
+        }
+        try:
+            async with httpx.AsyncClient(
+                transport=self._transport,
+                timeout=15.0,
+                headers={"User-Agent": self._user_agent},
+            ) as client:
+                response = await client.get(
+                    f"https://{lang}.wikipedia.org/w/api.php", params=params
+                )
+        except httpx.HTTPError as exc:
+            raise WebSearchError(
+                f"Wikipedia search is unreachable ({type(exc).__name__}).", "network"
+            ) from exc
+        if response.status_code == 429:
+            raise WebSearchError("Wikipedia asked EZO to slow down (429).", "quota")
+        if response.status_code >= 400:
+            raise WebSearchError(f"Wikipedia search failed with status {response.status_code}.")
+        try:
+            hits = (response.json().get("query") or {}).get("search") or []
+        except (ValueError, AttributeError) as exc:
+            raise WebSearchError("Wikipedia search sent an unreadable answer.") from exc
+        results: list[WebResult] = []
+        for hit in hits[:max_results]:
+            title = str(hit.get("title") or "").strip()
+            if not title:
+                continue
+            snippet = html.unescape(_TAGS.sub("", str(hit.get("snippet") or "")))
+            results.append(
+                WebResult(
+                    title=f"{title} — Vikipediya ({lang})",
+                    url=f"https://{lang}.wikipedia.org/wiki/{quote(title.replace(' ', '_'))}",
+                    snippet=" ".join(snippet.split())[:500],
+                    published=str(hit.get("timestamp") or "")[:10] or None,
+                    provider=self.name,
+                )
+            )
+        return results
+
+
+class FallbackWebSearch(WebSearchProvider):
+    """The main provider first; on any failure the fallback answers (and says why).
+
+    After a key/quota failure the main provider is skipped for `cooldown` seconds, so one
+    rejected key does not cost a failed round trip on every query.
+    """
+
+    def __init__(
+        self, primary: WebSearchProvider, fallback: WebSearchProvider, cooldown: float = 600.0
+    ) -> None:
+        self.primary = primary
+        self.fallback = fallback
+        self.name = f"{primary.name}+{fallback.name}"
+        self._cooldown = cooldown
+        self._skip_until = 0.0
+        self._skip_reason = ""
+        self.last_fallback_reason: str | None = None
+
+    async def search(
+        self, query: str, max_results: int = 5, recent: bool = False
+    ) -> list[WebResult]:
+        self.last_fallback_reason = None
+        if time.monotonic() >= self._skip_until:
+            try:
+                return await self.primary.search(query, max_results, recent)
+            except WebSearchError as exc:
+                self.last_fallback_reason = exc.message
+                if exc.kind in ("auth", "quota"):
+                    self._skip_until = time.monotonic() + self._cooldown
+                    self._skip_reason = exc.message
+        else:
+            self.last_fallback_reason = self._skip_reason
+        return await self.fallback.search(query, max_results, recent)
+
+
 def build_web_search(
     preference: str,
     tavily_key: str | None,
@@ -305,13 +467,19 @@ def build_web_search(
     anthropic_model: str,
     gemini_key: str | None = None,
     gemini_model: str = "",
+    fallback: str = "none",
+    contact: str = "",
 ) -> WebSearchProvider | None:
     if preference == "none":
         return None
+    primary: WebSearchProvider | None = None
     if preference in ("auto", "tavily") and tavily_key:
-        return TavilySearch(tavily_key)
-    if preference in ("auto", "anthropic") and anthropic_key:
-        return AnthropicWebSearch(anthropic_key, anthropic_model)
-    if preference in ("auto", "gemini") and gemini_key and gemini_model:
-        return GeminiWebSearch(gemini_key, gemini_model)
-    return None
+        primary = TavilySearch(tavily_key)
+    elif preference in ("auto", "anthropic") and anthropic_key:
+        primary = AnthropicWebSearch(anthropic_key, anthropic_model)
+    elif preference in ("auto", "gemini") and gemini_key and gemini_model:
+        primary = GeminiWebSearch(gemini_key, gemini_model)
+    if fallback != "wikipedia":
+        return primary
+    wiki = WikipediaSearch(contact)
+    return wiki if primary is None else FallbackWebSearch(primary, wiki)
