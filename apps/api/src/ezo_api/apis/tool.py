@@ -25,7 +25,7 @@ _KEY_FIELDS = {
     "OPEN_SKY_CLIENT_ID": "open_sky_client_id",
     "OPEN_SKY_CLIENT_SECRET": "open_sky_client_secret",
     "COMTRADE_API_KEY": "comtrade_api_key",
-    "GITHUB_TOKEN": "github_token",
+    "EZO_GITHUB_TOKEN": "github_token",
 }
 
 

@@ -71,7 +71,7 @@ class ApiConfig:
     commercial_mode: bool = True
     allow_paid: bool = False
     keys: dict[str, str] = field(default_factory=dict)
-    """Env name → value (OPENAQ_API_KEY, GITHUB_TOKEN, ...); empty values are dropped."""
+    """Env name → value (OPENAQ_API_KEY, EZO_GITHUB_TOKEN, ...); empty values are dropped."""
     base_urls: dict[str, str] = field(default_factory=dict)
     """nominatim / osrm / open_meteo → self-hosted or licensed base URL."""
     timezone: str = "Asia/Tashkent"

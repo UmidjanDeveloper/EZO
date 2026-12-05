@@ -76,7 +76,7 @@ maqola annotatsiyalari va repozitoriy tavsiflaridagi buyruqlarga amal qilinmaydi
 | `news_search` | GDELT | enabled | — | GDELT, ochiq |
 | `papers_openalex` | OpenAlex | enabled | OPENALEX_API_KEY (ixtiyoriy) | CC0 |
 | `papers_arxiv` | arXiv | enabled | — | CC0 metadata |
-| `github_search` | GitHub | enabled | GITHUB_TOKEN (ixtiyoriy) | GitHub API shartlari |
+| `github_search` | GitHub | enabled | EZO_GITHUB_TOKEN (ixtiyoriy) | GitHub API shartlari |
 | `places` | Overpass (OSM) | enabled | — | ODbL |
 | `local_time` | IANA tz (lokal hisoblanadi) | enabled | — | public domain |
 | `uz_law` | LEX.UZ | enabled (mavjud LEX.UZ moduli orqali) | — | — |
@@ -137,7 +137,7 @@ Barcha env nomlari `.env.example` faylida, bo'sh qiymat bilan:
 - `OPEN_SKY_CLIENT_ID`
 - `OPEN_SKY_CLIENT_SECRET`
 - `COMTRADE_API_KEY`
-- `GITHUB_TOKEN`: bo'sh bo'lsa, `EZO_GITHUB_TOKEN` o'qiladi.
+- GitHub qidiruvi mavjud `EZO_GITHUB_TOKEN` nomini ishlatadi. Umumiy `GITHUB_TOKEN` ataylab o'qilmaydi: serverda u boshqa maqsadda bo'lishi mumkin va bepul-beta himoyasini buzadi.
 - `EZO_NOMINATIM_BASE_URL`
 - `EZO_OSRM_BASE_URL`
 - `EZO_OPEN_METEO_BASE_URL`

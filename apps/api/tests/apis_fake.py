@@ -25,7 +25,7 @@ FULL_CONFIG = ApiConfig(
         "OPEN_SKY_CLIENT_ID": "test-client",
         "OPEN_SKY_CLIENT_SECRET": "test-secret",
         "COMTRADE_API_KEY": "test-comtrade",
-        "GITHUB_TOKEN": "test-github",
+        "EZO_GITHUB_TOKEN": "test-github",
     },
     base_urls={"nominatim": "https://nominatim.example.org", "osrm": "https://osrm.example.org"},
 )

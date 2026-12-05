@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import re
 import uuid
 from collections.abc import AsyncIterator, Callable
 from dataclasses import dataclass, field
@@ -88,6 +89,9 @@ from ezo_api.writing.catalog import wants_writing
 
 if TYPE_CHECKING:
     from ezo_api.services import Services
+
+# "Internetdan qidir", "search the web": the research agent's job, even without web search.
+_ASKS_FOR_WEB = re.compile(r"internet|\bweb\b|google|saytlar|интернет|в сети|гугл")
 
 # Agents whose answers come from retrieval: in a library-scoped conversation they answer
 # only from that library's sources.
@@ -351,8 +355,10 @@ class EzoCore:
         hub = services.apis if services is not None else None
         if services is None or hub is None:
             return False
-        if current == Intent.RESEARCH and services.web_search is not None:
-            return False  # live web research answers it (with its own sources)
+        if current == Intent.RESEARCH and (
+            services.web_search is not None or _ASKS_FOR_WEB.search(normalize(text))
+        ):
+            return False  # web research answers it, or says honestly that it is not set up
         if current not in (Intent.GENERAL, Intent.RESEARCH):
             return False  # specialised agents (developer, documents, ...) keep their requests
         settings = services.settings

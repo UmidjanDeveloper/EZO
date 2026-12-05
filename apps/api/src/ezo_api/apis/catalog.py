@@ -941,8 +941,8 @@ async def _openfoodfacts(http: Http, args: Barcode, config: ApiConfig) -> Payloa
 async def _github(http: Http, args: Query, config: ApiConfig) -> Payload:
     url = "https://api.github.com/search/repositories"
     headers = {"Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28"}
-    if config.key("GITHUB_TOKEN"):
-        headers["Authorization"] = f"Bearer {config.key('GITHUB_TOKEN')}"
+    if config.key("EZO_GITHUB_TOKEN"):
+        headers["Authorization"] = f"Bearer {config.key('EZO_GITHUB_TOKEN')}"
     body = (
         await http.get(url, {"q": args.q, "sort": "stars", "per_page": args.limit}, headers=headers)
     ).json_object()
@@ -1594,7 +1594,7 @@ ADAPTERS: dict[str, Adapter] = {
             ("api.github.com",),
             _github,
             auth="optional_key",
-            env=("GITHUB_TOKEN",),
+            env=("EZO_GITHUB_TOKEN",),
             ttl_seconds=3600,
             docs="https://docs.github.com/en/rest",
             license="GitHub API terms",
