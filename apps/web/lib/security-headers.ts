@@ -3,9 +3,16 @@
  *
  * The owner's API token lives in this origin's storage, so the policy limits what an
  * injected script could do: scripts run only with this request's nonce (Next.js adds it
- * to its own scripts), the page talks only to itself and the EZO API, loads no third-party
- * resources and cannot be framed.
+ * to its own scripts), the page talks only to itself, the EZO API and the live-voice
+ * providers, loads no third-party resources and cannot be framed.
  */
+const ELEVENLABS_ORIGINS = [
+  "https://api.elevenlabs.io",
+  "wss://api.elevenlabs.io",
+  "https://livekit.rtc.elevenlabs.io",
+  "wss://livekit.rtc.elevenlabs.io",
+].join(" ");
+
 export function contentSecurityPolicy(nonce: string, apiOrigin: string, dev = false): string {
   const api = apiOrigin ? ` ${apiOrigin}` : "";
   const directives = [
@@ -16,8 +23,9 @@ export function contentSecurityPolicy(nonce: string, apiOrigin: string, dev = fa
     "style-src 'self' 'unsafe-inline'",
     `img-src 'self' blob: data:${api}`,
     `media-src 'self' blob:${api}`,
-    // Gemini Live: the browser opens its own socket with a single-use token from the API.
-    `connect-src 'self'${api} wss://generativelanguage.googleapis.com${dev ? " ws: wss:" : ""}`,
+    // Live voice: Gemini Live's socket (single-use token from the API) and the owner's
+    // ElevenLabs agent (its API and LiveKit WebRTC signalling, conversation token from the API).
+    `connect-src 'self'${api} wss://generativelanguage.googleapis.com ${ELEVENLABS_ORIGINS}${dev ? " ws: wss:" : ""}`,
     "font-src 'self' data:",
     "object-src 'none'",
     "base-uri 'self'",

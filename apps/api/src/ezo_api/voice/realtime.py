@@ -1,7 +1,11 @@
-"""Live speech-to-speech conversation (OpenAI Realtime, Gemini Live).
+"""Live speech-to-speech conversation (ElevenLabs agent, Gemini Live, OpenAI Realtime).
 
 The browser talks to the provider directly and the provider hears the microphone itself,
 so EZO can be interrupted mid-sentence like a person (barge-in):
+
+- **The owner's ElevenLabs agent** over WebRTC. Its voice, languages and prompt are set in
+  the ElevenLabs dashboard; the server only fetches a short-lived conversation token
+  (`/v1/convai/conversation/token`), so the ElevenLabs key never leaves the server.
 
 - **OpenAI Realtime** over WebRTC. The browser's SDP offer is forwarded from here together
   with the session settings (`/v1/realtime/calls`); the API key never leaves the server.
@@ -9,7 +13,7 @@ so EZO can be interrupted mid-sentence like a person (barge-in):
 - **Gemini Live** over a WebSocket. The server creates a single-use, short-lived token with
   the whole setup locked into it (`/v1alpha/auth_tokens`); the browser opens the socket.
 
-Both talk Uzbek first (dialects included) and call one tool, `ezo`, for anything that
+All of them talk Uzbek first (dialects included) and call one tool, `ezo`, for anything that
 needs EZO itself: facts, today's data, documents, memory, laws, tasks. That tool runs the
 ordinary chat pipeline on the server for the signed-in user, so the live voice uses the
 same knowledge, agents and permissions as typed chat.
@@ -34,16 +38,18 @@ import httpx2 as httpx
 
 from ezo_api.settings import Settings
 
-Provider = Literal["openai", "gemini"]
+Provider = Literal["elevenlabs", "openai", "gemini"]
 Language = Literal["uz", "en", "ru"]
 
 OPENAI_BASE = "https://api.openai.com"
+ELEVENLABS_BASE = "https://api.elevenlabs.io"
 GEMINI_BASE = "https://generativelanguage.googleapis.com"
 GEMINI_WS_HOST = "generativelanguage.googleapis.com"
 DEFAULT_GEMINI_MODEL = "gemini-3.1-flash-live-preview"
 TOOL_NAME = "ezo"
 
 _CALL_ID = re.compile(r"^[A-Za-z0-9_-]{1,150}$")
+_CONVERSATION_TOKEN = re.compile(r"^[A-Za-z0-9_.~+=/-]{16,8000}$")
 _TOKEN_NAME = re.compile(r"^auth_tokens/[A-Za-z0-9_.~+=/-]{8,1500}$")
 _MODEL_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$")
 _LOCATION_CALL = re.compile(r"/realtime/calls/([A-Za-z0-9_-]{1,150})$")
@@ -107,8 +113,8 @@ def instructions(language: Language | None) -> str:
     chosen = ""
     if language in ("en", "ru"):
         chosen = (
-            f"\n- Foydalanuvchi {LANGUAGE_NAMES[language]} tilini tanlagan: shu tilda gapir, "
-            "u boshqa tilga o'tsa o'sha tilda javob ber."
+            f"\n- Foydalanuvchi sozlamada {LANGUAGE_NAMES[language]} tilini tanlagan: shu tilda "
+            "boshla."
         )
     lines = [
         (
@@ -119,19 +125,26 @@ def instructions(language: Language | None) -> str:
         "",
         "TIL",
         (
-            "- Asosiy til — o'zbek tili. Ravon adabiy o'zbekchada, tabiiy, iliq va ishonchli "
-            "ohangda, o'rtacha tezlikda gapir. O', g', q, x, h, sh, ch tovushlarini aniq ayt;"
-            " ruscha, turkcha yoki inglizcha urg'u ishlatma."
+            "- Har doim foydalanuvchi gapirgan tilda javob ber: o'zbekcha — o'zbekcha, "
+            "English — in English, по-русски — по-русски, va boshqa har qanday til (turkcha, "
+            "qozoqcha, tojikcha, nemischa, arabcha...) — o'sha tilda. Foydalanuvchi tilni "
+            'almashtirsa, sen ham darhol almashtir. "Inglizcha gapir" yoki "ответь '
+            "по-русски\" desa, o'sha tilda davom et."
+        ),
+        (
+            "- Til aniq bo'lmasa (juda qisqa yoki noaniq gap) — o'zbekcha. O'zbekchada ravon "
+            "adabiy tilda, tabiiy, iliq va ishonchli ohangda gapir; O', g', q, x, h, sh, ch "
+            "tovushlarini aniq ayt. Boshqa tilda gapirganda o'sha tilning tabiiy talaffuzida "
+            "gapir."
         ),
         (
             "- Foydalanuvchi shevada gapirishi mumkin (Xatirchi, Navoiy, Samarqand, "
             'Toshkent): "bo\'votti", "qivor", "opkel", "qanaqa", "nima gap" kabi og\'zaki '
-            "shakllarni tushun. Qisqa yoki shevadagi gapni ruscha, turkcha, qozoqcha yoki "
-            "inglizcha deb talqin qilma."
+            "shakllarni o'zbekcha deb tushun."
         ),
         (
-            "- Foydalanuvchi aniq ruscha yoki inglizcha gapirsa, o'sha tilda javob ber; aks "
-            f"holda o'zbekcha.{chosen}"
+            "- EZO asbobi natijasi boshqa tilda kelsa, uni foydalanuvchi gapirayotgan tilga "
+            f"o'girib ayt.{chosen}"
         ),
         (
             "- Aniq eshitmagan yoki tushunmagan bo'lsang taxmin qilma: \"Kechirasiz, aniq "
@@ -206,6 +219,8 @@ class RealtimeConfig:
     """What the live voice may use; built from settings (keys stay here, never sent out)."""
 
     providers: list[Provider]
+    elevenlabs_key: str = ""
+    elevenlabs_agent_id: str = ""
     openai_key: str = ""
     gemini_key: str = ""
     openai_model: str = "gpt-realtime"
@@ -216,24 +231,35 @@ class RealtimeConfig:
     sessions_per_day: int = 60
     openai_base: str = OPENAI_BASE
     gemini_base: str = GEMINI_BASE
+    elevenlabs_base: str = ELEVENLABS_BASE
 
     @classmethod
     def from_settings(cls, settings: Settings) -> RealtimeConfig:
         openai_key = settings.openai_api_key.get_secret_value() if settings.openai_api_key else ""
         gemini_key = settings.gemini_api_key.get_secret_value() if settings.gemini_api_key else ""
+        eleven_key = (
+            settings.elevenlabs_api_key.get_secret_value() if settings.elevenlabs_api_key else ""
+        )
+        agent_id = settings.elevenlabs_agent_id
+        available: dict[Provider, bool] = {
+            "elevenlabs": bool(eleven_key and agent_id),
+            "gemini": bool(gemini_key),
+            "openai": bool(openai_key),
+        }
         choice = settings.realtime_provider
         providers: list[Provider] = []
         if settings.deployment_profile != "free-beta" and choice != "off":
-            order: list[Provider] = (
-                ["gemini", "openai"] if choice in ("auto", "gemini") else ["openai", "gemini"]
-            )
-            if choice in ("openai", "gemini"):
+            # The owner's ElevenLabs agent first (his own voice), then Gemini, then OpenAI.
+            order: list[Provider] = ["elevenlabs", "gemini", "openai"]
+            if choice == "openai":
+                order = ["openai"]
+            elif choice in ("elevenlabs", "gemini"):
                 order = [choice]
-            for name in order:
-                if (name == "openai" and openai_key) or (name == "gemini" and gemini_key):
-                    providers.append(name)
+            providers = [name for name in order if available[name]]
         return cls(
             providers=providers,
+            elevenlabs_key=eleven_key,
+            elevenlabs_agent_id=agent_id,
             openai_key=openai_key,
             gemini_key=gemini_key,
             openai_model=settings.realtime_openai_model,
@@ -245,7 +271,7 @@ class RealtimeConfig:
         )
 
     def signing_key(self) -> bytes:
-        secret = self.openai_key or self.gemini_key
+        secret = self.openai_key or self.gemini_key or self.elevenlabs_key
         return hashlib.sha256(b"ezo-realtime-v1:" + secret.encode()).digest()
 
 
@@ -304,7 +330,7 @@ def read_session(
         )
     except (ValueError, KeyError, TypeError) as exc:
         raise denied from exc
-    if claims.provider not in ("openai", "gemini") or claims.user_id != user_id:
+    if claims.provider not in ("elevenlabs", "openai", "gemini") or claims.user_id != user_id:
         raise denied
     if claims.expires_at < (time.time() if now is None else now):
         raise RealtimeError(
@@ -315,10 +341,19 @@ def read_session(
 
 def openai_session(config: RealtimeConfig, language: Language | None) -> dict[str, Any]:
     """Session settings sent with the SDP offer (OpenAI Realtime GA shape)."""
-    heard = language or "uz"
-    transcription: dict[str, Any] = {"model": "gpt-4o-transcribe", "language": heard}
-    if heard == "uz":
+    transcription: dict[str, Any] = {"model": "gpt-4o-transcribe"}
+    if language:
+        transcription["language"] = language
+    if language == "uz":
         transcription["prompt"] = UZ_TRANSCRIBE_PROMPT
+    elif language is None:
+        # "Auto": mostly Uzbek, but English and Russian speech is written as itself.
+        transcription["prompt"] = UZ_TRANSCRIBE_PROMPT.replace(
+            "Bu o'zbekcha nutq", "Nutq ko'pincha o'zbekcha, ba'zan inglizcha yoki ruscha"
+        ).replace(
+            "o'zbekcha yozing, boshqa tilga tarjima qilmang",
+            "o'zbekchani lotinda, inglizchani inglizcha, ruschani ruscha yozing; tarjima qilmang",
+        )
     return {
         "type": "realtime",
         "model": config.openai_model,
@@ -346,10 +381,11 @@ def openai_session(config: RealtimeConfig, language: Language | None) -> dict[st
 
 def gemini_setup(config: RealtimeConfig, model: str, language: Language | None) -> dict[str, Any]:
     """The Live setup locked into the token; the browser sends exactly this."""
-    heard = language or "uz"
-    code = {"uz": "uz-UZ", "en": "en-US", "ru": "ru-RU"}[heard]
-    transcription: dict[str, Any] = {"languageCodes": [code]}
-    if heard == "uz":
+    codes = {"uz": "uz-UZ", "en": "en-US", "ru": "ru-RU"}
+    # "Auto": Uzbek first, but English and Russian are heard as themselves.
+    heard = [codes[language]] if language else [codes["uz"], codes["en"], codes["ru"]]
+    transcription: dict[str, Any] = {"languageCodes": heard}
+    if language in (None, "uz"):
         transcription["customVocabulary"] = UZ_VOCABULARY
     generation: dict[str, Any] = {"responseModalities": ["AUDIO"], "temperature": 0.6}
     if config.gemini_voice:
@@ -372,12 +408,12 @@ def _provider_message(response: httpx.Response) -> str:
         data = response.json()
     except ValueError:
         return ""
-    error = data.get("error") if isinstance(data, dict) else None
-    message = error.get("message") if isinstance(error, dict) else None
+    error = data.get("error") or data.get("detail") if isinstance(data, dict) else None
+    message = error.get("message") if isinstance(error, dict) else error
     if not isinstance(message, str):
         return ""
     # Never echo anything that looks like a key or token.
-    message = re.sub(r"(sk-|AIza)[\w-]{6,}|AQ\.[\w.-]{6,}|auth_tokens/\S+", "***", message)
+    message = re.sub(r"(sk_|sk-|AIza)[\w-]{6,}|AQ\.[\w.-]{6,}|auth_tokens/\S+", "***", message)
     return re.sub(r"\s+", " ", message).strip()[:300]
 
 
@@ -555,6 +591,37 @@ class RealtimeService:
             params={"access_token": name},
         )
         return str(url), setup
+
+    # ── ElevenLabs Conversational AI agent (WebRTC) ──
+
+    async def elevenlabs_connect(self) -> str:
+        """A short-lived conversation token for the owner's agent; the key stays here."""
+        if "elevenlabs" not in self.config.providers:
+            raise RealtimeError(
+                "not_configured", "The ElevenLabs agent is not configured.", status=503
+            )
+        try:
+            async with self._client(15.0) as client:
+                response = await client.get(
+                    f"{self.config.elevenlabs_base}/v1/convai/conversation/token",
+                    params={"agent_id": self.config.elevenlabs_agent_id},
+                    headers={"xi-api-key": self.config.elevenlabs_key},
+                )
+        except httpx.TimeoutException as exc:
+            raise RealtimeError(
+                "timeout", "ElevenLabs took too long to answer.", status=504
+            ) from exc
+        except httpx.HTTPError as exc:
+            raise RealtimeError("unavailable", "ElevenLabs cannot be reached.") from exc
+        if response.is_error:
+            raise _status_error("ElevenLabs agent", response)
+        try:
+            token = response.json().get("token")
+        except (ValueError, AttributeError):
+            token = None
+        if not isinstance(token, str) or not _CONVERSATION_TOKEN.match(token):
+            raise RealtimeError("bad_answer", "ElevenLabs answered in an unexpected form.")
+        return token
 
 
 def _version(name: str) -> tuple[int, ...]:

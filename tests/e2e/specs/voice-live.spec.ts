@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
 /**
- * Live conversation (Gemini Live) in a real browser: the API and Google's socket are
+ * Live conversation (Gemini Live, after the ElevenLabs agent declines) in a real browser: the API and Google's socket are
  * mocked (no key, no cost), the microphone is a tone whose loudness the test controls.
  * Proves: connect → greet → EZO speaks → the user talks over it → EZO stops at once and
  * the user's words stream to Gemini → a tool call runs EZO on the server → hang-up.
@@ -53,7 +53,7 @@ test("live voice: EZO stops as soon as the user talks over it, tools run through
         speech_to_text: [],
         text_to_speech: [],
         realtime: true,
-        realtime_providers: ["gemini"],
+        realtime_providers: ["elevenlabs", "gemini"],
         realtime_max_minutes: 15,
         max_audio_mb: 10,
         stores_audio: false,
@@ -61,6 +61,12 @@ test("live voice: EZO stops as soon as the user talks over it, tools run through
       },
     }),
   );
+  // The owner's ElevenLabs agent is tried first; here it is not set up, so Gemini takes over.
+  let agentStarts = 0;
+  await page.route("**/api/voice/realtime/elevenlabs", (route) => {
+    agentStarts += 1;
+    return route.fulfill({ status: 503, json: { error: { code: "not_configured", message: "The ElevenLabs agent is off." } } });
+  });
   const setup = { model: "models/test-live", tools: [] };
   await page.route("**/api/voice/realtime/gemini", (route) =>
     route.fulfill({
@@ -104,6 +110,7 @@ test("live voice: EZO stops as soon as the user talks over it, tools run through
   // Connected: the locked setup is sent unchanged and EZO is asked to greet briefly.
   await expect(page.getByTestId("voice-live-badge")).toBeVisible();
   await expect(page.getByTestId("voice-status")).toHaveText("Tinglayapman — bemalol gapiring");
+  expect(agentStarts).toBe(1);
   await expect.poll(() => received.some((m) => JSON.stringify(m.setup) === JSON.stringify(setup))).toBe(true);
   await expect.poll(() => received.some((m) => typeof (m.realtimeInput as { text?: string } | undefined)?.text === "string")).toBe(true);
   // The (quiet) microphone streams 16 kHz PCM while EZO listens.

@@ -230,7 +230,12 @@ class Settings(BaseSettings):
     voice_max_text_chars: int = Field(default=4000, ge=1, le=4000, alias="EZO_VOICE_MAX_TEXT_CHARS")
     # Live speech-to-speech (voice/realtime.py). "auto": Gemini Live when GEMINI_API_KEY is
     # set, then OpenAI Realtime (OPENAI_API_KEY) as the fallback; "off" keeps turn-by-turn voice.
-    realtime_provider: Literal["auto", "openai", "gemini", "off"] = Field(
+    # The owner's ElevenLabs Conversational AI agent (its own voice, languages and prompt are
+    # set in the ElevenLabs dashboard). With ELEVENLABS_API_KEY it is the first live voice.
+    elevenlabs_agent_id: str = Field(
+        default="", pattern=r"^([A-Za-z0-9_-]{1,100})?$", alias="EZO_ELEVENLABS_AGENT_ID"
+    )
+    realtime_provider: Literal["auto", "elevenlabs", "openai", "gemini", "off"] = Field(
         default="auto", alias="EZO_REALTIME_PROVIDER"
     )
     realtime_openai_model: str = Field(
