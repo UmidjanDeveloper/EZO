@@ -127,6 +127,9 @@ class Settings(BaseSettings):
     context_char_budget: int = Field(default=60_000, alias="EZO_CONTEXT_CHARS")
 
     timezone: str = Field(default="Asia/Tashkent", alias="EZO_TIMEZONE")
+    weather_place: str = Field(default="Toshkent", alias="EZO_WEATHER_PLACE")
+    """Where "Ob-havo qanday?" is answered for when the question names no place: a built-in
+    place ("Xatirchi", "Navoiy", "Toshkent", ...) or "lat,lon,Name"."""
     expose_debug_traces: bool = Field(default=True, alias="EZO_DEBUG_TRACES")
 
     # Files and knowledge (Milestone 2).

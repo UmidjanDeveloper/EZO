@@ -82,6 +82,7 @@ from ezo_api.skills.service import find_skill
 from ezo_api.tools.base import ToolContext
 from ezo_api.translation.requests import wants_translation
 from ezo_api.visual.kinds import wants_edit as wants_visual_edit
+from ezo_api.weather import wants_weather
 from ezo_api.writing.catalog import wants_writing
 
 if TYPE_CHECKING:
@@ -374,6 +375,15 @@ class EzoCore:
             elif turn.forced_agent is None and not turn.attachments and wants_schedule(turn.text):
                 # "Har dushanba soat 9 da haftalik hisobot tayyorla": a recurring job (Jadval).
                 intent = IntentResult(Intent.SCHEDULE, 1.0, ("recurring",), intent.scores)
+            elif (
+                turn.forced_agent is None
+                and not turn.attachments
+                and intent.intent in (Intent.GENERAL, Intent.RESEARCH)
+                and wants_weather(turn.text)
+            ):
+                # "Bugun ob-havo qanday?", "Ertaga Samarqandda yomg'ir yog'adimi?": live
+                # numbers from Open-Meteo (the general agent reads them; nothing is guessed).
+                intent = IntentResult(Intent.GENERAL, 1.0, ("weather",), intent.scores)
             elif (
                 turn.forced_agent is None
                 and not turn.attachments

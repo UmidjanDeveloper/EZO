@@ -8,11 +8,13 @@ from __future__ import annotations
 
 import re
 
+from ezo_api import weather
 from ezo_api.agents.base import Agent, AgentPlan, AgentTurn, GatherContext, Gathered, run_tool
 from ezo_api.agents.catalog import AGENTS
 from ezo_api.core.intent import Intent
 from ezo_api.core.text import normalize
 from ezo_api.knowledge.retrieval.keyword import has_searchable_documents
+from ezo_api.knowledge.retrieval.sources import SourceRef
 from ezo_api.personality.profile import ContextMode
 
 # Signals that a general request needs deeper reasoning than quick chat.
@@ -75,6 +77,9 @@ class GeneralAgent(Agent):
         """Look into the user's files when they may be relevant (no extra tools otherwise)."""
         gathered = Gathered()
         tools = ctx.tools
+        if "weather" in ctx.turn.intent.signals:
+            await _weather(ctx, gathered)
+            return gathered
         if tools.services.settings.deployment_profile == "free-beta":
             return gathered
         if tools.library_scope is not None:
@@ -106,3 +111,36 @@ class GeneralAgent(Agent):
             {"query": ctx.turn.text[:500], "limit": 5, "strict": not about_documents},
         )
         return gathered
+
+
+async def _weather(ctx: GatherContext, gathered: Gathered) -> None:
+    """ "Bugun ob-havo qanday?": live numbers from Open-Meteo, never a guess."""
+    settings = ctx.tools.services.settings
+    found = await weather.report(
+        ctx.tools.services.fetcher,
+        ctx.turn.text,
+        default=weather.default_place(settings.weather_place),
+        timezone=settings.timezone,
+    )
+    gathered.notes.extend(found.notes)
+    names = ", ".join(p.name for p in found.places)
+    ok = len(found.failed) < len(found.places)
+    gathered.tool_calls.append(
+        {
+            "tool": "weather",
+            "ok": ok,
+            "summary": f"Open-Meteo: {names}",
+            "error": f"failed for {', '.join(found.failed)}" if found.failed else None,
+        }
+    )
+    if ok:
+        gathered.sources.append(
+            SourceRef(
+                kind="web",
+                title=f"Open-Meteo ob-havo: {names}",
+                excerpt="\n".join(n for n in found.notes if n.startswith("LIVE WEATHER"))[:1500],
+                source_name="Open-Meteo",
+                url=weather.SOURCE_URL,
+                reliability=0.8,
+            )
+        )
