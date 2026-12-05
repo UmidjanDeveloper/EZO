@@ -62,6 +62,7 @@ def make_settings(database_url: str, **overrides: object) -> Settings:
         "DATABASE_URL": database_url,
         "OPENAI_API_KEY": "",
         "ANTHROPIC_API_KEY": "",
+        "EXPLABS_API_KEY": "",
         "GEMINI_API_KEY": "",
         "EZO_PREFERRED_PROVIDER": "",
         "EZO_AUTH_MODE": "local",

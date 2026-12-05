@@ -77,6 +77,12 @@ class Settings(BaseSettings):
     openai_base_url: str | None = Field(default=None, alias="OPENAI_BASE_URL")
     anthropic_api_key: SecretStr | None = Field(default=None, alias="ANTHROPIC_API_KEY")
     gemini_api_key: SecretStr | None = Field(default=None, alias="GEMINI_API_KEY")
+    # Experiential gateway (OpenAI Chat Completions API): serves "claude-haiku-5.5" on the
+    # owner's Experiential credits. Key from Settings -> API Keys on experientiallabs.ai.
+    explabs_api_key: SecretStr | None = Field(default=None, alias="EXPLABS_API_KEY")
+    explabs_base_url: str = Field(
+        default="https://api.experientiallabs.ai/v1", alias="EXPLABS_BASE_URL"
+    )
     # JARVIS Telegram delivery (Bot API). Never logged, stored or returned by the API.
     jarvis_work_signing_key: SecretStr | None = Field(
         default=None, alias="EZO_JARVIS_WORK_SIGNING_KEY"
@@ -97,7 +103,7 @@ class Settings(BaseSettings):
     )
     """Pins a district token to one host, as JSON: {"EZO_DISTRICT_API_TOKEN_X": "api.x.uz"}.
     A pinned token is sent only to that exact host, whoever edits the project's URL."""
-    preferred_provider: Literal["openai", "anthropic", "gemini"] | None = Field(
+    preferred_provider: Literal["openai", "anthropic", "gemini", "explabs"] | None = Field(
         default=None, alias="EZO_PREFERRED_PROVIDER"
     )
     provider_max_output_tokens: int = Field(

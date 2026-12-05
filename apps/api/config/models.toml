@@ -21,6 +21,13 @@ max_output_tokens = 16000
 [routes.chat]
 description = "Everyday conversation: fast and inexpensive"
 
+# Claude Haiku through the Experiential gateway (EXPLABS_API_KEY; OpenAI-compatible API,
+# so no "effort": the gateway's model name is "claude-haiku-5.5").
+[[routes.chat.candidates]]
+provider = "explabs"
+model = "claude-haiku-5.5"
+
+# Direct Anthropic: only when ANTHROPIC_API_KEY is set (production has none).
 [[routes.chat.candidates]]
 provider = "anthropic"
 model = "claude-haiku-5-5"

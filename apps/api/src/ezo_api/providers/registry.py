@@ -6,13 +6,14 @@ from ezo_api.providers.anthropic_provider import AnthropicProvider
 from ezo_api.providers.base import ModelProvider
 from ezo_api.providers.gemini_provider import GeminiProvider
 from ezo_api.providers.limits import CallBudget, LimitedModelProvider
-from ezo_api.providers.openai_provider import OpenAIProvider
+from ezo_api.providers.openai_provider import ExperientialProvider, OpenAIProvider
 from ezo_api.settings import Settings
 
 KNOWN_PROVIDERS: dict[str, str] = {
     "anthropic": "Anthropic Claude",
     "openai": "OpenAI",
     "gemini": "Google Gemini",
+    "explabs": "Experiential gateway",
 }
 
 
@@ -61,6 +62,10 @@ def build_providers(settings: Settings) -> dict[str, ModelProvider]:
     if settings.openai_api_key:
         providers["openai"] = OpenAIProvider(
             settings.openai_api_key.get_secret_value(), timeout, settings.openai_base_url
+        )
+    if settings.explabs_api_key:
+        providers["explabs"] = ExperientialProvider(
+            settings.explabs_api_key.get_secret_value(), timeout, settings.explabs_base_url
         )
     if settings.gemini_api_key:
         providers["gemini"] = GeminiProvider(settings.gemini_api_key.get_secret_value(), timeout)

@@ -138,3 +138,13 @@ def _openai_content(message: ChatMessage) -> str | list[dict[str, Any]]:
     if message.content:
         parts.append({"type": "text", "text": message.content})
     return parts
+
+
+class ExperientialProvider(OpenAIProvider):
+    """The Experiential gateway: OpenAI's Chat Completions API in front of other vendors'
+    models ("claude-haiku-5.5"), billed to the owner's Experiential credits. Same streaming
+    code as OpenAI; only the base URL, the key and the name differ."""
+
+    name = "explabs"
+    display_name = "Experiential gateway"
+    capabilities = frozenset({Capability.CHAT, Capability.STREAMING})
