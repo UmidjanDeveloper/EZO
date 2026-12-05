@@ -339,7 +339,17 @@ class ResearchAgent(Agent):
             gathered, tools, text, plan, context, budget, recent
         )
 
-        failure = search_failure_note([kind for kind, _ in errors], any_results=bool(web))
+        failure = search_failure_note(
+            [kind for kind, _ in errors if kind != "fallback"], any_results=bool(web)
+        )
+        fallback = next((message for kind, message in errors if kind == "fallback"), None)
+        if fallback and web:
+            gathered.notes.append(
+                f"The main web search failed ({fallback}); these sources come from Wikipedia "
+                "instead. Say so in one short sentence. Wikipedia is fine for history, "
+                "geography and administrative structure, but current figures and news from "
+                "it must be called possibly outdated."
+            )
         if failure is not None:
             detail = next((message for _, message in errors if message), "")
             gathered.notes.append(failure + (f" (provider said: {detail})" if detail else ""))
@@ -392,6 +402,9 @@ class ResearchAgent(Agent):
                     if kind in ("auth", "quota", "not_configured"):
                         break  # the same answer for every further query
                     continue
+                reason = (result.data or {}).get("fallback_reason") if result.data else None
+                if reason:
+                    errors.append(("fallback", str(reason)))
                 for source in result.sources:
                     if source.url:
                         found.setdefault(_normalize_url(source.url), source)
