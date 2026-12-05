@@ -17,6 +17,7 @@ from ezo_api.knowledge.embeddings.service import EmbeddingError, EmbeddingServic
 from ezo_api.knowledge.vectorstores import VectorFilter, VectorRecord, VectorStoreResolver
 from ezo_api.memory.extraction import MemoryCandidate, extract_safe_candidates
 from ezo_api.memory.scoring import combined_score, hybrid_score, relevance, stems
+from ezo_api.memory.sensitive import sensitive_reason
 
 logger = logging.getLogger(__name__)
 
@@ -186,12 +187,23 @@ class MemoryService:
         text: str,
         conversation_id: uuid.UUID,
         project_id: uuid.UUID | None,
+        extra: Sequence[MemoryCandidate] = (),
     ) -> CaptureResult:
-        """Store memorable, non-sensitive statements from a user message."""
+        """Store memorable, non-sensitive statements from a user message (and `extra`
+        candidates found by a model, filtered the same way)."""
         outcome = extract_safe_candidates(text)
+        # The model's third-person version of a fact replaces the pattern's copy of it;
+        # an explicit "eslab qol ..." is always kept as said.
+        accepted = [c for c in outcome.accepted if c.explicit or not extra]
+        skipped = outcome.skipped_sensitive
+        for candidate in extra:
+            if sensitive_reason(candidate.content):
+                skipped += 1
+            else:
+                accepted.append(candidate)
         created: list[Memory] = []
         reinforced: list[Memory] = []
-        for candidate in outcome.accepted:
+        for candidate in accepted:
             existing = await self._find_similar(user_id, project_id, candidate.content)
             if existing is not None:
                 # Repetition is a signal: a repeated statement becomes more important.
@@ -208,7 +220,7 @@ class MemoryService:
         if created:
             await self.session.flush()
             await self.index_memories(created)
-        return CaptureResult(created, reinforced, outcome.skipped_sensitive)
+        return CaptureResult(created, reinforced, skipped)
 
     @staticmethod
     def _new_from_candidate(

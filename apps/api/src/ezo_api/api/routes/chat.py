@@ -168,6 +168,9 @@ async def run_chat(body: ChatIn, services: Services, current: User) -> ChatOut:
     async with services.db.sessionmaker() as session:
         prepared = await _prepare(services, session, current, turn)
         meta: CoreMeta | None = None
+        done: CoreDone | None = None
+        # The loop runs to the end: returning from inside it would close the pipeline at
+        # its last `yield` and mark the finished, saved turn as aborted.
         async for event in services.core.execute(session, prepared):
             if isinstance(event, CoreMeta):
                 meta = event
@@ -182,16 +185,18 @@ async def run_chat(body: ChatIn, services: Services, current: User) -> ChatOut:
                     },
                 )
             elif isinstance(event, CoreDone):
-                assert meta is not None
-                return ChatOut(
-                    conversation_id=meta.conversation_id,
-                    message=message_out(event.message),
-                    run_id=meta.run_id,
-                    agent=meta.agent,
-                    requested_agent=meta.requested_agent,
-                    intent=meta.intent,
-                    language=meta.language,
-                    library_id=meta.library_id,
-                    library_name=meta.library_name,
-                )
+                done = event
+        if done is not None:
+            assert meta is not None
+            return ChatOut(
+                conversation_id=meta.conversation_id,
+                message=message_out(done.message),
+                run_id=meta.run_id,
+                agent=meta.agent,
+                requested_agent=meta.requested_agent,
+                intent=meta.intent,
+                language=meta.language,
+                library_id=meta.library_id,
+                library_name=meta.library_name,
+            )
     raise HTTPException(500, detail="The chat pipeline ended without a reply.")

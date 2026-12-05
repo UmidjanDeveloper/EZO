@@ -174,6 +174,12 @@ export function startGeminiLive(context: ProviderContext): ProviderSession {
     if (responses.length) send(toolResponseMessage(responses));
   };
 
+  const newReplyIfDone = () => {
+    if (!replyDone) return;
+    replyDone = false;
+    reply = "";
+  };
+
   const onEvent = (event: GeminiEvent) => {
     switch (event.kind) {
       case "heard":
@@ -183,14 +189,13 @@ export function startGeminiLive(context: ProviderContext): ProviderSession {
         }
         break;
       case "said":
-        if (replyDone) {
-          replyDone = false;
-          reply = "";
-        }
+        newReplyIfDone();
         events.onReply((reply += event.text));
         break;
       case "audio":
-        replyDone = false;
+        // A new answer's sound can come before its words: it starts the new caption too,
+        // or the next words would be glued onto the previous answer.
+        newReplyIfDone();
         play(event.data, event.rate);
         break;
       case "interrupted":

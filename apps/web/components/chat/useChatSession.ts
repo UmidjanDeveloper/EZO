@@ -292,6 +292,27 @@ export function useChatSession({ conversationId: initialId, projectId }: Options
 
   const stop = useCallback(() => abortRef.current?.abort(), []);
 
+  // Live voice answers through the server in this same conversation. The first voice turn
+  // of a new chat names it; every turn reloads the saved messages so the chat shows them.
+  const followVoice = useCallback(
+    (id: string) => {
+      const view = viewRef.current;
+      if (!conversationId) {
+        setConversationId(id);
+        if (window.location.pathname === "/") window.history.replaceState(null, "", `/chat/${id}`);
+      }
+      Promise.all([api.getConversation(id), api.listMessages(id)])
+        .then(([conversation, rows]) => {
+          if (viewRef.current !== view) return;
+          setTitle(conversation.title);
+          setMessages(rows.map(fromApi));
+        })
+        .catch(() => undefined);
+      void refreshConversations();
+    },
+    [conversationId, refreshConversations],
+  );
+
   return {
     conversationId,
     title,
@@ -307,5 +328,6 @@ export function useChatSession({ conversationId: initialId, projectId }: Options
     presence,
     send,
     stop,
+    followVoice,
   };
 }
