@@ -30,13 +30,16 @@ _TEXTS: dict[str, dict[str, str]] = {
     },
     "hint_auth": {
         "uz": "AI kaliti rad etildi. .env faylidagi kalitni tekshiring: Gemini kaliti "
-        "aistudio.google.com/apikey dan olinadi va «AIza» bilan boshlanadi; OpenAI kaliti "
+        "aistudio.google.com/apikey dan olinadi va «AIza» yoki «AQ.» bilan boshlanadi; "
+        "OpenAI kaliti "
         "«sk-» bilan boshlanadi. Keyin: docker compose up -d --force-recreate api",
         "en": "The AI key was rejected. Check the key in .env: a Gemini key comes from "
-        "aistudio.google.com/apikey and starts with “AIza”; an OpenAI key starts with “sk-”. "
+        "aistudio.google.com/apikey and starts with “AIza” or “AQ.”; an OpenAI key starts "
+        "with “sk-”. "
         "Then run: docker compose up -d --force-recreate api",
         "ru": "Ключ AI отклонён. Проверьте ключ в .env: ключ Gemini берётся на "
-        "aistudio.google.com/apikey и начинается с «AIza»; ключ OpenAI начинается с «sk-». "
+        "aistudio.google.com/apikey и начинается с «AIza» или «AQ.»; ключ OpenAI начинается "
+        "с «sk-». "
         "Затем: docker compose up -d --force-recreate api",
     },
     "hint_model": {
