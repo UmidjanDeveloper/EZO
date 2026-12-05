@@ -37,6 +37,47 @@ def test_provider_order_follows_keys_and_choice() -> None:
     assert _config(EZO_REALTIME_PROVIDER="off", **both).providers == []
 
 
+def test_the_owners_elevenlabs_agent_comes_first() -> None:
+    agent = {"ELEVENLABS_API_KEY": "sk_x", "EZO_ELEVENLABS_AGENT_ID": "agent_6601abc"}
+    both = {"OPENAI_API_KEY": "sk-a", "GEMINI_API_KEY": "gm-b"}
+    assert _config(**agent, **both).providers == ["elevenlabs", "gemini", "openai"]
+    assert _config(**agent).providers == ["elevenlabs"]
+    # The key alone (used for turn-by-turn voice) does not turn the agent on.
+    assert _config(ELEVENLABS_API_KEY="sk_x", **both).providers == ["gemini", "openai"]
+    assert _config(EZO_ELEVENLABS_AGENT_ID="agent_6601abc").providers == []
+    assert _config(EZO_REALTIME_PROVIDER="elevenlabs", **agent, **both).providers == ["elevenlabs"]
+    assert _config(EZO_REALTIME_PROVIDER="gemini", **agent, **both).providers == ["gemini"]
+    with pytest.raises(ValueError):
+        _config(EZO_ELEVENLABS_AGENT_ID="agent id with spaces")
+
+
+async def test_elevenlabs_connect_fetches_a_conversation_token() -> None:
+    api = FakeRealtimeApi()
+    token = await api.service().elevenlabs_connect()
+    assert token == api.eleven_token
+    request = api.by_path("/v1/convai/conversation/token")[0]
+    assert request.method == "GET"
+    assert request.url.params["agent_id"] == "agent_test123"
+    assert request.headers["xi-api-key"] == "sk_test_eleven"
+
+
+async def test_elevenlabs_refusals_never_echo_the_key() -> None:
+    with pytest.raises(RealtimeError) as caught:
+        await FakeRealtimeApi(eleven_status=401).service().elevenlabs_connect()
+    assert caught.value.code == "key_rejected"
+    assert "sk_abcdef" not in caught.value.message and "sk_test" not in caught.value.message
+    with pytest.raises(RealtimeError) as caught:
+        await FakeRealtimeApi(eleven_status=429).service().elevenlabs_connect()
+    assert caught.value.code == "quota"
+    for odd in (None, "short", "has spaces in it, not a token"):
+        with pytest.raises(RealtimeError) as caught:
+            await FakeRealtimeApi(eleven_token=odd).service().elevenlabs_connect()
+        assert caught.value.code == "bad_answer"
+    with pytest.raises(RealtimeError) as caught:
+        await FakeRealtimeApi().service(providers=["gemini"]).elevenlabs_connect()
+    assert caught.value.code == "not_configured"
+
+
 def test_signed_session_is_bound_to_its_user_and_expires() -> None:
     key = b"k" * 32
     token = sign_session(key, SessionClaims("user-1", "openai", "rtc_1", int(time.time()) + 60))
@@ -61,11 +102,18 @@ def test_openai_session_hears_uzbek_and_can_be_interrupted() -> None:
     audio_in = session["audio"]["input"]
     assert audio_in["turn_detection"]["type"] == "semantic_vad"
     assert audio_in["turn_detection"]["interrupt_response"] is True
-    assert audio_in["transcription"]["language"] == "uz"
+    # "Auto": no fixed language, so English and Russian are written as themselves.
+    assert "language" not in audio_in["transcription"]
     assert "Xatirchi" in audio_in["transcription"]["prompt"]
+    assert "inglizchani inglizcha" in audio_in["transcription"]["prompt"]
+    uzbek = openai_session(_config(OPENAI_API_KEY="sk-a"), "uz")["audio"]["input"]
+    assert uzbek["transcription"]["language"] == "uz"
+    assert uzbek["transcription"]["prompt"].startswith("Bu o'zbekcha nutq")
     assert session["output_modalities"] == ["audio"]
     assert session["tools"][0]["name"] == TOOL_NAME
     assert "o'zbek" in session["instructions"] and "bo'lsa darhol to'xta" in session["instructions"]
+    # Any language the user speaks is answered in that language.
+    assert "Har doim foydalanuvchi gapirgan tilda javob ber" in session["instructions"]
 
     russian = openai_session(_config(OPENAI_API_KEY="sk-a"), "ru")
     assert russian["audio"]["input"]["transcription"] == {
@@ -78,7 +126,7 @@ def test_openai_session_hears_uzbek_and_can_be_interrupted() -> None:
 def test_gemini_setup_carries_language_tool_and_transcripts() -> None:
     setup = gemini_setup(_config(GEMINI_API_KEY="gm-b"), "m-live", None)
     assert setup["model"] == "models/m-live"
-    assert setup["inputAudioTranscription"]["languageCodes"] == ["uz-UZ"]
+    assert setup["inputAudioTranscription"]["languageCodes"] == ["uz-UZ", "en-US", "ru-RU"]
     assert "Xatirchi" in setup["inputAudioTranscription"]["customVocabulary"]
     assert setup["outputAudioTranscription"] == {}
     assert setup["generationConfig"]["responseModalities"] == ["AUDIO"]
