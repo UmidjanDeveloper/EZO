@@ -11,10 +11,17 @@ from typing import Literal
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from fastapi.responses import Response
+from sqlalchemy import select
 
-from ezo_api.api.deps import CurrentUser, ServicesDep, rate_limit
+from ezo_api.api.deps import CurrentUser, ServicesDep, SessionDep, rate_limit
 from ezo_api.api.routes.chat import run_chat
+from ezo_api.core.ezo_core import make_title
 from ezo_api.core.language import DEFAULT_LANGUAGE, Language, as_language, detect_language
+from ezo_api.db.base import utcnow
+from ezo_api.db.models import Conversation, Memory, Message, User
+from ezo_api.memory.consent import memory_policy
+from ezo_api.memory.model_extraction import extract_with_model
+from ezo_api.memory.service import MemoryService
 from ezo_api.schemas.api import ChatIn
 from ezo_api.schemas.voice import (
     RealtimeElevenLabsIn,
@@ -26,6 +33,8 @@ from ezo_api.schemas.voice import (
     RealtimeOpenAIOut,
     RealtimeToolIn,
     RealtimeToolOut,
+    RealtimeTurnIn,
+    RealtimeTurnOut,
     SpeakIn,
     TranscriptOut,
     VoiceAttemptOut,
@@ -184,6 +193,23 @@ def _start_session(services: ServicesDep, user_id: str) -> None:
     services.daily_limiter.check(f"realtime:{user_id}", config.sessions_per_day)
 
 
+async def _about_user(session: SessionDep, user: User) -> list[str]:
+    """Profile memories the live voice may know (only when the user allows recall)."""
+    if not memory_policy(user.preferences).recall:
+        return []
+    rows = await session.scalars(
+        select(Memory.content)
+        .where(
+            Memory.user_id == user.id,
+            Memory.memory_type == "profile",
+            Memory.sensitive.is_(False),
+        )
+        .order_by(Memory.importance.desc(), Memory.updated_at.desc())
+        .limit(20)
+    )
+    return list(rows.all())
+
+
 @router.post("/realtime/elevenlabs", dependencies=[Depends(rate_limit("chat"))])
 async def realtime_elevenlabs(
     _body: RealtimeElevenLabsIn, services: ServicesDep, current: CurrentUser
@@ -208,7 +234,7 @@ async def realtime_elevenlabs(
 
 @router.post("/realtime/openai", dependencies=[Depends(rate_limit("chat"))])
 async def realtime_openai(
-    body: RealtimeOpenAIIn, services: ServicesDep, current: CurrentUser
+    body: RealtimeOpenAIIn, services: ServicesDep, current: CurrentUser, session: SessionDep
 ) -> RealtimeOpenAIOut:
     """WebRTC: forward the browser's SDP offer with EZO's Uzbek session settings."""
     if "openai" not in services.realtime.providers:
@@ -217,7 +243,9 @@ async def realtime_openai(
         )
     _start_session(services, str(current.id))
     try:
-        answer, call_id = await services.realtime.openai_connect(body.sdp, body.language)
+        answer, call_id = await services.realtime.openai_connect(
+            body.sdp, body.language, await _about_user(session, current)
+        )
     except RealtimeError as exc:
         raise _realtime_error(exc) from exc
     claims = SessionClaims(str(current.id), "openai", call_id, services.realtime.expires_at())
@@ -230,14 +258,16 @@ async def realtime_openai(
 
 @router.post("/realtime/gemini", dependencies=[Depends(rate_limit("chat"))])
 async def realtime_gemini(
-    body: RealtimeGeminiIn, services: ServicesDep, current: CurrentUser
+    body: RealtimeGeminiIn, services: ServicesDep, current: CurrentUser, session: SessionDep
 ) -> RealtimeGeminiOut:
     """WebSocket: a single-use Gemini Live token with EZO's settings locked into it."""
     if "gemini" not in services.realtime.providers:
         raise _realtime_error(RealtimeError("not_configured", "Gemini Live is off.", status=503))
     _start_session(services, str(current.id))
     try:
-        ws_url, setup = await services.realtime.gemini_connect(body.language)
+        ws_url, setup = await services.realtime.gemini_connect(
+            body.language, await _about_user(session, current)
+        )
     except RealtimeError as exc:
         raise _realtime_error(exc) from exc
     claims = SessionClaims(str(current.id), "gemini", "", services.realtime.expires_at())
@@ -284,6 +314,83 @@ async def realtime_tool(
         ok=True,
         output=reply.message.content[:MAX_TOOL_OUTPUT],
         conversation_id=reply.conversation_id,
+    )
+
+
+@router.post("/realtime/turn", dependencies=[Depends(rate_limit("default"))])
+async def realtime_turn(
+    body: RealtimeTurnIn, services: ServicesDep, current: CurrentUser, session: SessionDep
+) -> RealtimeTurnOut:
+    """One finished live-voice exchange, reported by the browser.
+
+    The live voice answers small talk itself, so those words never reach EZO's chat
+    pipeline. Here they are kept like typed turns: written into the open chat (unless
+    the `ezo` tool already saved this turn) and read for facts about the user, which
+    become memories under the same consent rules as typed chat.
+    """
+    try:
+        claims = services.realtime.read(body.token, user_id=str(current.id))
+    except RealtimeError as exc:
+        raise _realtime_error(exc) from exc
+    heard = " ".join(body.heard.split())[: services.settings.max_message_chars]
+    said = body.said.strip()[:MAX_TOOL_OUTPUT]
+
+    conversation: Conversation | None = None
+    if body.conversation_id is not None:
+        conversation = await session.get(Conversation, body.conversation_id)
+        if conversation is None or conversation.user_id != current.id:
+            raise HTTPException(
+                404, detail={"code": "conversation_not_found", "message": "Not found."}
+            )
+
+    saved = False
+    if heard and said and not body.tool_used:
+        if conversation is None:
+            conversation = Conversation(user_id=current.id, title=make_title(heard))
+            session.add(conversation)
+            await session.flush()
+        language = body.language or detect_language(heard)
+        meta = {"channel": "voice", "live": claims.provider}
+        session.add_all(
+            [
+                Message(
+                    conversation_id=conversation.id,
+                    role="user",
+                    content=heard,
+                    language=language,
+                    meta=meta,
+                ),
+                Message(
+                    conversation_id=conversation.id,
+                    role="assistant",
+                    content=said,
+                    language=language,
+                    agent="voice",
+                    meta=meta,
+                ),
+            ]
+        )
+        conversation.updated_at = utcnow()
+        conversation.archived_at = None
+        saved = True
+
+    created = 0
+    policy = memory_policy(current.preferences)
+    if heard and policy.capture and services.settings.deployment_profile != "free-beta":
+        found = await extract_with_model(services.router, heard)
+        capture = await MemoryService(session, services.memory_index).capture_from_message(
+            current.id,
+            heard,
+            conversation.id if conversation else None,
+            conversation.project_id if conversation else None,
+            extra=found,
+        )
+        created = len(capture.created)
+    await session.commit()
+    return RealtimeTurnOut(
+        conversation_id=conversation.id if conversation else None,
+        saved=saved,
+        memories_saved=created,
     )
 
 

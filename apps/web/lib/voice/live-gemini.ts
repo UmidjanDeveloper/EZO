@@ -206,6 +206,7 @@ export function startGeminiLive(context: ProviderContext): ProviderSession {
         events.onPhase("listening");
         break;
       case "turn-complete":
+        context.turnDone();
         replyDone = true;
         dropModelAudio = false;
         heard = "";

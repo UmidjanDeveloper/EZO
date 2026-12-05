@@ -112,6 +112,7 @@ export function startElevenLabsLive(context: ProviderContext): ProviderSession {
             events.onHeard(message);
           } else {
             events.onReply(message);
+            context.turnDone(); // the agent's message arrives whole
           }
         },
         onVadScore: ({ vadScore }) => {

@@ -185,7 +185,7 @@ class MemoryService:
         self,
         user_id: uuid.UUID,
         text: str,
-        conversation_id: uuid.UUID,
+        conversation_id: uuid.UUID | None,
         project_id: uuid.UUID | None,
         extra: Sequence[MemoryCandidate] = (),
     ) -> CaptureResult:
@@ -226,7 +226,7 @@ class MemoryService:
     def _new_from_candidate(
         user_id: uuid.UUID,
         candidate: MemoryCandidate,
-        conversation_id: uuid.UUID,
+        conversation_id: uuid.UUID | None,
         project_id: uuid.UUID | None,
     ) -> Memory:
         # Inside a project, everything except personal facts belongs to the project.

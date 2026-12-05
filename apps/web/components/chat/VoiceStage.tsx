@@ -32,6 +32,7 @@ import { useHandsFree } from "@/lib/voice/use-hands-free";
 import { liveVoiceSupported, startLiveConversation, type LiveFailure, type LiveHandle, type LivePhase } from "@/lib/voice/live";
 import { bargeInAllowed, watchForBargeIn } from "@/lib/voice/barge-in";
 import { publishVoiceLevel } from "@/lib/voice/level";
+import { currentSubtitle } from "@/lib/voice/subtitle";
 import type { useChatSession } from "./useChatSession";
 import { EzoLogo } from "../brand/EzoLogo";
 
@@ -147,12 +148,8 @@ export function VoiceStage({
   const lastAssistant = [...messages].reverse().find((message) => message.role === "assistant");
   const chatCaption = lastAssistant?.error ? lastAssistant.error.message : lastAssistant?.content ?? "";
   const caption = liveUsed ? liveReply : chatCaption;
-  // Like lyrics: the line being spoken stays in view; earlier lines scroll up and fade.
-  const captionRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const box = captionRef.current;
-    if (box) box.scrollTop = box.scrollHeight;
-  }, [caption]);
+  // Like film subtitles: only the sentence being spoken, replaced by the next one.
+  const subtitle = currentSubtitle(toSpeakableText(caption));
   const canLive = liveSetting === "on" && liveSupported && liveProviders.length > 0 && !liveFailed && !interp;
 
   const errorNotice = useCallback(
@@ -701,13 +698,20 @@ export function VoiceStage({
           <div className="w-full max-w-2xl text-center text-lg leading-relaxed text-slate-50 [text-shadow:0_1px_8px_rgba(0,0,0,0.8)]" data-testid="voice-greeting">
             {greetingLine}
           </div>
-        ) : !interp && caption && phase !== "listening" ? (
-          <div
-            ref={captionRef}
-            className="pointer-events-auto max-h-[12dvh] w-full max-w-2xl overflow-y-auto scroll-smooth text-center text-lg leading-relaxed text-slate-50 [mask-image:linear-gradient(to_bottom,transparent,black_30%)] [text-shadow:0_1px_8px_rgba(0,0,0,0.8)]"
-            data-testid="voice-caption"
-          >
-            {toSpeakableText(caption)}
+        ) : !interp && subtitle.text && phase !== "listening" ? (
+          <div className="relative flex min-h-[3.5rem] w-full max-w-2xl items-center justify-center" data-testid="voice-caption">
+            <AnimatePresence mode="popLayout" initial={false}>
+              <motion.p
+                key={subtitle.key}
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -6 }}
+                transition={{ duration: 0.25, ease: "easeOut" }}
+                className="line-clamp-2 rounded-lg bg-black/35 px-3 py-1 text-center text-lg font-medium leading-snug text-white [text-shadow:0_1px_6px_rgba(0,0,0,0.9)]"
+              >
+                {subtitle.text}
+              </motion.p>
+            </AnimatePresence>
           </div>
         ) : null}
 

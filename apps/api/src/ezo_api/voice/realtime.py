@@ -30,6 +30,7 @@ import hmac
 import json
 import re
 import time
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from typing import Any, Literal
@@ -108,7 +109,27 @@ TOOL_REQUEST_DESCRIPTION = (
 )
 
 
-def instructions(language: Language | None) -> str:
+MAX_ABOUT_USER = 20
+MAX_ABOUT_USER_CHARS = 240
+
+
+def about_user_lines(about_user: Sequence[str]) -> list[str]:
+    """What EZO's memory knows about the user, as a prompt section (empty: nothing)."""
+    facts = [" ".join(fact.split())[:MAX_ABOUT_USER_CHARS] for fact in about_user if fact.strip()]
+    if not facts:
+        return []
+    return [
+        "",
+        "FOYDALANUVCHI HAQIDA (EZO xotirasi)",
+        *(f"- {fact}" for fact in facts[:MAX_ABOUT_USER]),
+        (
+            "- Bularni tabiiy ishlat: ismini bilsang ismi bilan murojaat qil, ishi va "
+            "odatlariga mos javob ber. Xotirada yo'q narsani bilaman dema."
+        ),
+    ]
+
+
+def instructions(language: Language | None, about_user: Sequence[str] = ()) -> str:
     """The live voice's system prompt: Uzbek first, short turns, stop when interrupted."""
     chosen = ""
     if language in ("en", "ru"):
@@ -178,6 +199,11 @@ def instructions(language: Language | None) -> str:
             "o'ylab topma. Asbob xato qaytarsa, bajarildi dema va nima bo'lganini halol ayt."
         ),
         "- Manbasiz raqam aytma.",
+        (
+            "- Foydalanuvchi o'zi haqida aytgan gaplarni (ismi, ishi, odatlari) EZO o'zi "
+            "eslab qoladi; buning uchun asbob chaqirma."
+        ),
+        *about_user_lines(about_user),
     ]
     return "\n".join(lines)
 
@@ -339,7 +365,9 @@ def read_session(
     return claims
 
 
-def openai_session(config: RealtimeConfig, language: Language | None) -> dict[str, Any]:
+def openai_session(
+    config: RealtimeConfig, language: Language | None, about_user: Sequence[str] = ()
+) -> dict[str, Any]:
     """Session settings sent with the SDP offer (OpenAI Realtime GA shape)."""
     transcription: dict[str, Any] = {"model": "gpt-4o-transcribe"}
     if language:
@@ -359,7 +387,7 @@ def openai_session(config: RealtimeConfig, language: Language | None) -> dict[st
         "model": config.openai_model,
         "output_modalities": ["audio"],
         "max_output_tokens": 1200,
-        "instructions": instructions(language),
+        "instructions": instructions(language, about_user),
         "audio": {
             "input": {
                 "noise_reduction": {"type": "near_field"},
@@ -379,7 +407,12 @@ def openai_session(config: RealtimeConfig, language: Language | None) -> dict[st
     }
 
 
-def gemini_setup(config: RealtimeConfig, model: str, language: Language | None) -> dict[str, Any]:
+def gemini_setup(
+    config: RealtimeConfig,
+    model: str,
+    language: Language | None,
+    about_user: Sequence[str] = (),
+) -> dict[str, Any]:
     """The Live setup locked into the token; the browser sends exactly this."""
     codes = {"uz": "uz-UZ", "en": "en-US", "ru": "ru-RU"}
     # "Auto": Uzbek first, but English and Russian are heard as themselves.
@@ -395,7 +428,7 @@ def gemini_setup(config: RealtimeConfig, model: str, language: Language | None) 
     return {
         "model": f"models/{model}",
         "generationConfig": generation,
-        "systemInstruction": {"parts": [{"text": instructions(language)}]},
+        "systemInstruction": {"parts": [{"text": instructions(language, about_user)}]},
         "tools": [gemini_tool()],
         "inputAudioTranscription": transcription,
         "outputAudioTranscription": {},
@@ -458,7 +491,9 @@ class RealtimeService:
 
     # ── OpenAI Realtime (WebRTC) ──
 
-    async def openai_connect(self, sdp: str, language: Language | None) -> tuple[str, str]:
+    async def openai_connect(
+        self, sdp: str, language: Language | None, about_user: Sequence[str] = ()
+    ) -> tuple[str, str]:
         """Forward the browser's SDP offer; returns (answer SDP, call id)."""
         if "openai" not in self.config.providers:
             raise RealtimeError("not_configured", "OpenAI Realtime is not configured.", status=503)
@@ -466,7 +501,7 @@ class RealtimeService:
             raise RealtimeError(
                 "bad_offer", "The browser's connection offer is not valid.", status=422
             )
-        session = json.dumps(openai_session(self.config, language), ensure_ascii=False)
+        session = json.dumps(openai_session(self.config, language, about_user), ensure_ascii=False)
         try:
             async with self._client(25.0) as client:
                 response = await client.post(
@@ -549,12 +584,14 @@ class RealtimeService:
             return DEFAULT_GEMINI_MODEL
         return pick_gemini_model(available) or DEFAULT_GEMINI_MODEL
 
-    async def gemini_connect(self, language: Language | None) -> tuple[str, dict[str, Any]]:
+    async def gemini_connect(
+        self, language: Language | None, about_user: Sequence[str] = ()
+    ) -> tuple[str, dict[str, Any]]:
         """A single-use token with the setup locked in; returns (WebSocket URL, setup)."""
         if "gemini" not in self.config.providers:
             raise RealtimeError("not_configured", "Gemini Live is not configured.", status=503)
         model = await self.gemini_model()
-        setup = gemini_setup(self.config, model, language)
+        setup = gemini_setup(self.config, model, language, about_user)
         now = datetime.now(UTC)
         body = {
             "uses": 1,

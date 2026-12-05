@@ -51,6 +51,7 @@ function makeContext(firstText: string | null = null) {
     fail: vi.fn(),
     activity: vi.fn(),
     ended: vi.fn(),
+    turnDone: vi.fn(),
   } satisfies ProviderContext;
   return context;
 }
@@ -91,6 +92,7 @@ describe("ElevenLabs agent live voice", () => {
     options.onMessage({ message: "Sunny tomorrow.", role: "agent" });
     expect(context.events.onHeard).toHaveBeenCalledWith("What's the weather?");
     expect(context.events.onReply).toHaveBeenCalledWith("Sunny tomorrow.");
+    expect(context.turnDone).toHaveBeenCalledTimes(1); // the exchange is reported to EZO
     expect(context.activity).toHaveBeenCalled();
   });
 
