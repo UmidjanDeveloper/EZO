@@ -1,34 +1,58 @@
 /**
- * Film-style subtitles for what EZO says: only the sentence being spoken is on screen,
- * at most two short lines. A new sentence replaces the previous one instead of piling up.
+ * Film-style subtitles for what EZO says: one short cue on screen at a time (a sentence,
+ * or a piece of a long sentence), replaced by the next one instead of piling up.
  */
 
-/** Longest subtitle (about two lines on a phone); longer sentences show their end. */
-export const SUBTITLE_MAX_CHARS = 120;
+/** Longest cue (about two lines on a phone). Longer sentences are cut at words. */
+export const SUBTITLE_MAX_CHARS = 110;
+/** Roughly how fast EZO's voice reads text (for replies spoken as one recording). */
+export const SPOKEN_CHARS_PER_SECOND = 14;
 
 export interface Subtitle {
-  /** Changes only when a new sentence starts (for the fade between sentences). */
+  /** Where the cue starts in the reply; changes only when a new cue begins. */
   key: number;
   text: string;
 }
 
-/** The subtitle for a reply that grows while EZO speaks. */
-export function currentSubtitle(reply: string): Subtitle {
+/** The reply cut into cues. Earlier cues never change while the reply grows. */
+export function subtitleCues(reply: string): Subtitle[] {
   const text = reply.replace(/\s+/g, " ").trim();
-  if (!text) return { key: 0, text: "" };
-  // Sentence starts: the beginning and every position after ". ", "! ", "? ", "… ".
+  if (!text) return [];
   const starts = [0];
   const boundary = /[.!?…]+["»”)]?\s+/g;
   for (let match = boundary.exec(text); match; match = boundary.exec(text)) {
     const next = match.index + match[0].length;
     if (next < text.length) starts.push(next);
   }
-  const start = starts[starts.length - 1]!;
-  let line = text.slice(start);
-  if (line.length > SUBTITLE_MAX_CHARS) {
-    const tail = line.slice(line.length - SUBTITLE_MAX_CHARS);
-    const space = tail.indexOf(" ");
-    line = `…${space > 0 && space < 20 ? tail.slice(space + 1) : tail}`;
+  const cues: Subtitle[] = [];
+  starts.forEach((start, index) => {
+    const end = starts[index + 1] ?? text.length;
+    let from = start;
+    // A long sentence becomes several cues, each cut after a whole word.
+    while (end - from > SUBTITLE_MAX_CHARS) {
+      const cut = text.lastIndexOf(" ", from + SUBTITLE_MAX_CHARS);
+      const to = cut > from ? cut + 1 : from + SUBTITLE_MAX_CHARS;
+      cues.push({ key: from, text: text.slice(from, to).trim() });
+      from = to;
+    }
+    cues.push({ key: from, text: text.slice(from, end).trim() });
+  });
+  return cues;
+}
+
+/** The cue being said now when the words arrive as they are spoken (live voice). */
+export function currentSubtitle(reply: string): Subtitle {
+  return subtitleCues(reply).at(-1) ?? { key: 0, text: "" };
+}
+
+/** The cue being said `elapsedMs` after a recorded reply started playing. */
+export function subtitleAt(reply: string, elapsedMs: number, charsPerSecond = SPOKEN_CHARS_PER_SECOND): Subtitle {
+  const cues = subtitleCues(reply);
+  const spoken = (Math.max(0, elapsedMs) / 1000) * charsPerSecond;
+  let read = 0;
+  for (const cue of cues) {
+    read += cue.text.length + 1;
+    if (read > spoken) return cue;
   }
-  return { key: start, text: line };
+  return cues.at(-1) ?? { key: 0, text: "" };
 }

@@ -32,7 +32,7 @@ import { useHandsFree } from "@/lib/voice/use-hands-free";
 import { liveVoiceSupported, startLiveConversation, type LiveFailure, type LiveHandle, type LivePhase } from "@/lib/voice/live";
 import { bargeInAllowed, watchForBargeIn } from "@/lib/voice/barge-in";
 import { publishVoiceLevel } from "@/lib/voice/level";
-import { currentSubtitle } from "@/lib/voice/subtitle";
+import { currentSubtitle, subtitleAt } from "@/lib/voice/subtitle";
 import type { useChatSession } from "./useChatSession";
 import { EzoLogo } from "../brand/EzoLogo";
 
@@ -148,8 +148,20 @@ export function VoiceStage({
   const lastAssistant = [...messages].reverse().find((message) => message.role === "assistant");
   const chatCaption = lastAssistant?.error ? lastAssistant.error.message : lastAssistant?.content ?? "";
   const caption = liveUsed ? liveReply : chatCaption;
-  // Like film subtitles: only the sentence being spoken, replaced by the next one.
-  const subtitle = currentSubtitle(toSpeakableText(caption));
+  // Like film subtitles: only the sentence being spoken, replaced by the next one. The live
+  // voice's words arrive as they are spoken; a recorded reply is followed by its play time.
+  const [played, setPlayed] = useState<{ text: string; ms: number }>({ text: "", ms: 0 });
+  const timed = !liveUsed && phase === "speaking";
+  useEffect(() => {
+    if (!timed) return;
+    const started = performance.now();
+    const timer = window.setInterval(() => setPlayed({ text: caption, ms: performance.now() - started }), 250);
+    return () => window.clearInterval(timer);
+  }, [timed, caption]);
+  const spokenText = toSpeakableText(caption);
+  const subtitle = liveUsed
+    ? currentSubtitle(spokenText)
+    : subtitleAt(spokenText, timed && played.text === caption ? played.ms : 0);
   const canLive = liveSetting === "on" && liveSupported && liveProviders.length > 0 && !liveFailed && !interp;
 
   const errorNotice = useCallback(
