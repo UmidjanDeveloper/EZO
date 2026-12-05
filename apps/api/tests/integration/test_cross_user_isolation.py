@@ -129,7 +129,15 @@ async def test_every_owner_scoped_resource_is_invisible_to_other_accounts(
     assert doc_id, document.text
     record("knowledge document", "/api/knowledge/documents", f"/api/knowledge/documents/{doc_id}")
 
-    assert len(created) == 8
+    decision = await api.post(
+        "/api/decisions/manual",
+        headers=a,
+        json={"title": "A yig'ilishi", "text": "A ning yig'ilish bayonnomasi matni. " * 5},
+    )
+    assert decision.status_code == 201, decision.text
+    record("decision", "/api/decisions", f"/api/decisions/{decision.json()['id']}")
+
+    assert len(created) == 9
 
     leaks: list[str] = []
     for who, headers in (("user B", b), ("installation owner", OWNER)):

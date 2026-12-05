@@ -33,6 +33,8 @@ class Intent(StrEnum):
     COMPUTER = "computer"
     """An action on the owner's paired computer (chosen by EzoCore's override when the words
     name one of the fixed computer actions)."""
+    DECISIONS = "decisions"
+    """Yangi qarorlar: new acts on LEX.UZ and the assignments they give local hokimiyats."""
     CHANCERY = "chancery"
     """Devonxona: citizens' appeals, meetings and their tasks, office reports."""
     DISTRICT = "district"
@@ -188,6 +190,20 @@ _SIGNALS: dict[Intent, list[tuple[str, float]]] = {
         (r"\brejalashtirilgan\s+(ish|vazifa)", 6),
         (r"\b(show|list)\s+(my\s+)?schedule\b|\bscheduled jobs\b", 6),
         (r"покажи\s+расписание|мо[её]\s+расписание", 6),
+    ],
+    # Lists and assignments of new acts. Explaining ONE act ("prezident qarorini tushuntir")
+    # stays with legal research, so these need plurals or the word "topshiriq".
+    Intent.DECISIONS: [
+        (r"\b(yangi|oxirgi|so'nggi|bugungi)\s+(qarorlar|farmonlar|hujjatlar|qonunlar)", 7),
+        (
+            r"\b(prezident|vazirlar mahkamasi)\w*\s+((yangi|oxirgi|so'nggi)\s+)?"
+            r"(qarorlar|farmonlar|farmoyishlar|topshiriq)",
+            7,
+        ),
+        (r"\b(pq|pf)\s*[-–]?\s*\d{2,5}\b.{0,60}topshiriq", 7),
+        (r"\bvideoselektor", 5),
+        (r"\b(new|latest)\s+(decrees|resolutions|laws)\b", 7),
+        (r"\bнов\w+\s+(указы|постановления|законы|решения)|\bпоручени\w+\s+президент", 7),
     ],
     Intent.CHANCERY: [
         (r"\bmurojaat", 3),

@@ -19,7 +19,11 @@ export interface User {
   email: string;
   display_name: string;
   preferences: Preferences;
+  /** "super_admin" (admin), "hokim" or "user" (xodim). */
+  role?: UserRole;
 }
+
+export type UserRole = "user" | "hokim" | "super_admin";
 
 export interface Project {
   id: string;
@@ -35,6 +39,8 @@ export interface Conversation {
   title: string;
   project_id: string | null;
   library_id?: string | null;
+  pinned_at?: string | null;
+  archived_at?: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -263,6 +269,8 @@ export interface ImageProviderInfo {
 
 export interface SystemStatus {
   deployment_profile?: "full" | "free-beta";
+  /** "local": one owner without sign-in; "token": accounts sign in with roles. */
+  auth_mode?: "local" | "token";
   disabled_capabilities?: string[];
   version: string;
   environment: string;
@@ -371,9 +379,35 @@ export interface VoiceStatus {
   speech_to_text: string[];
   text_to_speech: string[];
   realtime: boolean;
+  /** Live speech-to-speech providers in the order to try; [] = turn-by-turn voice only. */
+  realtime_providers?: RealtimeProvider[];
+  realtime_max_minutes?: number;
   max_audio_mb: number;
   stores_audio: boolean;
   browser_fallback: boolean;
+}
+
+export type RealtimeProvider = "gemini" | "openai";
+
+/** OpenAI Realtime: the answer to the browser's WebRTC offer and the signed session. */
+export interface RealtimeOpenAISession {
+  sdp: string;
+  token: string;
+  max_seconds: number;
+}
+
+/** Gemini Live: a single-use socket address and the setup locked into it. */
+export interface RealtimeGeminiSession {
+  ws_url: string;
+  setup: Record<string, unknown>;
+  token: string;
+  max_seconds: number;
+}
+
+export interface RealtimeToolResult {
+  output: string;
+  ok: boolean;
+  conversation_id: string | null;
 }
 
 export interface VoiceTranscript {
@@ -816,6 +850,8 @@ export interface LibraryCapabilityReport {
 
 export interface DistrictSource {
   url?: string;
+  /** "records": a list of people; "platform": a connected platform's statistics. */
+  format?: "records" | "platform";
   token_env?: string;
   auth_header?: string;
   auth_prefix?: string;
@@ -857,7 +893,20 @@ export interface DistrictProject {
   source: DistrictSource;
   last_sync_at: string | null;
   last_sync_error: string | null;
+  /** Statistics from a connected platform have been read at least once. */
+  connected?: boolean;
   summary?: DistrictSummary;
+}
+
+/** A connected platform's latest statistics (numbers only, no personal data). */
+export interface DistrictSnapshot {
+  format: "platform";
+  source: string;
+  title: string;
+  time: string;
+  indicators: { key: string; name: string; value: number; unit: string }[];
+  tables: { name: string; columns: string[]; rows: (string | number)[][] }[];
+  pages: Record<string, string>;
 }
 
 export interface DistrictProjectInput {
@@ -981,6 +1030,46 @@ export interface SkillDetail extends SkillSummary {
 }
 
 // Jadval: EZO's recurring jobs (never message other people).
+export interface DecisionAssignment {
+  title: string;
+  responsible: string;
+  due_on: string | null;
+  deadline_text: string;
+  for_us: boolean;
+  task_id: string | null;
+  task_number?: string;
+}
+
+export interface DecisionInfo {
+  id: string;
+  source: "lexuz" | "manual";
+  title: string;
+  url: string;
+  issuer: string;
+  doc_type: string;
+  number: string;
+  adopted_on: string | null;
+  score: number;
+  reasons: string[];
+  status: "new" | "seen" | "analysed" | "dismissed";
+  summary: string;
+  assignments: DecisionAssignment[];
+  created_at: string;
+  analysed_at: string | null;
+  text?: string;
+  analysis_error?: { code: string; message: string };
+}
+
+export interface DecisionWatchInfo {
+  enabled: boolean;
+  region: string;
+  keywords: string;
+  min_score: number;
+  notify_recipient_id: string | null;
+  last_checked_at: string | null;
+  last_error: string;
+}
+
 export type ScheduleKind = "weekly_report" | "monthly_report" | "deadline_digest" | "district_sync" | "lexuz_recheck";
 
 export interface ScheduledJobInfo {

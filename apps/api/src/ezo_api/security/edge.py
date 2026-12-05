@@ -35,7 +35,17 @@ from ezo_api.security.rate_limit import RateLimitExceededError, SlidingWindowRat
 
 PUBLIC_PATHS = frozenset(
     # Sign-in for invited accounts: rate limited in the routes themselves.
-    {"/api/health", "/api/auth/invite", "/api/auth/accept-invite", "/api/auth/login"}
+    {
+        "/api/health",
+        "/api/auth/invite",
+        "/api/auth/accept-invite",
+        "/api/auth/login",
+        # Self sign-up (creates a pending account only) and the owner's setup-key sign-in.
+        "/api/auth/signup",
+        "/api/auth/owner-setup",
+        # Its own secret (EZO_CRON_SECRET), checked in the route.
+        "/api/cron/tick",
+    }
 )
 SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
 AUTHENTICATED = "ezo.authenticated"

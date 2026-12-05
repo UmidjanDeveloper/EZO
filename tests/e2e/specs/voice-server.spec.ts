@@ -4,6 +4,8 @@ import { expect, test, type Page } from "@playwright/test";
 // add an extra utterance to every count.
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem("ezo-voice-greeting", "off"));
+  // The fake microphone here speaks; hands-free calling (its own spec) would hear it too.
+  await page.addInitScript(() => localStorage.setItem("ezo-handsfree", "off"));
 });
 
 

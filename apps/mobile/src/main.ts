@@ -131,6 +131,10 @@ function showTab(name: string): void {
 }
 
 // ---------- chat ----------
+// Bumped whenever the screen switches to another conversation (or to none). A reply or a
+// message list that arrives for an earlier screen is never drawn on the current one.
+let chatView = 0;
+
 function renderMessages(messages: Pick<Message, "role" | "content">[]): void {
   const list = $("messages");
   list.replaceChildren(
@@ -171,8 +175,9 @@ async function refreshConversations(): Promise<void> {
       }),
     );
     select.value = prefs.conversationId ?? "";
-    if (prefs.conversationId) renderMessages(await api.messages(prefs.conversationId));
-    else renderMessages([]);
+    const view = chatView;
+    const messages = prefs.conversationId ? await api.messages(prefs.conversationId) : [];
+    if (view === chatView) renderMessages(messages);
     setStatus(t.status.connected);
     void refreshStatus();
   } catch (error) {
@@ -189,8 +194,16 @@ async function ask(text: string, channel: "text" | "voice", heard: Lang | null =
   }
   const mine = appendMessage("user", text);
   setStatus(t.status.thinking, "busy");
+  const view = chatView;
+  const sentFor = prefs.conversationId;
   try {
-    const { conversationId, reply, language } = await run.chat(text, prefs.conversationId, prefs.projectId, channel, heard);
+    const { conversationId, reply, language } = await run.chat(text, sentFor, prefs.projectId, channel, heard);
+    if (view !== chatView || prefs.conversationId !== sentFor) {
+      // The user moved to another conversation meanwhile: the answer is saved in its own
+      // conversation on the server and must not appear here or change the current one.
+      setStatus(t.status.ready);
+      return null;
+    }
     if (prefs.conversationId !== conversationId) {
       prefs = { ...prefs, conversationId };
       savePrefs(prefs);
@@ -710,6 +723,7 @@ async function loadProjects(): Promise<void> {
 function chooseProject(id: string | null): void {
   prefs = { ...prefs, projectId: id, conversationId: null };
   savePrefs(prefs);
+  chatView += 1;
   setStatus(id ? t.more.projectChosen : t.more.projectCleared);
   void loadProjects();
 }
@@ -837,10 +851,13 @@ function wire(): void {
     const id = $<HTMLSelectElement>("conversation").value || null;
     prefs = { ...prefs, conversationId: id };
     savePrefs(prefs);
+    const view = ++chatView;
+    renderMessages([]);
     try {
-      renderMessages(id && api ? await api.messages(id) : []);
+      const messages = id && api ? await api.messages(id) : [];
+      if (view === chatView) renderMessages(messages);
     } catch (error) {
-      setStatus(errorText(error), "error");
+      if (view === chatView) setStatus(errorText(error), "error");
     }
   });
   $("refresh").addEventListener("click", () => void refreshConversations());
@@ -880,6 +897,7 @@ function wire(): void {
   $("clearToken").addEventListener("click", async () => {
     await writeToken(null);
     await connect();
+    chatView += 1;
     renderMessages([]);
     await refreshStatus();
     setStatus(t.status.tokenCleared);

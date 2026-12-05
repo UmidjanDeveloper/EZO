@@ -6,11 +6,12 @@ repository root). Secrets are never hardcoded: see `.env.example`.
 
 from __future__ import annotations
 
+import json
 from functools import lru_cache
 from pathlib import Path
 from typing import Annotated, Literal
 
-from pydantic import Field, SecretStr, field_validator
+from pydantic import AliasChoices, Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 API_DIR = Path(__file__).resolve().parents[2]
@@ -35,8 +36,13 @@ class Settings(BaseSettings):
     environment: Literal["development", "production", "test"] = Field(
         default="development", alias="EZO_ENV"
     )
-    deployment_profile: Literal["full", "free-beta"] = Field(
+    deployment_profile: Literal["full", "free-beta", "serverless"] = Field(
         default="full", alias="EZO_DEPLOYMENT_PROFILE"
+    )
+    """"serverless" (Vercel): every feature, but no in-process background loops. A cron call
+    to /api/cron/tick (EZO_CRON_SECRET) runs the scheduler and Telegram reading instead."""
+    cron_secret: SecretStr | None = Field(
+        default=None, validation_alias=AliasChoices("EZO_CRON_SECRET", "CRON_SECRET")
     )
     storage_provider: Literal["local", "supabase"] = Field(
         default="local", alias="EZO_STORAGE_PROVIDER"
@@ -62,6 +68,9 @@ class Settings(BaseSettings):
     api_token: SecretStr | None = Field(default=None, alias="EZO_API_TOKEN")
     owner_email: str = Field(default="owner@ezo.local", alias="EZO_OWNER_EMAIL")
     owner_name: str = Field(default="Owner", alias="EZO_OWNER_NAME")
+    admin_password: SecretStr | None = Field(default=None, alias="EZO_ADMIN_PASSWORD")
+    """With EZO_AUTH_MODE=token: the administrator (EZO_OWNER_EMAIL) signs in on /login with
+    this password. No sign-up and no setup key; changing it in the hosting settings resets it."""
 
     # Model providers. Leave empty to disable a provider.
     openai_api_key: SecretStr | None = Field(default=None, alias="OPENAI_API_KEY")
@@ -83,6 +92,11 @@ class Settings(BaseSettings):
     eskiz_password: SecretStr | None = Field(default=None, alias="EZO_ESKIZ_PASSWORD")
     eskiz_sender: str = Field(default="4546", alias="EZO_ESKIZ_SENDER")
     district_api_token: SecretStr | None = Field(default=None, alias="EZO_DISTRICT_API_TOKEN")
+    district_token_hosts: dict[str, str] = Field(
+        default_factory=dict, alias="EZO_DISTRICT_TOKEN_HOSTS"
+    )
+    """Pins a district token to one host, as JSON: {"EZO_DISTRICT_API_TOKEN_X": "api.x.uz"}.
+    A pinned token is sent only to that exact host, whoever edits the project's URL."""
     preferred_provider: Literal["openai", "anthropic", "gemini"] | None = Field(
         default=None, alias="EZO_PREFERRED_PROVIDER"
     )
@@ -119,7 +133,28 @@ class Settings(BaseSettings):
     context_char_budget: int = Field(default=60_000, alias="EZO_CONTEXT_CHARS")
 
     timezone: str = Field(default="Asia/Tashkent", alias="EZO_TIMEZONE")
+    weather_place: str = Field(default="Toshkent", alias="EZO_WEATHER_PLACE")
+    """Where "Ob-havo qanday?" is answered for when the question names no place: a built-in
+    place ("Xatirchi", "Navoiy", "Toshkent", ...) or "lat,lon,Name"."""
     expose_debug_traces: bool = Field(default=True, alias="EZO_DEBUG_TRACES")
+
+    # Public data APIs (ezo_api.apis). Empty = that source stays off or uses its keyless mode.
+    api_contact: str = Field(default="", alias="EZO_API_CONTACT")
+    """An email or website providers can reach the operator at; sent in the User-Agent. Several
+    free services (MET Norway, Wikipedia, Crossref, ...) require it. Never invented by EZO."""
+    commercial_mode: bool = Field(default=True, alias="EZO_COMMERCIAL_MODE")
+    """True keeps sources whose free tier is non-commercial only (public Open-Meteo, OpenSky)
+    switched off. Set false only if this installation is genuinely non-commercial."""
+    allow_paid: bool = Field(default=False, alias="EZO_ALLOW_PAID")
+    openaq_api_key: SecretStr | None = Field(default=None, alias="OPENAQ_API_KEY")
+    openalex_api_key: SecretStr | None = Field(default=None, alias="OPENALEX_API_KEY")
+    geonames_username: SecretStr | None = Field(default=None, alias="GEONAMES_USERNAME")
+    open_sky_client_id: SecretStr | None = Field(default=None, alias="OPEN_SKY_CLIENT_ID")
+    open_sky_client_secret: SecretStr | None = Field(default=None, alias="OPEN_SKY_CLIENT_SECRET")
+    comtrade_api_key: SecretStr | None = Field(default=None, alias="COMTRADE_API_KEY")
+    nominatim_base_url: str = Field(default="", alias="EZO_NOMINATIM_BASE_URL")
+    osrm_base_url: str = Field(default="", alias="EZO_OSRM_BASE_URL")
+    open_meteo_base_url: str = Field(default="", alias="EZO_OPEN_METEO_BASE_URL")
 
     # Files and knowledge (Milestone 2).
     storage_dir: Path = Field(default=API_DIR / "storage", alias="EZO_STORAGE_DIR")
@@ -164,7 +199,7 @@ class Settings(BaseSettings):
         default="", pattern=r"^[A-Za-z0-9_-]{0,100}$", alias="EZO_ELEVENLABS_VOICE_ID"
     )
     elevenlabs_stt_model: str = Field(
-        default="scribe_v1", pattern=r"^[A-Za-z0-9_-]{1,100}$", alias="EZO_ELEVENLABS_STT_MODEL"
+        default="scribe_v3", pattern=r"^[A-Za-z0-9_-]{1,100}$", alias="EZO_ELEVENLABS_STT_MODEL"
     )
     elevenlabs_tts_model: str = Field(
         default="eleven_multilingual_v2",
@@ -172,10 +207,12 @@ class Settings(BaseSettings):
         alias="EZO_ELEVENLABS_TTS_MODEL",
     )
     elevenlabs_tts_languages: Annotated[list[str], NoDecode] = Field(
-        default=["en", "ru"], alias="EZO_ELEVENLABS_TTS_LANGUAGES"
+        default=["uz", "en", "ru"], alias="EZO_ELEVENLABS_TTS_LANGUAGES"
     )
-    # Per-language voice and model (each falls back to the single setting above). Uzbek is
-    # only spoken by ElevenLabs once the owner heard it and added "uz" to the languages list.
+    # Per-language voice and model (each falls back to the single setting above). Uzbek
+    # needs a model that speaks it: Eleven v4 (the newest, 90+ languages) does and is the
+    # Uzbek default; multilingual v2 does not. A language with no voice is never spoken
+    # by ElevenLabs.
     elevenlabs_voice_id_uz: str = Field(
         default="", pattern=r"^[A-Za-z0-9_-]{0,100}$", alias="EZO_ELEVENLABS_VOICE_ID_UZ"
     )
@@ -186,7 +223,7 @@ class Settings(BaseSettings):
         default="", pattern=r"^[A-Za-z0-9_-]{0,100}$", alias="EZO_ELEVENLABS_VOICE_ID_RU"
     )
     elevenlabs_tts_model_uz: str = Field(
-        default="", pattern=r"^[A-Za-z0-9_-]{0,100}$", alias="EZO_ELEVENLABS_TTS_MODEL_UZ"
+        default="eleven_v4", pattern=r"^[A-Za-z0-9_-]{0,100}$", alias="EZO_ELEVENLABS_TTS_MODEL_UZ"
     )
     elevenlabs_tts_model_en: str = Field(
         default="", pattern=r"^[A-Za-z0-9_-]{0,100}$", alias="EZO_ELEVENLABS_TTS_MODEL_EN"
@@ -197,6 +234,30 @@ class Settings(BaseSettings):
     voice_calls_per_day: int = Field(default=100, ge=1, le=10000, alias="EZO_VOICE_CALLS_PER_DAY")
     voice_concurrency: int = Field(default=1, ge=1, le=4, alias="EZO_VOICE_CONCURRENCY")
     voice_max_text_chars: int = Field(default=4000, ge=1, le=4000, alias="EZO_VOICE_MAX_TEXT_CHARS")
+    # Live speech-to-speech (voice/realtime.py). "auto": Gemini Live when GEMINI_API_KEY is
+    # set, then OpenAI Realtime (OPENAI_API_KEY) as the fallback; "off" keeps turn-by-turn voice.
+    realtime_provider: Literal["auto", "openai", "gemini", "off"] = Field(
+        default="auto", alias="EZO_REALTIME_PROVIDER"
+    )
+    realtime_openai_model: str = Field(
+        default="gpt-realtime",
+        pattern=r"^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$",
+        alias="EZO_REALTIME_OPENAI_MODEL",
+    )
+    realtime_openai_voice: str = Field(
+        default="cedar", pattern=r"^[a-z0-9_-]{1,40}$", alias="EZO_REALTIME_OPENAI_VOICE"
+    )
+    # Empty: the best Live model the key has (the default model when available).
+    realtime_gemini_model: str = Field(
+        default="", pattern=r"^([A-Za-z0-9][A-Za-z0-9._-]{0,99})?$", alias="EZO_GEMINI_LIVE_MODEL"
+    )
+    realtime_gemini_voice: str = Field(
+        default="", pattern=r"^[A-Za-z0-9_-]{0,40}$", alias="EZO_GEMINI_LIVE_VOICE"
+    )
+    realtime_max_minutes: int = Field(default=15, ge=1, le=60, alias="EZO_REALTIME_MAX_MINUTES")
+    realtime_sessions_per_day: int = Field(
+        default=60, ge=1, le=1000, alias="EZO_REALTIME_SESSIONS_PER_DAY"
+    )
     voicestudio_url: str | None = Field(default=None, alias="VOICESTUDIO_URL")
     voicestudio_api_key: SecretStr | None = Field(default=None, alias="VOICESTUDIO_API_KEY")
     voicestudio_voice: str = Field(default="default", alias="VOICESTUDIO_VOICE")
@@ -280,6 +341,7 @@ class Settings(BaseSettings):
         "anthropic_api_key",
         "gemini_api_key",
         "api_token",
+        "admin_password",
         "tavily_api_key",
         "voicestudio_api_key",
         mode="before",
@@ -303,6 +365,14 @@ class Settings(BaseSettings):
         # `EZO_STORAGE_DIR=` (empty, as in .env.example) must not mean "current folder".
         if value is None or (isinstance(value, str) and not value.strip()):
             return API_DIR / "storage"
+        return value
+
+    @field_validator("district_token_hosts", mode="before")
+    @classmethod
+    def _token_hosts(cls, value: object) -> object:
+        """JSON text ({"EZO_DISTRICT_API_TOKEN_X": "api.x.uz"}) or a mapping; empty = none."""
+        if isinstance(value, str):
+            return json.loads(value) if value.strip() else {}
         return value
 
     @field_validator("cors_origins", mode="before")
@@ -362,6 +432,10 @@ class Settings(BaseSettings):
     @property
     def max_upload_bytes(self) -> int:
         return self.max_upload_mb * 1024 * 1024
+
+    @property
+    def serverless(self) -> bool:
+        return self.deployment_profile == "serverless"
 
     @property
     def is_sqlite(self) -> bool:

@@ -47,6 +47,8 @@ async def test_status_without_providers_says_browser_fallback(client: AsyncClien
         "speech_to_text": [],
         "text_to_speech": [],
         "realtime": False,
+        "realtime_providers": [],
+        "realtime_max_minutes": 15,
         "max_audio_mb": 10,
         "stores_audio": False,
         "browser_fallback": True,

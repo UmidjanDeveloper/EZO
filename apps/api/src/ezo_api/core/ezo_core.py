@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import re
 import uuid
 from collections.abc import AsyncIterator, Callable
 from dataclasses import dataclass, field
@@ -27,12 +28,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ezo_api.academic.requests import citation_request, wants_research_plan
 from ezo_api.agents.base import AgentPlan, AgentTurn, GatherContext, Gathered
+from ezo_api.agents.catalog import AGENTS
 from ezo_api.agents.developer import wants_project_edit
-from ezo_api.agents.district import wants_district
+from ezo_api.agents.district import wants_district, wants_district_follow_up
 from ezo_api.agents.learning import wants_learning
 from ezo_api.agents.references import latest_artifact
 from ezo_api.agents.registry import AgentRegistry, AgentSelection
 from ezo_api.agents.student_adapter import STUDENT_SPEC, StudentAdapterAgent, wants_student
+from ezo_api.apis.router import live_needs
 from ezo_api.core import messages
 from ezo_api.core.intent import Intent, IntentResult, classify_intent
 from ezo_api.core.language import (
@@ -81,10 +84,14 @@ from ezo_api.skills.service import find_skill
 from ezo_api.tools.base import ToolContext
 from ezo_api.translation.requests import wants_translation
 from ezo_api.visual.kinds import wants_edit as wants_visual_edit
+from ezo_api.weather import default_place, wants_weather
 from ezo_api.writing.catalog import wants_writing
 
 if TYPE_CHECKING:
     from ezo_api.services import Services
+
+# "Internetdan qidir", "search the web": the research agent's job, even without web search.
+_ASKS_FOR_WEB = re.compile(r"internet|\bweb\b|google|saytlar|интернет|в сети|гугл")
 
 # Agents whose answers come from retrieval: in a library-scoped conversation they answer
 # only from that library's sources.
@@ -269,6 +276,18 @@ async def _names_district_project(session: AsyncSession, user_id: uuid.UUID, tex
     return bool(names) and wants_district(text, names)
 
 
+async def _follows_district(session: AsyncSession, conversation_id: uuid.UUID, text: str) -> bool:
+    """The previous answer in this conversation came from the District Center and this
+    message asks to warn or write to someone ("Madaminga yubor", "uni ogohlantir")."""
+    previous = await session.scalar(
+        select(Message.agent)
+        .where(Message.conversation_id == conversation_id, Message.role == "assistant")
+        .order_by(Message.created_at.desc())
+        .limit(1)
+    )
+    return previous == AGENTS[Intent.DISTRICT].key and wants_district_follow_up(text)
+
+
 async def _latest_artifact_is_project(
     session: AsyncSession, user_id: uuid.UUID, conversation_id: uuid.UUID
 ) -> bool:
@@ -330,6 +349,27 @@ class EzoCore:
 
     # ------------------------------------------------------------------ prepare
 
+    def _wants_live_data(self, text: str, current: Intent) -> bool:
+        """A question one of the enabled public data APIs answers ("100 USD necha so'm?")."""
+        services = self.services
+        hub = services.apis if services is not None else None
+        if services is None or hub is None:
+            return False
+        if current == Intent.RESEARCH and (
+            services.web_search is not None or _ASKS_FOR_WEB.search(normalize(text))
+        ):
+            return False  # web research answers it, or says honestly that it is not set up
+        if current not in (Intent.GENERAL, Intent.RESEARCH):
+            return False  # specialised agents (developer, documents, ...) keep their requests
+        settings = services.settings
+        needs = live_needs(
+            text,
+            default=default_place(settings.weather_place),
+            today=datetime.now(ZoneInfo(settings.timezone)).date(),
+            enabled=hub.enabled,
+        )
+        return bool(needs)
+
     async def prepare(self, session: AsyncSession, user: User, turn: TurnInput) -> PreparedTurn:
         tracer = Tracer()
         conversation, project, library, created = await self._load_conversation(session, user, turn)
@@ -364,11 +404,29 @@ class EzoCore:
             elif (
                 turn.forced_agent is None
                 and not turn.attachments
+                and intent.intent in (Intent.GENERAL, Intent.RESEARCH)
+                and wants_weather(turn.text)
+            ):
+                # "Bugun ob-havo qanday?", "Ertaga Samarqandda yomg'ir yog'adimi?": live
+                # numbers from Open-Meteo (the general agent reads them; nothing is guessed).
+                intent = IntentResult(Intent.GENERAL, 1.0, ("weather",), intent.scores)
+            elif (
+                turn.forced_agent is None
+                and not turn.attachments
                 and intent.intent != Intent.SKILL
                 and await find_skill(session, user.id, turn.text) is not None
             ):
                 # "Kredit kalkulyatori: 50 mln, 24 oy" names an approved skill of the owner.
                 intent = IntentResult(Intent.SKILL, 1.0, ("approved_skill",), intent.scores)
+            elif (
+                turn.forced_agent is None
+                and not turn.attachments
+                and not created
+                and await _follows_district(session, conversation.id, turn.text)
+            ):
+                # "Nega bandlikda xatlov ketmayapti?" … then "Shu bo'yicha Madaminga yubor":
+                # the request goes to the person about the project just discussed.
+                intent = IntentResult(Intent.DISTRICT, 1.0, ("district_follow_up",), intent.scores)
             elif (
                 turn.forced_agent is None
                 and not turn.attachments
@@ -454,6 +512,14 @@ class EzoCore:
                 intent = IntentResult(Intent.DOCUMENT, 1.0, ("attached_files",), intent.scores)
             elif turn.forced_agent is None and wants_student(turn.text):
                 intent = IntentResult(Intent.GENERAL, 1.0, ("student",), intent.scores)
+            elif (
+                turn.forced_agent is None
+                and not turn.attachments
+                and self._wants_live_data(turn.text, intent.intent)
+            ):
+                # "100 USD necha so'm?", "O'zbekiston aholisi qancha?", "Oxirgi zilzilalar":
+                # live numbers from the public data APIs (ezo_api.apis) the question needs.
+                intent = IntentResult(Intent.GENERAL, 1.0, ("live_data",), intent.scores)
             step.summary = f"{intent.intent.value} ({intent.confidence:.2f})" + (
                 f" signals={list(intent.signals)}" if intent.signals else ""
             )
@@ -500,6 +566,7 @@ class EzoCore:
             tool_calls=[],
         )
         conversation.updated_at = utcnow()
+        conversation.archived_at = None  # writing in an archived conversation brings it back
         session.add_all([user_message, run])
         await session.commit()
 

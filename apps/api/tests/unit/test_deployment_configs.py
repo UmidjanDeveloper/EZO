@@ -37,6 +37,14 @@ def test_vercel_project_has_git_deployments_disabled_and_no_env():
     assert "env" not in config and "build" not in config
 
 
+def test_vercel_api_project_has_no_inline_env_and_a_cron():
+    config = json.loads((REPO / "apps/api/vercel.json").read_text(encoding="utf-8"))
+    assert "env" not in config and "build" not in config
+    assert config["git"]["deploymentEnabled"] is False
+    assert config["crons"] == [{"path": "/api/cron/tick", "schedule": "17 3 * * *"}]
+    assert config["functions"]["index.py"]["maxDuration"] <= 300
+
+
 def test_env_examples_contain_no_secret_values():
     examples = [*DEPLOY.glob("*.env.example"), *DEPLOY.glob("*/*.env.example")]
     assert examples

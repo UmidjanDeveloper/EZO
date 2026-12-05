@@ -69,9 +69,8 @@ class RealtimeEvent:
 class RealtimeVoiceProvider(ABC):
     """Full-duplex streaming voice (microphone in, speech out, barge-in).
 
-    Interface only: no realtime provider is implemented yet (ROADMAP Phase 8).
-    EZO's voice mode currently works turn by turn (record → transcribe → answer
-    → speak) and supports interruption on the client.
+    Not used by the live voice: there the browser talks to the provider directly
+    (voice/realtime.py prepares the session; audio never passes through EZO's API).
     """
 
     name: str

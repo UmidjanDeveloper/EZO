@@ -142,6 +142,8 @@ export function SettingsPage() {
             </label>
           ) : null}
           <div className="mt-4 max-w-md">
+            {/* With sign-in (token mode) nobody pastes a key: the admin uses /setup once. */}
+            {status?.auth_mode === "token" ? null : (
             <TextField
               label={m.settings.apiToken}
               type="password"
@@ -151,7 +153,8 @@ export function SettingsPage() {
               onBlur={() => void refreshStatus()}
               hint={m.settings.apiTokenHint}
             />
-            {token.startsWith("ezo_u_") ? (
+            )}
+            {token.startsWith("ezo_u_") || status?.auth_mode === "token" ? (
               <div className="mt-2 flex items-center gap-2 text-sm">
                 {user?.email ? <span className="text-ink-muted">{f(m.auth.signedInAs, { email: user.email })}</span> : null}
                 <Button

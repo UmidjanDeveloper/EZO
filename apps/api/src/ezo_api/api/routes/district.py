@@ -14,6 +14,7 @@ from typing import Any
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from pydantic import BaseModel, Field
 from sqlalchemy import delete, select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from ezo_api.api.deps import CurrentUser, ServicesDep, SessionDep, rate_limit
 from ezo_api.db.models import (
@@ -22,10 +23,12 @@ from ezo_api.db.models import (
     DistrictNotice,
     DistrictProject,
     TelegramRecipient,
+    User,
 )
 from ezo_api.district import service as district
 from ezo_api.district.records import RecordsError, from_table, phone_of
 from ezo_api.security.audit import audit
+from ezo_api.settings import Settings
 
 router = APIRouter(
     prefix="/api/district", tags=["district"], dependencies=[Depends(rate_limit("default"))]
@@ -103,6 +106,7 @@ def _project_out(row: DistrictProject) -> dict[str, Any]:
         "source": row.source or {},
         "last_sync_at": row.last_sync_at.isoformat() if row.last_sync_at else None,
         "last_sync_error": row.last_sync_error,
+        "connected": row.snapshot is not None,
     }
 
 
@@ -147,13 +151,26 @@ async def _status_out(
     }
 
 
-def _validated_source(kind: str, source: dict[str, Any]) -> dict[str, Any]:
+async def _validated_source(
+    session: AsyncSession,
+    user: User,
+    settings: Settings,
+    kind: str,
+    source: dict[str, Any],
+) -> dict[str, Any]:
     if kind != "api":
         return {}
     try:
-        return district.check_source(source)
+        checked = district.check_source(source)
     except district.DistrictError as exc:
         raise _fail(exc) from exc
+    if checked["token_env"]:
+        refusal = await district.token_refusal(
+            session, user.id, checked["token_env"], checked, settings
+        )
+        if refusal:
+            raise HTTPException(403, detail={"code": "token_not_allowed", "message": refusal})
+    return checked
 
 
 @router.get("/channels")
@@ -183,7 +200,9 @@ async def list_projects(
 
 
 @router.post("/projects", status_code=201)
-async def create_project(body: ProjectIn, user: CurrentUser, session: SessionDep) -> dict[str, Any]:
+async def create_project(
+    body: ProjectIn, user: CurrentUser, session: SessionDep, services: ServicesDep
+) -> dict[str, Any]:
     existing = await session.scalar(
         select(DistrictProject).where(
             DistrictProject.user_id == user.id, DistrictProject.name == body.name.strip()
@@ -204,7 +223,9 @@ async def create_project(body: ProjectIn, user: CurrentUser, session: SessionDep
         deadline=body.deadline,
         status=body.status,
         source_kind=body.source_kind,
-        source=_validated_source(body.source_kind, body.source),
+        source=await _validated_source(
+            session, user, services.settings, body.source_kind, body.source
+        ),
     )
     session.add(row)
     audit(session, user.id, "district.project_create", "district_project", None, {"name": row.name})
@@ -222,12 +243,21 @@ async def get_project(
         raise _fail(exc) from exc
     progress = await _status_out(session, services, row)
     people = progress.pop("people")
-    return {"project": _project_out(row), "summary": progress, "people": people}
+    return {
+        "project": _project_out(row),
+        "summary": progress,
+        "people": people,
+        "snapshot": row.snapshot,
+    }
 
 
 @router.patch("/projects/{project_id}")
 async def patch_project(
-    project_id: uuid.UUID, body: ProjectPatch, user: CurrentUser, session: SessionDep
+    project_id: uuid.UUID,
+    body: ProjectPatch,
+    user: CurrentUser,
+    session: SessionDep,
+    services: ServicesDep,
 ) -> dict[str, Any]:
     try:
         row = await district.project(session, user.id, project_id)
@@ -236,7 +266,9 @@ async def patch_project(
     data = body.model_dump(exclude_unset=True)
     kind = data.get("source_kind", row.source_kind)
     if "source" in data or "source_kind" in data:
-        row.source = _validated_source(kind, data.pop("source", None) or row.source or {})
+        row.source = await _validated_source(
+            session, user, services.settings, kind, data.pop("source", None) or row.source or {}
+        )
     for key, value in data.items():
         setattr(row, key, value.strip() if isinstance(value, str) else value)
     audit(session, user.id, "district.project_update", "district_project", row.id, {})
@@ -310,6 +342,7 @@ async def sync_project(
         "error": row.last_sync_error,
         "updated": result.updated if result else 0,
         "created_people": result.created_people if result else 0,
+        "indicators": len((row.snapshot or {}).get("indicators") or []),
     }
 
 

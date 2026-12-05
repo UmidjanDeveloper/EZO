@@ -6,6 +6,7 @@ import type {
   DistrictNotice,
   DistrictPerson,
   DistrictProject,
+  DistrictSnapshot,
   DistrictSource,
   DistrictSummary,
 } from "@ezo/shared";
@@ -22,6 +23,7 @@ interface Detail {
   project: DistrictProject;
   summary: DistrictSummary;
   people: DistrictPerson[];
+  snapshot?: DistrictSnapshot | null;
 }
 
 interface Recipient {
@@ -233,7 +235,8 @@ function ProjectDetail({
   useEffect(load, [load]);
 
   if (!detail) return <Spinner label={m.common.loading} />;
-  const { project, summary, people } = detail;
+  const { project, summary, people, snapshot } = detail;
+  const isPlatform = project.source.format === "platform";
 
   async function run(action: () => Promise<string>) {
     setBusy(true);
@@ -254,10 +257,12 @@ function ProjectDetail({
         <div>
           <h2 className="text-lg font-semibold">{project.name}</h2>
           {project.responsible_org ? <p className="text-sm text-ink-muted">{project.responsible_org}</p> : null}
-          <p className="mt-1 text-sm tabular-nums" data-testid="district-summary">
-            {t.done}: {summary.done} / {summary.target} {project.unit} ({summary.percent ?? 0}%)
-            {summary.expected_share !== null ? ` · ${f(t.expected, { p: Math.round(summary.expected_share * 100) })}` : ""}
-          </p>
+          {isPlatform ? null : (
+            <p className="mt-1 text-sm tabular-nums" data-testid="district-summary">
+              {t.done}: {summary.done} / {summary.target} {project.unit} ({summary.percent ?? 0}%)
+              {summary.expected_share !== null ? ` · ${f(t.expected, { p: Math.round(summary.expected_share * 100) })}` : ""}
+            </p>
+          )}
         </div>
         <div className="flex flex-wrap gap-2">
           <label className={cn("inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-line px-3 py-1.5 text-sm hover:bg-surface-2", busy && "opacity-50")} title={t.importHint}>
@@ -286,7 +291,8 @@ function ProjectDetail({
               onClick={() =>
                 void run(async () => {
                   const r = await api.syncDistrictProject(id);
-                  return r.ok ? f(t.synced, { updated: r.updated }) : f(t.syncFailed, { error: r.error ?? "" });
+                  if (!r.ok) return f(t.syncFailed, { error: r.error ?? "" });
+                  return isPlatform ? f(t.platformSynced, { n: r.indicators ?? 0 }) : f(t.synced, { updated: r.updated });
                 })
               }
             >
@@ -312,6 +318,8 @@ function ProjectDetail({
         <p className="mt-2 text-xs text-ink-faint">{f(t.lastSync, { at: new Date(project.last_sync_at).toLocaleString() })}</p>
       ) : null}
       {message ? <p className="mt-2 text-sm" data-testid="district-message">{message}</p> : null}
+
+      {isPlatform ? <PlatformView snapshot={snapshot ?? null} /> : null}
 
       {people.length ? (
         <div className="mt-4 overflow-x-auto">
@@ -357,7 +365,7 @@ function ProjectDetail({
             </tbody>
           </table>
         </div>
-      ) : (
+      ) : isPlatform ? null : (
         <p className="mt-4 text-sm text-ink-muted">{t.importHint}</p>
       )}
       {drafts.map((n) => (
@@ -378,9 +386,11 @@ function SourceForm({ project, onSaved }: { project: DistrictProject; onSaved: (
   const [source, setSource] = useState<DistrictSource>({
     token_env: "EZO_DISTRICT_API_TOKEN",
     items_path: "",
+    format: "records",
     ...project.source,
     fields: { ...(project.source.fields ?? {}) },
   });
+  const platform = source.format === "platform";
   const labels: Record<(typeof FIELDS)[number], string> = {
     name: t.fieldName,
     target: t.fieldTarget,
@@ -397,7 +407,10 @@ function SourceForm({ project, onSaved }: { project: DistrictProject; onSaved: (
         onSubmit={(e) => {
           e.preventDefault();
           void api
-            .updateDistrictProject(project.id, { source_kind: kind, source })
+            .updateDistrictProject(project.id, {
+              source_kind: kind,
+              source: platform ? { ...source, fields: {}, items_path: "", auth_prefix: "" } : source,
+            })
             .then(() => onSaved(t.save + " ✓"))
             .catch((err: unknown) => onSaved(err instanceof Error ? err.message : String(err)));
         }}
@@ -408,6 +421,32 @@ function SourceForm({ project, onSaved }: { project: DistrictProject; onSaved: (
           <option value="api">{t.sourceApi}</option>
         </SelectField>
         {kind === "api" ? (
+          <SelectField
+            label={t.format}
+            value={source.format ?? "records"}
+            data-testid="district-format"
+            onChange={(e) => {
+              const format = e.target.value as "records" | "platform";
+              setSource(
+                format === "platform"
+                  ? { ...source, format, auth_header: "X-EZO-Key", auth_prefix: "", token_env: "EZO_DISTRICT_API_TOKEN_XATIRCHI" }
+                  : { ...source, format, auth_header: "Authorization", auth_prefix: "Bearer", token_env: "EZO_DISTRICT_API_TOKEN" },
+              );
+            }}
+          >
+            <option value="records">{t.formatRecords}</option>
+            <option value="platform">{t.formatPlatform}</option>
+          </SelectField>
+        ) : null}
+        {kind === "api" && platform ? (
+          <>
+            <TextField label={t.apiUrl} value={source.url ?? ""} onChange={(e) => setSource({ ...source, url: e.target.value })} placeholder="https://www.xatirchibandlik.uz/api/ezo/stats" />
+            <TextField label={t.tokenEnv} value={source.token_env ?? ""} onChange={(e) => setSource({ ...source, token_env: e.target.value })} />
+            <TextField label={t.authHeader} value={source.auth_header ?? "X-EZO-Key"} onChange={(e) => setSource({ ...source, auth_header: e.target.value })} />
+            <p className="text-xs text-ink-faint sm:col-span-2">{t.platformHint}</p>
+          </>
+        ) : null}
+        {kind === "api" && !platform ? (
           <>
             <TextField label={t.apiUrl} value={source.url ?? ""} onChange={(e) => setSource({ ...source, url: e.target.value })} placeholder="https://" />
             <TextField label={t.tokenEnv} hint={t.tokenNote} value={source.token_env ?? ""} onChange={(e) => setSource({ ...source, token_env: e.target.value })} />
@@ -430,6 +469,115 @@ function SourceForm({ project, onSaved }: { project: DistrictProject; onSaved: (
   );
 }
 
+function NewPerson({ recipients, onAdded }: { recipients: Recipient[]; onAdded: (person: DistrictMember) => void }) {
+  const { m, f } = useI18n();
+  const t = m.district;
+  const empty = { full_name: "", position: "", phone: "", telegram_recipient_id: "" };
+  const [form, setForm] = useState(empty);
+  const [note, setNote] = useState<string | null>(null);
+  return (
+    <form
+      className="mt-3 grid items-end gap-2 rounded-lg bg-surface-2/50 p-3 sm:grid-cols-2"
+      data-testid="district-add-person"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (form.full_name.trim().length < 2) return;
+        void api
+          .createDistrictMember({
+            full_name: form.full_name.trim(),
+            position: form.position.trim(),
+            area: "",
+            phone: form.phone.trim() || null,
+            external_id: null,
+            telegram_recipient_id: form.telegram_recipient_id || null,
+          })
+          .then((person) => {
+            onAdded(person);
+            setForm(empty);
+            setNote(f(t.added, { name: person.full_name }));
+          })
+          .catch((err: unknown) => setNote(err instanceof Error ? err.message : String(err)));
+      }}
+    >
+      <p className="text-sm font-medium sm:col-span-2">{t.addPerson}</p>
+      <TextField label={t.fullName} value={form.full_name} onChange={(e) => setForm({ ...form, full_name: e.target.value })} placeholder="Qodirov Madamin" />
+      <TextField label={t.position} value={form.position} onChange={(e) => setForm({ ...form, position: e.target.value })} />
+      <TextField label={t.phone} value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} placeholder="+998 90 123 45 67" />
+      <SelectField label={t.telegram} value={form.telegram_recipient_id} onChange={(e) => setForm({ ...form, telegram_recipient_id: e.target.value })}>
+        <option value="">{t.noTelegram}</option>
+        {recipients.map((r) => (
+          <option key={r.id} value={r.id}>{r.label}</option>
+        ))}
+      </SelectField>
+      <div className="flex items-center gap-3 sm:col-span-2">
+        <Button type="submit" size="sm" disabled={form.full_name.trim().length < 2}>
+          <Plus size={14} /> {t.add}
+        </Button>
+        {note ? <span className="text-sm text-ink-muted">{note}</span> : null}
+      </div>
+    </form>
+  );
+}
+
+/** 3345 → "3 345", 7.5 → "7,5" (browsers differ in Uzbek locale data, so done by hand). */
+function uzNumber(value: number): string {
+  const rounded = Math.round(value * 10) / 10;
+  const [whole, fraction] = Math.abs(rounded).toFixed(Number.isInteger(rounded) ? 0 : 1).split(".");
+  const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, " ");
+  return `${rounded < 0 ? "-" : ""}${grouped}${fraction ? `,${fraction}` : ""}`;
+}
+
+function PlatformView({ snapshot }: { snapshot: DistrictSnapshot | null }) {
+  const { m, f } = useI18n();
+  const t = m.district;
+  if (!snapshot) return <p className="mt-4 text-sm text-ink-muted">{t.platformEmpty}</p>;
+  const number = (value: number, unit: string) => `${uzNumber(value)}${unit === "foiz" ? "%" : unit ? ` ${unit}` : ""}`;
+  return (
+    <section className="mt-4" data-testid="district-platform">
+      <p className="text-sm font-medium">{snapshot.title || t.platformTitle}</p>
+      <p className="text-xs text-ink-faint">{f(t.platformRead, { at: new Date(snapshot.time).toLocaleString() })}</p>
+      <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+        {snapshot.indicators.map((item) => (
+          <div key={item.key} className="rounded-lg border border-line px-3 py-2" data-testid="district-indicator">
+            <p className="text-xs text-ink-muted">{item.name}</p>
+            <p className="text-base font-semibold tabular-nums">{number(item.value, item.unit)}</p>
+          </div>
+        ))}
+      </div>
+      {snapshot.tables.length ? (
+        <details className="mt-3 rounded-xl border border-line p-3">
+          <summary className="cursor-pointer text-sm font-medium">{t.platformTables} ({snapshot.tables.length})</summary>
+          {snapshot.tables.map((table) => (
+            <div key={table.name} className="mt-3 overflow-x-auto">
+              <p className="pb-1 text-sm font-medium">{table.name}</p>
+              <table className="w-full text-sm">
+                <thead className="text-left text-xs text-ink-faint">
+                  <tr>
+                    {table.columns.map((c) => (
+                      <th key={c} className="py-1 pr-2">{c}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {table.rows.map((row, i) => (
+                    <tr key={i} className="border-t border-line">
+                      {row.map((cell, j) => (
+                        <td key={j} className={cn("py-1 pr-2", typeof cell === "number" && "text-right tabular-nums")}>
+                          {typeof cell === "number" ? uzNumber(cell) : cell}
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ))}
+        </details>
+      ) : null}
+    </section>
+  );
+}
+
 function Contacts({ onSaved }: { onSaved: () => void }) {
   const { m } = useI18n();
   const t = m.district;
@@ -444,11 +592,17 @@ function Contacts({ onSaved }: { onSaved: () => void }) {
       .catch(() => setRecipients([]));
   }, []);
 
-  if (!members.length) return null;
   return (
     <details className="mt-3 rounded-xl border border-line p-4" data-testid="district-contacts">
       <summary className="cursor-pointer text-sm font-medium">{t.contacts}</summary>
       <p className="mt-2 text-xs text-ink-faint">{t.linkHint}</p>
+      <NewPerson
+        recipients={recipients}
+        onAdded={(person) => {
+          setMembers((all) => [...all, person]);
+          onSaved();
+        }}
+      />
       <div className="mt-2 flex flex-col gap-2">
         {members.map((member) => {
           const edit = { ...member, ...edits[member.id] };

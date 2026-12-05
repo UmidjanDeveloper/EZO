@@ -1,0 +1,91 @@
+# EZO'ni Vercel + Supabase'ga joylash
+
+EZO ikki qismdan iborat: **API** (Python, `apps/api`) va **veb** (Next.js, `apps/web`).
+Ikkalasi alohida Vercel loyihasi bo‘ladi, ma'lumotlar bazasi va fayllar esa Supabase'da turadi.
+
+> Kalit va parollarni faqat o‘zingiz Vercel/Supabase/GitHub sozlamalariga yozasiz.
+> Ularni chatga, kodga yoki faylga yozmang.
+
+## Cheklovlar (Vercel'da serverless rejim)
+
+- Fon jarayonlari doimiy ishlamaydi. Ular o‘rniga `/api/cron/tick` manzili chaqiriladi:
+  GitHub Actions uni har 10 daqiqada chaqiradi, Vercel'ning o‘z cron'i esa kuniga bir marta
+  (zaxira sifatida). Shu chaqiruvlarda Jadval ishlari, xodimlarning Telegram hisobotlari
+  va yangi qarorlar kuzatuvi bajariladi.
+- Yuklanadigan fayl 4 MB gacha bo‘lishi mumkin (Vercel cheklovi).
+- PDF/DOCX/EPUB'ni o‘qiydigan alohida yopiq ishchi (Docker) va SkillForge qafasi
+  Vercel'da ishlamaydi. TXT, MD, CSV va Excel ishlaydi.
+- Vercel **Hobby** tarifi faqat notijorat foydalanish uchun. Hokimiyat ishi uchun **Pro**
+  tarifi kerak (~$20/oy). Tarifni egasi o‘zi tanlaydi.
+
+## 1. Supabase
+
+1. EZO uchun **yangi** loyiha oching (boshqa loyihalar bilan aralashtirmang), mintaqa:
+   `eu-central-1` (Frankfurt).
+2. **Database → Extensions** bo‘limida `vector` kengaytmasini yoqing.
+3. **SQL Editor**'da `deploy/supabase-private-beta-role.sql` faylini ishga tushiring,
+   so‘ng **Database → Roles** bo‘limida `ezo_app` roliga kuchli parol qo‘ying.
+4. **Storage** bo‘limida `ezo-private` nomli **private** bucket yarating.
+5. Jadvallarni yaratish (migratsiyalar): buni EZO yordamchisi (Claude) bajaradi yoki
+   kompyuteringizda `apps/api` papkasida `DATABASE_URL=... uv run alembic upgrade head`
+   buyrug‘ini ishga tushirasiz.
+
+## 2. Vercel: API loyihasi
+
+1. **Add New → Project**, GitHub'dagi `EZO` repozitoriyasini tanlang.
+2. **Root Directory**: `apps/api`. Framework avtomatik tanlanadi (FastAPI).
+3. **Environment Variables** bo‘limiga `deploy/serverless.env.example` faylidagi
+   o‘zgaruvchilarni qo‘shing.
+   - `EZO_API_TOKEN` va `EZO_CRON_SECRET` uchun kamida 32 belgili tasodifiy qatorlar
+     yarating (masalan `openssl rand -hex 32`).
+   - `CRON_SECRET` qiymati `EZO_CRON_SECRET` bilan bir xil bo‘lsin.
+   - `DATABASE_URL` oxiri: `sslmode=verify-full&sslrootcert=/var/task/certs/supabase-root-2021.crt`.
+     Supabase pooler sertifikati tizim ishonch ro‘yxatida yo‘q (`sslrootcert=system`
+     "certificate verify failed" beradi); sertifikat `apps/api/certs/` ichida keladi.
+   - Paroldagi `@ : / ? # %` belgilari manzilni buzadi: ularni `%40 %3A %2F %3F %23 %25`
+     ko‘rinishida yozing yoki parolni faqat harf va raqamdan tuzing.
+4. **Deploy** tugmasini bosing. Tekshirish: `https://<api>.vercel.app/api/health` sahifasi
+   `{"status":"ok"}` qaytarishi kerak.
+
+## 3. Vercel: veb loyihasi
+
+1. Yana **Add New → Project**, shu repozitoriy, **Root Directory**: `apps/web`.
+2. Environment Variables: `EZO_API_URL=https://<api>.vercel.app`.
+3. **Deploy** qiling. So‘ng veb manzilini API loyihasidagi `EZO_CORS_ORIGINS`'ga yozib,
+   API'ni qayta deploy qiling.
+4. API loyihasiga `EZO_ADMIN_PASSWORD` (Secret, kamida 8 belgi) qo‘shing va API'ni qayta
+   deploy qiling. Vebda kirish sahifasida `EZO_OWNER_EMAIL` va shu parol bilan kirasiz —
+   ro‘yxatdan o‘tish ham, kalit ham kerak emas. Parolni almashtirish uchun Vercel'da
+   qiymatni o‘zgartirib, API'ni qayta deploy qilasiz.
+
+## Rollar
+
+- **Administrator** — hamma narsani boshqaradi: xodimlar, rollar, texnik sozlamalar.
+- **Hokim** — xodimlarni tasdiqlaydi yoki o‘chiradi, barcha ish bo‘limlarini ko‘radi;
+  texnik sozlamalar (ko‘nikmalar, JARVIS, boshqaruv) unga ko‘rinmaydi.
+- **Xodim** — `/signup` sahifasida o‘zi ro‘yxatdan o‘tadi; administrator yoki hokim
+  tasdiqlagach kiradi. Chat, prezentatsiya, ofis hujjatlari, bilimlar, qarorlar,
+  devonxona va jadvaldan foydalanadi.
+- Hokim rolini faqat administrator beradi (**Admin → Hisoblar → Rol**).
+
+## 4. GitHub: har 10 daqiqalik cron
+
+Repozitoriyada **Settings → Secrets and variables → Actions** bo‘limiga ikkita secret
+qo‘shing:
+
+- `EZO_CRON_URL` = `https://<api>.vercel.app/api/cron/tick`
+- `EZO_CRON_SECRET` = Vercel'dagi `EZO_CRON_SECRET` bilan bir xil qiymat
+
+**Actions → EZO cron → Run workflow** tugmasi bilan darhol sinab ko‘rishingiz mumkin.
+
+## 5. Telegram bot (ixtiyoriy)
+
+`EZO_TELEGRAM_BOT_TOKEN`'ni qo‘shsangiz, xodimlarning hisobotlari har cron chaqiruvida
+(~10 daqiqada) o‘qiladi.
+
+## Eslatma: avtomatik deploy o‘chirilgan
+
+`apps/web/vercel.json` va API loyihasida GitHub'ga har push qilinganda avtomatik deploy
+qilinmaydi (xavfsizlik qarori). Yangi versiyani chiqarish uchun Vercel'da
+**Deployments → Create Deployment** bo‘limida `claude/gifted-goodall-bpf01s` branch'ini
+tanlang.

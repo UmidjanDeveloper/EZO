@@ -9,7 +9,7 @@ Tayyorgarlik (5 daqiqa, bir marta):
 - Serveringizda (`.env`) ovoz uchun kalit bo‘lsin: `OPENAI_API_KEY` (o‘zbekcha ham
   gapiradi) yoki/va `ELEVENLABS_API_KEY` + `EZO_ELEVENLABS_VOICE_ID` (en/ru). O‘zbekcha
   ElevenLabs — faqat siz eshitib tasdiqlagandan keyin (`EZO_ELEVENLABS_TTS_LANGUAGES=en,ru,uz`,
-  `EZO_ELEVENLABS_TTS_MODEL_UZ=eleven_v3`, `EZO_ELEVENLABS_VOICE_ID_UZ=...`).
+  `EZO_ELEVENLABS_TTS_MODEL_UZ=eleven_v4`, `EZO_ELEVENLABS_VOICE_ID_UZ=...`).
 - Artefaktlarni yuklab oling: GitHub → PR → «Checks» → **Devices** ishga tushishi →
   «Artifacts»: `ezo-windows` (ichida `EZO-Setup-0.1.0.exe`) va `ezo-android`
   (ichida `EZO-0.1.0-debug.apk`).
@@ -82,7 +82,7 @@ rejimning o‘zida, ikki odam o‘rtasida ishlaydi:
 3. To‘xtatish: **«tarjimon rejimini to‘xtat»** deng yoki «Tarjimonni to‘xtatish» tugmasini bosing.
 
 Agar ishlamasa: tarjima AI provayder kalitiga muhtoj (`GEMINI_API_KEY`, AI Studio’dan
-`AIza…` bilan boshlanadigan kalit). Kalitsiz «Tarjima bo‘lmadi» xabari chiqadi.
+`AIza…` yoki `AQ.…` bilan boshlanadigan kalit). Kalitsiz «Tarjima bo‘lmadi» xabari chiqadi.
 Bu navbatma-navbat (turn-based) tarjima; bir vaqtda (sinxron) tarjima emas.
 
 ## Hamma narsa joyidami? — bitta buyruq (2026-11-18)
@@ -95,7 +95,7 @@ docker compose exec api python -m ezo_api.doctor
 
 U o‘zbekcha aytadi:
 - `.env` dagi AI kalitlari API ga yetib bordimi (faqat uzunligi, kalitning o‘zi chiqmaydi);
-- kalit to‘g‘ri ko‘rinishdami (Gemini `AIza…`, OpenAI `sk-…`);
+- kalit to‘g‘ri ko‘rinishdami (Gemini `AIza…` yoki `AQ.…`, OpenAI `sk-…`);
 - har bir provayder kalitni qabul qildimi (bitta juda kichik haqiqiy so‘rov; o‘tkazib yuborish: `--no-probe`);
 - o‘zbekcha server ovozi yoqilganmi, OCR va Office→PDF bormi.
 
@@ -145,6 +145,13 @@ va 80% dan kam bajarganlarni «Orqada» deb belgilaydi.
   EZO_DISTRICT_API_TOKEN=...
   ```
   (bir nechta API bo‘lsa: `EZO_DISTRICT_API_TOKEN_BANDLIK=...` va sahifada shu nomni yozasiz).
+  Tokenni API manziliga faqat egasi (yoki Super Admin) ulay oladi: xodim o‘zi tanlagan
+  manzilga server kalitini yubora olmaydi. Yana ham xavfsiz qilish uchun har bir tokenni
+  bitta domenga bog‘lang:
+  ```
+  EZO_DISTRICT_TOKEN_HOSTS={"EZO_DISTRICT_API_TOKEN_BANDLIK": "api.bandlik.uz"}
+  ```
+  Shunda bu token boshqa hech qaysi manzilga yuborilmaydi.
   EZO API’ni chatda so‘ralganda (10 daqiqada bir martadan ko‘p emas) yoki «API’dan yangilash»
   tugmasi bosilganda o‘qiydi. API hujjatini bersangiz, maydonlarni aniq moslab beraman.
 - **Excel/CSV** — ustunlar: F.I.Sh, Telefon, Mahalla, Reja, Bajarildi (lotin, kirill, rus

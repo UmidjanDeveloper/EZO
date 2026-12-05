@@ -223,3 +223,142 @@ def test_build_voice_service_reads_per_language_settings() -> None:
     assert provider.voice_for("uz") == "uz_voice" and provider.model_for("uz") == "eleven_v3"
     assert provider.voice_for("en") == "" and not provider.supports_language("en")
     assert "fixture-secret" not in repr(conf)
+
+
+async def test_scribe_v3_expects_ezo_languages_with_uzbek_first() -> None:
+    bodies: list[bytes] = []
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        bodies.append(request.content)
+        return httpx.Response(200, json={"text": "Salom", "language_code": "uzb"})
+
+    provider = adapter(handle, stt_model="scribe_v3")
+    auto = await provider.transcribe(b"RIFFaudio", "audio/wav", "speech", None)
+    assert auto.language == "uz"  # Scribe's "uzb" comes back as EZO's "uz"
+    russian = await provider.transcribe(b"RIFFaudio", "audio/wav", "speech", "ru")
+    assert russian.text == "Salom"
+
+    def field(body: bytes, name: str) -> list[str]:
+        marker = f'name="{name}"\r\n\r\n'.encode()
+        return [part.split(b"\r\n", 1)[0].decode() for part in body.split(marker)[1:]]
+
+    assert field(bodies[0], "language_code") == ["uzb"]  # no hint: Uzbek leads
+    assert field(bodies[0], "secondary_language_codes") == ["eng", "rus"]
+    assert field(bodies[1], "language_code") == ["rus"]
+    assert field(bodies[1], "secondary_language_codes") == ["uzb", "eng"]
+    assert field(bodies[1], "numbers_format") == ["digits"]
+
+
+async def test_older_scribe_gets_no_v3_only_fields() -> None:
+    bodies: list[bytes] = []
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        bodies.append(request.content)
+        return httpx.Response(200, json={"text": "Hello"})
+
+    provider = adapter(handle, stt_model="scribe_v2")
+    assert (await provider.transcribe(b"RIFFaudio", "audio/wav", "speech", None)).language is None
+    assert b"secondary_language_codes" not in bodies[0] and b"numbers_format" not in bodies[0]
+    assert b'name="language_code"' not in bodies[0]
+
+
+async def test_eleven_v3_is_told_the_language_but_multilingual_v2_is_not() -> None:
+    bodies: list[dict[str, str]] = []
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        bodies.append(json.loads(request.content))
+        return httpx.Response(200, content=b"ID3audio", headers={"content-type": "audio/mpeg"})
+
+    provider = adapter(
+        handle,
+        languages=["uz", "en"],
+        voice_ids={"uz": "uz_voice"},
+        tts_models={"uz": "eleven_v3"},
+    )
+    await provider.synthesize("Assalomu alaykum", "uz")
+    await provider.synthesize("Hello", "en")
+    assert bodies[0] == {"text": "Assalomu alaykum", "model_id": "eleven_v3", "language_code": "uz"}
+    assert bodies[1] == {"text": "Hello", "model_id": "eleven_multilingual_v2"}
+
+
+def test_defaults_speak_uzbek_with_eleven_v4_and_listen_with_scribe_v3() -> None:
+    conf = Settings(
+        _env_file=None,
+        ELEVENLABS_API_KEY="fixture-secret",
+        EZO_VOICE_PROVIDERS="elevenlabs",
+        EZO_ELEVENLABS_VOICE_ID_UZ="uz_voice",
+        EZO_ELEVENLABS_VOICE_ID_EN="en_voice",
+        EZO_ELEVENLABS_VOICE_ID_RU="ru_voice",
+    )  # type: ignore[call-arg]
+    provider = build_voice_service(conf).tts[0]
+    assert isinstance(provider, ElevenLabsProvider)
+    assert provider.stt_model == "scribe_v3"
+    assert all(provider.supports_language(lang) for lang in ("uz", "en", "ru"))
+    assert provider.model_for("uz") == "eleven_v4"
+    assert provider.model_for("ru") == "eleven_multilingual_v2"
+
+
+async def test_refusal_logs_status_and_short_code_but_not_text(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    def handle(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            402,
+            json={"detail": {"status": "paid_plan_required", "message": "fixture-secret private"}},
+        )
+
+    with (
+        caplog.at_level("WARNING", logger="ezo_api.voice.elevenlabs"),
+        pytest.raises(VoiceError) as caught,
+    ):
+        await adapter(handle).synthesize("Hello", "en")
+    assert caught.value.kind == "unavailable"
+    assert "HTTP 402 (paid_plan_required)" in caplog.text
+    assert "text-to-speech" in caplog.text
+    assert "fixture-secret" not in caplog.text and "reviewed_voice" not in caplog.text
+
+
+async def test_refusal_with_free_text_code_logs_a_dash(caplog: pytest.LogCaptureFixture) -> None:
+    def handle(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(400, json={"detail": {"status": "Bad thing: fixture-secret"}})
+
+    with (
+        caplog.at_level("WARNING", logger="ezo_api.voice.elevenlabs"),
+        pytest.raises(VoiceError),
+    ):
+        await adapter(handle).synthesize("Hello", "en")
+    assert "HTTP 400 (-)" in caplog.text and "fixture-secret" not in caplog.text
+
+
+async def test_uzbek_refused_with_its_language_code_is_spoken_without_it() -> None:
+    bodies: list[dict[str, str]] = []
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        body = json.loads(request.content)
+        bodies.append(body)
+        if "language_code" in body:
+            return httpx.Response(400, json={"detail": {"status": "unsupported_language"}})
+        return httpx.Response(200, content=b"ID3audio", headers={"content-type": "audio/mpeg"})
+
+    provider = adapter(
+        handle, languages=["uz"], voice_ids={"uz": "uz_voice"}, tts_models={"uz": "eleven_v3"}
+    )
+    assert (await provider.synthesize("Salom", "uz")).data == b"ID3audio"
+    assert [body.get("language_code") for body in bodies] == ["uz", None]
+    assert bodies[1]["model_id"] == "eleven_v3" and bodies[1]["text"] == "Salom"
+
+
+async def test_other_refusals_are_not_retried() -> None:
+    calls = 0
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        nonlocal calls
+        calls += 1
+        return httpx.Response(402, json={"detail": {"status": "paid_plan_required"}})
+
+    provider = adapter(
+        handle, languages=["uz"], voice_ids={"uz": "uz_voice"}, tts_models={"uz": "eleven_v3"}
+    )
+    with pytest.raises(VoiceError) as caught:
+        await provider.synthesize("Salom", "uz")
+    assert caught.value.kind == "unavailable" and calls == 1
