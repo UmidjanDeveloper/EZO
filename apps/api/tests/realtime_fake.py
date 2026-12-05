@@ -1,4 +1,4 @@
-"""A fake OpenAI Realtime + Gemini Live HTTP API for the live-voice tests (no network)."""
+"""Fake ElevenLabs agent, OpenAI Realtime and Gemini Live HTTP APIs for live-voice tests."""
 
 from __future__ import annotations
 
@@ -20,6 +20,8 @@ class FakeRealtimeApi:
     location: str = "/v1/realtime/calls/rtc_test123"
     token_status: int = 200
     token_name: str = "auth_tokens/abcdefghijklmnop"
+    eleven_status: int = 200
+    eleven_token: object = "fake-conversation-token-for-tests"
     models: list[str] = field(
         default_factory=lambda: ["gemini-2.0-flash", "gemini-3.1-flash-live-preview"]
     )
@@ -28,6 +30,15 @@ class FakeRealtimeApi:
     def handler(self, request: httpx.Request) -> httpx.Response:
         self.requests.append(request)
         path = request.url.path
+        if request.url.host == "api.elevenlabs.io" and path == "/v1/convai/conversation/token":
+            if self.eleven_status >= 400:
+                return httpx.Response(
+                    self.eleven_status,
+                    json={
+                        "detail": {"status": "invalid_api_key", "message": "bad sk_abcdef123456"}
+                    },
+                )
+            return httpx.Response(200, json={"token": self.eleven_token})
         if request.url.host == "api.openai.com" and path == "/v1/realtime/calls":
             if self.openai_status >= 400:
                 return httpx.Response(
@@ -67,7 +78,9 @@ class FakeRealtimeApi:
 
     def service(self, **config: object) -> RealtimeService:
         values: dict[str, object] = {
-            "providers": ["gemini", "openai"],
+            "providers": ["elevenlabs", "gemini", "openai"],
+            "elevenlabs_key": "sk_test_eleven",
+            "elevenlabs_agent_id": "agent_test123",
             "openai_key": "sk-test-openai",
             "gemini_key": "gm-test-gemini",
         }

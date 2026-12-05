@@ -39,6 +39,8 @@ export interface ProviderContext {
   fail(failure: LiveFailure, detail: string | undefined, retryable: boolean): void;
   /** The user spoke (keeps the session from ending as idle). */
   activity(): void;
+  /** The provider ended the conversation normally (e.g. the agent said goodbye). */
+  ended(): void;
 }
 
 export interface ProviderSession {
@@ -69,7 +71,7 @@ export function liveVoiceSupported(): boolean {
 
 export function providerSupported(provider: RealtimeProvider): boolean {
   if (typeof window === "undefined") return false;
-  if (provider === "openai") return typeof window.RTCPeerConnection !== "undefined";
+  if (provider === "openai" || provider === "elevenlabs") return typeof window.RTCPeerConnection !== "undefined";
   return typeof window.WebSocket !== "undefined" && typeof window.AudioWorkletNode !== "undefined";
 }
 

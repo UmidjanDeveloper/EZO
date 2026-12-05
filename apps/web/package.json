@@ -11,6 +11,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@elevenlabs/client": "1.37.1",
     "@ezo/avatar": "workspace:*",
     "@ezo/perception-client": "workspace:*",
     "@ezo/shared": "workspace:*",
