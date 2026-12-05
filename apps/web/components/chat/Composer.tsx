@@ -93,7 +93,7 @@ export function Composer({ streaming, blocked, onSend, onStop, onVoice, onAttach
           onChange={(event) => setText(event.target.value)}
           onKeyDown={onKeyDown}
           placeholder={m.chat.placeholder}
-          className="max-h-[220px] min-h-10 flex-1 resize-none bg-transparent px-2 py-2 text-[15px] leading-6 text-ink placeholder:text-ink-faint focus:outline-none"
+          className="max-h-[220px] min-h-10 flex-1 resize-none bg-transparent px-2 py-2 text-base leading-6 sm:text-[15px] text-ink placeholder:text-ink-faint focus:outline-none"
           data-testid="composer-input"
         />
         {onVoice && !text.trim() && !streaming ? (

@@ -1,8 +1,11 @@
 "use client";
 
 import { AnimatePresence, motion } from "framer-motion";
-import { useMemo, useState, type ReactNode } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useApp } from "@/lib/app-state";
+import { storedToken } from "@/lib/api";
+import { isPublicPath } from "@/lib/roles";
 import { useI18n } from "@/lib/i18n/context";
 import { createStoredValue } from "@/lib/stored-value";
 import { HistoryPanel } from "./HistoryPanel";
@@ -15,7 +18,20 @@ const storedHistoryOpen = createStoredValue<"open" | "closed">(
 );
 
 export function AppShell({ children }: { children: ReactNode }) {
-  const { status } = useApp();
+  const pathname = usePathname();
+  if (isPublicPath(pathname)) return <div className="h-dvh overflow-y-auto">{children}</div>;
+  return <SignedInShell>{children}</SignedInShell>;
+}
+
+function SignedInShell({ children }: { children: ReactNode }) {
+  const { status, auth } = useApp();
+  const router = useRouter();
+  // No valid session: forget the stale token and go to the sign-in page.
+  useEffect(() => {
+    if (auth !== "signed-out") return;
+    storedToken.set("");
+    router.replace("/login");
+  }, [auth, router]);
   const { m } = useI18n();
   const desktopOpen = storedHistoryOpen.useValue() === "open";
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -30,6 +46,10 @@ export function AppShell({ children }: { children: ReactNode }) {
     }),
     [desktopOpen],
   );
+
+  if (auth === "checking" || auth === "signed-out") {
+    return <div className="h-dvh bg-bg" aria-busy="true" />;
+  }
 
   return (
     <ShellContext.Provider value={shell}>
@@ -63,6 +83,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               />
               <motion.aside
                 className="fixed inset-y-0 left-0 z-50 w-72 border-r border-line bg-bg md:hidden"
+                data-testid="history-drawer"
                 initial={{ x: "-100%" }}
                 animate={{ x: 0 }}
                 exit={{ x: "-100%" }}

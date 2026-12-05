@@ -46,12 +46,12 @@ async function scan(page: Page) {
 const pages: [string, string][] = [
   ["home (humanoid + composer)", "/"],
   ["student", "/student"],
-  ["ielts", "/ielts"],
   ["settings", "/settings"],
   ["jarvis console", "/jarvis"],
   ["memory", "/memory"],
   ["district center", "/district"],
   ["devonxona", "/chancery"],
+  ["new decisions", "/decisions"],
 ];
 
 for (const [name, url] of pages) {

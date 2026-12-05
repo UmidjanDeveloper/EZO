@@ -16,7 +16,7 @@ from ezo_api.settings import Settings
 
 # Variables hosting platforms set inside their containers. Where one is present the API is
 # on the Internet, so the safe production policy must be on.
-HOSTING_MARKERS = ("RENDER", "K_SERVICE", "FLY_APP_NAME", "RAILWAY_ENVIRONMENT", "DYNO")
+HOSTING_MARKERS = ("VERCEL", "RENDER", "K_SERVICE", "FLY_APP_NAME", "RAILWAY_ENVIRONMENT", "DYNO")
 VOLUME_SENTINEL = ".ezo-volume"
 TRANSACTION_POOLER_PORT = 6543
 PRIVILEGED_ROLE_SQL = (
@@ -50,12 +50,18 @@ def validate_production(settings: Settings) -> None:
             or len(settings.supabase_storage_key.get_secret_value().strip()) < 32
         ):
             raise DeploymentError("Supabase storage requires its server-only credential.")
-        if settings.deployment_profile != "free-beta":
+        if settings.deployment_profile == "full":
             raise DeploymentError(
-                "Remote storage is reviewed only for the reduced free-beta profile."
+                "Remote storage is reviewed only for the free-beta and serverless profiles."
             )
     if settings.environment != "production":
         return
+    if settings.serverless:
+        secret = settings.cron_secret.get_secret_value().strip() if settings.cron_secret else ""
+        if settings.storage_provider != "supabase":
+            raise DeploymentError("Serverless EZO keeps files in private remote storage.")
+        if len(secret) < 32:
+            raise DeploymentError("Serverless EZO requires an EZO_CRON_SECRET of 32+ characters.")
     if settings.deployment_profile == "free-beta" and settings.storage_provider != "supabase":
         raise DeploymentError("Production free beta requires verified private remote storage.")
     token = settings.api_token.get_secret_value() if settings.api_token else ""

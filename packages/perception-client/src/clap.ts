@@ -64,7 +64,7 @@ export class ClapDetector {
                         this.candidate = null;
                     }
                 }
-                else if (time - this.lastEvent >= this.cooldown && rms > 0.10 / this.sensitivity && rms > this.noise * 7 / this.sensitivity && rms > Math.max(0.015, this.previousRms) * 3 && this.peak > 0.35 && zcr > 0.12) {
+                else if (time - this.lastEvent >= this.cooldown && rms > 0.10 / this.sensitivity && rms > this.noise * 7 / this.sensitivity && rms > Math.max(0.015, this.previousRms) * 3 && this.peak > 0.35 / this.sensitivity && zcr > 0.12) {
                     this.candidate = { at: time, peak: rms, confidence: Math.min(0.95, 0.7 + zcr * 0.3) };
                 }
                 if (!this.candidate)

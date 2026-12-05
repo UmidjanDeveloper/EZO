@@ -64,7 +64,8 @@ class CloudFixture:
             for key in json.loads(request.content)["prefixes"]:
                 self.objects.pop(key, None)
             return httpx.Response(200, json=[])
-        key = path.removeprefix("object/ezo-private/")
+        info = path.startswith("object/info/ezo-private/")
+        key = path.removeprefix("object/info/ezo-private/").removeprefix("object/ezo-private/")
         if request.method == "POST":
             assert request.headers["x-upsert"] == "false"
             if key in self.objects:
@@ -72,7 +73,14 @@ class CloudFixture:
             self.objects[key] = request.content
             return httpx.Response(200, json={"Key": key})
         if key not in self.objects:
-            return httpx.Response(404)
+            # What Supabase Storage really answers for a missing object.
+            if request.method == "HEAD":
+                return httpx.Response(400)
+            return httpx.Response(
+                400, json={"statusCode": "404", "error": "not_found", "message": "Object not found"}
+            )
+        if info:
+            return httpx.Response(200, json={"name": key, "size": len(self.objects[key])})
         return httpx.Response(200, content=self.objects[key] if request.method == "GET" else b"")
 
     def provider(self):
@@ -121,7 +129,6 @@ async def test_profile_denies_unsupported_before_body_and_preserves_auth(free_cl
         "/api/learning/sources",
         "/api/presentations/generate",
         "/api/voice/transcribe",
-        "/api/ielts/evaluate",
         "/api/artifacts",
     ):
         response = await client.post(path, content=b"{")
@@ -271,27 +278,6 @@ async def test_free_lifespan_does_not_resume_background_work(database_url):
         learn.assert_not_awaited()
 
 
-async def test_ielts_free_practice_never_reports_a_synthetic_band(free_client):
-    client, _app, _cloud = free_client
-    response = await client.post("/api/ielts/sessions", json={})
-    assert response.status_code == 200, response.text
-    session = response.json()["id"]
-    finished = False
-    for _ in range(30):
-        result = await client.post(
-            f"/api/ielts/sessions/{session}/advance",
-            json={"answer": "I enjoy reading and learning new skills."},
-        )
-        assert result.status_code == 200, result.text
-        if result.json()["finished"]:
-            assert result.json()["estimated_band_low"] is None
-            assert result.json()["estimated_band_high"] is None
-            assert "No AI" in result.json()["feedback"]
-            finished = True
-            break
-    assert finished
-
-
 async def test_manual_core_data_and_explicit_offline_chat(free_client):
     client, _app, _cloud = free_client
     assert (await client.post("/api/projects", json={"name": "Private study"})).status_code == 201
@@ -385,7 +371,7 @@ async def test_storage_policy_startup_guard_requires_rls_and_rejects_public_poli
         engine.dispose()
 
 
-async def test_direct_office_and_ielts_cannot_link_another_owners_conversation(free_client):
+async def test_direct_office_cannot_link_another_owners_conversation(free_client):
     from ezo_api.db.models import Conversation, User
 
     client, app, cloud = free_client
@@ -404,7 +390,6 @@ async def test_direct_office_and_ielts_cannot_link_another_owners_conversation(f
             "/api/office/spreadsheets",
             {"title": "Test", "sheets": [{"columns": ["A"], "rows": [["B"]]}]},
         ),
-        ("/api/ielts/sessions", {}),
     ):
         response = await client.post(path, json={**body, "conversation_id": foreign})
         assert response.status_code == 404, response.text

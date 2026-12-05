@@ -10,6 +10,7 @@ import uuid
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
+from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo
 
 from sqlalchemy import select
@@ -25,7 +26,9 @@ from ezo_api.db.models import (
     DistrictProject,
     OrganizationProfile,
     TelegramRecipient,
+    User,
 )
+from ezo_api.district import platform
 from ezo_api.district.progress import ProjectStatus, compute
 from ezo_api.district.records import Record, RecordsError, from_api
 from ezo_api.district.sms import EskizClient, SmsError
@@ -93,9 +96,38 @@ async def assignments(
     return [(a, m) for a, m in rows.all()]
 
 
+def _host(url: str) -> str:
+    return (urlsplit(url).hostname or "").lower()
+
+
+async def token_refusal(
+    db: AsyncSession,
+    user_id: uuid.UUID,
+    token_env: str,
+    source: dict[str, Any],
+    settings: Settings,
+) -> str | None:
+    """Why a server token may NOT be sent to this source's address (None = it may).
+
+    The EZO_DISTRICT_API_TOKEN* values belong to the installation, not to a user: only
+    the owner (or the Super Admin) may point one at an address, and a token pinned in
+    EZO_DISTRICT_TOKEN_HOSTS goes only to its pinned host."""
+    from ezo_api.account.entitlements import unlimited
+
+    user = await db.get(User, user_id)
+    if user is None or not unlimited(user, settings.owner_email):
+        return "Only the owner can connect a server token to an API address."
+    pinned = (settings.district_token_hosts.get(token_env) or "").strip().lower()
+    if pinned and _host(str(source.get("url") or "")) != pinned:
+        return f"{token_env} may only be sent to {pinned}."
+    return None
+
+
 def check_source(source: dict[str, Any]) -> dict[str, Any]:
     """An API source as stored: https URL, the NAME of an EZO_DISTRICT_API_TOKEN* variable
-    (never its value), an optional header name, the list path and the field mapping."""
+    (never its value), an optional header name and the answer's format: "records" (a list
+    of people, with the list path and field mapping) or "platform" (a connected platform's
+    statistics, e.g. the Xatirchi Bandlik platform's /api/ezo/stats)."""
     url = str(source.get("url") or "").strip()
     if not url.startswith("https://") and not url.startswith("http://localhost"):
         raise DistrictError("bad_source", "The API address must start with https://.")
@@ -109,17 +141,25 @@ def check_source(source: dict[str, Any]) -> dict[str, Any]:
     header = str(source.get("auth_header") or "Authorization").strip()
     if not AUTH_HEADER.match(header):
         raise DistrictError("bad_source", "Invalid header name.")
+    kind = str(source.get("format") or "records")
+    if kind not in ("records", platform.FORMAT):
+        raise DistrictError("bad_source", "Unknown API answer format.")
     fields = source.get("fields") or {}
-    if not isinstance(fields, dict) or not str(fields.get("name") or "").strip():
+    if kind == "records" and (
+        not isinstance(fields, dict) or not str(fields.get("name") or "").strip()
+    ):
         raise DistrictError("bad_source", "Map at least the “name” field of the API records.")
     allowed = ("name", "target", "done", "phone", "area", "position", "external_id")
     return {
         "url": url[:500],
+        "format": kind,
         "token_env": token_env,
         "auth_header": header,
         "auth_prefix": str(source.get("auth_prefix") if "auth_prefix" in source else "Bearer")[:20],
-        "items_path": str(source.get("items_path") or "")[:120],
-        "fields": {k: str(v)[:120] for k, v in fields.items() if k in allowed and v},
+        "items_path": str(source.get("items_path") or "")[:120] if kind == "records" else "",
+        "fields": {k: str(v)[:120] for k, v in fields.items() if k in allowed and v}
+        if kind == "records" and isinstance(fields, dict)
+        else {},
     }
 
 
@@ -222,6 +262,11 @@ async def sync(
     headers = {"Accept": "application/json"}
     token_env = source.get("token_env") or ""
     if token_env:
+        refusal = await token_refusal(db, project_row.user_id, token_env, source, settings)
+        if refusal:
+            project_row.last_sync_error = refusal
+            project_row.last_sync_at = utcnow()
+            return None
         if token_env == "EZO_DISTRICT_API_TOKEN":  # noqa: S105 - a variable name, not a value
             secret = (
                 settings.district_api_token.get_secret_value()
@@ -239,12 +284,18 @@ async def sync(
     try:
         page = await fetcher.fetch_json(str(source.get("url")), headers=headers)
         body = json.loads(page.data.decode("utf-8"))
+        if source.get("format") == platform.FORMAT:
+            # A connected platform's statistics: kept as they are, nobody's plan changes.
+            project_row.snapshot = platform.parse_snapshot(body)
+            project_row.last_sync_at = utcnow()
+            project_row.last_sync_error = None
+            return ApplyResult()
         records = from_api(body, str(source.get("items_path") or ""), source.get("fields") or {})
     except FetchError as exc:
         project_row.last_sync_error = exc.message
         project_row.last_sync_at = utcnow()
         return None
-    except (RecordsError, ValueError) as exc:
+    except (RecordsError, platform.PlatformError, ValueError) as exc:
         project_row.last_sync_error = (
             getattr(exc, "message", None) or "The API answer is not valid JSON."
         )
@@ -299,19 +350,26 @@ def match_projects(text: str, rows: list[DistrictProject]) -> list[DistrictProje
 
 
 def match_people(text: str, people: list[DistrictMember]) -> list[DistrictMember]:
-    """People whose surname (or first name and surname) appears in the message, allowing
-    Uzbek case endings ("Aliyevni", "Aliyevga")."""
+    """People whose surname or first name appears in the message, allowing Uzbek case
+    endings ("Aliyevni", "Madaminga"). Full names are written "Surname Name Patronymic"; a
+    surname match wins over a first-name match, so "Aliyevga" does not also pick every
+    other person whose first name happens to be similar."""
     words = [w for w in tokenize(text) if len(w) >= 3]
-    found = []
+
+    def said(part: str) -> bool:
+        stem = part[: max(4, len(part) - 1)]
+        return any(w.startswith(stem) for w in words)
+
+    by_surname, by_name = [], []
     for person in people:
         parts = [p for p in tokenize(person.full_name) if len(p) >= 3]
         if not parts:
             continue
-        surname = parts[0]
-        stem = surname[: max(4, len(surname) - 1)]
-        if any(w.startswith(stem) for w in words):
-            found.append(person)
-    return found
+        if said(parts[0]):
+            by_surname.append(person)
+        elif len(parts) > 1 and said(parts[1]):
+            by_name.append(person)
+    return by_surname or by_name
 
 
 # --- notices ---------------------------------------------------------------------------------
@@ -369,14 +427,24 @@ async def draft(
     assignment: DistrictAssignment | None,
     *,
     extra: str = "",
+    question: str = "",
 ) -> DistrictNotice:
+    """A warning draft. For a connected platform's project it is a request letter built
+    from the platform's numbers about what the question was about (xatlov, …)."""
     sender = await sender_name(db, project_row.user_id)
-    notice = DistrictNotice(
-        user_id=project_row.user_id,
-        project_id=project_row.id,
-        member_id=person.id,
-        recipient_name=person.full_name,
-        text=notice_text(
+    if (
+        project_row.snapshot is not None
+        or (project_row.source or {}).get("format") == platform.FORMAT
+    ):
+        text = platform.letter_text(
+            project_row.snapshot,
+            project_name=project_row.name,
+            person_name=person.full_name,
+            question=question or extra,
+            sender=sender,
+        )
+    else:
+        text = notice_text(
             name=person.full_name,
             project_name=project_row.name,
             unit=project_row.unit,
@@ -384,7 +452,13 @@ async def draft(
             done=assignment.done if assignment else 0.0,
             sender=sender,
             extra=extra,
-        ),
+        )
+    notice = DistrictNotice(
+        user_id=project_row.user_id,
+        project_id=project_row.id,
+        member_id=person.id,
+        recipient_name=person.full_name,
+        text=text,
         channels=available_channels(settings, person),
         sender=sender,
         status="draft",

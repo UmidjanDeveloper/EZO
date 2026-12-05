@@ -113,3 +113,43 @@ def test_production_storage_must_be_a_mounted_disk(tmp_path: object) -> None:
         check_storage(production(EZO_STORAGE_DIR=str(folder)))
     (folder / VOLUME_SENTINEL).write_text("provisioned")
     check_storage(production(EZO_STORAGE_DIR=str(folder)))
+
+
+SUPABASE = {
+    "EZO_STORAGE_PROVIDER": "supabase",
+    "EZO_SUPABASE_URL": "https://abcdefghijklmnopqrst.supabase.co",
+    "EZO_SUPABASE_STORAGE_KEY": "s" * 40,
+    "EZO_SUPABASE_STORAGE_BUCKET": "ezo-private",
+    "EZO_STORAGE_DIR": str(Path("/srv/ezo-scratch").resolve()),
+}
+
+
+def test_serverless_profile_keeps_every_production_rule_and_needs_its_own_secrets() -> None:
+    ok = {"EZO_DEPLOYMENT_PROFILE": "serverless", "EZO_CRON_SECRET": "c" * 40, **SUPABASE}
+    validate_production(production(**ok))
+    # Vercel's own variable name works too.
+    vercel_name = {k: v for k, v in ok.items() if k != "EZO_CRON_SECRET"}
+    validate_production(production(**vercel_name, CRON_SECRET="c" * 40))
+    for broken in (
+        {"EZO_CRON_SECRET": "short"},
+        {"EZO_CRON_SECRET": ""},
+        {"EZO_STORAGE_PROVIDER": "local"},
+        {"EZO_AUTH_MODE": "local"},
+        {"EZO_DEBUG_TRACES": "true"},
+    ):
+        with pytest.raises(DeploymentError):
+            validate_production(production(**{**ok, **broken}))
+
+
+def test_remote_storage_is_still_refused_for_the_full_profile() -> None:
+    with pytest.raises(DeploymentError):
+        validate_production(production(**SUPABASE))
+
+
+def test_vercel_is_a_hosting_platform() -> None:
+    from ezo_api.deployment import check_environment
+
+    with pytest.raises(DeploymentError):
+        check_environment(
+            Settings(_env_file=None, DATABASE_URL="sqlite:///ezo.db"), {"VERCEL": "1"}
+        )

@@ -314,27 +314,6 @@ Voice interpretation is turn-based (API only). Details: [docs/TRANSLATION.md](do
 
 Details: [docs/EDUCATION_CAREER.md](docs/EDUCATION_CAREER.md).
 
-## Language practice (Til mashg'ulotlari)
-
-Practise English by simply talking to EZO, by typing or by voice:
-
-- “**English speaking qilamiz**” starts a friendly conversation in English. “**IELTS speaking
-  qilamiz**” runs an IELTS-style speaking simulator: Part 1, a Part 2 task card, Part 3, then
-  feedback. Job interview, travel, grammar, vocabulary, debate and business English modes
-  also exist.
-- EZO keeps the conversation going and does not interrupt every mistake. Say “**Feedback
-  ber**” at any time, or finish the IELTS parts, and you get an **estimated band range**,
-  strengths, weaknesses, your real mistakes with corrections, better sentences, new words and
-  one practice target. A report file is also saved.
-- Ask “**Grammarim yaxshilandimi?**” or “**Eng ko'p qiladigan 5 ta xatom nima?**” to get
-  progress from your past sessions. Set a goal with “**Maqsadim IELTS 7**”.
-- The graduation-cap icon opens **Til mashg'ulotlari**: goal, trends, recurring mistakes,
-  sessions and vocabulary.
-- **Honest by design:** EZO is a *simulator*, and every band is an *estimate*, never an
-  official IELTS score. Pronunciation is not judged from typed text; from voice it is at most a
-  transcript-assisted estimate and is not counted in the band. Details:
-  [docs/LANGUAGE_COACH.md](docs/LANGUAGE_COACH.md).
-
 ## Images and diagrams (Rasmlar va diagrammalar)
 
 - “**Kosmosdagi mushuk rasmini chiz**” generates an image. “**Fonini to'q ko'k qil**” right

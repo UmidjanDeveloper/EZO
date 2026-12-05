@@ -19,6 +19,7 @@ test("chat: a rejected AI key is shown plainly with how to fix it", async ({ pag
   const banner = page.getByTestId("key-problem-banner");
   await expect(banner).toContainText("AI kaliti rad etildi — Google Gemini");
   await expect(banner).toContainText("AIza");
+  await expect(banner).toContainText("AQ.");
   await expect(banner).toContainText("--force-recreate api");
   await expect(page.getByTestId("offline-banner")).toHaveCount(0);
 });

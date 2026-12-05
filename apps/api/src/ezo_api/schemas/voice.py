@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from typing import Literal
+import uuid
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
@@ -18,6 +19,9 @@ class VoiceStatusOut(BaseModel):
     speech_to_text: list[str]
     text_to_speech: list[str]
     realtime: bool
+    # Live speech-to-speech providers in the order to try ("gemini", "openai"); [] = off.
+    realtime_providers: list[str] = Field(default_factory=list)
+    realtime_max_minutes: int = 15
     max_audio_mb: int
     stores_audio: bool
     browser_fallback: bool
@@ -33,3 +37,46 @@ class TranscriptOut(BaseModel):
 class SpeakIn(BaseModel):
     text: str = Field(min_length=1, max_length=4000)
     language: Literal["uz", "en", "ru"] | None = None
+
+
+VoiceLanguage = Literal["uz", "en", "ru"]
+
+
+class RealtimeOpenAIIn(BaseModel):
+    sdp: str = Field(min_length=10, max_length=80_000)
+    language: VoiceLanguage | None = None
+
+
+class RealtimeOpenAIOut(BaseModel):
+    sdp: str
+    token: str
+    max_seconds: int
+
+
+class RealtimeGeminiIn(BaseModel):
+    language: VoiceLanguage | None = None
+
+
+class RealtimeGeminiOut(BaseModel):
+    ws_url: str
+    setup: dict[str, Any]
+    token: str
+    max_seconds: int
+
+
+class RealtimeToolIn(BaseModel):
+    token: str = Field(min_length=10, max_length=2000)
+    name: str = Field(max_length=80)
+    arguments: dict[str, Any] = Field(default_factory=dict)
+    conversation_id: uuid.UUID | None = None
+    language: VoiceLanguage | None = None
+
+
+class RealtimeToolOut(BaseModel):
+    output: str
+    ok: bool
+    conversation_id: uuid.UUID | None = None
+
+
+class RealtimeHangupIn(BaseModel):
+    token: str = Field(min_length=10, max_length=2000)

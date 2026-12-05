@@ -81,6 +81,8 @@ class ConversationOut(ORMModel):
     title: str
     project_id: uuid.UUID | None
     library_id: uuid.UUID | None = None
+    pinned_at: datetime | None = None
+    archived_at: datetime | None = None
     created_at: datetime
     updated_at: datetime
 
@@ -89,6 +91,8 @@ class ConversationUpdate(BaseModel):
     title: str | None = Field(default=None, min_length=1, max_length=200)
     project_id: uuid.UUID | None = None
     library_id: uuid.UUID | None = None
+    pinned: bool | None = None
+    archived: bool | None = None
 
 
 class MessageOut(BaseModel):
@@ -252,6 +256,8 @@ class ImageProviderInfo(BaseModel):
 
 class SystemStatus(BaseModel):
     deployment_profile: str = "full"
+    auth_mode: str = "local"
+    """"local": one owner, no sign-in; "token": accounts sign in (admin, hokim, xodim)."""
     disabled_capabilities: list[str] = []
     version: str
     environment: str

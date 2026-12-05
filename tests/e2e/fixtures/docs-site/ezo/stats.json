@@ -1,0 +1,17 @@
+{
+  "manba": "bandlik.example.uz",
+  "nomi": "Bandlik platformasi (sinov)",
+  "vaqt": "2026-12-04T09:00:00.000Z",
+  "korsatkichlar": [
+    { "kalit": "xatlov_boshlamagan_mahallalar", "nomi": "Xatlovni boshlamagan mahallalar", "qiymat": 12, "birlik": "ta" },
+    { "kalit": "xatlov_qamrovi", "nomi": "Xatlov qamrovi", "qiymat": 7.5, "birlik": "foiz" }
+  ],
+  "jadvallar": [
+    {
+      "nomi": "Mahallalar kesimida xatlov: eng past qamrov (orqada qolganlar)",
+      "ustunlar": ["Mahalla", "Xatlov qamrovi (foiz)"],
+      "qatorlar": [["Uyshun", 0], ["Chechakota", 1.2]]
+    }
+  ],
+  "havolalar": { "mahallalar": [], "sahifalar": { "xatlov": "/xatlov" } }
+}

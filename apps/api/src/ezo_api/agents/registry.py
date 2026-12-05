@@ -10,11 +10,11 @@ from ezo_api.agents.catalog import AGENTS, AgentSpec
 from ezo_api.agents.chancery import ChanceryAgent
 from ezo_api.agents.computer import ComputerAgent
 from ezo_api.agents.data_analyst import DataAnalystAgent
+from ezo_api.agents.decisions import DecisionsAgent
 from ezo_api.agents.developer import DeveloperAgent
 from ezo_api.agents.district import DistrictAgent
 from ezo_api.agents.document import DocumentAgent
 from ezo_api.agents.general import GeneralAgent
-from ezo_api.agents.language_coach import LanguageCoachAgent
 from ezo_api.agents.learning import LearningAgent
 from ezo_api.agents.legal_research import LegalResearchAgent
 from ezo_api.agents.presentation import PresentationAgent
@@ -45,7 +45,6 @@ class AgentRegistry:
             ResearchAgent(),
             DocumentAgent(),
             PresentationAgent(),
-            LanguageCoachAgent(),
             VisualAgent(),
             LegalResearchAgent(),
             LearningAgent(),
@@ -54,6 +53,7 @@ class AgentRegistry:
             ComputerAgent(),
             SkillAgent(),
             ScheduleAgent(),
+            DecisionsAgent(),
             DataAnalystAgent(),
             BusinessAgent(),
             DeveloperAgent(),

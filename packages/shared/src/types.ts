@@ -19,7 +19,11 @@ export interface User {
   email: string;
   display_name: string;
   preferences: Preferences;
+  /** "super_admin" (admin), "hokim" or "user" (xodim). */
+  role?: UserRole;
 }
+
+export type UserRole = "user" | "hokim" | "super_admin";
 
 export interface Project {
   id: string;
@@ -35,6 +39,8 @@ export interface Conversation {
   title: string;
   project_id: string | null;
   library_id?: string | null;
+  pinned_at?: string | null;
+  archived_at?: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -263,6 +269,8 @@ export interface ImageProviderInfo {
 
 export interface SystemStatus {
   deployment_profile?: "full" | "free-beta";
+  /** "local": one owner without sign-in; "token": accounts sign in with roles. */
+  auth_mode?: "local" | "token";
   disabled_capabilities?: string[];
   version: string;
   environment: string;
@@ -371,9 +379,35 @@ export interface VoiceStatus {
   speech_to_text: string[];
   text_to_speech: string[];
   realtime: boolean;
+  /** Live speech-to-speech providers in the order to try; [] = turn-by-turn voice only. */
+  realtime_providers?: RealtimeProvider[];
+  realtime_max_minutes?: number;
   max_audio_mb: number;
   stores_audio: boolean;
   browser_fallback: boolean;
+}
+
+export type RealtimeProvider = "gemini" | "openai";
+
+/** OpenAI Realtime: the answer to the browser's WebRTC offer and the signed session. */
+export interface RealtimeOpenAISession {
+  sdp: string;
+  token: string;
+  max_seconds: number;
+}
+
+/** Gemini Live: a single-use socket address and the setup locked into it. */
+export interface RealtimeGeminiSession {
+  ws_url: string;
+  setup: Record<string, unknown>;
+  token: string;
+  max_seconds: number;
+}
+
+export interface RealtimeToolResult {
+  output: string;
+  ok: boolean;
+  conversation_id: string | null;
 }
 
 export interface VoiceTranscript {
@@ -489,80 +523,6 @@ export interface Story extends StorySummary {
   scenes: StoryScene[];
   timeline: { scene_id: string; start_seconds: number; end_seconds: number; animation: Record<string, unknown> }[];
   total_seconds: number;
-}
-
-// --- Language Coach -----------------------------------------------------------------------
-
-export type PronunciationConfidence = "not_assessed" | "transcript_assisted" | "limited" | "acoustic";
-
-export interface LanguageSession {
-  id: string;
-  mode: string;
-  language: string;
-  status: "active" | "completed" | "abandoned";
-  cefr_target: string | null;
-  cefr_estimate: string | null;
-  ielts_part: number | null;
-  started_at: string;
-  ended_at: string | null;
-  speaking_seconds: number;
-  user_words: number;
-  /** Estimated IELTS-style range from the simulator — never an official score. */
-  band_low: number | null;
-  band_high: number | null;
-  fluency_score: number | null;
-  lexical_score: number | null;
-  grammar_score: number | null;
-  pronunciation_score: number | null;
-  pronunciation_confidence: PronunciationConfidence;
-  feedback: string | null;
-  conversation_id: string | null;
-  report_artifact_id: string | null;
-}
-
-export interface LanguageMistake {
-  category: string;
-  original: string;
-  correction: string;
-  explanation: string;
-  severity: "minor" | "major";
-}
-
-export interface LanguageSessionDetail extends LanguageSession {
-  strengths: string[];
-  weaknesses: string[];
-  practice_target: string;
-  notes: string[];
-  turns: { position: number; role: "learner" | "coach"; text: string; channel: string; ielts_part: number | null; word_count: number; speech_seconds: number | null }[];
-  metrics: { name: string; value: number; scale: string; method: "computed" | "estimated"; confidence: string }[];
-  mistakes: LanguageMistake[];
-}
-
-export interface LanguageGoal {
-  id: string;
-  description: string;
-  target_band: number | null;
-  cefr_target: string | null;
-  deadline: string | null;
-  status: string;
-  created_at: string;
-}
-
-export interface LanguageProgress {
-  sessions: LanguageSession[];
-  speaking_minutes: number;
-  criteria_trend: Record<string, { older: number; newer: number }>;
-  recurring_mistakes: { category: string; count: number; sessions: number; example: string }[];
-  goals: LanguageGoal[];
-}
-
-export interface VocabularyItem {
-  term: string;
-  meaning: string;
-  example: string;
-  times_suggested: number;
-  status: string;
-  created_at: string;
 }
 
 /** Who the user writes for: letterhead, contacts, house style (all entered by the user). */
@@ -890,6 +850,8 @@ export interface LibraryCapabilityReport {
 
 export interface DistrictSource {
   url?: string;
+  /** "records": a list of people; "platform": a connected platform's statistics. */
+  format?: "records" | "platform";
   token_env?: string;
   auth_header?: string;
   auth_prefix?: string;
@@ -931,7 +893,20 @@ export interface DistrictProject {
   source: DistrictSource;
   last_sync_at: string | null;
   last_sync_error: string | null;
+  /** Statistics from a connected platform have been read at least once. */
+  connected?: boolean;
   summary?: DistrictSummary;
+}
+
+/** A connected platform's latest statistics (numbers only, no personal data). */
+export interface DistrictSnapshot {
+  format: "platform";
+  source: string;
+  title: string;
+  time: string;
+  indicators: { key: string; name: string; value: number; unit: string }[];
+  tables: { name: string; columns: string[]; rows: (string | number)[][] }[];
+  pages: Record<string, string>;
 }
 
 export interface DistrictProjectInput {
@@ -1054,29 +1029,47 @@ export interface SkillDetail extends SkillSummary {
   runs: SkillRunInfo[];
 }
 
-// Read-aloud pronunciation check (recognition-based estimate, not phoneme-level).
-export interface PronunciationWord {
-  word: string;
-  status: "ok" | "close" | "wrong" | "missed";
-  heard: string | null;
-}
-
-export interface PronunciationResult {
-  score: number;
-  accuracy: number;
-  completeness: number;
-  words_per_minute: number | null;
-  pace: "slow" | "good" | "fast" | null;
-  words: PronunciationWord[];
-  extra: string[];
-  heard: string;
-  to_practise: string[];
-  method: string;
-  language: string;
-  provider: string;
-}
-
 // Jadval: EZO's recurring jobs (never message other people).
+export interface DecisionAssignment {
+  title: string;
+  responsible: string;
+  due_on: string | null;
+  deadline_text: string;
+  for_us: boolean;
+  task_id: string | null;
+  task_number?: string;
+}
+
+export interface DecisionInfo {
+  id: string;
+  source: "lexuz" | "manual";
+  title: string;
+  url: string;
+  issuer: string;
+  doc_type: string;
+  number: string;
+  adopted_on: string | null;
+  score: number;
+  reasons: string[];
+  status: "new" | "seen" | "analysed" | "dismissed";
+  summary: string;
+  assignments: DecisionAssignment[];
+  created_at: string;
+  analysed_at: string | null;
+  text?: string;
+  analysis_error?: { code: string; message: string };
+}
+
+export interface DecisionWatchInfo {
+  enabled: boolean;
+  region: string;
+  keywords: string;
+  min_score: number;
+  notify_recipient_id: string | null;
+  last_checked_at: string | null;
+  last_error: string;
+}
+
 export type ScheduleKind = "weekly_report" | "monthly_report" | "deadline_digest" | "district_sync" | "lexuz_recheck";
 
 export interface ScheduledJobInfo {

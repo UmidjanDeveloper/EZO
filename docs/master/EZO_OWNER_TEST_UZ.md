@@ -9,7 +9,7 @@ Tayyorgarlik (5 daqiqa, bir marta):
 - Serveringizda (`.env`) ovoz uchun kalit bo‘lsin: `OPENAI_API_KEY` (o‘zbekcha ham
   gapiradi) yoki/va `ELEVENLABS_API_KEY` + `EZO_ELEVENLABS_VOICE_ID` (en/ru). O‘zbekcha
   ElevenLabs — faqat siz eshitib tasdiqlagandan keyin (`EZO_ELEVENLABS_TTS_LANGUAGES=en,ru,uz`,
-  `EZO_ELEVENLABS_TTS_MODEL_UZ=eleven_v3`, `EZO_ELEVENLABS_VOICE_ID_UZ=...`).
+  `EZO_ELEVENLABS_TTS_MODEL_UZ=eleven_v4`, `EZO_ELEVENLABS_VOICE_ID_UZ=...`).
 - Artefaktlarni yuklab oling: GitHub → PR → «Checks» → **Devices** ishga tushishi →
   «Artifacts»: `ezo-windows` (ichida `EZO-Setup-0.1.0.exe`) va `ezo-android`
   (ichida `EZO-0.1.0-debug.apk`).
@@ -82,7 +82,7 @@ rejimning o‘zida, ikki odam o‘rtasida ishlaydi:
 3. To‘xtatish: **«tarjimon rejimini to‘xtat»** deng yoki «Tarjimonni to‘xtatish» tugmasini bosing.
 
 Agar ishlamasa: tarjima AI provayder kalitiga muhtoj (`GEMINI_API_KEY`, AI Studio’dan
-`AIza…` bilan boshlanadigan kalit). Kalitsiz «Tarjima bo‘lmadi» xabari chiqadi.
+`AIza…` yoki `AQ.…` bilan boshlanadigan kalit). Kalitsiz «Tarjima bo‘lmadi» xabari chiqadi.
 Bu navbatma-navbat (turn-based) tarjima; bir vaqtda (sinxron) tarjima emas.
 
 ## Hamma narsa joyidami? — bitta buyruq (2026-11-18)
@@ -95,7 +95,7 @@ docker compose exec api python -m ezo_api.doctor
 
 U o‘zbekcha aytadi:
 - `.env` dagi AI kalitlari API ga yetib bordimi (faqat uzunligi, kalitning o‘zi chiqmaydi);
-- kalit to‘g‘ri ko‘rinishdami (Gemini `AIza…`, OpenAI `sk-…`);
+- kalit to‘g‘ri ko‘rinishdami (Gemini `AIza…` yoki `AQ.…`, OpenAI `sk-…`);
 - har bir provayder kalitni qabul qildimi (bitta juda kichik haqiqiy so‘rov; o‘tkazib yuborish: `--no-probe`);
 - o‘zbekcha server ovozi yoqilganmi, OCR va Office→PDF bormi.
 
@@ -145,6 +145,13 @@ va 80% dan kam bajarganlarni «Orqada» deb belgilaydi.
   EZO_DISTRICT_API_TOKEN=...
   ```
   (bir nechta API bo‘lsa: `EZO_DISTRICT_API_TOKEN_BANDLIK=...` va sahifada shu nomni yozasiz).
+  Tokenni API manziliga faqat egasi (yoki Super Admin) ulay oladi: xodim o‘zi tanlagan
+  manzilga server kalitini yubora olmaydi. Yana ham xavfsiz qilish uchun har bir tokenni
+  bitta domenga bog‘lang:
+  ```
+  EZO_DISTRICT_TOKEN_HOSTS={"EZO_DISTRICT_API_TOKEN_BANDLIK": "api.bandlik.uz"}
+  ```
+  Shunda bu token boshqa hech qaysi manzilga yuborilmaydi.
   EZO API’ni chatda so‘ralganda (10 daqiqada bir martadan ko‘p emas) yoki «API’dan yangilash»
   tugmasi bosilganda o‘qiydi. API hujjatini bersangiz, maydonlarni aniq moslab beraman.
 - **Excel/CSV** — ustunlar: F.I.Sh, Telefon, Mahalla, Reja, Bajarildi (lotin, kirill, rus
@@ -174,7 +181,7 @@ Muhim: Eskiz SMS matnlarini moderatsiya qiladi — ogohlantirish shablonini Eski
 oldindan tasdiqlating, aks holda Eskiz rad etadi va kartada shu xato ko‘rinadi.
 Telefon raqamlar AI modelga yuborilmaydi; ular faqat SMS uchun saqlanadi.
 `.env` o‘zgargach: `docker compose up -d --force-recreate api`.
-## Dasturchi agent, ko‘p tilli imtihonchi va kutubxona o‘rganish (2026-11-18)
+## Dasturchi agent va kutubxona o‘rganish (2026-11-18)
 
 **Sayt yoki dastur tuzish.** Chatga oddiy so‘z bilan yozing:
 
@@ -191,13 +198,6 @@ sayt skriptlari xavfsizlik uchun ishlamaydi).
 O‘zgartirish uchun shu suhbatda yozing: «tugmani ko‘k rangga o‘zgartir», «kontakt sahifasini
 qo‘sh» — EZO shu loyihaning yangi versiyasini saqlaydi (eski versiya qoladi). EZO kodni
 o‘zi ishga tushirmaydi: xato chiqsa, xato matnini yuboring.
-
-**Til imtihonchisi.** «Rus tilidan imtihon ol», «nemis tili bo‘yicha meni sinab ko‘r»,
-«ingliz tilidan examiner bo‘l», «test my French». Imtihon 3 qismdan iborat (suhbat,
-tasvirlash, muhokama; ~6 savol), oxirida CEFR darajasi (A1–C2), xatolar va tavsiyalar
-bilan hisobot fayli chiqadi. «tugat» desangiz, erta yakunlanadi. Tillar: ingliz, rus,
-nemis, fransuz, ispan, italyan, turk, arab, koreys, xitoy, yapon, qozoq, portugal,
-o‘zbek. Bu simulyator: rasmiy imtihon yoki sertifikat emas.
 
 **Kutubxonani o‘rganish.** Endi havola shart emas: «fastapi kutubxonasini o‘rgan»,
 «npm axios paketini o‘rgan», «pallets/flask repozitoriyasini o‘rgan». EZO hujjatlarni
@@ -300,17 +300,6 @@ Qafas: har ishga tushirish uchun yangi konteyner — internet yo‘q, disk faqat
 modullari bo‘lishi mumkin (math, datetime, json, re, …); `os`, `socket`, `open`, `eval` va
 shunga o‘xshashlar tekshiruvdan o‘tmaydi va ularga ruxsat berib bo‘lmaydi. Ruxsatni faqat EZO
 egasi beradi; «O‘chirish» bilan istalgan vaqtda to‘xtatasiz.
-
-## Talaffuzni tekshirish — ovoz chiqarib o‘qish (2026-11-19)
-
-1. Ovoz provayderi kerak (masalan `.env` da `OPENAI_API_KEY` — nutqni tanish uchun).
-2. **Til mashg‘ulotlari** sahifasida «Talaffuz» kartasi: tilni tanlang (EN, RU, DE, FR, ES, TR,
-   UZ), tayyor gapni qoldiring yoki o‘zingiz yozing, **«O‘qishni boshlash»** → o‘qing →
-   **«To‘xtatish»**.
-3. Natija: 0–100 baho, sur’at (so‘z/daqiqa), har bir so‘z rangda — yashil to‘g‘ri, sariq
-   yaqin, qizil boshqa so‘z eshitildi yoki tushib qoldi — va «Mashq qiling» ro‘yxati.
-
-Bu taxminiy baho: nutqni tanish asosida, fonema darajasida emas. Yozuv saqlanmaydi.
 
 ## Jadval — EZO o‘zi bajaradigan takroriy ishlar (2026-11-19)
 

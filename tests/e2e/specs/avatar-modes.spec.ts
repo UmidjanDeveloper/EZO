@@ -34,16 +34,23 @@ test("avatar: reduced motion draws a still (no loop), low power caps the loop, f
   expect(still).toBeGreaterThan(0); // but the figure was drawn
   expect((await face(page)).mouth).toBeGreaterThan(0); // a speaking still shows an open mouth
 
+  // Frames drawn in one measured second. A slow CI runner may itself draw only ~30 fps,
+  // so "low < high" can tie; what must hold is the 30 fps cap, and low never above high.
+  const perSecond = async () => {
+    const start = await page.evaluate(() => [performance.now(), (window as unknown as { avatar: { getFrameCount(): number } }).avatar.getFrameCount()]);
+    await page.waitForTimeout(1000);
+    const end = await page.evaluate(() => [performance.now(), (window as unknown as { avatar: { getFrameCount(): number } }).avatar.getFrameCount()]);
+    return ((end[1] - start[1]) * 1000) / (end[0] - start[0]);
+  };
   await open(page, "state=idle&power=low");
   await expect(canvas).toHaveAttribute("data-power", "low");
-  await page.waitForTimeout(1200);
-  const low = await frames(page);
+  const low = await perSecond();
   await open(page, "state=idle&power=high");
   await expect(canvas).toHaveAttribute("data-power", "high");
-  await page.waitForTimeout(1200);
-  const high = await frames(page);
-  expect(low).toBeGreaterThan(5);
-  expect(low).toBeLessThan(high); // the economy mode really draws less
+  const high = await perSecond();
+  expect(low).toBeGreaterThan(5); // the loop runs
+  expect(low).toBeLessThanOrEqual(33); // the economy mode caps at 30 fps (small timer slack)
+  expect(low).toBeLessThanOrEqual(high + 2); // and never draws more than full motion
 });
 
 test("avatar: a lost WebGL context is recovered and drawing resumes", async ({ page }) => {

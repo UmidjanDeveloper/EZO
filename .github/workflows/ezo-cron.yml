@@ -1,0 +1,38 @@
+name: EZO cron
+
+# On serverless hosting (Vercel) EZO has no background loops. This workflow calls its cron
+# endpoint every 10 minutes: due Jadval jobs, reading the Telegram bot (employees' reports)
+# and watching new decisions. Vercel's own cron (vercel.json) is the once-a-day fallback.
+#
+# Set two repository secrets (Settings → Secrets and variables → Actions):
+#   EZO_CRON_URL     https://<your-api>.vercel.app/api/cron/tick
+#   EZO_CRON_SECRET  the same value as EZO_CRON_SECRET in the Vercel project
+# Without them the job does nothing.
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: ezo-cron
+  cancel-in-progress: false
+
+jobs:
+  tick:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - name: Call EZO
+        env:
+          URL: ${{ secrets.EZO_CRON_URL }}
+          SECRET: ${{ secrets.EZO_CRON_SECRET }}
+        run: |
+          if [ -z "$URL" ] || [ -z "$SECRET" ]; then
+            echo "EZO_CRON_URL / EZO_CRON_SECRET are not set; nothing to do."
+            exit 0
+          fi
+          curl --fail-with-body --silent --show-error --max-time 300 \
+            -H "Authorization: Bearer $SECRET" "$URL"

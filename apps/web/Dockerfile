@@ -39,6 +39,7 @@ RUN --mount=type=secret,id=system_ca \
         /usr/local/bin/yarn /usr/local/bin/yarnpkg /opt/yarn-*
 COPY --from=build --chown=ezo:ezo /repo/apps/web/.next/standalone ./
 COPY --from=build --chown=ezo:ezo /repo/apps/web/.next/static ./apps/web/.next/static
+COPY --from=build --chown=ezo:ezo /repo/apps/web/public ./apps/web/public
 USER ezo
 EXPOSE 3000
 # EZO_API_URL (runtime) tells the browser where the API is.

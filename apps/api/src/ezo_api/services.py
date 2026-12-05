@@ -7,6 +7,8 @@ from typing import Any, Literal
 
 from ezo_api.academic.scholar import OpenAlexClient, ScholarSearch
 from ezo_api.agents.registry import AgentRegistry
+from ezo_api.apis.core import ApiHub
+from ezo_api.apis.tool import api_tools, build_hub
 from ezo_api.artifacts.service import ArtifactService
 from ezo_api.auth.local import LocalOwnerAuth
 from ezo_api.core.ezo_core import EzoCore
@@ -53,6 +55,7 @@ from ezo_api.tools.research_tools import KnowledgeSearchTool, WebFetchTool, WebS
 from ezo_api.tools.visual_tools import CreateGraphicTool, EditImageTool, GenerateImageTool
 from ezo_api.tools.web_search import WebSearchProvider, build_web_search
 from ezo_api.visual.service import VisualService, build_visual_service
+from ezo_api.voice.realtime import RealtimeService, build_realtime_service
 from ezo_api.voice.service import VoiceService, build_voice_service
 
 
@@ -82,6 +85,7 @@ class Services:
     tools: ToolRegistry
     memory_index: MemoryIndex
     voice: VoiceService
+    realtime: RealtimeService
     artifacts: ArtifactService
     stories: StoryService
     visual: VisualService
@@ -94,6 +98,8 @@ class Services:
     # Tests inject fakes here.
     district_telegram: Any = None
     district_sms: Any = None
+    apis: ApiHub | None = None
+    """Public data APIs (exchange rates, weather, statistics, papers, ...)."""
 
 
 def build_services(
@@ -102,6 +108,7 @@ def build_services(
     web_search: WebSearchProvider | Literal["auto"] | None = "auto",
     fetcher: SafeFetcher | None = None,
     voice: VoiceService | None = None,
+    realtime: RealtimeService | None = None,
     visual: VisualService | None = None,
     ocr: OCRProvider | None = None,
     office: OfficeConverter | Literal["auto"] | None = "auto",
@@ -139,7 +146,7 @@ def build_services(
         context_char_budget=settings.context_char_budget,
         max_output_tokens=routing.max_output_tokens,
     )
-    db = Database(settings.database_url, small_pool=settings.deployment_profile == "free-beta")
+    db = Database(settings.database_url, small_pool=settings.deployment_profile != "full")
     storage = storage or build_storage(settings)
     embeddings = EmbeddingService(routing.embeddings, model_providers)
     vectors = VectorStoreResolver(settings.vector_store)
@@ -201,10 +208,12 @@ def build_services(
                 SheetOpsTool(),
                 OfficePdfTool(),
                 VerifyOfficialDocumentTool(),
+                *api_tools(),
             ]
         ),
         memory_index=memory_index,
         voice=voice or build_voice_service(settings),
+        realtime=realtime or build_realtime_service(settings),
         artifacts=ArtifactService(storage),
         stories=StoryService(),
         visual=visual or build_visual_service(settings),
@@ -235,10 +244,12 @@ def build_services(
             settings.ingestion_mode,
         ),
     )
+    services.apis = build_hub(settings, getattr(safe_fetcher, "_transport", None))
     if settings.deployment_profile == "free-beta":
         if model_providers:
             raise ConfigurationError("Free beta requires offline mode without model providers.")
         services.tools = ToolRegistry()
+        services.apis = None
     core.services = services
     core.memory_index = memory_index
     return services

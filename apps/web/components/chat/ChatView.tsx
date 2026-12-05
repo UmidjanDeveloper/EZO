@@ -8,6 +8,10 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "@/lib/api";
 import { useApp } from "@/lib/app-state";
 import { useI18n } from "@/lib/i18n/context";
+import { unlockVoiceOutput } from "@/lib/voice/engine";
+import type { HandsFreeTrigger } from "@/lib/voice/handsfree";
+import { useHandsFree } from "@/lib/voice/use-hands-free";
+import { useApiData } from "@/lib/use-api-data";
 import { HistoryButton } from "../layout/shell-context";
 import { EzoStatus } from "../robot/EzoPresence";
 import { AttachmentList, useAttachments } from "./Attachments";
@@ -85,7 +89,33 @@ export function ChatView({ conversationId, projectId }: ChatViewProps) {
   }, [libraryMenuOpen]);
 
   const attachments = useAttachments(project?.id ?? projectId);
-  const [mode, setMode] = useState<Mode>("text");
+  const [mode, setModeState] = useState<Mode>("text");
+  const setMode = (next: Mode) => {
+    // The tap that opens the voice stage is what lets a phone play EZO's greeting and replies.
+    if (next === "voice") unlockVoiceOutput();
+    setModeState(next);
+  };
+  // Clap, snap or "EZO" on the chat page opens the voice stage, which answers the call.
+  const [called, setCalled] = useState<HandsFreeTrigger | null>(null);
+  const fetchVoiceStatus = useCallback(() => api.voiceStatus(), []);
+  const { data: voiceStatus } = useApiData(fetchVoiceStatus);
+  useHandsFree(
+    mode === "text" && voiceStatus != null,
+    (trigger) => {
+      setCalled(trigger);
+      setModeState("voice");
+    },
+    (voiceStatus?.speech_to_text.length ?? 0) > 0,
+  );
+  // Any tap on the page lets a phone play EZO's voice later (even when a clap starts it).
+  useEffect(() => {
+    document.addEventListener("click", unlockVoiceOutput);
+    document.addEventListener("touchend", unlockVoiceOutput);
+    return () => {
+      document.removeEventListener("click", unlockVoiceOutput);
+      document.removeEventListener("touchend", unlockVoiceOutput);
+    };
+  }, []);
   const [traceRunId, setTraceRunId] = useState<string | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const stickToBottom = useRef(true);
@@ -302,7 +332,16 @@ export function ChatView({ conversationId, projectId }: ChatViewProps) {
 
       {mode === "voice" ? (
         <div className="min-h-0 flex-1">
-          <VoiceStage session={session} onExit={() => setMode("text")} offline={status?.offline_mode} />
+          <VoiceStage
+            session={session}
+            onExit={() => {
+              setCalled(null);
+              setMode("text");
+            }}
+            offline={status?.offline_mode}
+            called={called}
+            onCallHandled={() => setCalled(null)}
+          />
         </div>
       ) : (
         <>
