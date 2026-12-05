@@ -31,16 +31,21 @@ def test_render_templates_never_auto_deploy_or_inline_secrets():
                     assert "value" not in env, f"{path.name}: {env['key']} has an inline value"
 
 
-def test_vercel_project_has_git_deployments_disabled_and_no_env():
+# Git deploys only from the reviewed default branch (merges need green CI); every other
+# branch (feature, Dependabot) stays off so pushes do not burn the free deployment quota.
+ONLY_DEFAULT_BRANCH = {"**": False, "claude/gifted-goodall-bpf01s": True}
+
+
+def test_vercel_project_deploys_only_the_default_branch_and_has_no_env():
     config = json.loads((REPO / "apps/web/vercel.json").read_text(encoding="utf-8"))
-    assert config["git"]["deploymentEnabled"] is False
+    assert config["git"]["deploymentEnabled"] == ONLY_DEFAULT_BRANCH
     assert "env" not in config and "build" not in config
 
 
 def test_vercel_api_project_has_no_inline_env_and_a_cron():
     config = json.loads((REPO / "apps/api/vercel.json").read_text(encoding="utf-8"))
     assert "env" not in config and "build" not in config
-    assert config["git"]["deploymentEnabled"] is False
+    assert config["git"]["deploymentEnabled"] == ONLY_DEFAULT_BRANCH
     assert config["crons"] == [{"path": "/api/cron/tick", "schedule": "17 3 * * *"}]
     assert config["functions"]["index.py"]["maxDuration"] <= 300
 
