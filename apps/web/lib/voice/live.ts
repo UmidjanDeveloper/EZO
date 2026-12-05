@@ -1,13 +1,14 @@
 /**
  * Live speech-to-speech conversation with EZO — like talking to a person.
  *
- * The provider (Gemini Live or OpenAI Realtime) hears the microphone continuously and
- * answers with its own voice. When the user starts talking while EZO speaks, EZO stops
+ * The provider (the owner's ElevenLabs agent, Gemini Live or OpenAI Realtime) hears the
+ * microphone continuously and answers with its own voice. When the user starts talking while EZO speaks, EZO stops
  * at once and listens (barge-in), then answers the new words.
  *
  * Providers are tried in the order the API lists them; if one cannot connect, the next is
  * used with the same microphone (asked for once). The API keys never reach the browser:
- * the server forwards the WebRTC offer (OpenAI) or hands out a single-use token (Gemini).
+ * the server forwards the WebRTC offer (OpenAI) or hands out a short-lived token (ElevenLabs,
+ * Gemini).
  * Questions that need EZO itself (facts, today's data, documents, memory, tasks) go
  * through the `ezo` tool, which runs an ordinary chat turn on the server.
  *
@@ -28,6 +29,7 @@ import {
   type ProviderContext,
   type ProviderSession,
 } from "./live-core";
+import { startElevenLabsLive } from "./live-elevenlabs";
 import { startGeminiLive } from "./live-gemini";
 import { startOpenAILive } from "./live-openai";
 
@@ -55,6 +57,7 @@ function holdAudioSession(): () => void {
 }
 
 const STARTERS: Record<RealtimeProvider, (context: ProviderContext) => ProviderSession> = {
+  elevenlabs: startElevenLabsLive,
   gemini: startGeminiLive,
   openai: startOpenAILive,
 };
@@ -162,6 +165,9 @@ export function startLiveConversation(options: {
       },
       activity() {
         lastActivity = performance.now();
+      },
+      ended() {
+        if (context === current) finish("provider-ended", null);
       },
     };
     current = context;

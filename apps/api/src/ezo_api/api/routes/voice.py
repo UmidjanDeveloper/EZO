@@ -17,6 +17,8 @@ from ezo_api.api.routes.chat import run_chat
 from ezo_api.core.language import DEFAULT_LANGUAGE, Language, as_language, detect_language
 from ezo_api.schemas.api import ChatIn
 from ezo_api.schemas.voice import (
+    RealtimeElevenLabsIn,
+    RealtimeElevenLabsOut,
     RealtimeGeminiIn,
     RealtimeGeminiOut,
     RealtimeHangupIn,
@@ -180,6 +182,28 @@ def _start_session(services: ServicesDep, user_id: str) -> None:
     """Counts a new live session against the user's daily allowance (cost control)."""
     config = services.realtime.config
     services.daily_limiter.check(f"realtime:{user_id}", config.sessions_per_day)
+
+
+@router.post("/realtime/elevenlabs", dependencies=[Depends(rate_limit("chat"))])
+async def realtime_elevenlabs(
+    _body: RealtimeElevenLabsIn, services: ServicesDep, current: CurrentUser
+) -> RealtimeElevenLabsOut:
+    """WebRTC: a short-lived conversation token for the owner's ElevenLabs agent."""
+    if "elevenlabs" not in services.realtime.providers:
+        raise _realtime_error(
+            RealtimeError("not_configured", "The ElevenLabs agent is off.", status=503)
+        )
+    _start_session(services, str(current.id))
+    try:
+        conversation_token = await services.realtime.elevenlabs_connect()
+    except RealtimeError as exc:
+        raise _realtime_error(exc) from exc
+    claims = SessionClaims(str(current.id), "elevenlabs", "", services.realtime.expires_at())
+    return RealtimeElevenLabsOut(
+        conversation_token=conversation_token,
+        token=services.realtime.sign(claims),
+        max_seconds=services.realtime.config.max_minutes * 60,
+    )
 
 
 @router.post("/realtime/openai", dependencies=[Depends(rate_limit("chat"))])
