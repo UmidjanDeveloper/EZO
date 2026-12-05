@@ -13,6 +13,18 @@ import httpx
 from ezo_api.storage.base import StorageError, StorageProvider, StoredObject, validate_key
 
 
+def _says_not_found(body: bytes) -> bool:
+    try:
+        info = json.loads(body)
+    except ValueError:
+        return False
+    return isinstance(info, dict) and (
+        str(info.get("statusCode")) == "404"
+        or info.get("error") in ("not_found", "Not Found", "NoSuchKey")
+        or info.get("code") == "NoSuchKey"
+    )
+
+
 class StorageUnavailableError(StorageError):
     """Availability/auth failures must never be mistaken for a missing object."""
 
@@ -88,6 +100,16 @@ class SupabaseStorageProvider(StorageProvider):
                 ) as response,
             ):
                 status = response.status_code
+                if status == 400 and method != "HEAD":
+                    # Supabase Storage answers a missing object with 400 and a small JSON
+                    # body ({"statusCode": "404", ...}). Read it (bounded) only to tell
+                    # "not found" apart; it is never echoed.
+                    small = bytearray()
+                    async for chunk in response.aiter_bytes(chunk_size=4096):
+                        small.extend(chunk)
+                        if len(small) > 4096:
+                            break
+                    return (404 if _says_not_found(bytes(small[:4096])) else status), b""
                 if status not in (200, 201, 204):
                     # Never echo provider bodies, URLs, headers or credential-bearing errors.
                     return status, b""
@@ -186,9 +208,9 @@ class SupabaseStorageProvider(StorageProvider):
             raise StorageUnavailableError("Private storage deletion was not acknowledged.")
 
     async def exists(self, key: str) -> bool:
-        path = self._object(key)
+        path = "object/info/" + self._object(key).removeprefix("object/")
         await self.check_private()
-        status, _ = await self._request("HEAD", path, cap=0)
+        status, _ = await self._request("GET", path, cap=16_384)
         if status == 404:
             return False
         if status != 200:

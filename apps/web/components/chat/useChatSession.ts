@@ -7,6 +7,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "@/lib/api";
 import { useApp } from "@/lib/app-state";
 import { nextEzoState, SETTLE_AFTER_MS, type EzoEvent, type EzoState } from "@/lib/ezo-state";
+import { NEW_CHAT_EVENT } from "@/lib/new-chat";
 import type { UiMessage } from "./types";
 
 export function fromApi(message: Message): UiMessage {
@@ -50,6 +51,16 @@ export function useChatSession({ conversationId: initialId, projectId }: Options
   const [streaming, setStreaming] = useState(false);
   const [presence, setPresence] = useState<EzoState>("idle");
   const abortRef = useRef<AbortController | null>(null);
+  // Which screen a reply belongs to. Bumped when the user leaves this conversation
+  // ("New chat", another page): a reply still streaming for the old screen keeps going on
+  // the server (it is saved there) but never touches this screen, its URL or its state.
+  const viewRef = useRef(0);
+  useEffect(
+    () => () => {
+      viewRef.current += 1;
+    },
+    [],
+  );
 
   const signal = useCallback((event: EzoEvent) => setPresence((current) => nextEzoState(current, event)), []);
 
@@ -97,13 +108,37 @@ export function useChatSession({ conversationId: initialId, projectId }: Options
     api.getProject(projectId).then(setProject).catch(() => setProject(null));
   }, [projectId, initialId]);
 
+  // "New chat": a reply still streaming for the old conversation is let go (the server
+  // finishes and saves it there) and this screen starts empty.
+  const startFresh = useCallback(() => {
+    viewRef.current += 1;
+    abortRef.current = null;
+    setStreaming(false);
+    setPresence("idle");
+    setConversationId(undefined);
+    setMessages([]);
+    setTitle("");
+    setLibraryId(null);
+    setLibraryName(null);
+  }, []);
+
+  // The button may be pressed while this view is already at "/" (no path change).
+  useEffect(() => {
+    if (initialId) return;
+    window.addEventListener(NEW_CHAT_EVENT, startFresh);
+    return () => window.removeEventListener(NEW_CHAT_EVENT, startFresh);
+  }, [initialId, startFresh]);
+
   // "New chat" navigates back to "/" while this view may still be mounted (the URL
   // was switched to /chat/<id> with history.replaceState). Reset when the path
   // changes back to "/" — tracked during render, per React's guidance.
   const [lastPathname, setLastPathname] = useState(pathname);
   if (pathname !== lastPathname) {
     setLastPathname(pathname);
-    if (pathname === "/" && !initialId && !streaming) {
+    if (pathname === "/" && !initialId) {
+      viewRef.current += 1;
+      abortRef.current = null;
+      setStreaming(false);
       setConversationId(undefined);
       setMessages([]);
       setTitle("");
@@ -160,6 +195,9 @@ export function useChatSession({ conversationId: initialId, projectId }: Options
       if (streaming) return null;
       const controller = new AbortController();
       abortRef.current = controller;
+      const view = viewRef.current;
+      const live = () => view === viewRef.current;
+      const startedAt = window.location.pathname;
       setStreaming(true);
       signal({ type: "send" });
       setMessages((current) => [
@@ -197,12 +235,16 @@ export function useChatSession({ conversationId: initialId, projectId }: Options
           controller.signal,
         );
         for await (const event of stream) {
+          if (!live()) continue; // the user left: let the server finish, show nothing here
           if (event.type === "meta") {
             const meta = event.data;
             if (!conversationId) {
               setConversationId(meta.conversation_id);
               setTitle(meta.conversation_title);
-              window.history.replaceState(null, "", `/chat/${meta.conversation_id}`);
+              // Only the screen that sent the message may name it in the address bar.
+              if (window.location.pathname === startedAt) {
+                window.history.replaceState(null, "", `/chat/${meta.conversation_id}`);
+              }
             }
             if (meta.library_id !== undefined) {
               setLibraryId(meta.library_id);
@@ -230,18 +272,20 @@ export function useChatSession({ conversationId: initialId, projectId }: Options
           }
         }
       } catch (error) {
-        if (!controller.signal.aborted) {
+        if (live() && !controller.signal.aborted) {
           signal({ type: "error" });
           updateLast((message) => ({ ...message, streaming: false, error: errorOf(error) }));
         }
       } finally {
-        signal({ type: "stopped" });
-        updateLast((message) => ({ ...message, streaming: false }));
-        setStreaming(false);
-        abortRef.current = null;
+        if (live()) {
+          signal({ type: "stopped" });
+          updateLast((message) => ({ ...message, streaming: false }));
+          setStreaming(false);
+          abortRef.current = null;
+        }
         void refreshConversations();
       }
-      return final;
+      return live() ? final : null;
     },
     [conversationId, libraryId, projectId, refreshConversations, refreshStatus, signal, streaming, updateLast],
   );

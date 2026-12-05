@@ -1,7 +1,10 @@
 """Owner-managed accounts (P8 foundation): users, per-user tokens, tiers and usage.
 
-No self-signup and no billing. Only the Super Admin manages accounts; a tier never
-grants authority and roles cannot be changed here (see `ezo_api.owner_admin`).
+No billing. Employees may sign up themselves (`/api/auth/signup`); their account stays
+pending until the admin (super_admin) or the hokim approves it. The admin may make an
+employee a hokim or back; nobody becomes super_admin here (see `ezo_api.owner_admin`).
+The hokim reviews employees only: approve, disable, re-enable. A tier never grants
+authority.
 Tokens are random, shown once, stored only as SHA-256 and revocable.
 """
 
@@ -18,7 +21,14 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
 from ezo_api.account.entitlements import unlimited, usage
-from ezo_api.api.deps import CurrentUser, ServicesDep, SessionDep, SuperAdminUser, rate_limit
+from ezo_api.api.deps import (
+    CurrentUser,
+    ManagerUser,
+    ServicesDep,
+    SessionDep,
+    SuperAdminUser,
+    rate_limit,
+)
 from ezo_api.auth.local import USER_TOKEN_PREFIX, token_hash
 from ezo_api.db.base import utcnow
 from ezo_api.db.models import User, UserToken
@@ -38,6 +48,7 @@ class UserCreate(BaseModel):
 class UserUpdate(BaseModel):
     tier: Literal["free", "pro", "premium"] | None = None
     status: Literal["active", "disabled"] | None = None
+    role: Literal["user", "hokim"] | None = None
 
 
 class TokenCreate(BaseModel):
@@ -53,6 +64,8 @@ def _user_out(user: User) -> dict[str, Any]:
         "role": user.role,
         "tier": user.tier,
         "status": user.status,
+        "position": (user.preferences or {}).get("position"),
+        "created_at": user.created_at.isoformat() if user.created_at else None,
     }
 
 
@@ -89,7 +102,7 @@ async def my_usage(user: CurrentUser, session: SessionDep, services: ServicesDep
 
 
 @router.get("/api/admin/users")
-async def list_users(admin: SuperAdminUser, session: SessionDep) -> list[dict[str, Any]]:
+async def list_users(admin: ManagerUser, session: SessionDep) -> list[dict[str, Any]]:
     users = (await session.scalars(select(User).order_by(User.created_at))).all()
     return [_user_out(u) for u in users]
 
@@ -119,10 +132,22 @@ async def create_user(
 
 @router.patch("/api/admin/users/{user_id}")
 async def update_user(
-    user_id: uuid.UUID, body: UserUpdate, admin: SuperAdminUser, session: SessionDep
+    user_id: uuid.UUID, body: UserUpdate, admin: ManagerUser, session: SessionDep
 ) -> dict[str, Any]:
     user = await _managed(session, admin, user_id)
     changes = body.model_dump(exclude_none=True)
+    if user.role == "super_admin":
+        raise HTTPException(
+            403, detail={"code": "forbidden", "message": "The admin account is managed offline."}
+        )
+    if admin.role != "super_admin" and (user.role != "user" or set(changes) - {"status"}):
+        raise HTTPException(
+            403,
+            detail={
+                "code": "forbidden",
+                "message": "The hokim can only approve, disable or re-enable employees.",
+            },
+        )
     for key, value in changes.items():
         setattr(user, key, value)
     if body.status == "disabled":

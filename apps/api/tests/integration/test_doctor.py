@@ -7,14 +7,14 @@ from tests.fakes import FakeProvider
 
 
 async def test_a_rejected_wrongly_shaped_gemini_key_is_named(database_url: str) -> None:
-    secret = "AQ.Ab8RN6-not-a-real-key-0000000000000000000000000"
+    secret = "ya29.a0-not-a-real-key-0000000000000000000000000"
     settings = make_settings(database_url, GEMINI_API_KEY=secret)
     gemini = FakeProvider(name="gemini", fail_with=ProviderErrorKind.AUTH)
     lines, healthy = await run(settings, "uz", providers={"gemini": gemini})
     report = "\n".join(lines)
     assert healthy is False
     assert f"Google Gemini: bor ({len(secret)} belgi)" in report
-    assert "«AIza» bilan boshlanadi" in report
+    assert "«AIza» / «AQ.» bilan boshlanadi" in report
     assert "KALIT RAD ETILDI" in report
     assert "o‘zbekcha server ovozi: o‘chiq" in report
     assert "--force-recreate api" in report
@@ -40,3 +40,13 @@ async def test_a_working_key_is_reported_working(database_url: str) -> None:
     assert any(
         line.startswith("  Reading PDF/DOCX/EPUB/scans (document worker): on") for line in lines
     )
+
+
+async def test_a_new_format_ai_studio_key_is_not_called_wrongly_shaped(database_url: str) -> None:
+    secret = "AQ.Ab8RN6-not-a-real-key-0000000000000000000000000"
+    settings = make_settings(database_url, GEMINI_API_KEY=secret)
+    lines, healthy = await run(settings, "uz", providers={"gemini": FakeProvider(name="gemini")})
+    report = "\n".join(lines)
+    assert healthy is True
+    assert "ko‘rinishi noto‘g‘ri" not in report
+    assert secret not in report and secret[:8] not in report

@@ -59,6 +59,24 @@ async def require_super_admin(user: CurrentUser) -> User:
 
 SuperAdminUser = Annotated[User, Depends(require_super_admin)]
 
+MANAGER_ROLES = frozenset({"super_admin", "hokim"})
+
+
+async def require_manager(user: CurrentUser) -> User:
+    """The admin (super_admin) or the hokim: may review employees and approve sign-ups.
+    Technical settings stay with the admin (require_super_admin)."""
+    from fastapi import HTTPException
+
+    if getattr(user, "role", "user") not in MANAGER_ROLES:
+        raise HTTPException(
+            status_code=403,
+            detail={"code": "forbidden", "message": "Admin or hokim privileges required."},
+        )
+    return user
+
+
+ManagerUser = Annotated[User, Depends(require_manager)]
+
 
 def client_key(request: Request) -> str:
     """Who the limit applies to. With token auth the edge guard has already checked the

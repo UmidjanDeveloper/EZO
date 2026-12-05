@@ -9,6 +9,8 @@ EZO_ELEVENLABS_TTS_MODEL_UZ/_EN/_RU), each falling back to the single setting.
 from __future__ import annotations
 
 import asyncio
+import json
+import logging
 import re
 from typing import Any
 
@@ -22,6 +24,30 @@ from ezo_api.voice.base import (
     VoiceError,
     VoiceErrorKind,
 )
+
+# EZO's languages as Scribe language codes (ISO 639-3), and back.
+STT_LANGUAGES = {"uz": "uzb", "en": "eng", "ru": "rus"}
+_FROM_STT = {code: key for key, code in STT_LANGUAGES.items()}
+
+logger = logging.getLogger(__name__)
+
+
+class _Refused(VoiceError):
+    """A non-200 answer, with ElevenLabs' short error code ("-" when it gave none)."""
+
+    def __init__(self, kind: VoiceErrorKind, code: str) -> None:
+        super().__init__(kind, "ElevenLabs could not complete this request.")
+        self.code = code
+
+
+def _error_code(body: bytes) -> str:
+    """ElevenLabs' short machine code (e.g. "paid_plan_required"), never its free text."""
+    try:
+        detail = json.loads(body).get("detail")
+        code = detail.get("status") or detail.get("code") if isinstance(detail, dict) else None
+    except (ValueError, AttributeError):
+        return "-"
+    return code if isinstance(code, str) and re.fullmatch(r"[a-z0-9_]{1,64}", code) else "-"
 
 
 class ElevenLabsProvider(SpeechToTextProvider, TextToSpeechProvider):
@@ -69,6 +95,20 @@ class ElevenLabsProvider(SpeechToTextProvider, TextToSpeechProvider):
                     client.stream("POST", path, **kwargs) as response,
                 ):
                     if response.status_code != 200:
+                        small = bytearray()
+                        async for chunk in response.aiter_bytes(chunk_size=4096):
+                            small.extend(chunk)
+                            if len(small) > 4096:
+                                break
+                        # Status and ElevenLabs' short code only: enough to tell a bad voice,
+                        # plan limit or quota apart, without echoing text or credentials.
+                        code = _error_code(bytes(small[:4096]))
+                        logger.warning(
+                            "ElevenLabs %s answered HTTP %s (%s)",
+                            path.split("/")[2],
+                            response.status_code,
+                            code,
+                        )
                         kind: VoiceErrorKind = (
                             "auth"
                             if response.status_code in (401, 403)
@@ -76,7 +116,7 @@ class ElevenLabsProvider(SpeechToTextProvider, TextToSpeechProvider):
                             if response.status_code == 429
                             else "unavailable"
                         )
-                        raise VoiceError(kind, "ElevenLabs could not complete this request.")
+                        raise _Refused(kind, code)
                     if response.headers.get("content-encoding", "identity") != "identity":
                         raise VoiceError("failed", "ElevenLabs returned unsupported encoding.")
                     data = bytearray()
@@ -96,11 +136,22 @@ class ElevenLabsProvider(SpeechToTextProvider, TextToSpeechProvider):
         if not audio or len(audio) > self.max_audio:
             raise VoiceError("bad_audio", "Recording exceeds the configured audio limit.")
         # Filenames come from sniff_audio at the API boundary, not client paths.
-        fields = {"model_id": self.stt_model, "tag_audio_events": "false", "diarize": "false"}
-        if language:
-            fields["language_code"] = {"uz": "uzb", "en": "eng", "ru": "rus"}.get(
-                language, language
-            )
+        fields: dict[str, str | list[str]] = {
+            "model_id": self.stt_model,
+            "tag_audio_events": "false",
+            "diarize": "false",
+        }
+        if self.stt_model.startswith("scribe_v3"):
+            # Scribe v3 can be told which languages to expect: EZO's three. Without this an
+            # Uzbek sentence is easily heard as Turkish or Kazakh. With no hint, Uzbek leads.
+            primary = language if language in STT_LANGUAGES else "uz"
+            fields["language_code"] = STT_LANGUAGES[primary]
+            fields["secondary_language_codes"] = [
+                code for key, code in STT_LANGUAGES.items() if key != primary
+            ]
+            fields["numbers_format"] = "digits"
+        elif language:
+            fields["language_code"] = STT_LANGUAGES.get(language, language)
         data, mime = await self._request(
             "/v1/speech-to-text", 256_000, data=fields, files={"file": ("speech", audio, mime_type)}
         )
@@ -112,7 +163,11 @@ class ElevenLabsProvider(SpeechToTextProvider, TextToSpeechProvider):
             if not isinstance(text, str) or not text.strip():
                 raise ValueError
             detected = result.get("language_code")
-            heard = detected if isinstance(detected, str) and detected else language
+            heard = (
+                _FROM_STT.get(detected, detected)
+                if isinstance(detected, str) and detected
+                else language
+            )
             return Transcript(text.strip(), heard, self.name)
         except (ValueError, AttributeError):
             raise VoiceError("failed", "ElevenLabs returned an invalid transcript.") from None
@@ -130,6 +185,15 @@ class ElevenLabsProvider(SpeechToTextProvider, TextToSpeechProvider):
             return False
         return language is None or language in self.languages
 
+    def _tts_body(self, text: str, language: str | None) -> dict[str, str]:
+        model = self.model_for(language)
+        body = {"text": text, "model_id": model}
+        # Naming the language keeps short Uzbek replies from being read with another
+        # language's accent. Multilingual v2 does not take the field.
+        if language and not model.startswith("eleven_multilingual_v2"):
+            body["language_code"] = language
+        return body
+
     async def synthesize(self, text: str, language: str | None) -> SpeechAudio:
         voice = self.voice_for(language)
         if not voice:
@@ -138,12 +202,27 @@ class ElevenLabsProvider(SpeechToTextProvider, TextToSpeechProvider):
             raise VoiceError("unavailable", "This ElevenLabs model language has not been verified.")
         if not text.strip() or len(text) > self.max_text:
             raise VoiceError("bad_audio", "Speech text exceeds the configured limit.")
-        data, mime = await self._request(
-            "/v1/text-to-speech/" + voice,
-            self.max_audio,
-            params={"output_format": "mp3_44100_128"},
-            json={"text": text, "model_id": self.model_for(language)},
-        )
+        body = self._tts_body(text, language)
+        try:
+            data, mime = await self._request(
+                "/v1/text-to-speech/" + voice,
+                self.max_audio,
+                params={"output_format": "mp3_44100_128"},
+                json=body,
+            )
+        except _Refused as refused:
+            # Some voices/models refuse an explicit language code they otherwise speak
+            # (seen in production for Uzbek on Eleven v3). Without the code the model
+            # takes the language from the text itself, so ask once more without it.
+            if refused.code != "unsupported_language" or "language_code" not in body:
+                raise
+            body.pop("language_code")
+            data, mime = await self._request(
+                "/v1/text-to-speech/" + voice,
+                self.max_audio,
+                params={"output_format": "mp3_44100_128"},
+                json=body,
+            )
         if mime != "audio/mpeg" or not data:
             raise VoiceError("failed", "ElevenLabs returned invalid audio.")
         return SpeechAudio(data, mime, self.name)

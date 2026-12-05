@@ -65,13 +65,6 @@ FEATURES: tuple[Feature, ...] = (
         "in-memory, not started from chat yet",
     ),
     Feature(
-        "language_coach",
-        "Language Coach, IELTS-style simulator, progress",
-        "Phase 1",
-        "alpha",
-        "estimated bands only; pronunciation transcript-assisted",
-    ),
-    Feature(
         "visual",
         "Images, image edits, diagrams, social graphics, logo concepts, deck visuals",
         "Phase 2",
@@ -132,7 +125,14 @@ FEATURES: tuple[Feature, ...] = (
         "experimental",
         "LEX.UZ off by default; live access not yet verified; other sources not reviewed",
     ),
-    Feature("realtime_voice", "Realtime streaming voice", "Phase 8", "planned"),
+    Feature(
+        "realtime_voice",
+        "Live speech-to-speech with barge-in (Gemini Live, OpenAI Realtime)",
+        "Phase 8",
+        "experimental",
+        "needs GEMINI_API_KEY or OPENAI_API_KEY (paid per minute); provider calls are "
+        "tested against fakes, not yet against the live services from the build sandbox",
+    ),
     Feature("data_analyst", "Data analyst agent and dashboards", "Phase 10", "planned"),
     Feature("browser_agent", "Approved browser actions", "Phase 11", "planned"),
     Feature("video", "Video / motion studio", "Phase 12", "planned"),

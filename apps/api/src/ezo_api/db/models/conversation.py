@@ -24,6 +24,10 @@ class Conversation(UUIDPrimaryKey, Timestamps, Base):
         ForeignKey("knowledge_libraries.id", ondelete="SET NULL"), index=True, nullable=True
     )
     title: Mapped[str] = mapped_column(String(200), nullable=False)
+    pinned_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    """Set while the conversation is pinned to the top of the history."""
+    archived_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    """Set while the conversation is archived (hidden from the history, kept)."""
 
 
 class Message(UUIDPrimaryKey, Base):

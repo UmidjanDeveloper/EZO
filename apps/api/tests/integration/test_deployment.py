@@ -145,8 +145,6 @@ async def test_merged_workspaces_require_token_with_production_policy() -> None:
                 ("POST", "/api/personal/goals"),
                 ("GET", "/api/student/status"),
                 ("POST", "/api/student/readings"),
-                ("POST", "/api/ielts/sessions"),
-                ("POST", "/api/ielts/evaluate"),
                 ("POST", "/api/presentations/generate"),
                 ("POST", "/api/office/documents"),
                 ("POST", "/api/office/spreadsheets"),

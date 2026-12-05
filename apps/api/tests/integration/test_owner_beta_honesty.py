@@ -3,15 +3,6 @@
 from httpx import AsyncClient
 
 
-async def test_text_answer_does_not_invent_band_or_pronunciation(client: AsyncClient) -> None:
-    response = await client.post("/api/ielts/evaluate", json={"answer": "because " * 200})
-    assert response.status_code == 200
-    data = response.json()
-    assert data["pronunciation_score"] is None
-    assert data["estimated_band"] is None
-    assert "not" in data["disclaimer"].lower() or "bajarilmagan" in data["disclaimer"].lower()
-
-
 async def test_offline_owner_grant_and_revoke_do_not_bypass_api_security(
     app, client: AsyncClient
 ) -> None:

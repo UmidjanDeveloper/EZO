@@ -1,6 +1,6 @@
 "use client";
 
-import type { Conversation, SystemStatus } from "@ezo/shared";
+import type { Conversation, SystemStatus, User, UserRole } from "@ezo/shared";
 import type { ApiError } from "@ezo/shared";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { api } from "./api";
@@ -14,6 +14,12 @@ interface AppState {
   refreshStatus: () => Promise<void>;
   showDebug: boolean;
   setShowDebug: (value: boolean) => void;
+  /** The signed-in account (null until loaded, or when it could not be loaded). */
+  me: User | null;
+  /** "checking" until /api/me answers; "signed-out" after a 401. */
+  auth: "checking" | "signed-in" | "signed-out" | "unknown";
+  /** "super_admin" | "hokim" | "user" (menu only; the API enforces roles). */
+  role: UserRole;
 }
 
 const AppContext = createContext<AppState | null>(null);
@@ -24,6 +30,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [statusError, setStatusError] = useState<ApiError | null>(null);
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [showDebug, setShowDebug] = useState(false);
+  const [me, setMe] = useState<User | null>(null);
+  const [auth, setAuth] = useState<AppState["auth"]>("checking");
 
   const refreshStatus = useCallback(async () => {
     try {
@@ -45,8 +53,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
   // Initial load; later refreshes are triggered by the screens.
   useEffect(() => {
     let cancelled = false;
-    Promise.allSettled([api.status(), api.listConversations()]).then(([statusResult, listResult]) => {
+    Promise.allSettled([api.status(), api.listConversations(), api.me()]).then(([statusResult, listResult, meResult]) => {
       if (cancelled) return;
+      if (meResult.status === "fulfilled") {
+        setMe(meResult.value);
+        setAuth("signed-in");
+      } else {
+        setAuth(asApiError(meResult.reason).status === 401 ? "signed-out" : "unknown");
+      }
       if (statusResult.status === "fulfilled") setStatus(statusResult.value);
       else setStatusError(asApiError(statusResult.reason));
       if (listResult.status === "fulfilled") setConversations(listResult.value);
@@ -56,9 +70,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
+  // Local mode has one owner and no sign-in: the interface shows everything. The API
+  // still enforces roles on every request; this only decides what the menu shows.
+  const role: UserRole = status?.auth_mode === "token" ? (me?.role ?? "user") : "super_admin";
   const value = useMemo(
-    () => ({ status, statusError, conversations, refreshConversations, refreshStatus, showDebug, setShowDebug }),
-    [status, statusError, conversations, refreshConversations, refreshStatus, showDebug],
+    () => ({ status, statusError, conversations, refreshConversations, refreshStatus, showDebug, setShowDebug, me, auth, role }),
+    [status, statusError, conversations, refreshConversations, refreshStatus, showDebug, me, auth, role],
   );
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
 }

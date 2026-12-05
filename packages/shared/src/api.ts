@@ -26,10 +26,6 @@ import type {
   KnowledgeOverview,
   KnowledgeSearchResult,
   KnowledgeUploadResult,
-  LanguageGoal,
-  LanguageProgress,
-  LanguageSession,
-  LanguageSessionDetail,
   Memory,
   MemoryCategory,
   Message,
@@ -39,8 +35,11 @@ import type {
   StorySummary,
   SystemStatus,
   User,
-  VocabularyItem,
   VoiceStatus,
+  LanguageCode,
+  RealtimeGeminiSession,
+  RealtimeOpenAISession,
+  RealtimeToolResult,
   VoiceTranscript,
   CareerProfile,
   GlossaryTerm,
@@ -51,7 +50,8 @@ import type {
   Appeal,
   GovMeeting,
   GovTask,
-  PronunciationResult,
+  DecisionInfo,
+  DecisionWatchInfo,
   ScheduledJobInfo,
   ScheduledRunInfo,
   ScheduleKind,
@@ -63,6 +63,7 @@ import type {
   DistrictPerson,
   DistrictProject,
   DistrictProjectInput,
+  DistrictSnapshot,
   DistrictSummary,
 } from "./types";
 
@@ -200,7 +201,46 @@ export function createApiClient(options: ApiClientOptions) {
         ...json({ email, password }),
       }),
     logout: () => request<void>("/api/auth/logout", { method: "POST" }),
+    /** Self sign-up: the account waits until the admin or the hokim approves it. */
+    signup: (body: { email: string; display_name: string; password: string; position?: string }) =>
+      request<{ status: "pending"; message: string }>("/api/auth/signup", { method: "POST", ...json(body) }),
+    /** First admin sign-in: the installation key (EZO_API_TOKEN) sets the admin password. */
+    ownerSetup: (setupKey: string, password: string) =>
+      request<{ token: string; user: { email: string; display_name: string } }>("/api/auth/owner-setup", {
+        method: "POST",
+        ...json({ setup_key: setupKey, password }),
+      }),
 
+    // Yangi qarorlar (decisions watch)
+    decisions: (params: { important?: boolean; status?: DecisionInfo["status"] } = {}) => {
+      const query = new URLSearchParams();
+      if (params.important) query.set("important", "true");
+      if (params.status) query.set("status", params.status);
+      const qs = query.toString();
+      return request<{ items: DecisionInfo[]; important_new: number; watch: DecisionWatchInfo }>(
+        `/api/decisions${qs ? `?${qs}` : ""}`,
+      );
+    },
+    decision: (id: string) => request<DecisionInfo>(`/api/decisions/${id}`),
+    checkDecisions: () =>
+      request<{ new: number; important: number; notified: boolean }>("/api/decisions/check", { method: "POST" }),
+    analyseDecision: (id: string) => request<DecisionInfo>(`/api/decisions/${id}/analyse`, { method: "POST" }),
+    decisionTasks: (id: string, picks: { index: number; assignee?: string }[]) =>
+      request<{ created: { id: string; number: string; title: string }[]; decision: DecisionInfo }>(
+        `/api/decisions/${id}/tasks`,
+        { method: "POST", ...json({ picks }) },
+      ),
+    setDecisionStatus: (id: string, status: "new" | "seen" | "dismissed") =>
+      request<DecisionInfo>(`/api/decisions/${id}`, { method: "PATCH", ...json({ status }) }),
+    addMeetingText: (body: { title: string; text: string; kind?: string }) =>
+      request<DecisionInfo>("/api/decisions/manual", { method: "POST", ...json(body) }),
+    decisionWatch: () => request<DecisionWatchInfo>("/api/decisions/watch"),
+    updateDecisionWatch: (
+      body: Partial<Pick<DecisionWatchInfo, "enabled" | "region" | "keywords" | "min_score">> & {
+        notify_recipient_id?: string | null;
+        clear_recipient?: boolean;
+      },
+    ) => request<DecisionWatchInfo>("/api/decisions/watch", { method: "PUT", ...json(body) }),
     // Jadval (schedule)
     schedule: () => request<{ jobs: ScheduledJobInfo[]; runs: ScheduledRunInfo[] }>("/api/schedule"),
     createScheduledJob: (body: {
@@ -229,7 +269,7 @@ export function createApiClient(options: ApiClientOptions) {
     districtChannels: () => request<DistrictChannels>("/api/district/channels"),
     districtProjects: () => request<DistrictProject[]>("/api/district/projects"),
     districtProject: (id: string) =>
-      request<{ project: DistrictProject; summary: DistrictSummary; people: DistrictPerson[] }>(
+      request<{ project: DistrictProject; summary: DistrictSummary; people: DistrictPerson[]; snapshot?: DistrictSnapshot | null }>(
         `/api/district/projects/${id}`,
       ),
     createDistrictProject: (body: DistrictProjectInput) =>
@@ -246,7 +286,7 @@ export function createApiClient(options: ApiClientOptions) {
       );
     },
     syncDistrictProject: (id: string) =>
-      request<{ ok: boolean; error: string | null; updated: number; created_people: number }>(
+      request<{ ok: boolean; error: string | null; updated: number; created_people: number; indicators?: number }>(
         `/api/district/projects/${id}/sync`,
         { method: "POST" },
       ),
@@ -256,6 +296,8 @@ export function createApiClient(options: ApiClientOptions) {
         ...json(body),
       }),
     districtMembers: () => request<DistrictMember[]>("/api/district/members"),
+    createDistrictMember: (body: Omit<DistrictMember, "id">) =>
+      request<DistrictMember>("/api/district/members", { method: "POST", ...json(body) }),
     updateDistrictMember: (id: string, body: Omit<DistrictMember, "id">) =>
       request<DistrictMember>(`/api/district/members/${id}`, { method: "PATCH", ...json(body) }),
     districtNotices: () => request<DistrictNotice[]>("/api/district/notices"),
@@ -275,11 +317,15 @@ export function createApiClient(options: ApiClientOptions) {
       request<Conversation[]>(
         `/api/conversations${projectId ? `?project_id=${encodeURIComponent(projectId)}` : ""}`,
       ),
+    listArchivedConversations: () => request<Conversation[]>("/api/conversations?archived=true"),
     getConversation: (id: string) => request<Conversation>(`/api/conversations/${id}`),
     listMessages: (id: string) => request<Message[]>(`/api/conversations/${id}/messages`),
     renameConversation: (id: string, title: string) =>
       request<Conversation>(`/api/conversations/${id}`, { method: "PATCH", ...json({ title }) }),
-    updateConversation: (id: string, changes: { title?: string; project_id?: string | null; library_id?: string | null }) =>
+    updateConversation: (
+      id: string,
+      changes: { title?: string; project_id?: string | null; library_id?: string | null; pinned?: boolean; archived?: boolean },
+    ) =>
       request<Conversation>(`/api/conversations/${id}`, { method: "PATCH", ...json(changes) }),
     deleteConversation: (id: string) =>
       request<void>(`/api/conversations/${id}`, { method: "DELETE" }),
@@ -383,6 +429,19 @@ export function createApiClient(options: ApiClientOptions) {
       request<SourceCapabilityAnalysis>(`/api/learning/sources/${id}/capabilities`),
 
     voiceStatus: () => request<VoiceStatus>("/api/voice/status"),
+    /** Live voice (OpenAI Realtime): send the WebRTC offer, get the answer. */
+    realtimeOpenAI: (sdp: string, language: LanguageCode | null, signal?: AbortSignal) =>
+      request<RealtimeOpenAISession>("/api/voice/realtime/openai", { method: "POST", signal, ...json({ sdp, language }) }),
+    /** Live voice (Gemini Live): a single-use socket address with the setup locked in. */
+    realtimeGemini: (language: LanguageCode | null, signal?: AbortSignal) =>
+      request<RealtimeGeminiSession>("/api/voice/realtime/gemini", { method: "POST", signal, ...json({ language }) }),
+    /** The live voice asks EZO itself (one ordinary chat turn). */
+    realtimeTool: (
+      body: { token: string; name: string; arguments: Record<string, unknown>; conversation_id: string | null; language: LanguageCode | null },
+      signal?: AbortSignal,
+    ) => request<RealtimeToolResult>("/api/voice/realtime/tool", { method: "POST", signal, ...json(body) }),
+    realtimeHangup: (token: string) =>
+      request<void>("/api/voice/realtime/hangup", { method: "POST", keepalive: true, ...json({ token }) }),
     organizations: () => request<OrganizationProfile[]>("/api/writing/organizations"),
     createOrganization: (body: OrganizationProfileInput) =>
       request<OrganizationProfile>("/api/writing/organizations", { method: "POST", ...json(body) }),
@@ -441,16 +500,6 @@ export function createApiClient(options: ApiClientOptions) {
       if (language) form.append("language", language);
       return request<VoiceTranscript>("/api/voice/transcribe", { method: "POST", body: form, signal });
     },
-    pronunciationSamples: () => request<Record<string, string[]>>("/api/voice/pronunciation/samples"),
-    /** Read-aloud check: the recording is transcribed (not kept) and compared with `reference`. */
-    pronunciation: (audio: Blob, filename: string, reference: string, language: string, durationMs: number) => {
-      const form = new FormData();
-      form.append("audio", audio, filename);
-      form.append("reference", reference);
-      form.append("language", language);
-      form.append("duration_ms", String(Math.round(durationMs)));
-      return request<PronunciationResult>("/api/voice/pronunciation", { method: "POST", body: form });
-    },
     /** Read text aloud with the server voice; resolves to MP3 audio. */
     speak: async (text: string, language?: string | null, signal?: AbortSignal): Promise<Blob> => {
       const response = await send("/api/voice/speak", { method: "POST", ...json({ text, language }), signal });
@@ -505,15 +554,6 @@ export function createApiClient(options: ApiClientOptions) {
     getStory: (id: string) => request<Story>(`/api/stories/${id}`),
 
     getAgentRun: (id: string) => request<AgentRun>(`/api/agent-runs/${id}`),
-
-    languageProgress: () => request<LanguageProgress>("/api/language/progress"),
-    listLanguageSessions: () => request<LanguageSession[]>("/api/language/sessions"),
-    getLanguageSession: (id: string) => request<LanguageSessionDetail>(`/api/language/sessions/${id}`),
-    deleteLanguageSession: (id: string) =>
-      request<void>(`/api/language/sessions/${id}?confirm=true`, { method: "DELETE" }),
-    setLanguageGoal: (goal: { description: string; target_band?: number | null; cefr_target?: string | null }) =>
-      request<LanguageGoal>("/api/language/goals", { method: "POST", ...json(goal) }),
-    listVocabulary: () => request<VocabularyItem[]>("/api/language/vocabulary"),
 
     /**
      * Send a chat message and receive the reply as a stream of events.

@@ -56,3 +56,36 @@ test("routing happens behind the scenes and is visible in the debug trace", asyn
   await expect(trace).toContainText("classify_intent");
   await expect(trace).toContainText("presentation");
 });
+
+test("leaving a chat while its reply streams: the reply stays in its own conversation", async ({ page }) => {
+  // Hold the reply back so the user can leave before it arrives.
+  let release: () => void = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route("**/api/chat/stream", async (route) => {
+    await held;
+    await route.continue();
+  });
+
+  await page.goto("/");
+  await page.getByTestId("composer-input").fill("Sekin javob bering");
+  await page.keyboard.press("Enter");
+  await expect(page.getByTestId("message-user")).toHaveText("Sekin javob bering");
+
+  // "New chat" before the answer: a fresh, usable screen at "/".
+  await page.getByTestId("new-chat").click();
+  await expect(page.getByTestId("message-user")).toHaveCount(0);
+  release();
+
+  // The old reply finishes on the server (it shows up in the history) but neither
+  // rewrites this address nor lands on this screen.
+  await expect(page.getByTestId("conversation-list")).toContainText("Sekin javob bering");
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.getByTestId("message-assistant")).toHaveCount(0);
+
+  // The new screen works as usual.
+  await page.getByTestId("composer-input").fill("Yangi savol");
+  await page.keyboard.press("Enter");
+  await expect(page.getByTestId("message-user")).toHaveText("Yangi savol");
+  await expect(page.getByTestId("message-assistant")).toContainText("oflayn");
+  await expect(page).toHaveURL(/\/chat\/[0-9a-f-]{36}$/);
+});

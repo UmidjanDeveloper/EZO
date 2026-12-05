@@ -347,25 +347,6 @@ formatting with field verification. `career/profile.py` is the career profile sc
 `agents/writing_office.py` uses it for CVs and letters. All of it runs inside
 DocumentAgent; EzoCore routes these requests there. APIs: `/api/academic`, `/api/career`.
 
-### Language Coach (Phase 1)
-
-`agents/language_coach.py` keeps real session state (`db/models/language.py`, migration 0004).
-`language/` holds the parts that need no model:
-- `analysis.py`: exact metrics from the transcript;
-- `modes.py`: mode, CEFR, command and goal detection;
-- `ielts.py`: the original question bank, the Part 1 → 2 → 3 state machine and band maths;
-- `assessment.py`: the assessor prompt and validation of its JSON (invented mistakes dropped,
-  bands rounded and clamped, too-short samples get no band, pronunciation transcript-assisted
-  and excluded from the range);
-- `service.py`: sessions, turns, saving results, recurring mistakes and progress;
-- `report.py`: the localized report artifact.
-
-EzoCore keeps a conversation with an **active language session** on the coach. A general-intent
-message, which is how most learner answers classify, is routed to the coach instead. Voice
-messages may carry `speech_seconds` (measured by the web VAD), stored per turn for
-words-per-minute. Practice replies use the `chat` route and the assessment uses `reasoning`.
-Details: [docs/LANGUAGE_COACH.md](docs/LANGUAGE_COACH.md).
-
 ### Visual Agent (Phase 2)
 
 `visual/` keeps EZO independent of image vendors:

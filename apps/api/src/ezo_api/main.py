@@ -28,14 +28,14 @@ from ezo_api.api.routes import (
     chancery,
     chat,
     conversations,
+    cron,
+    decisions,
     district,
     document_jobs,
     governance,
-    ielts,
     improvements,
     jarvis,
     knowledge,
-    language,
     learning,
     memory,
     office,
@@ -147,6 +147,7 @@ async def _telegram_poller(services: Services) -> None:
 async def _scheduler(services: Services) -> None:
     """Jadval: run due jobs every `EZO_SCHEDULER_SECONDS`. Each job is claimed with a lease,
     so a second API process never runs the same job at the same time."""
+    from ezo_api.decisions.service import watch_due
     from ezo_api.schedule.service import tick
 
     while True:
@@ -158,6 +159,16 @@ async def _scheduler(services: Services) -> None:
             raise
         except Exception:
             logger.exception("Scheduler tick failed")
+        try:
+            found = await watch_due(services)  # checks each watch at most every 30 minutes
+            if found.get("new"):
+                logger.info(
+                    "Decisions: %s new act(s), %s important", found["new"], found["important"]
+                )
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            logger.exception("Decisions watch failed")
         await asyncio.sleep(services.settings.scheduler_seconds)
 
 
@@ -212,7 +223,7 @@ def create_app(
                     name,
                     name,
                 )
-            if settings.deployment_profile != "free-beta":
+            if settings.deployment_profile == "full":
                 async with services.db.sessionmaker() as session:
                     interrupted = await services.official.recover_interrupted(session)
                 if interrupted:
@@ -229,13 +240,14 @@ def create_app(
                 if settings.telegram_bot_token
                 and settings.telegram_poll_seconds > 0
                 and settings.environment != "test"
+                and not settings.serverless
                 else None
             )
             scheduler = (
                 asyncio.create_task(_scheduler(services))
                 if settings.scheduler_seconds > 0
                 and settings.environment != "test"
-                and settings.deployment_profile != "free-beta"
+                and settings.deployment_profile == "full"
                 else None
             )
             yield
@@ -347,8 +359,6 @@ def create_app(
         vision,
         artifacts,
         stories,
-        language,
-        ielts,
         official,
         personal,
         presentations,
@@ -361,9 +371,11 @@ def create_app(
         accounts,
         district,
         chancery,
+        decisions,
         skills,
         schedule,
         auth,
+        cron,
     ):
         app.include_router(module.router)
 

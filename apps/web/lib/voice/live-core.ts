@@ -1,0 +1,86 @@
+/**
+ * Shared pieces of the live conversation (types, limits, error mapping). Kept apart from
+ * `live.ts` so the provider modules do not import it back (no import cycle).
+ */
+
+import type { LanguageCode, RealtimeProvider } from "@ezo/shared";
+import { ApiError } from "@ezo/shared";
+
+export type LivePhase = "connecting" | "listening" | "thinking" | "speaking";
+export type LiveEndReason = "stopped" | "time-limit" | "idle" | "provider-ended";
+export type LiveFailure = "mic-denied" | "no-mic" | "unsupported" | "quota" | "not-configured" | "connect-failed" | "dropped";
+
+export interface LiveEvents {
+  onPhase(phase: LivePhase): void;
+  /** EZO's voice loudness 0..1 (for the humanoid's mouth). */
+  onLevel(level: number): void;
+  /** What the user said in the current turn (grows while they speak). */
+  onHeard(text: string): void;
+  /** What EZO is saying in the current reply (grows while it speaks). */
+  onReply(text: string): void;
+  onProvider?(provider: RealtimeProvider): void;
+  /** The session is over: a normal end (reason) or a failure (failure, detail). */
+  onEnd(reason: LiveEndReason | null, failure: LiveFailure | null, detail?: string): void;
+}
+
+/** What a provider session gets from the conversation. */
+export interface ProviderContext {
+  language: LanguageCode | null;
+  stream: MediaStream;
+  audio: AudioContext | null;
+  events: LiveEvents;
+  /** Said first instead of a greeting (e.g. what followed "EZO" in a wake phrase). */
+  firstText: string | null;
+  /** Runs the `ezo` tool on the server; resolves with the text for the model. */
+  tool(token: string, name: string, args: Record<string, unknown>, signal: AbortSignal): Promise<string>;
+  /** The provider is connected and listening. */
+  connected(token: string): void;
+  /** The provider failed. `retryable` (before connecting): the next provider may try. */
+  fail(failure: LiveFailure, detail: string | undefined, retryable: boolean): void;
+  /** The user spoke (keeps the session from ending as idle). */
+  activity(): void;
+}
+
+export interface ProviderSession {
+  stop(): void;
+  /** Typed words from the user (interrupts EZO). */
+  say?(text: string): void;
+}
+
+export interface LiveHandle {
+  stop(): void;
+  /** Send typed words into the conversation (interrupting EZO). */
+  say(text: string): void;
+}
+
+/** Ends a quiet session: nobody spoke for this long. */
+export const IDLE_LIMIT_MS = 3 * 60_000;
+/** A provider must be connected within this time after the microphone is open. */
+export const CONNECT_TIMEOUT_MS = 20_000;
+
+export function liveVoiceSupported(): boolean {
+  return (
+    typeof window !== "undefined" &&
+    Boolean(navigator.mediaDevices?.getUserMedia) &&
+    typeof window.AudioContext !== "undefined" &&
+    (typeof window.RTCPeerConnection !== "undefined" || typeof window.AudioWorkletNode !== "undefined")
+  );
+}
+
+export function providerSupported(provider: RealtimeProvider): boolean {
+  if (typeof window === "undefined") return false;
+  if (provider === "openai") return typeof window.RTCPeerConnection !== "undefined";
+  return typeof window.WebSocket !== "undefined" && typeof window.AudioWorkletNode !== "undefined";
+}
+
+/** Maps an API error from a session start to a failure kind (and whether to try the next provider). */
+export function classifyStartError(error: unknown): { failure: LiveFailure; retryable: boolean; detail?: string } {
+  if (error instanceof ApiError) {
+    if (error.status === 429) return { failure: "quota", retryable: false, detail: error.message };
+    if (error.status === 503) return { failure: "not-configured", retryable: true, detail: error.message };
+    if (error.code === "quota") return { failure: "quota", retryable: true, detail: error.message };
+    return { failure: "connect-failed", retryable: true, detail: error.message };
+  }
+  if (error instanceof DOMException && error.name === "AbortError") return { failure: "connect-failed", retryable: false };
+  return { failure: "connect-failed", retryable: true, detail: error instanceof Error ? error.message : undefined };
+}

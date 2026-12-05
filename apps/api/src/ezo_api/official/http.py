@@ -73,9 +73,15 @@ class OfficialHttpClient:
         self._last = self._clock()
         self.requests_made += 1
 
-    async def _raw(self, url: str) -> FetchedPage:
+    async def _raw(
+        self, url: str, *, feed: bool = False, max_bytes: int | None = None
+    ) -> FetchedPage:
         await self._pace()
         try:
+            if feed:
+                return await self.fetcher.fetch_feed(url)
+            if max_bytes is not None:
+                return await self.fetcher.fetch(url, respect_robots=False, max_bytes=max_bytes)
             return await self.fetcher.fetch(url, respect_robots=False)  # robots handled here
         except FetchError as exc:
             if exc.status in _REFUSED:
@@ -121,7 +127,11 @@ class OfficialHttpClient:
         self._robots[origin] = parser
         return parser
 
-    async def get(self, url: str) -> FetchedPage:
+    async def get(
+        self, url: str, *, feed: bool = False, max_bytes: int | None = None
+    ) -> FetchedPage:
+        """A page (or, with `feed`, an RSS/Atom feed) under the source's rules. `max_bytes`
+        raises the size limit for one large file (e.g. an act published as a scanned PDF)."""
         self._check_host(url)
         robots = await self._robots_for(url)
         if robots is not None and not robots.can_fetch(USER_AGENT, url):
@@ -129,7 +139,7 @@ class OfficialHttpClient:
                 f"robots.txt of {self.policy.name} does not allow automated access to this page."
             )
         try:
-            return await self._raw(url)
+            return await self._raw(url, feed=feed, max_bytes=max_bytes)
         except FetchError as exc:  # 404 / 410 for the document itself
             raise TemporaryFetchError(
                 f"{self.policy.name} has no document at this address (HTTP {exc.status})."

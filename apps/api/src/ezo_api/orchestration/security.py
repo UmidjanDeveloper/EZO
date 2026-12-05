@@ -79,6 +79,7 @@ SAFE_ENV_KEYS: frozenset[str] = frozenset(
 _SECRET_PATTERNS: tuple[re.Pattern[str], ...] = (
     re.compile(r"\bsk-(?:ant-|proj-)?[A-Za-z0-9_\-]{16,}"),  # Anthropic / OpenAI keys
     re.compile(r"\bAIza[0-9A-Za-z_\-]{30,}"),  # Google API keys
+    re.compile(r"\bAQ\.[0-9A-Za-z_\-.]{20,}"),  # Google AI Studio keys (newer format)
     re.compile(r"\bgh[pousr]_[A-Za-z0-9]{30,}"),  # GitHub tokens
     re.compile(r"\bgithub_pat_[A-Za-z0-9_]{30,}"),
     re.compile(r"\btvly-[A-Za-z0-9]{16,}"),  # Tavily

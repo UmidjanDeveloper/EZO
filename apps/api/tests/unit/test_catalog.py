@@ -14,10 +14,10 @@ def test_available_agents_are_exactly_the_implemented_ones() -> None:
     available = {spec.key for spec in AGENTS.values() if spec.available}
     assert available == {
         "general",
+        "decisions",
         "research",
         "document",
         "presentation",
-        "language_coach",
         "visual",
         "legal_research",
         "knowledge_os",

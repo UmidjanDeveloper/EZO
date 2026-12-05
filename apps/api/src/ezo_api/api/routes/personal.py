@@ -7,14 +7,11 @@ from __future__ import annotations
 import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
-from sqlalchemy import func, select
+from sqlalchemy import select
 
 from ezo_api.api.deps import CurrentUser, ServicesDep, SessionDep, rate_limit
 from ezo_api.db.base import utcnow
 from ezo_api.db.models import (
-    LanguageGoal,
-    LanguageSession,
-    LanguageVocabularyItem,
     Memory,
     PersonalGoal,
     User,
@@ -90,31 +87,8 @@ async def get_personal_profile(
         "average_progress": round(sum(g.progress for g in goals) / len(goals), 2) if goals else 0.0,
     }
 
-    # Learning progress
-    speaking_sec = await session.scalar(
-        select(func.coalesce(func.sum(LanguageSession.speaking_seconds), 0.0)).where(
-            LanguageSession.user_id == user.id
-        )
-    )
-    sessions_count = await session.scalar(
-        select(func.count(LanguageSession.id)).where(LanguageSession.user_id == user.id)
-    )
-    vocab_count = await session.scalar(
-        select(func.count(LanguageVocabularyItem.id)).where(
-            LanguageVocabularyItem.user_id == user.id
-        )
-    )
-    lang_goals_count = await session.scalar(
-        select(func.count(LanguageGoal.id)).where(LanguageGoal.user_id == user.id)
-    )
-
-    learning_progress = {
-        "total_speaking_seconds": round(float(speaking_sec or 0.0), 1),
-        "total_speaking_minutes": round(float(speaking_sec or 0.0) / 60.0, 1),
-        "total_sessions": int(sessions_count or 0),
-        "vocabulary_items": int(vocab_count or 0),
-        "language_goals": int(lang_goals_count or 0),
-    }
+    # Language practice was removed; the field stays empty for API stability.
+    learning_progress: dict[str, object] = {}
 
     return PersonalIntelligenceProfile(
         user_id=user.id,
