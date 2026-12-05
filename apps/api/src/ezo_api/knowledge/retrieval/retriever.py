@@ -150,6 +150,10 @@ class Retriever:
         ordered = await self.reranker.rerank(
             query, ordered, [rows[c.chunk_id][0].text for c in ordered]
         )
+        diagnostics["reranker"] = getattr(self.reranker, "name", "custom")
+        rerank_error = getattr(self.reranker, "last_error", None)
+        if rerank_error:
+            diagnostics["rerank_error"] = rerank_error
 
         # Context selection: per-document cap, character budget, no duplicates.
         sources: list[SourceRef] = []

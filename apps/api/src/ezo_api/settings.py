@@ -176,11 +176,35 @@ class Settings(BaseSettings):
     )
 
     # Research tools.
-    web_search_provider: Literal["auto", "anthropic", "tavily", "none"] = Field(
+    # "auto": Tavily, then Claude web search, then Grounding with Google Search (Gemini key).
+    web_search_provider: Literal["auto", "anthropic", "tavily", "gemini", "none"] = Field(
         default="auto", alias="EZO_WEB_SEARCH_PROVIDER"
     )
     web_search_model: str = Field(default="claude-sonnet-5-5", alias="EZO_WEB_SEARCH_MODEL")
+    web_search_gemini_model: str = Field(
+        default="gemini-3.6-flash",
+        pattern=r"^([A-Za-z0-9][A-Za-z0-9._-]{0,99})?$",
+        alias="EZO_WEB_SEARCH_GEMINI_MODEL",
+    )
     tavily_api_key: SecretStr | None = Field(default=None, alias="TAVILY_API_KEY")
+    # Research limits. "quick" answers after one round when the evidence is enough;
+    # "deep" may run more rounds. Both stop at the time, query and page limits and then
+    # answer with what was found plus what is still unknown.
+    research_mode: Literal["quick", "deep"] = Field(default="quick", alias="EZO_RESEARCH_MODE")
+    research_max_seconds: float = Field(
+        default=40.0, ge=5.0, le=300.0, alias="EZO_RESEARCH_MAX_SECONDS"
+    )
+    research_max_queries: int = Field(default=6, ge=1, le=20, alias="EZO_RESEARCH_MAX_QUERIES")
+    research_max_pages: int = Field(default=5, ge=1, le=20, alias="EZO_RESEARCH_MAX_PAGES")
+    # Optional reranker for library search (Cohere-compatible /rerank API; Jina uses the same
+    # shape). Without a key the fused keyword+vector order is kept.
+    rerank_provider: Literal["none", "cohere", "jina"] = Field(
+        default="none", alias="EZO_RERANK_PROVIDER"
+    )
+    rerank_api_key: SecretStr | None = Field(default=None, alias="EZO_RERANK_API_KEY")
+    rerank_model: str = Field(
+        default="", pattern=r"^([A-Za-z0-9][A-Za-z0-9._/-]{0,99})?$", alias="EZO_RERANK_MODEL"
+    )
     fetch_allow_private_networks: bool = Field(
         default=False, alias="EZO_FETCH_ALLOW_PRIVATE_NETWORKS"
     )
@@ -348,6 +372,7 @@ class Settings(BaseSettings):
         "api_token",
         "admin_password",
         "tavily_api_key",
+        "rerank_api_key",
         "voicestudio_api_key",
         mode="before",
     )
