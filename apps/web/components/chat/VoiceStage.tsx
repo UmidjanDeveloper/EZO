@@ -3,8 +3,8 @@
 import type { LanguageCode } from "@ezo/shared";
 import { cn } from "@ezo/ui";
 import { AnimatePresence, motion } from "framer-motion";
-import { Languages, Mic, Square, X, Settings2 } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Languages, Mic, Radio, Square, X, Settings2 } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api } from "@/lib/api";
 import { useI18n } from "@/lib/i18n/context";
 import { hasVoiceFor, speechRecognitionSupported, toSpeakableText } from "@/lib/speech";
@@ -29,6 +29,9 @@ import { EzoHumanoid } from "../robot/EzoHumanoid";
 import { ClapRow, useClap } from "./ClapControls";
 import { CALLED_REPLY, type HandsFreeTrigger } from "@/lib/voice/handsfree";
 import { useHandsFree } from "@/lib/voice/use-hands-free";
+import { liveVoiceSupported, startLiveConversation, type LiveFailure, type LiveHandle, type LivePhase } from "@/lib/voice/live";
+import { bargeInAllowed, watchForBargeIn } from "@/lib/voice/barge-in";
+import { publishVoiceLevel } from "@/lib/voice/level";
 import type { useChatSession } from "./useChatSession";
 import { EzoLogo } from "../brand/EzoLogo";
 
@@ -45,6 +48,11 @@ const storedVoiceLanguage = createStoredValue<VoiceLanguage | "">(
 /** EZO greets aloud when the voice stage opens (once per page load); the owner can turn it off. */
 const storedGreeting = createStoredValue<"on" | "off">("ezo-voice-greeting", "on", (value): value is "on" | "off" => value === "on" || value === "off");
 let greetedThisPage = false;
+/** Live speech-to-speech (talk over EZO like with a person) when the API offers it. */
+const storedLive = createStoredValue<"on" | "off">("ezo-voice-live", "on", (value): value is "on" | "off" => value === "on" || value === "off");
+/** Live failures after which the turn-by-turn voice takes over for this stage. */
+const FALL_BACK: ReadonlySet<LiveFailure> = new Set(["unsupported", "quota", "not-configured", "connect-failed"]);
+const LIVE_PHASE: Record<LivePhase, VoicePhase> = { connecting: "thinking", listening: "listening", thinking: "thinking", speaking: "speaking" };
 
 /**
  * Hands-free conversation with EZO: tap the robot, speak, hear the answer.
@@ -93,7 +101,15 @@ export function VoiceStage({
   const serverFailedRef = useRef(false);
   const [canRecord] = useState(() => serverRecordingSupported() || speechRecognitionSupported());
   const engine = canRecord ? pickListener(voiceStatus, serverFailed) : null;
-  const supported = engine !== null;
+  const liveSetting = storedLive.useValue();
+  const [liveFailed, setLiveFailed] = useState(false);
+  const [liveSupported] = useState(() => liveVoiceSupported());
+  const liveProviders = useMemo(() => voiceStatus?.realtime_providers ?? [], [voiceStatus]);
+  const liveRef = useRef<LiveHandle | null>(null);
+  const [livePhase, setLivePhase] = useState<LivePhase | null>(null);
+  const [liveReply, setLiveReply] = useState("");
+  const [liveUsed, setLiveUsed] = useState(false);
+  const supported = engine !== null || (liveSupported && liveProviders.length > 0);
 
   const stopListeningRef = useRef<(() => void) | null>(null);
   const [avatar, setAvatar] = useState<EzoAvatar | null>(null);
@@ -129,7 +145,9 @@ export function VoiceStage({
   const { send, stop: stopStreaming, messages } = session;
   const visible = voicePresence(phase, session.presence);
   const lastAssistant = [...messages].reverse().find((message) => message.role === "assistant");
-  const caption = lastAssistant?.error ? lastAssistant.error.message : lastAssistant?.content ?? "";
+  const chatCaption = lastAssistant?.error ? lastAssistant.error.message : lastAssistant?.content ?? "";
+  const caption = liveUsed ? liveReply : chatCaption;
+  const canLive = liveSetting === "on" && liveSupported && liveProviders.length > 0 && !liveFailed && !interp;
 
   const errorNotice = useCallback(
     (error: string) => {
@@ -280,9 +298,76 @@ export function VoiceStage({
     listenRef.current = listen;
   }, [listen]);
 
+  /**
+   * Live conversation: the provider hears the microphone all the time and EZO stops as
+   * soon as the user talks over it. If it cannot start, the turn-by-turn voice takes over.
+   */
+  const startLive = useCallback(
+    (firstText: string | null = null) => {
+      turnRef.current += 1;
+      stopListeningRef.current?.();
+      stopVoice();
+      liveRef.current?.stop();
+      setNotice(null);
+      setGreetingLine(null);
+      setHeard(firstText ?? "");
+      setLiveReply("");
+      setLiveUsed(true);
+      setLivePhase("connecting");
+      setPhase("thinking");
+      // Events can arrive synchronously (before the call returns): `handle` must already exist.
+      let handle: LiveHandle | null = null;
+      const isCurrent = () => handle !== null && liveRef.current === handle;
+      handle = startLiveConversation({
+        providers: liveProviders,
+        language: choice === "auto" ? null : choice,
+        maxSeconds: (voiceStatus?.realtime_max_minutes ?? 15) * 60,
+        firstText,
+        events: {
+          onPhase: (next) => {
+            if (!isCurrent()) return;
+            setLivePhase(next);
+            setPhase(LIVE_PHASE[next]);
+          },
+          onLevel: (level) => isCurrent() && publishVoiceLevel(level),
+          onHeard: (text) => isCurrent() && setHeard(text),
+          onReply: (text) => isCurrent() && setLiveReply(text),
+          onEnd: (reason, failure) => {
+            if (!isCurrent()) return;
+            liveRef.current = null;
+            publishVoiceLevel(0);
+            setLivePhase(null);
+            if (!mountedRef.current) return;
+            setPhase("idle");
+            if (reason && reason !== "stopped") setNotice(m.voice.live.ended[reason]);
+            if (failure) {
+              if (FALL_BACK.has(failure)) {
+                setLiveFailed(true);
+                setLiveUsed(false);
+                if (engine) listenRef.current(); // carry on turn by turn
+              }
+              setNotice(m.voice.live.failed[failure]); // after listen(), which clears notices
+            }
+          },
+        },
+      });
+      liveRef.current = handle;
+    },
+    [choice, engine, liveProviders, m.voice.live, voiceStatus?.realtime_max_minutes],
+  );
+  const stopLive = useCallback(() => {
+    const handle = liveRef.current;
+    if (!handle) return;
+    handle.stop(); // onEnd settles the stage
+  }, []);
+
   /** Called by a clap, a snap or "EZO": answer "Labbay" and listen (or answer what followed the name). */
   const answerCall = useCallback(
     async (trigger: HandsFreeTrigger) => {
+      if (canLive) {
+        startLive(trigger.kind === "wake" && trigger.rest ? trigger.rest : null);
+        return;
+      }
       const turn = ++turnRef.current;
       stopVoice();
       setNotice(null);
@@ -299,7 +384,7 @@ export function VoiceStage({
       if (!mountedRef.current || turn !== turnRef.current) return;
       listenRef.current();
     },
-    [choice, uiLanguage, voiceStatus],
+    [canLive, choice, startLive, uiLanguage, voiceStatus],
   );
   const handsFree = useHandsFree(
     supported && phase === "idle" && !called,
@@ -318,6 +403,15 @@ export function VoiceStage({
   /** One button for everything: start, stop listening, stop thinking, interrupt speaking. */
   const toggle = useCallback(() => {
     if (!supported) return;
+    if (liveRef.current) {
+      stopLive();
+      return;
+    }
+    if (phase === "idle" && canLive) {
+      startLive();
+      return;
+    }
+    if (!engine) return;
     if (phase === "idle") {
       listen();
     } else if (phase === "speaking") {
@@ -329,7 +423,7 @@ export function VoiceStage({
       stopVoice();
       setPhase("idle");
     }
-  }, [listen, phase, stopStreaming, supported]);
+  }, [canLive, engine, listen, phase, startLive, stopLive, stopStreaming, supported]);
 
   useEffect(() => {
     // Only when the owner switched it on: after the spoken acknowledgement EZO starts listening.
@@ -345,6 +439,9 @@ export function VoiceStage({
       turnRef.current += 1;
       stopListeningRef.current?.();
       stopVoice();
+      const live = liveRef.current;
+      liveRef.current = null;
+      live?.stop();
     };
   }, []);
 
@@ -354,6 +451,11 @@ export function VoiceStage({
     // Wait for the voice status so the greeting uses the server voice when there is one.
     if (greeting === "off" || greetedThisPage || called || (!voiceStatus && !voiceStatusError)) return;
     greetedThisPage = true;
+    if (canLive) {
+      // The live voice greets by itself and keeps listening.
+      void Promise.resolve().then(() => mountedRef.current && startLive());
+      return;
+    }
     const turn = ++turnRef.current;
     const line = m.voice.greeting.line;
     void Promise.resolve()
@@ -366,10 +468,23 @@ export function VoiceStage({
       .finally(() => {
         if (mountedRef.current && turn === turnRef.current) setPhase("idle");
       });
-  }, [called, greeting, m.voice.greeting.line, uiLanguage, voiceStatus, voiceStatusError]);
+  }, [called, canLive, greeting, m.voice.greeting.line, startLive, uiLanguage, voiceStatus, voiceStatusError]);
+
+  // Turn-by-turn mode: talking over EZO stops it and listens (where the device allows it).
+  useEffect(() => {
+    if (phase !== "speaking" || livePhase || ackRef.current || !engine || !bargeInAllowed()) return;
+    return watchForBargeIn(() => listenRef.current());
+  }, [engine, livePhase, phase]);
+
+  // Switching live conversation off in the settings ends a running one.
+  useEffect(() => {
+    if (liveSetting === "off") liveRef.current?.stop();
+  }, [liveSetting]);
 
   const status = !supported
     ? m.voice.unsupported
+    : livePhase
+      ? m.voice.live[livePhase]
     : phase === "listening"
       ? m.voice.listening
       : phase === "recognizing"
@@ -395,6 +510,12 @@ export function VoiceStage({
           <span className="flex items-center gap-2">
             <EzoLogo size={28} />
             <span className="text-sm font-semibold tracking-[0.35em] text-sky-100">EZO</span>
+            {livePhase ? (
+              <span className="flex items-center gap-1 rounded-full border border-emerald-300/40 bg-emerald-400/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-emerald-200" data-testid="voice-live-badge">
+                <Radio size={12} />
+                {m.voice.live.badge}
+              </span>
+            ) : null}
           </span>
           {offline ? <p className="mt-2 text-amber-300" data-testid="voice-offline">{m.chat.offlineTitle}</p> : null}
           <p className="mt-2" data-testid="voice-sensor-status" data-handsfree={handsFree.status}>
@@ -475,6 +596,7 @@ export function VoiceStage({
         disabled={!supported}
         onClick={() => {
           (document.activeElement as HTMLElement | null)?.closest("details")?.removeAttribute("open");
+          liveRef.current?.stop();
           void switchInterpreter(["uz", "en"], ++turnRef.current);
         }}
         className="mb-2 flex w-full items-center gap-2 rounded-xl border border-sky-100/10 px-3 py-2 text-left text-xs text-sky-100 hover:bg-sky-400/10 disabled:opacity-40"
@@ -485,6 +607,24 @@ export function VoiceStage({
           <span className="block text-sky-100/60">{m.voice.interpreter.hint}</span>
         </span>
       </button>
+      {liveProviders.length > 0 ? (
+        <label className="mb-2 flex items-center justify-between gap-2 rounded-xl border border-sky-100/10 px-3 py-2 text-xs text-sky-100">
+          <span>
+            <span className="block font-semibold">{m.voice.live.toggle}</span>
+            <span className="block text-sky-100/60">{m.voice.live.hint}</span>
+          </span>
+          <input
+            type="checkbox"
+            data-testid="voice-live-toggle"
+            checked={liveSetting !== "off"}
+            onChange={(event) => {
+              storedLive.set(event.target.checked ? "on" : "off");
+              if (event.target.checked) setLiveFailed(false);
+            }}
+            className="h-4 w-4 accent-sky-300"
+          />
+        </label>
+      ) : null}
       <label className="mb-2 flex items-center justify-between gap-2 rounded-xl border border-sky-100/10 px-3 py-2 text-xs text-sky-100">
         <span>
           <span className="block font-semibold">{m.voice.handsFree.toggle}</span>
@@ -562,7 +702,7 @@ export function VoiceStage({
         onClick={toggle}
         disabled={!supported}
         data-testid="voice-toggle"
-        aria-label={phase === "idle" ? m.voice.start : m.voice.stop}
+        aria-label={phase === "idle" ? m.voice.start : livePhase ? m.voice.live.stop : m.voice.stop}
         className={cn(
           "absolute bottom-[max(1.5rem,env(safe-area-inset-bottom))] left-1/2 z-20 flex h-14 w-14 -translate-x-1/2 items-center justify-center rounded-full transition-all disabled:opacity-40",
           phase === "idle"
