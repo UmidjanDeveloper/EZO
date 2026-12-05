@@ -135,8 +135,14 @@ class WebSearchTool(Tool[WebSearchArgs]):
                     extra={"provider": item.provider, "snippet_only": True},
                 )
             )
+        fallback_reason = getattr(provider, "last_fallback_reason", None)
+        used = "wikipedia" if fallback_reason else provider.name
         return ToolResult(
-            ok=True, summary=f"{len(sources)} results via {provider.name}", sources=sources
+            ok=True,
+            summary=f"{len(sources)} results via {used}"
+            + (f" (main search failed: {fallback_reason})" if fallback_reason else ""),
+            data={"fallback_reason": fallback_reason} if fallback_reason else None,
+            sources=sources,
         )
 
 

@@ -187,6 +187,11 @@ class Settings(BaseSettings):
         alias="EZO_WEB_SEARCH_GEMINI_MODEL",
     )
     tavily_api_key: SecretStr | None = Field(default=None, alias="TAVILY_API_KEY")
+    # When the web search provider fails (rejected key, used-up quota) or none is set,
+    # Wikipedia's search API (no key) still gives real pages to read. "none" turns it off.
+    web_search_fallback: Literal["wikipedia", "none"] = Field(
+        default="wikipedia", alias="EZO_WEB_SEARCH_FALLBACK"
+    )
     # Research limits. "quick" answers after one round when the evidence is enough;
     # "deep" may run more rounds. Both stop at the time, query and page limits and then
     # answer with what was found plus what is still unknown.

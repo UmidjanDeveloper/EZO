@@ -197,3 +197,25 @@ async def test_weather_keeps_its_live_source_even_with_web_search(database_url: 
     assert events[0][1]["agent"] == "general"
     assert "LIVE WEATHER" in (provider.requests[-1].system or "")
     assert search.queries == []  # never a temperature from a news page
+
+
+async def test_rejected_main_search_falls_back_to_wikipedia_and_says_so(
+    database_url: str,
+) -> None:
+    from ezo_api.tools.web_search import FallbackWebSearch
+
+    provider = FakeProvider(name="anthropic", replies=['{"queries": ["Xatirchi"]}', "J."])
+    main = FakeWebSearch(error="The Gemini key (GEMINI_API_KEY) was rejected.", kind="auth")
+    wiki = FakeWebSearch(
+        results=[_result("Xatirchi tumani — Vikipediya (uz)", "https://kun.uz/news/xatirchi")]
+    )
+    _, run = await _run(
+        _app(database_url, provider, FallbackWebSearch(main, wiki)),  # type: ignore[arg-type]
+        "Xatirchi haqida ma'lumot ber",
+    )
+    system = provider.requests[-1].system or ""
+    assert "The main web search failed" in system and "Wikipedia" in system
+    assert "https://kun.uz/news/xatirchi" in system  # the fallback's page was read
+    assert len(main.queries) == 1  # the rejected key is not asked again
+    searches = [c for c in run["tool_calls"] if c["tool"] == "web_search"]
+    assert searches[0]["ok"] is True and "main search failed" in searches[0]["summary"]

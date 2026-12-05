@@ -6,11 +6,14 @@ import httpx
 import pytest
 
 from ezo_api.tools.web_search import (
+    FallbackWebSearch,
     GeminiWebSearch,
     TavilySearch,
     WebSearchError,
+    WikipediaSearch,
     build_web_search,
     grounding_results,
+    wiki_language,
 )
 
 GROUNDED = {
@@ -118,3 +121,89 @@ def test_auto_uses_gemini_when_it_is_the_only_key() -> None:
     assert tavily is not None and tavily.name == "tavily"
     assert build_web_search("none", "t", None, "", gemini_key="g", gemini_model="m") is None
     assert build_web_search("auto", None, None, "") is None
+
+
+async def test_gemini_permission_and_quota_reasons_are_kept() -> None:
+    denied = gemini(
+        lambda r: httpx.Response(
+            403,
+            json={"error": {"status": "PERMISSION_DENIED", "message": "Grounding not allowed"}},
+        )
+    )
+    with pytest.raises(WebSearchError) as error:
+        await denied.search("x")
+    assert error.value.kind == "auth" and "not allowed to use Google Search" in error.value.message
+
+    exhausted = gemini(
+        lambda r: httpx.Response(400, json={"error": {"status": "RESOURCE_EXHAUSTED"}})
+    )
+    with pytest.raises(WebSearchError) as error:
+        await exhausted.search("x")
+    assert error.value.kind == "quota"
+
+
+WIKI = {
+    "query": {
+        "search": [
+            {
+                "title": "Xatirchi tumani",
+                "snippet": '<span class="searchmatch">Xatirchi</span> tumani &mdash; '
+                "Navoiy viloyatidagi tuman",
+                "timestamp": "2026-10-01T10:00:00Z",
+            }
+        ]
+    }
+}
+
+
+def test_wikipedia_language_follows_the_query() -> None:
+    assert wiki_language("Xatirchi tumani maktablar") == "uz"
+    assert wiki_language("Хатырчинский район") == "ru"
+    assert wiki_language("Khatyrchi district, Navoi region") == "en"
+
+
+async def test_wikipedia_search_returns_article_pages() -> None:
+    seen: dict[str, object] = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen["host"] = request.url.host
+        seen["q"] = request.url.params["srsearch"]
+        seen["ua"] = request.headers["user-agent"]
+        return httpx.Response(200, json=WIKI)
+
+    wiki = WikipediaSearch("ops@example.org", transport=httpx.MockTransport(handler))
+    results = await wiki.search("Xatirchi tumani site:gov.uz", 5)
+    assert seen["host"] == "uz.wikipedia.org" and seen["q"] == "Xatirchi tumani"
+    assert "ops@example.org" in str(seen["ua"])
+    assert results[0].url == "https://uz.wikipedia.org/wiki/Xatirchi_tumani"
+    assert results[0].snippet == "Xatirchi tumani — Navoiy viloyatidagi tuman"
+    assert results[0].published == "2026-10-01"
+
+
+async def test_fallback_answers_when_the_main_key_is_rejected_and_skips_it_for_a_while() -> None:
+    calls: list[str] = []
+
+    def google(request: httpx.Request) -> httpx.Response:
+        calls.append("google")
+        return httpx.Response(403, json={"error": {"status": "PERMISSION_DENIED"}})
+
+    def wikipedia(request: httpx.Request) -> httpx.Response:
+        calls.append("wiki")
+        return httpx.Response(200, json=WIKI)
+
+    search = FallbackWebSearch(
+        gemini(google), WikipediaSearch(transport=httpx.MockTransport(wikipedia))
+    )
+    first = await search.search("Xatirchi tumani")
+    assert first and first[0].provider == "wikipedia"
+    assert search.last_fallback_reason and "PERMISSION_DENIED" in search.last_fallback_reason
+    await search.search("Xatirchi tumani tarixi")
+    assert calls == ["google", "wiki", "wiki"]  # the rejected key is not retried at once
+
+
+def test_build_adds_wikipedia_only_when_asked() -> None:
+    both = build_web_search("auto", None, None, "", "g", "m", fallback="wikipedia")
+    assert isinstance(both, FallbackWebSearch) and both.name == "gemini+wikipedia"
+    alone = build_web_search("auto", None, None, "", fallback="wikipedia")
+    assert isinstance(alone, WikipediaSearch)
+    assert build_web_search("none", None, None, "", fallback="wikipedia") is None

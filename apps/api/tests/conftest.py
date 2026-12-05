@@ -58,6 +58,7 @@ def make_settings(database_url: str, **overrides: object) -> Settings:
         "EZO_STORAGE_DIR": str(Path(tempfile.mkdtemp(prefix="ezo-storage-"))),
         "TAVILY_API_KEY": "",
         "EZO_WEB_SEARCH_PROVIDER": "auto",
+        "EZO_WEB_SEARCH_FALLBACK": "none",  # tests never reach the real Wikipedia
         "DATABASE_URL": database_url,
         "OPENAI_API_KEY": "",
         "ANTHROPIC_API_KEY": "",
