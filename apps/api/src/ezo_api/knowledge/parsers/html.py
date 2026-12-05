@@ -3,8 +3,14 @@
 from __future__ import annotations
 
 import json
+import warnings
 
-import trafilatura
+# trafilatura >= 2.4 imports urllib3's optional SOCKS support at import time. Without PySocks
+# (EZO does not use SOCKS proxies) urllib3 warns on stderr, which would break the document
+# executor child's stderr contract (only its fixed JSON error code may appear there).
+with warnings.catch_warnings():
+    warnings.filterwarnings("ignore", message="SOCKS support in urllib3", category=Warning)
+    import trafilatura
 
 from ezo_api.documents.isolation import native_fixtures_allowed
 from ezo_api.knowledge.parsers.base import ParsedDocument, ParseError, Section
