@@ -132,6 +132,24 @@ class Settings(BaseSettings):
     place ("Xatirchi", "Navoiy", "Toshkent", ...) or "lat,lon,Name"."""
     expose_debug_traces: bool = Field(default=True, alias="EZO_DEBUG_TRACES")
 
+    # Public data APIs (ezo_api.apis). Empty = that source stays off or uses its keyless mode.
+    api_contact: str = Field(default="", alias="EZO_API_CONTACT")
+    """An email or website providers can reach the operator at; sent in the User-Agent. Several
+    free services (MET Norway, Wikipedia, Crossref, ...) require it. Never invented by EZO."""
+    commercial_mode: bool = Field(default=True, alias="EZO_COMMERCIAL_MODE")
+    """True keeps sources whose free tier is non-commercial only (public Open-Meteo, OpenSky)
+    switched off. Set false only if this installation is genuinely non-commercial."""
+    allow_paid: bool = Field(default=False, alias="EZO_ALLOW_PAID")
+    openaq_api_key: SecretStr | None = Field(default=None, alias="OPENAQ_API_KEY")
+    openalex_api_key: SecretStr | None = Field(default=None, alias="OPENALEX_API_KEY")
+    geonames_username: SecretStr | None = Field(default=None, alias="GEONAMES_USERNAME")
+    open_sky_client_id: SecretStr | None = Field(default=None, alias="OPEN_SKY_CLIENT_ID")
+    open_sky_client_secret: SecretStr | None = Field(default=None, alias="OPEN_SKY_CLIENT_SECRET")
+    comtrade_api_key: SecretStr | None = Field(default=None, alias="COMTRADE_API_KEY")
+    nominatim_base_url: str = Field(default="", alias="EZO_NOMINATIM_BASE_URL")
+    osrm_base_url: str = Field(default="", alias="EZO_OSRM_BASE_URL")
+    open_meteo_base_url: str = Field(default="", alias="EZO_OPEN_METEO_BASE_URL")
+
     # Files and knowledge (Milestone 2).
     storage_dir: Path = Field(default=API_DIR / "storage", alias="EZO_STORAGE_DIR")
     max_upload_mb: int = Field(default=25, alias="EZO_MAX_UPLOAD_MB")
@@ -163,7 +181,9 @@ class Settings(BaseSettings):
 
     # Knowledge OS (learning sources). The GitHub token is optional: without it the public
     # API allows 60 requests per hour; it is sent only to api.github.com.
-    github_token: SecretStr | None = Field(default=None, alias="EZO_GITHUB_TOKEN")
+    github_token: SecretStr | None = Field(
+        default=None, validation_alias=AliasChoices("EZO_GITHUB_TOKEN", "GITHUB_TOKEN")
+    )
     learning_enabled: bool = Field(default=True, alias="EZO_LEARNING_ENABLED")
 
     # Voice (server-side speech). The browser's speech features stay as fallback.

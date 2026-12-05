@@ -6,11 +6,18 @@ limitation notes from the catalog so it never pretends to have their tools.
 
 from __future__ import annotations
 
+import asyncio
 import re
+from datetime import datetime
+from typing import Any
+from zoneinfo import ZoneInfo
 
 from ezo_api import weather
 from ezo_api.agents.base import Agent, AgentPlan, AgentTurn, GatherContext, Gathered, run_tool
 from ezo_api.agents.catalog import AGENTS
+from ezo_api.apis import router as api_router
+from ezo_api.apis.core import ApiResult
+from ezo_api.apis.tool import LIVE_RULES, live_note, run_chain
 from ezo_api.core.intent import Intent
 from ezo_api.core.text import normalize
 from ezo_api.knowledge.retrieval.keyword import has_searchable_documents
@@ -77,8 +84,9 @@ class GeneralAgent(Agent):
         """Look into the user's files when they may be relevant (no extra tools otherwise)."""
         gathered = Gathered()
         tools = ctx.tools
-        if "weather" in ctx.turn.intent.signals:
-            await _weather(ctx, gathered)
+        signals = ctx.turn.intent.signals
+        if "weather" in signals or "live_data" in signals:
+            await _live(ctx, gathered, weather_too="weather" in signals)
             return gathered
         if tools.services.settings.deployment_profile == "free-beta":
             return gathered
@@ -113,34 +121,63 @@ class GeneralAgent(Agent):
         return gathered
 
 
-async def _weather(ctx: GatherContext, gathered: Gathered) -> None:
-    """ "Bugun ob-havo qanday?": live numbers from Open-Meteo, never a guess."""
+async def _live(ctx: GatherContext, gathered: Gathered, *, weather_too: bool) -> None:
+    """Live numbers from the public data APIs the question needs (never a guess)."""
     settings = ctx.tools.services.settings
+    default = weather.default_place(settings.weather_place)
+    today = datetime.now(ZoneInfo(settings.timezone)).date()
+    needs = api_router.plan(ctx.turn.text, default=default, today=today)
+    jobs: list[Any] = [
+        run_chain(gathered, ctx.tools, [(name, dict(args)) for name, args in need.calls])
+        for need in needs
+    ]
+    asked_weather = weather_too or weather.wants_weather(ctx.turn.text)
+    if asked_weather:
+        jobs.append(_weather(ctx, gathered))
+    results = await asyncio.gather(*jobs)
+    answered = False
+    for need, result in zip(needs, results, strict=False):
+        assert isinstance(result, ApiResult)
+        gathered.notes.append(live_note(need.topic, result, need.note))
+        if result.ok:
+            answered = True
+            gathered.sources.append(
+                SourceRef(
+                    kind="web",
+                    title=f"{result.provider}: {need.topic}",
+                    excerpt=f"data_as_of {result.data_as_of or '-'}; {result.tool}",
+                    source_name=result.provider,
+                    url=result.source_url or None,
+                    reliability=0.8,
+                )
+            )
+    if answered:
+        gathered.notes.append(LIVE_RULES)
+
+
+async def _weather(ctx: GatherContext, gathered: Gathered) -> None:
+    """ "Bugun ob-havo qanday?": live numbers (MET Norway / Open-Meteo), never a guess."""
+    settings = ctx.tools.services.settings
+
+    async def chain(calls: list[tuple[str, dict[str, Any]]]) -> ApiResult:
+        return await run_chain(gathered, ctx.tools, calls)
+
     found = await weather.report(
-        ctx.tools.services.fetcher,
+        chain,
         ctx.turn.text,
         default=weather.default_place(settings.weather_place),
         timezone=settings.timezone,
     )
     gathered.notes.extend(found.notes)
-    names = ", ".join(p.name for p in found.places)
-    ok = len(found.failed) < len(found.places)
-    gathered.tool_calls.append(
-        {
-            "tool": "weather",
-            "ok": ok,
-            "summary": f"Open-Meteo: {names}",
-            "error": f"failed for {', '.join(found.failed)}" if found.failed else None,
-        }
-    )
-    if ok:
+    if found.source_name:
+        names = ", ".join(p.name for p in found.places if p.name not in found.failed)
         gathered.sources.append(
             SourceRef(
                 kind="web",
-                title=f"Open-Meteo ob-havo: {names}",
-                excerpt="\n".join(n for n in found.notes if n.startswith("LIVE WEATHER"))[:1500],
-                source_name="Open-Meteo",
-                url=weather.SOURCE_URL,
+                title=f"{found.source_name} ob-havo: {names}",
+                excerpt="\n".join(n for n in found.notes if n.startswith(("LIVE", "PAST")))[:1500],
+                source_name=found.source_name,
+                url=found.source_url or None,
                 reliability=0.8,
             )
         )

@@ -1,28 +1,27 @@
-"""Live weather from Open-Meteo (free, no key): "Bugun ob-havo qanday?", "Ertaga Samarqandda
-yomg'ir yog'adimi?", "Погода в Навои на неделю".
+"""Live weather from MET Norway or Open-Meteo (free, no key): "Bugun ob-havo qanday?",
+"Ertaga Samarqandda yomg'ir yog'adimi?", "Погода в Навои на неделю".
 
 EZO reads the numbers for the place in the question (Uzbekistan's cities and district centres
-are built in; other places go through Open-Meteo's geocoding) or for EZO_WEATHER_PLACE, and the
-model answers from those numbers only. Nothing is guessed when the service does not answer.
+are built in; other places go through the geocoding adapters) or for EZO_WEATHER_PLACE, and the
+model answers from those numbers only. Nothing is guessed when no source answers. Which source
+is used is decided by `ezo_api.apis` (MET Norway first, then Open-Meteo, as policy allows).
 """
 
 from __future__ import annotations
 
 import asyncio
-import json
 import re
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from datetime import date, datetime
-from typing import Any
-from urllib.parse import urlencode
+from typing import TYPE_CHECKING, Any
 from zoneinfo import ZoneInfo
 
 from ezo_api.core.text import normalize
-from ezo_api.knowledge.fetch import FetchError, SafeFetcher
 
-FORECAST_URL = "https://api.open-meteo.com/v1/forecast"
-GEOCODING_URL = "https://geocoding-api.open-meteo.com/v1/search"
-SOURCE_URL = "https://open-meteo.com/"
+if TYPE_CHECKING:
+    from ezo_api.apis.core import ApiResult
+
 FORECAST_DAYS = 7
 MAX_PLACES = 3
 
@@ -226,76 +225,54 @@ _CODES: dict[int, str] = {
 
 
 def condition(code: Any) -> str:
+    """WMO code (Open-Meteo) or MET Norway symbol ("lightrain_showers_day") in Uzbek."""
+    if isinstance(code, str) and code and not code.isdigit():
+        from ezo_api.apis.catalog import met_condition
+
+        return met_condition(code)
     try:
         return _CODES.get(int(code), f"WMO kodi {int(code)}")
     except (TypeError, ValueError):
         return "noma'lum"
 
 
-# ------------------------------------------------------------------------------ fetch
+# ------------------------------------------------------------------------------ chain
+
+Chain = Callable[[list[tuple[str, dict[str, Any]]]], Awaitable["ApiResult"]]
+"""Runs a fallback chain of data adapters (EZO's tool registry) and returns the first answer,
+the last failure, or a POLICY_DISABLED result naming why no adapter is enabled."""
+
+FORECAST_CHAIN = ("weather_met", "weather_open_meteo")
+GEOCODE_CHAIN = ("geocode", "geocode_open_meteo", "geonames")
+_PAST = re.compile(r"\b(20\d\d|19\d\d)-(\d\d)-(\d\d)\b|\b(\d\d)\.(\d\d)\.(\d{4})\b")
 
 
-class WeatherError(Exception):
-    """The weather could not be read; `message` is safe to show."""
-
-
-def forecast_url(place: Place, timezone: str) -> str:
-    query = {
-        "latitude": f"{place.latitude:.4f}",
-        "longitude": f"{place.longitude:.4f}",
-        "current": "temperature_2m,apparent_temperature,relative_humidity_2m,precipitation,"
-        "weather_code,wind_speed_10m",
-        "daily": "weather_code,temperature_2m_max,temperature_2m_min,"
-        "precipitation_probability_max,precipitation_sum,wind_speed_10m_max",
-        "timezone": timezone,
-        "forecast_days": FORECAST_DAYS,
-        "wind_speed_unit": "kmh",
-    }
-    return f"{FORECAST_URL}?{urlencode(query)}"
-
-
-async def _json(fetcher: SafeFetcher, url: str) -> dict[str, Any]:
-    try:
-        page = await fetcher.fetch_json(url, max_bytes=200_000)
-    except FetchError as exc:
-        raise WeatherError(exc.message) from exc
-    try:
-        body = json.loads(page.data)
-    except ValueError as exc:
-        raise WeatherError("The weather service sent an unreadable answer.") from exc
-    if not isinstance(body, dict):
-        raise WeatherError("The weather service sent an unexpected answer.")
-    if body.get("error"):
-        raise WeatherError(f"The weather service refused: {str(body.get('reason'))[:200]}")
-    return body
-
-
-async def geocode(fetcher: SafeFetcher, name: str) -> Place | None:
-    query = urlencode({"name": name, "count": 1, "language": "uz", "format": "json"})
-    try:
-        body = await _json(fetcher, f"{GEOCODING_URL}?{query}")
-    except WeatherError:
+def past_day(text: str, today: date) -> date | None:
+    """A past date in a weather question ("2025-01-10 da havo qanday edi?")."""
+    match = _PAST.search(text)
+    if not match:
         return None
-    results = body.get("results") or []
-    if not results or not isinstance(results[0], dict):
-        return None
-    top = results[0]
     try:
-        return Place(
-            str(top.get("name") or name),
-            float(top["latitude"]),
-            float(top["longitude"]),
-            str(top.get("country") or ""),
+        day = (
+            date(int(match.group(1)), int(match.group(2)), int(match.group(3)))
+            if match.group(1)
+            else date(int(match.group(6)), int(match.group(5)), int(match.group(4)))
         )
+    except ValueError:
+        return None
+    return day if day < today else None
+
+
+async def geocode(chain: Chain, name: str) -> Place | None:
+    result = await chain([(n, {"q": name, "limit": 1}) for n in GEOCODE_CHAIN])
+    if not result.ok or not (result.data or {}).get("places"):
+        return None
+    top = result.data["places"][0]
+    try:
+        return Place(str(top.get("name") or name), float(top["lat"]), float(top["lon"]),
+                     str(top.get("country") or ""))  # fmt: skip
     except (KeyError, TypeError, ValueError):
         return None
-
-
-async def forecast(fetcher: SafeFetcher, place: Place, timezone: str) -> dict[str, Any]:
-    body = await _json(fetcher, forecast_url(place, timezone))
-    if not isinstance(body.get("current"), dict) or not isinstance(body.get("daily"), dict):
-        raise WeatherError("The weather service answered without current or daily values.")
-    return body
 
 
 # ------------------------------------------------------------------------------ describe
@@ -318,22 +295,32 @@ def _at(values: Any, index: int) -> Any:
     return values[index] if isinstance(values, list) and 0 <= index < len(values) else None
 
 
+def _parts(*pieces: tuple[str, str]) -> str:
+    return ", ".join(f"{label}{value}" for label, value in pieces if value and "?" not in value)
+
+
 def describe(place: Place, body: dict[str, Any], days: list[int]) -> str:
     """Facts for the model: current conditions and the requested days."""
     current = body.get("current") or {}
     daily = body.get("daily") or {}
     zone = str(body.get("timezone") or "GMT")
+    source = str(body.get("source") or "Open-Meteo")
     where = f"{place.name}" + (f", {place.country}" if place.country else "")
+    feels = _num(current.get("apparent_temperature"), "°C")
     lines = [
-        f"LIVE WEATHER from Open-Meteo for {where} ({place.latitude:.2f}, {place.longitude:.2f}); "
+        f"LIVE WEATHER from {source} for {where} ({place.latitude:.2f}, {place.longitude:.2f}); "
         f"values at {str(current.get('time') or '?').replace('T', ' ')} {zone} time.",
-        f"Now: {_num(current.get('temperature_2m'), '°C')} (feels like "
-        f"{_num(current.get('apparent_temperature'), '°C')}), "
-        f"{condition(current.get('weather_code'))}, "
-        f"wind {_num(current.get('wind_speed_10m'), ' km/h')}, "
-        f"humidity {_num(current.get('relative_humidity_2m'), '%', 0)}, "
-        f"precipitation {_num(current.get('precipitation'), ' mm')}.",
-    ]
+        "Now: "
+        + _parts(
+            ("", _num(current.get("temperature_2m"), "°C")
+             + (f" (feels like {feels})" if "?" not in feels else "")),
+            ("", condition(current.get("weather_code"))),
+            ("wind ", _num(current.get("wind_speed_10m"), " km/h")),
+            ("humidity ", _num(current.get("relative_humidity_2m"), "%", 0)),
+            ("precipitation ", _num(current.get("precipitation"), " mm")),
+        )
+        + ".",
+    ]  # fmt: skip
     dates = daily.get("time") or []
     labels = {0: "bugun", 1: "ertaga", 2: "indinga"}
     for offset in days:
@@ -346,12 +333,28 @@ def describe(place: Place, body: dict[str, Any], days: list[int]) -> str:
             weekday = ""
         label = ", ".join(x for x in (labels.get(offset, ""), weekday) if x)
         lines.append(
-            f"{day} ({label}): {_num(_at(daily.get('temperature_2m_min'), offset), '°C')} … "
-            f"{_num(_at(daily.get('temperature_2m_max'), offset), '°C')}, "
-            f"{condition(_at(daily.get('weather_code'), offset))}, chance of precipitation "
-            f"{_num(_at(daily.get('precipitation_probability_max'), offset), '%', 0)}, "
-            f"{_num(_at(daily.get('precipitation_sum'), offset), ' mm')}, wind up to "
-            f"{_num(_at(daily.get('wind_speed_10m_max'), offset), ' km/h')}."
+            f"{day} ({label}): "
+            + _parts(
+                ("", f"{_num(_at(daily.get('temperature_2m_min'), offset), '°C')} … "
+                     f"{_num(_at(daily.get('temperature_2m_max'), offset), '°C')}"),
+                ("", condition(_at(daily.get("weather_code"), offset))),
+                ("chance of precipitation ",
+                 _num(_at(daily.get("precipitation_probability_max"), offset), "%", 0)),
+                ("precipitation ", _num(_at(daily.get("precipitation_sum"), offset), " mm")),
+                ("wind up to ", _num(_at(daily.get("wind_speed_10m_max"), offset), " km/h")),
+            )
+            + "."
+        )  # fmt: skip
+    return "\n".join(lines)
+
+
+def describe_archive(place: Place, daily: dict[str, Any]) -> str:
+    lines = [f"PAST WEATHER (Open-Meteo archive, modelled) for {place.name}:"]
+    for i, day in enumerate(daily.get("time") or []):
+        lines.append(
+            f"{day}: {_num(_at(daily.get('temperature_2m_min'), i), '°C')} … "
+            f"{_num(_at(daily.get('temperature_2m_max'), i), '°C')}, precipitation "
+            f"{_num(_at(daily.get('precipitation_sum'), i), ' mm')}."
         )
     return "\n".join(lines)
 
@@ -359,8 +362,8 @@ def describe(place: Place, body: dict[str, Any], days: list[int]) -> str:
 ANSWER_RULES = (
     "Answer the weather question from these numbers only, in the user's language; name the "
     "place and the day. Never invent values that are not listed. These are weather-model "
-    "values from Open-Meteo, not an official Uzhydromet bulletin; say so only if asked how "
-    "reliable they are."
+    "forecasts (not observations and not an official Uzhydromet bulletin); say so only if "
+    "asked how reliable they are. Credit the source named above."
 )
 
 
@@ -369,24 +372,28 @@ class WeatherReport:
     notes: list[str]
     places: list[Place]
     failed: list[str]
+    source_name: str = ""
+    """Provider of the numbers ("MET Norway", "Open-Meteo"); empty when nothing was read."""
+    source_url: str = ""
 
 
 async def report(
-    fetcher: SafeFetcher, text: str, *, default: Place, timezone: str, now: datetime | None = None
+    chain: Chain, text: str, *, default: Place, timezone: str, now: datetime | None = None
 ) -> WeatherReport:
     """Read the live weather for the places in the question (or the default place)."""
     today = (now or datetime.now(ZoneInfo(timezone))).date()
     days = requested_days(text, today)
+    past = past_day(text, today)
     places = places_in(text)
     unknown_note = ""
     if not places:
-        for name in place_candidates(text):
-            found = await geocode(fetcher, name)
+        asked = place_candidates(text)
+        for name in asked:
+            found = await geocode(chain, name)
             if found is not None:
                 places = [found]
                 break
         else:
-            asked = place_candidates(text)
             if asked:
                 unknown_note = (
                     f"EZO could not find the place «{asked[0]}»; the numbers below are for "
@@ -394,26 +401,46 @@ async def report(
                 )
     places = places or [default]
 
-    async def one(place: Place) -> str | WeatherError:
-        zone = timezone if place.country in ("O'zbekiston", "Oʻzbekiston", "Uzbekistan") else "auto"
-        try:
-            return describe(place, await forecast(fetcher, place, zone), days)
-        except WeatherError as exc:
-            return exc
+    async def one(place: Place) -> tuple[str, ApiResult] | ApiResult:
+        local = place.country in ("O'zbekiston", "Oʻzbekiston", "Uzbekistan", "Узбекистан")
+        zone = timezone if local else "auto"
+        point = {"lat": place.latitude, "lon": place.longitude}
+        if past is not None:
+            result = await chain(
+                [("weather_archive", {**point, "start": past.isoformat(), "end": past.isoformat(),
+                                      "timezone": timezone if local else "UTC"})]
+            )  # fmt: skip
+            return (describe_archive(place, result.data["daily"]), result) if result.ok else result
+        result = await chain(
+            [(name, {**point, "timezone": zone if name != "weather_met" else timezone,
+                     "days": FORECAST_DAYS}) for name in FORECAST_CHAIN]
+        )  # fmt: skip
+        return (describe(place, result.data, days), result) if result.ok else result
 
     results = await asyncio.gather(*(one(p) for p in places))
     notes: list[str] = [unknown_note] if unknown_note else []
     failed: list[str] = []
+    source_name = source_url = ""
     for place, result in zip(places, results, strict=True):
-        if isinstance(result, WeatherError):
-            failed.append(place.name)
+        if isinstance(result, tuple):
+            notes.append(result[0])
+            data = result[1].data or {}
+            source_name = source_name or str(data.get("source") or result[1].provider)
+            source_url = source_url or result[1].source_url
+            continue
+        failed.append(place.name)
+        if result.error_code == "POLICY_DISABLED" or result.error_code == "AUTH_REQUIRED":
             notes.append(
-                f"EZO tried to read the live weather for {place.name} from Open-Meteo, but it "
-                f"failed: {result}. Say the live weather could not be read right now; do NOT "
-                "guess or estimate any numbers."
+                f"No live weather source is switched on in this EZO installation "
+                f"({result.error_message}). Tell the user the weather cannot be read until the "
+                "owner configures it; do NOT guess or estimate any numbers."
             )
         else:
-            notes.append(result)
+            notes.append(
+                f"EZO tried to read the live weather for {place.name}, but it failed: "
+                f"{result.error_message} Say the live weather could not be read right now; do "
+                "NOT guess or estimate any numbers."
+            )
     if len(failed) < len(places):
         notes.append(ANSWER_RULES)
-    return WeatherReport(notes=notes, places=places, failed=failed)
+    return WeatherReport(notes, places, failed, source_name, source_url)

@@ -1,46 +1,22 @@
 """Live weather: which questions are about the weather, which place and days they mean, and
-how Open-Meteo's answer (or its failure) reaches the model."""
+how the provider's answer (MET Norway, Open-Meteo) or its failure reaches the model."""
 
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import date, datetime
 from typing import Any
 from zoneinfo import ZoneInfo
 
+import httpx
 import pytest
 
 from ezo_api import weather
-from tests.learning_web import FakeWeb
+from ezo_api.apis.core import ApiConfig, ApiHub, ApiResult
+from tests.apis_fake import FULL_CONFIG, FakeApis, forecast_body, make_hub
 
 SATURDAY = date(2026, 12, 5)
 NOW = datetime(2026, 12, 5, 12, 15, tzinfo=ZoneInfo("Asia/Tashkent"))
-
-
-def forecast_body(temp: float = 0.2, code: int = 73) -> dict[str, Any]:
-    days = [f"2026-12-{d:02d}" for d in range(5, 12)]
-    return {
-        "latitude": 41.3,
-        "longitude": 69.28,
-        "timezone": "Asia/Tashkent",
-        "current": {
-            "time": "2026-12-05T12:15",
-            "temperature_2m": temp,
-            "apparent_temperature": -3.06,
-            "relative_humidity_2m": 88,
-            "precipitation": 0.4,
-            "weather_code": code,
-            "wind_speed_10m": 2.5,
-        },
-        "daily": {
-            "time": days,
-            "weather_code": [73, 3, 0, 61, 2, 1, 0],
-            "temperature_2m_max": [3.1, 5.0, 7.2, 6.0, 4.4, 3.3, 2.0],
-            "temperature_2m_min": [-2.0, -0.04, 1.0, 2.0, -1.0, -3.0, -4.0],
-            "precipitation_probability_max": [80, 10, 0, 65, 5, 0, 0],
-            "precipitation_sum": [3.2, 0.0, 0.0, 4.1, 0.0, 0.0, 0.0],
-            "wind_speed_10m_max": [12.0, 8.0, 6.5, 15.0, 9.0, 7.0, 5.0],
-        },
-    }
 
 
 @pytest.mark.parametrize(
@@ -114,6 +90,25 @@ def test_default_place_setting() -> None:
     assert weather.default_place("nowhere at all").name == "Toshkent"
 
 
+def chain_for(hub: ApiHub) -> weather.Chain:
+    async def chain(calls: list[tuple[str, dict[str, Any]]]) -> ApiResult:
+        found = await hub.first(calls)
+        return found or ApiResult(False, "", calls[0][0], "", error_code="POLICY_DISABLED",
+                                  error_message="Set EZO_API_CONTACT.")  # fmt: skip
+
+    return chain
+
+
+async def ask(hub: ApiHub, text: str) -> weather.WeatherReport:
+    return await weather.report(
+        chain_for(hub),
+        text,
+        default=weather.default_place("Toshkent"),
+        timezone="Asia/Tashkent",
+        now=NOW,
+    )
+
+
 def test_description_has_the_numbers_and_uzbek_conditions() -> None:
     place = weather.places_in("Toshkent")[0]
     text = weather.describe(place, forecast_body(), [0, 1])
@@ -124,50 +119,81 @@ def test_description_has_the_numbers_and_uzbek_conditions() -> None:
     assert "2026-12-07" not in text
 
 
-async def test_report_reads_the_named_place() -> None:
-    web = FakeWeb()
-    samarqand = weather.places_in("Samarqand")[0]
-    web.add(weather.forecast_url(samarqand, "Asia/Tashkent"), forecast_body(temp=4.0))
-    found = await weather.report(
-        web.fetcher(),
-        "Ertaga Samarqandda ob-havo qanday?",
-        default=weather.default_place("Toshkent"),
-        timezone="Asia/Tashkent",
-        now=NOW,
-    )
+def test_met_symbols_are_described_in_uzbek_and_missing_values_left_out() -> None:
+    body = {
+        "timezone": "Asia/Tashkent",
+        "source": "MET Norway",
+        "current": {"time": "2026-12-05T12:00", "temperature_2m": -1.4,
+                    "weather_code": "lightsnowshowersandthunder_day"},
+        "daily": {"time": ["2026-12-05"], "weather_code": ["partlycloudy_day"],
+                  "temperature_2m_max": [1.6], "temperature_2m_min": [-1.4],
+                  "precipitation_probability_max": [None]},
+    }  # fmt: skip
+    text = weather.describe(weather.places_in("Navoiy")[0], body, [0])
+    assert "LIVE WEATHER from MET Norway for Navoiy" in text
+    assert "Now: -1.4°C, kuchsiz qor yog'ishi, momaqaldiroq." in text
+    assert "qisman bulutli" in text and "chance of precipitation" not in text and "?" not in text
+
+
+async def test_report_reads_the_named_place_from_met_norway() -> None:
+    fake = FakeApis()
+    found = await ask(make_hub(fake), "Ertaga Samarqandda ob-havo qanday?")
     assert [p.name for p in found.places] == ["Samarqand"] and found.failed == []
-    assert "Now: 4°C" in found.notes[0] and "(ertaga, yakshanba)" in found.notes[0]
+    assert "LIVE WEATHER from MET Norway for Samarqand" in found.notes[0]
+    assert "(ertaga, yakshanba)" in found.notes[0]
     assert found.notes[-1] == weather.ANSWER_RULES
-    assert len(web.requests) == 1 and "latitude=39.6542" in web.requests[0]
+    assert found.source_name == "MET Norway" and found.source_url == "https://api.met.no/"
+    assert fake.hosts_called() == {"api.met.no"}
+    assert fake.requests[0].url.params["lat"] == "39.6542"
+
+
+async def test_open_meteo_answers_when_met_norway_is_off() -> None:
+    fake = FakeApis()
+    hub = make_hub(fake, replace(FULL_CONFIG, contact=""))
+    found = await ask(hub, "Ertaga Samarqandda ob-havo qanday?")
+    assert "LIVE WEATHER from Open-Meteo for Samarqand" in found.notes[0]
+    assert fake.hosts_called() == {"api.open-meteo.com"}
+    assert fake.requests[0].url.params["latitude"] == "39.6542"
 
 
 async def test_a_failed_read_says_so_and_never_guesses() -> None:
-    web = FakeWeb()
-    toshkent = weather.default_place("Toshkent")
-    web.add(weather.forecast_url(toshkent, "Asia/Tashkent"), "busy", status=503)
-    found = await weather.report(
-        web.fetcher(), "Ob-havo qanday?", default=toshkent, timezone="Asia/Tashkent", now=NOW
-    )
-    assert found.failed == ["Toshkent"]
-    assert "do NOT guess" in found.notes[0] and "error 503" in found.notes[0]
+    fake = FakeApis()
+    for host in ("api.met.no", "api.open-meteo.com"):
+        fake.fail(host, lambda r: httpx.Response(503, content=b"busy"))
+    found = await ask(make_hub(fake), "Ob-havo qanday?")
+    assert found.failed == ["Toshkent"] and found.source_name == ""
+    assert "do NOT guess" in found.notes[0] and "503" in found.notes[0]
     assert weather.ANSWER_RULES not in found.notes
 
 
+async def test_no_enabled_source_is_said_plainly() -> None:
+    fake = FakeApis()
+    hub = make_hub(fake, ApiConfig())  # the defaults: commercial mode, no contact
+    found = await ask(hub, "Ob-havo qanday?")
+    assert "No live weather source is switched on" in found.notes[0]
+    assert "do NOT guess" in found.notes[0] and fake.requests == []
+
+
 async def test_an_unknown_place_is_geocoded() -> None:
-    web = FakeWeb()
-    web.add(
-        f"{weather.GEOCODING_URL}?name=Moskva&count=1&language=uz&format=json",
-        {"results": [{"name": "Moskva", "latitude": 55.75, "longitude": 37.62,
-                      "country": "Rossiya"}]},
-    )  # fmt: skip
-    moscow = weather.Place("Moskva", 55.75, 37.62, "Rossiya")
-    web.add(weather.forecast_url(moscow, "auto"), forecast_body(temp=-8.0))
-    found = await weather.report(
-        web.fetcher(),
-        "Moskvada ob-havo qanday?",
-        default=weather.default_place("Toshkent"),
-        timezone="Asia/Tashkent",
-        now=NOW,
-    )
+    fake = FakeApis()
+    fake.routes[("nominatim.example.org", "/search")] = [
+        {"display_name": "Moskva", "lat": "55.75", "lon": "37.62", "type": "city"}
+    ]
+    found = await ask(make_hub(fake), "Moskvada ob-havo qanday?")
     assert [p.name for p in found.places] == ["Moskva"]
-    assert "for Moskva, Rossiya" in found.notes[0] and "Now: -8°C" in found.notes[0]
+    assert "for Moskva" in found.notes[0] and "Now: -1.4°C" in found.notes[0]
+    assert fake.requests[0].url.host == "nominatim.example.org"
+
+
+async def test_a_past_day_reads_the_archive() -> None:
+    fake = FakeApis()
+    found = await ask(make_hub(fake), "2025-01-10 kuni Toshkentda ob-havo qanday edi?")
+    assert "PAST WEATHER (Open-Meteo archive, modelled) for Toshkent" in found.notes[0]
+    assert "2025-01-10: -3.5°C … 4°C" in found.notes[0]
+    assert fake.hosts_called() == {"archive-api.open-meteo.com"}
+
+
+def test_past_day_only_for_past_dates() -> None:
+    assert weather.past_day("10.01.2025 da havo", SATURDAY) == date(2025, 1, 10)
+    assert weather.past_day("2027-01-10 da havo", SATURDAY) is None
+    assert weather.past_day("ertaga havo", SATURDAY) is None

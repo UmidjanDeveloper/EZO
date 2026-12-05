@@ -34,6 +34,7 @@ from ezo_api.agents.learning import wants_learning
 from ezo_api.agents.references import latest_artifact
 from ezo_api.agents.registry import AgentRegistry, AgentSelection
 from ezo_api.agents.student_adapter import STUDENT_SPEC, StudentAdapterAgent, wants_student
+from ezo_api.apis.router import live_needs
 from ezo_api.core import messages
 from ezo_api.core.intent import Intent, IntentResult, classify_intent
 from ezo_api.core.language import (
@@ -82,7 +83,7 @@ from ezo_api.skills.service import find_skill
 from ezo_api.tools.base import ToolContext
 from ezo_api.translation.requests import wants_translation
 from ezo_api.visual.kinds import wants_edit as wants_visual_edit
-from ezo_api.weather import wants_weather
+from ezo_api.weather import default_place, wants_weather
 from ezo_api.writing.catalog import wants_writing
 
 if TYPE_CHECKING:
@@ -344,6 +345,25 @@ class EzoCore:
 
     # ------------------------------------------------------------------ prepare
 
+    def _wants_live_data(self, text: str, current: Intent) -> bool:
+        """A question one of the enabled public data APIs answers ("100 USD necha so'm?")."""
+        services = self.services
+        hub = services.apis if services is not None else None
+        if services is None or hub is None:
+            return False
+        if current == Intent.RESEARCH and services.web_search is not None:
+            return False  # live web research answers it (with its own sources)
+        if current not in (Intent.GENERAL, Intent.RESEARCH):
+            return False  # specialised agents (developer, documents, ...) keep their requests
+        settings = services.settings
+        needs = live_needs(
+            text,
+            default=default_place(settings.weather_place),
+            today=datetime.now(ZoneInfo(settings.timezone)).date(),
+            enabled=hub.enabled,
+        )
+        return bool(needs)
+
     async def prepare(self, session: AsyncSession, user: User, turn: TurnInput) -> PreparedTurn:
         tracer = Tracer()
         conversation, project, library, created = await self._load_conversation(session, user, turn)
@@ -486,6 +506,14 @@ class EzoCore:
                 intent = IntentResult(Intent.DOCUMENT, 1.0, ("attached_files",), intent.scores)
             elif turn.forced_agent is None and wants_student(turn.text):
                 intent = IntentResult(Intent.GENERAL, 1.0, ("student",), intent.scores)
+            elif (
+                turn.forced_agent is None
+                and not turn.attachments
+                and self._wants_live_data(turn.text, intent.intent)
+            ):
+                # "100 USD necha so'm?", "O'zbekiston aholisi qancha?", "Oxirgi zilzilalar":
+                # live numbers from the public data APIs (ezo_api.apis) the question needs.
+                intent = IntentResult(Intent.GENERAL, 1.0, ("live_data",), intent.scores)
             step.summary = f"{intent.intent.value} ({intent.confidence:.2f})" + (
                 f" signals={list(intent.signals)}" if intent.signals else ""
             )

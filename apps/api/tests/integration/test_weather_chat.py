@@ -1,33 +1,42 @@
-"""Asking EZO about the weather: the live Open-Meteo numbers reach the model, the answer cites
-them, and a failed read is said plainly instead of guessed."""
+"""Asking EZO about the weather: the live numbers (MET Norway first, Open-Meteo as fallback)
+reach the model, the answer cites them, and a failed or switched-off source is said plainly
+instead of guessed."""
 
 from __future__ import annotations
 
 from collections.abc import AsyncIterator
 
+import httpx
 import pytest
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 
 from ezo_api import weather
+from ezo_api.apis.tool import build_hub
 from ezo_api.main import create_app
 from ezo_api.providers.base import ModelProvider
+from tests.apis_fake import FakeApis
 from tests.conftest import make_settings
 from tests.fakes import FakeProvider
 from tests.integration.helpers import stream_chat
-from tests.learning_web import FakeWeb
-from tests.unit.test_weather import forecast_body
 
 
 @pytest.fixture
-def web() -> FakeWeb:
-    return FakeWeb()
+def fake() -> FakeApis:
+    return FakeApis()
+
+
+def _app(database_url: str, providers: dict[str, ModelProvider], fake: FakeApis,
+         **env: str) -> FastAPI:  # fmt: skip
+    settings = make_settings(database_url, EZO_WEATHER_PLACE="Xatirchi", **env)
+    app = create_app(settings, providers=providers)
+    app.state.services.apis = build_hub(settings, fake.transport())
+    return app
 
 
 @pytest.fixture
-def weather_app(database_url: str, providers: dict[str, ModelProvider], web: FakeWeb) -> FastAPI:
-    settings = make_settings(database_url, EZO_WEATHER_PLACE="Xatirchi")
-    return create_app(settings, providers=providers, fetcher=web.fetcher())
+def weather_app(database_url: str, providers: dict[str, ModelProvider], fake: FakeApis) -> FastAPI:
+    return _app(database_url, providers, fake, EZO_API_CONTACT="ops@example.org")
 
 
 @pytest.fixture
@@ -38,26 +47,25 @@ async def api(weather_app: FastAPI) -> AsyncIterator[AsyncClient]:
 
 
 async def test_weather_question_gets_live_numbers_for_the_default_place(
-    api: AsyncClient, web: FakeWeb, fake_anthropic: FakeProvider
+    api: AsyncClient, fake: FakeApis, fake_anthropic: FakeProvider
 ) -> None:
-    xatirchi = weather.default_place("Xatirchi")
-    web.add(weather.forecast_url(xatirchi, "Asia/Tashkent"), forecast_body(temp=-1.4))
     fake_anthropic.reply = "Xatirchida hozir -1,4°C, qor yog'yapti."
 
     events = await stream_chat(api, message="Bugun ob-havo qanday?")
 
     assert events[0][1]["agent"] == "general"
     system = fake_anthropic.requests[-1].system or ""
-    assert "LIVE WEATHER from Open-Meteo for Xatirchi" in system
+    assert "LIVE WEATHER from MET Norway for Xatirchi" in system
     assert "Now: -1.4°C" in system and weather.ANSWER_RULES in system
-    assert len(web.requests) == 1 and "latitude=40.0700" in web.requests[0]
+    assert fake.hosts_called() == {"api.met.no"}
+    assert fake.requests[0].url.params["lat"] == "40.0700"
+    assert fake.requests[0].headers["user-agent"] == "EZO/1.0 (+ops@example.org)"
 
 
 async def test_weather_service_failure_is_not_guessed(
-    api: AsyncClient, web: FakeWeb, fake_anthropic: FakeProvider
+    api: AsyncClient, fake: FakeApis, fake_anthropic: FakeProvider
 ) -> None:
-    samarqand = weather.places_in("Samarqand")[0]
-    web.add(weather.forecast_url(samarqand, "Asia/Tashkent"), "down", status=500)
+    fake.fail("api.met.no", lambda r: httpx.Response(500, content=b"down"))
     fake_anthropic.reply = "Hozir ob-havo ma'lumotini olib bo'lmadi."
 
     await stream_chat(api, message="Ertaga Samarqandda yomg'ir yog'adimi?")
@@ -65,3 +73,37 @@ async def test_weather_service_failure_is_not_guessed(
     system = fake_anthropic.requests[-1].system or ""
     assert "failed" in system and "do NOT guess" in system
     assert "LIVE WEATHER" not in system
+
+
+async def test_without_a_contact_or_licence_the_weather_is_not_invented(
+    database_url: str,
+    providers: dict[str, ModelProvider],
+    fake: FakeApis,
+    fake_anthropic: FakeProvider,
+) -> None:
+    app = _app(database_url, providers, fake)  # defaults: commercial mode, no contact
+    fake_anthropic.reply = "Ob-havo manbasi hali ulanmagan."
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as ac:
+        await stream_chat(ac, message="Bugun ob-havo qanday?")
+    await app.state.services.db.dispose()
+
+    system = fake_anthropic.requests[-1].system or ""
+    assert "No live weather source is switched on" in system and "do NOT guess" in system
+    assert fake.requests == []
+
+
+async def test_non_commercial_installations_use_open_meteo(
+    database_url: str,
+    providers: dict[str, ModelProvider],
+    fake: FakeApis,
+    fake_anthropic: FakeProvider,
+) -> None:
+    app = _app(database_url, providers, fake, EZO_COMMERCIAL_MODE="false")
+    fake_anthropic.reply = "Xatirchida 0,2°C."
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as ac:
+        await stream_chat(ac, message="Bugun ob-havo qanday?")
+    await app.state.services.db.dispose()
+
+    system = fake_anthropic.requests[-1].system or ""
+    assert "LIVE WEATHER from Open-Meteo for Xatirchi" in system
+    assert fake.hosts_called() == {"api.open-meteo.com"}

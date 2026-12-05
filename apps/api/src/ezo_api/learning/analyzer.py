@@ -34,6 +34,7 @@ from pydantic import BaseModel, Field, ValidationError
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from ezo_api.apis.tool import tool_profiles as api_tool_profiles
 from ezo_api.db.base import utcnow
 from ezo_api.db.models import DocumentRevision, KnowledgeDocument, KnowledgeLibrary, LearnedSource
 from ezo_api.learning.safety import assess_license, scan_text
@@ -315,6 +316,7 @@ EZO_TOOL_PROFILES: dict[str, dict[str, Any]] = {
         "keywords": ["verify law", "currentness", "amendment", "lexuz verification"],
     },
 }
+EZO_TOOL_PROFILES.update(api_tool_profiles())  # the public data API adapters
 
 # Domains of EZO's agents; availability is read from the live agent catalog (AGENTS), so
 # a planned agent is never reported as existing.
