@@ -33,7 +33,7 @@ async def test_status_lists_live_providers(live) -> None:  # type: ignore[no-unt
     _, client, _ = live
     status = (await client.get("/api/voice/status")).json()
     assert status["realtime"] is True
-    assert status["realtime_providers"] == ["gemini", "openai"]
+    assert status["realtime_providers"] == ["elevenlabs", "gemini", "openai"]
     assert status["realtime_max_minutes"] == 15
 
 
@@ -92,6 +92,30 @@ async def test_tool_needs_a_genuine_session(live) -> None:  # type: ignore[no-un
     assert forged.json()["error"]["code"] == "session_invalid"
 
 
+async def test_elevenlabs_agent_session_and_its_ezo_tool(live) -> None:  # type: ignore[no-untyped-def]
+    _, client, api = live
+    started = await client.post("/api/voice/realtime/elevenlabs", json={"language": "en"})
+    assert started.status_code == 200, started.text
+    body = started.json()
+    assert body["conversation_token"] == api.eleven_token
+    assert body["max_seconds"] == 15 * 60
+    assert "sk_test_eleven" not in started.text  # the key never reaches the browser
+    # The agent's `ezo` client tool runs with the signed session like the others.
+    answer = await client.post(
+        "/api/voice/realtime/tool",
+        json={"token": body["token"], "name": "ezo", "arguments": {"request": "Salom"}},
+    )
+    assert answer.status_code == 200 and answer.json()["ok"] is True
+    assert (
+        await client.post("/api/voice/realtime/hangup", json={"token": body["token"]})
+    ).status_code == 204
+
+    api.eleven_status = 401
+    refused = await client.post("/api/voice/realtime/elevenlabs", json={})
+    assert refused.status_code == 502
+    assert refused.json()["error"]["code"] == "key_rejected"
+
+
 async def test_gemini_session_returns_socket_and_setup(live) -> None:  # type: ignore[no-untyped-def]
     _, client, _ = live
     started = await client.post("/api/voice/realtime/gemini", json={})
@@ -124,3 +148,4 @@ async def test_live_voice_is_off_without_keys(client: AsyncClient) -> None:
     off = await client.post("/api/voice/realtime/openai", json={"sdp": OFFER_SDP})
     assert off.status_code == 503
     assert (await client.post("/api/voice/realtime/gemini", json={})).status_code == 503
+    assert (await client.post("/api/voice/realtime/elevenlabs", json={})).status_code == 503

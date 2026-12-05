@@ -37,6 +37,7 @@ import type {
   User,
   VoiceStatus,
   LanguageCode,
+  RealtimeElevenLabsSession,
   RealtimeGeminiSession,
   RealtimeOpenAISession,
   RealtimeToolResult,
@@ -433,6 +434,9 @@ export function createApiClient(options: ApiClientOptions) {
     realtimeOpenAI: (sdp: string, language: LanguageCode | null, signal?: AbortSignal) =>
       request<RealtimeOpenAISession>("/api/voice/realtime/openai", { method: "POST", signal, ...json({ sdp, language }) }),
     /** Live voice (Gemini Live): a single-use socket address with the setup locked in. */
+    /** The owner's ElevenLabs agent: a short-lived conversation token (the key stays on the server). */
+    realtimeElevenLabs: (language: LanguageCode | null, signal?: AbortSignal) =>
+      request<RealtimeElevenLabsSession>("/api/voice/realtime/elevenlabs", { method: "POST", signal, ...json({ language }) }),
     realtimeGemini: (language: LanguageCode | null, signal?: AbortSignal) =>
       request<RealtimeGeminiSession>("/api/voice/realtime/gemini", { method: "POST", signal, ...json({ language }) }),
     /** The live voice asks EZO itself (one ordinary chat turn). */
