@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import asyncio
+import re
 import uuid
 from typing import ClassVar
+from urllib.parse import urlsplit
 
 from fastapi import HTTPException
 from pydantic import BaseModel, Field
@@ -19,6 +21,21 @@ from ezo_api.tools.reliability import score_url
 from ezo_api.tools.web_search import WebSearchError
 
 FETCH_EXCERPT_CHARS = 4_000
+# Search providers that link results through their own redirect service (Grounding with
+# Google Search). The redirect host is only a link to the publisher's page: robots.txt is
+# checked for the page it lands on instead.
+SEARCH_REDIRECT_HOSTS = frozenset({"vertexaisearch.cloud.google.com"})
+_DOMAIN = re.compile(r"^(?:[a-z0-9-]+\.)+[a-z]{2,}$")
+
+
+def _scored_url(url: str, title: str) -> str:
+    """The URL to judge reliability by: a redirect link is judged by its target's domain
+    (Gemini gives the publisher's domain as the result title)."""
+    host = (urlsplit(url).hostname or "").lower()
+    name = title.strip().lower().removeprefix("www.")
+    if host in SEARCH_REDIRECT_HOSTS and _DOMAIN.match(name):
+        return f"https://{name}/"
+    return url
 
 
 class KnowledgeSearchArgs(BaseModel):
@@ -90,14 +107,21 @@ class WebSearchTool(Tool[WebSearchArgs]):
     async def run(self, args: WebSearchArgs, ctx: ToolContext) -> ToolResult:
         provider = ctx.services.web_search
         if provider is None:
-            return ToolResult(ok=False, summary="", error="Web search is not configured.")
+            return ToolResult(
+                ok=False,
+                summary="",
+                error="Web search is not configured.",
+                data={"error_kind": "not_configured"},
+            )
         try:
             results = await provider.search(args.query, args.max_results, args.recent)
         except WebSearchError as exc:
-            return ToolResult(ok=False, summary="", error=exc.message)
+            return ToolResult(
+                ok=False, summary="", error=exc.message, data={"error_kind": exc.kind}
+            )
         sources: list[SourceRef] = []
         for item in results:
-            reliability, primary, tier = score_url(item.url)
+            reliability, primary, tier = score_url(_scored_url(item.url, item.title))
             sources.append(
                 SourceRef(
                     kind="web",
@@ -108,7 +132,7 @@ class WebSearchTool(Tool[WebSearchArgs]):
                     date=item.published,
                     reliability=reliability,
                     primary=primary,
-                    extra={"provider": item.provider},
+                    extra={"provider": item.provider, "snippet_only": True},
                 )
             )
         return ToolResult(
@@ -127,8 +151,14 @@ class WebFetchTool(Tool[WebFetchArgs]):
     args_model: ClassVar[type[BaseModel]] = WebFetchArgs
 
     async def run(self, args: WebFetchArgs, ctx: ToolContext) -> ToolResult:
+        fetcher = ctx.services.fetcher
+        redirect = (urlsplit(args.url).hostname or "").lower() in SEARCH_REDIRECT_HOSTS
         try:
-            page = await ctx.services.fetcher.fetch(args.url, respect_robots=True)
+            page = await fetcher.fetch(args.url, respect_robots=not redirect)
+            if redirect and not await fetcher.allowed_by_robots(page.final_url):
+                raise FetchError(
+                    "robots", "The website does not allow automated access to this page."
+                )
         except FetchError as exc:
             return ToolResult(ok=False, summary="", error=exc.message)
         category = (

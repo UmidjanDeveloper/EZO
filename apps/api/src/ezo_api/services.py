@@ -19,6 +19,7 @@ from ezo_api.knowledge.embeddings.service import EmbeddingService
 from ezo_api.knowledge.fetch import SafeFetcher
 from ezo_api.knowledge.ingestion.runner import IngestionRunner
 from ezo_api.knowledge.ingestion.service import KnowledgeService
+from ezo_api.knowledge.retrieval.rerank import build_reranker
 from ezo_api.knowledge.retrieval.retriever import Retriever
 from ezo_api.knowledge.vectorstores import VectorStoreResolver
 from ezo_api.learning.service import LearningRunner, LearningService
@@ -167,6 +168,8 @@ def build_services(
             settings.tavily_api_key.get_secret_value() if settings.tavily_api_key else None,
             settings.anthropic_api_key.get_secret_value() if settings.anthropic_api_key else None,
             settings.web_search_model,
+            settings.gemini_api_key.get_secret_value() if settings.gemini_api_key else None,
+            settings.web_search_gemini_model,
         )
     memory_index = MemoryIndex(embeddings, vectors)
     services = Services(
@@ -185,7 +188,7 @@ def build_services(
         fetcher=safe_fetcher,
         knowledge=knowledge,
         ingestion=IngestionRunner(knowledge, db.sessionmaker, settings.ingestion_mode),
-        retriever=Retriever(embeddings, vectors),
+        retriever=Retriever(embeddings, vectors, build_reranker(settings)),
         web_search=web_search,
         tools=ToolRegistry(
             [

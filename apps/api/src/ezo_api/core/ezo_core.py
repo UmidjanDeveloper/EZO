@@ -37,6 +37,7 @@ from ezo_api.agents.registry import AgentRegistry, AgentSelection
 from ezo_api.agents.student_adapter import STUDENT_SPEC, StudentAdapterAgent, wants_student
 from ezo_api.apis.router import live_needs
 from ezo_api.core import messages
+from ezo_api.core.grounding import freshness, needs_grounding, place_context
 from ezo_api.core.intent import Intent, IntentResult, classify_intent
 from ezo_api.core.language import (
     DEFAULT_LANGUAGE,
@@ -91,6 +92,8 @@ if TYPE_CHECKING:
     from ezo_api.services import Services
 
 # "Internetdan qidir", "search the web": the research agent's job, even without web search.
+# "12 * 7 nechta?", "5 ning kvadrati necha?": arithmetic, not a lookup.
+_ARITHMETIC = re.compile(r"\d\s*[-+*/x×÷^]\s*\d|\bkvadrat|\bildiz|\bfoizi\b|\bsquare root")
 _ASKS_FOR_WEB = re.compile(r"internet|\bweb\b|google|saytlar|интернет|в сети|гугл")
 
 # Agents whose answers come from retrieval: in a library-scoped conversation they answer
@@ -513,6 +516,20 @@ class EzoCore:
             elif turn.forced_agent is None and wants_student(turn.text):
                 intent = IntentResult(Intent.GENERAL, 1.0, ("student",), intent.scores)
             elif (
+                intent.intent == Intent.GENERAL
+                and turn.forced_agent is None
+                and not turn.attachments
+                and needs_grounding(turn.text)
+                and (place := place_context(turn.text)) is not None
+                and freshness(turn.text) != "news"
+            ):
+                # "Xatirchi tumanida nechta maktab bor?", "Xatirchi aholisi qancha?": a fact
+                # about a district is searched and read, never answered from memory (and not
+                # with a country-wide statistic).
+                intent = IntentResult(
+                    Intent.RESEARCH, 1.0, ("grounding", place.name), intent.scores
+                )
+            elif (
                 turn.forced_agent is None
                 and not turn.attachments
                 and self._wants_live_data(turn.text, intent.intent)
@@ -520,6 +537,16 @@ class EzoCore:
                 # "100 USD necha so'm?", "O'zbekiston aholisi qancha?", "Oxirgi zilzilalar":
                 # live numbers from the public data APIs (ezo_api.apis) the question needs.
                 intent = IntentResult(Intent.GENERAL, 1.0, ("live_data",), intent.scores)
+            elif (
+                intent.intent == Intent.GENERAL
+                and turn.forced_agent is None
+                and not turn.attachments
+                and needs_grounding(turn.text)
+                and not _ARITHMETIC.search(turn.text)
+            ):
+                # "Navoiy viloyati hokimi kim?", "Xatirchi haqida ma'lumot ber": factual
+                # lookups go to research (search, read, cite) instead of the model's memory.
+                intent = IntentResult(Intent.RESEARCH, 0.9, ("grounding",), intent.scores)
             step.summary = f"{intent.intent.value} ({intent.confidence:.2f})" + (
                 f" signals={list(intent.signals)}" if intent.signals else ""
             )

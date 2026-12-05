@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import time
+import weakref
 from collections.abc import Iterable
 from typing import Any
 
@@ -38,6 +39,9 @@ ISOLATED_TOOLS = frozenset(
     }
 )
 MAX_ARG_CHARS = 500
+# Tools of one turn may run at the same time (the research agent reads pages in parallel);
+# their trace rows share the turn's database session, which allows one flush at a time.
+_TRACE_LOCKS: weakref.WeakKeyDictionary[Any, asyncio.Lock] = weakref.WeakKeyDictionary()
 MAX_SUMMARY_CHARS = 1_000
 _SECRET_KEYS = ("key", "token", "password", "secret", "authorization", "cookie")
 
@@ -111,18 +115,20 @@ class ToolRegistry:
                 status = "error"
 
         duration = int((time.perf_counter() - started) * 1000)
-        ctx.session.add(
-            ToolCall(
-                user_id=ctx.user_id,
-                agent_run_id=ctx.run_id,
-                tool_name=name,
-                arguments=redact(arguments),
-                status=status,
-                result_summary=(result.summary or "")[:MAX_SUMMARY_CHARS] or None,
-                error=result.error,
-                duration_ms=duration,
+        lock = _TRACE_LOCKS.setdefault(ctx.session, asyncio.Lock())
+        async with lock:
+            ctx.session.add(
+                ToolCall(
+                    user_id=ctx.user_id,
+                    agent_run_id=ctx.run_id,
+                    tool_name=name,
+                    arguments=redact(arguments),
+                    status=status,
+                    result_summary=(result.summary or "")[:MAX_SUMMARY_CHARS] or None,
+                    error=result.error,
+                    duration_ms=duration,
+                )
             )
-        )
-        await ctx.session.flush()
+            await ctx.session.flush()
         logger.info("tool=%s status=%s duration_ms=%s", name, status, duration)
         return result
