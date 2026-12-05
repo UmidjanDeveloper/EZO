@@ -62,6 +62,24 @@ async def test_weather_question_gets_live_numbers_for_the_default_place(
     assert fake.requests[0].headers["user-agent"] == "EZO/1.0 (+ops@example.org)"
 
 
+async def test_a_bare_place_after_a_weather_question_reads_that_place(
+    api: AsyncClient, fake: FakeApis, fake_anthropic: FakeProvider
+) -> None:
+    """EZO asked "which place?" and the user answered only "Samarqand"."""
+    fake_anthropic.reply = "Qaysi shahar ob-havosini bilmoqchisiz?"
+    first = await stream_chat(api, message="Ob havo haqida malumot bera olasanmi?")
+    conversation_id = first[0][1]["conversation_id"]
+    fake.requests.clear()
+    fake_anthropic.reply = "Samarqandda hozir ..."
+
+    events = await stream_chat(api, message="Samarqand", conversation_id=conversation_id)
+
+    assert events[0][1]["agent"] == "general"
+    system = fake_anthropic.requests[-1].system or ""
+    assert "LIVE WEATHER from MET Norway for Samarqand" in system
+    assert fake.requests and fake.requests[0].url.params["lat"] == "39.6542"
+
+
 async def test_weather_service_failure_is_not_guessed(
     api: AsyncClient, fake: FakeApis, fake_anthropic: FakeProvider
 ) -> None:

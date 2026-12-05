@@ -26,6 +26,7 @@ from ezo_api.core.text import normalize
 from ezo_api.db.models import DistrictAssignment, DistrictMember, DistrictProject
 from ezo_api.district import service as district
 from ezo_api.district.progress import describe
+from ezo_api.weather import places_in
 
 WARN = re.compile(
     r"\b(ogohlantir\w*|eslat\w*|tanbeh\w*|sms\s+(yubor|jo'nat|tashla)\w*|xabar\s+(yubor|jo'nat|ber)\w*|"
@@ -40,6 +41,7 @@ BEHIND = re.compile(
 GENERAL_STATUS = re.compile(
     r"\b(loyihalar\w*|barcha loyiha\w*|tuman loyiha\w*|hokimlik loyiha\w*|проект\w*|projects)\b"
 )
+STATUS_WORD = re.compile(r"\b(holat|qalay|qanday|natija|hisobot|статус|как идут|status)")
 
 INSTRUCTIONS = """Role: EZO's district center assistant for the hokimiyat (district administration).
 - Answer ONLY from the numbers in EZO's notes (they come from the official API, an imported table or manual entries). Never invent people, numbers or dates. If a number is missing, say so.
@@ -53,12 +55,24 @@ INSTRUCTIONS = """Role: EZO's district center assistant for the hokimiyat (distr
 def wants_district(text: str, project_names: list[str]) -> bool:
     """The message is about one of the account's district projects (or all of them)."""
     norm = normalize(text)
-    if GENERAL_STATUS.search(norm) and re.search(
-        r"\b(holat|qalay|qanday|natija|hisobot|статус|как идут|status)", norm
-    ):
+    status_word = bool(STATUS_WORD.search(norm))
+    if GENERAL_STATUS.search(norm) and status_word:
         return True
     stems = district._stems(text)
-    return any(district._stems(name) & stems for name in project_names)
+    for name in project_names:
+        own = district._stems(name)
+        key = own - _place_stems(name)
+        if key & stems or (not key and own and own <= stems and status_word):
+            return True
+    return False
+
+
+def _place_stems(name: str) -> set[str]:
+    """Stems of the place names inside a project name ("Xatirchi" in "Xatirchi bandlik").
+
+    A place name alone does not mean the project: "Xatirchi tumanida nechta maktab bor?"
+    is a question about the district, not about the "Xatirchi bandlik" project."""
+    return {stem for word in name.split() if places_in(word) for stem in district._stems(word)}
 
 
 def wants_district_follow_up(text: str) -> bool:
