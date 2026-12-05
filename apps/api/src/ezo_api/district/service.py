@@ -10,6 +10,7 @@ import uuid
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
+from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo
 
 from sqlalchemy import select
@@ -25,6 +26,7 @@ from ezo_api.db.models import (
     DistrictProject,
     OrganizationProfile,
     TelegramRecipient,
+    User,
 )
 from ezo_api.district import platform
 from ezo_api.district.progress import ProjectStatus, compute
@@ -92,6 +94,33 @@ async def assignments(
         .order_by(DistrictMember.full_name)
     )
     return [(a, m) for a, m in rows.all()]
+
+
+def _host(url: str) -> str:
+    return (urlsplit(url).hostname or "").lower()
+
+
+async def token_refusal(
+    db: AsyncSession,
+    user_id: uuid.UUID,
+    token_env: str,
+    source: dict[str, Any],
+    settings: Settings,
+) -> str | None:
+    """Why a server token may NOT be sent to this source's address (None = it may).
+
+    The EZO_DISTRICT_API_TOKEN* values belong to the installation, not to a user: only
+    the owner (or the Super Admin) may point one at an address, and a token pinned in
+    EZO_DISTRICT_TOKEN_HOSTS goes only to its pinned host."""
+    from ezo_api.account.entitlements import unlimited
+
+    user = await db.get(User, user_id)
+    if user is None or not unlimited(user, settings.owner_email):
+        return "Only the owner can connect a server token to an API address."
+    pinned = (settings.district_token_hosts.get(token_env) or "").strip().lower()
+    if pinned and _host(str(source.get("url") or "")) != pinned:
+        return f"{token_env} may only be sent to {pinned}."
+    return None
 
 
 def check_source(source: dict[str, Any]) -> dict[str, Any]:
@@ -233,6 +262,11 @@ async def sync(
     headers = {"Accept": "application/json"}
     token_env = source.get("token_env") or ""
     if token_env:
+        refusal = await token_refusal(db, project_row.user_id, token_env, source, settings)
+        if refusal:
+            project_row.last_sync_error = refusal
+            project_row.last_sync_at = utcnow()
+            return None
         if token_env == "EZO_DISTRICT_API_TOKEN":  # noqa: S105 - a variable name, not a value
             secret = (
                 settings.district_api_token.get_secret_value()
