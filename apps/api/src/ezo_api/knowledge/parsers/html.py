@@ -17,13 +17,22 @@ from ezo_api.knowledge.parsers.base import ParsedDocument, ParseError, Section
 from ezo_api.knowledge.parsers.html_text import parse_html_text
 from ezo_api.knowledge.parsers.text import decode_text
 
+DATE_PARAMS = {"extensive_search": False, "original_date": True}
+
 
 def parse_html(data: bytes, filename: str) -> ParsedDocument:
     if not native_fixtures_allowed():
         return parse_html_text(data, filename)
     html = decode_text(data)
     result = trafilatura.extract(
-        html, output_format="json", with_metadata=True, include_tables=True, favor_precision=True
+        html,
+        output_format="json",
+        with_metadata=True,
+        include_tables=True,
+        favor_precision=True,
+        # A page's date comes from its metadata (published time), never guessed from a year
+        # in the text: "2026-yil 1-sentabr holatiga" is not a publication date of 2026-01-01.
+        date_extraction_params=DATE_PARAMS,
     )
     if not result:
         raise ParseError("No readable text was found on the web page.")
