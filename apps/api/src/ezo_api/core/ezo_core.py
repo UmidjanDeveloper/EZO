@@ -85,7 +85,7 @@ from ezo_api.skills.service import find_skill
 from ezo_api.tools.base import ToolContext
 from ezo_api.translation.requests import wants_translation
 from ezo_api.visual.kinds import wants_edit as wants_visual_edit
-from ezo_api.weather import default_place, wants_weather
+from ezo_api.weather import default_place, places_in, wants_weather
 from ezo_api.writing.catalog import wants_writing
 
 if TYPE_CHECKING:
@@ -279,6 +279,20 @@ async def _names_district_project(session: AsyncSession, user_id: uuid.UUID, tex
     return bool(names) and wants_district(text, names)
 
 
+async def _follows_weather(session: AsyncSession, conversation_id: uuid.UUID, text: str) -> bool:
+    """A bare place ("Xatirchi", "Samarqandda-chi?") right after a weather question: the
+    user is answering "which place?", so the weather is read for that place."""
+    if len(text.split()) > 3 or not places_in(text):
+        return False
+    previous = await session.scalar(
+        select(Message.content)
+        .where(Message.conversation_id == conversation_id, Message.role == "user")
+        .order_by(Message.created_at.desc())
+        .limit(1)
+    )  # the current message is saved after routing, so this is the one before it
+    return previous is not None and wants_weather(previous)
+
+
 async def _follows_district(session: AsyncSession, conversation_id: uuid.UUID, text: str) -> bool:
     """The previous answer in this conversation came from the District Center and this
     message asks to warn or write to someone ("Madaminga yubor", "uni ogohlantir")."""
@@ -408,7 +422,10 @@ class EzoCore:
                 turn.forced_agent is None
                 and not turn.attachments
                 and intent.intent in (Intent.GENERAL, Intent.RESEARCH)
-                and wants_weather(turn.text)
+                and (
+                    wants_weather(turn.text)
+                    or (not created and await _follows_weather(session, conversation.id, turn.text))
+                )
             ):
                 # "Bugun ob-havo qanday?", "Ertaga Samarqandda yomg'ir yog'adimi?": live
                 # numbers from Open-Meteo (the general agent reads them; nothing is guessed).
