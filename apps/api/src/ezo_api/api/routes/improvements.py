@@ -342,3 +342,103 @@ async def decide(
         "deployment_authorized": False,
         "sandbox_tested": False,
     }
+
+
+# --- failure cases: the first step of the controlled self-improvement flow ------------------
+#
+# An owner records a question EZO routed wrongly. The record is evidence for an eval case,
+# never a patch: `scripts/self_improve.py` turns it into a branch + patch + isolated
+# before/after evaluation + draft pull request, and a person reviews and merges.
+
+
+class FailureCaseIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    text: str = Field(min_length=1, max_length=500)
+    expected_kind: str = Field(min_length=1, max_length=20)
+    previous: str | None = Field(default=None, max_length=500)
+    note: str = Field(default="", max_length=500)
+
+    @field_validator("text", "note")
+    @classmethod
+    def plain_text(cls, value: str) -> str:
+        _utf8_size(value)
+        return value.strip()
+
+    @field_validator("expected_kind")
+    @classmethod
+    def known_kind(cls, value: str) -> str:
+        from ezo_api.evals.routing import KINDS
+
+        if value not in KINDS:
+            raise ValueError(f"expected_kind must be one of {', '.join(KINDS)}.")
+        return value
+
+
+@router.post("/failure-cases", status_code=201)
+async def record_failure_case(
+    body: FailureCaseIn, admin: SuperAdminUser, session: SessionDep
+) -> dict[str, Any]:
+    from ezo_api.evals.routing import route_case
+
+    observed = route_case({"text": body.text, "previous": body.previous})
+    if observed == body.expected_kind:
+        raise HTTPException(
+            409,
+            detail={
+                "code": "not_a_failure",
+                "message": f"EZO already routes this as '{observed}'. Nothing to improve.",
+            },
+        )
+    case_id = f"fc-{uuid.uuid4().hex[:8]}"
+    case = {
+        "id": case_id,
+        "kind": "routing",
+        "text": body.text,
+        "expect": body.expected_kind,
+        "observed": observed,
+        **({"previous": body.previous} if body.previous else {}),
+        "note": body.note,
+    }
+    payload = {
+        "case": case,
+        "status": "failure_recorded",
+        "next_step": "scripts/self_improve.py (separate branch, isolated tests, draft PR)",
+        "execution_authorized": False,
+        "merge_authorized": False,
+        "deployment_authorized": False,
+    }
+    encoded = json.dumps(payload, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+    digest = hashlib.sha256(encoded.encode()).hexdigest()
+    record_id = uuid.uuid4()
+    session.add(
+        AuditLog(
+            id=record_id,
+            user_id=admin.id,
+            action="governance.failure_case",
+            target_type="improvement",
+            target_id=case_id,
+            details={"sha256": digest, **payload},
+        )
+    )
+    await session.commit()
+    return {"id": str(record_id), "sha256": digest, **payload}
+
+
+@router.get("/failure-cases")
+async def failure_cases(
+    admin: SuperAdminUser,
+    session: SessionDep,
+    limit: int = Query(20, ge=1, le=50),
+    offset: int = Query(0, ge=0, le=100000),
+) -> list[dict[str, Any]]:
+    """Recorded failures, each with the case JSON `scripts/self_improve.py` reads."""
+    rows = (
+        await session.scalars(
+            select(AuditLog)
+            .where(AuditLog.user_id == admin.id, AuditLog.action == "governance.failure_case")
+            .order_by(AuditLog.created_at.desc(), AuditLog.id.desc())
+            .limit(limit)
+            .offset(offset)
+        )
+    ).all()
+    return [{"id": str(r.id), **r.details} for r in rows]

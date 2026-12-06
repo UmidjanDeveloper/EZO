@@ -88,3 +88,28 @@ def test_heldout_routing_accuracy(path: Path) -> None:
     assert [c["id"] for c in cases if c["expect"] == "chat" and route(c) in web] == []
     assert [c["id"] for c in cases if c["expect"] in web and route(c) == "chat"] == []
     assert 1 - len(wrong) / len(cases) >= 0.95, wrong
+
+
+FAILURES = Path(__file__).parents[1] / "fixtures" / "eval" / "web_routing_failures.json"
+
+
+def test_recorded_failures_stay_fixed() -> None:
+    """Cases added by scripts/self_improve.py: each was a real failure, now exact."""
+    data = json.loads(FAILURES.read_text(encoding="utf-8"))
+    assert all(c["expect"] in DATA["kinds"] for c in data["cases"])
+    assert [(c["id"], route(c)) for c in data["cases"] if route(c) != c["expect"]] == []
+
+
+def test_shared_evaluator_matches_this_test() -> None:
+    from ezo_api.evals.routing import KINDS, evaluate_files, route_case
+
+    assert tuple(DATA["kinds"]) == KINDS
+    assert all(route_case(c) == route(c) for c in DATA["cases"])
+    sets = evaluate_files([DATASET, *HELDOUT, FAILURES])["sets"]
+    assert [s["name"] for s in sets] == [
+        "web_routing_v1",
+        "web_routing_heldout_v1",
+        "web_routing_heldout_v2",
+        "web_routing_failures",
+    ]
+    assert all(s["over_routed"] == [] and s["under_routed"] == [] for s in sets)

@@ -1,0 +1,6 @@
+{
+  "name": "web_routing_failures",
+  "version": "1",
+  "description": "Routing failures recorded by the owner and fixed through scripts/self_improve.py. Each case was wrong before its fix; every later change must keep it right.",
+  "cases": []
+}

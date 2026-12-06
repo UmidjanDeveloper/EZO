@@ -66,6 +66,26 @@ $("saveServer").addEventListener("click", async () => {
 
 void loadServer();
 
+// The tab this popup was opened on (opening the popup granted activeTab for it). Known
+// before the click, so the side panel opens inside the user's gesture.
+let popupTabId = null;
+void chrome.tabs.query({ active: true, currentWindow: true }).then(([tab]) => {
+  popupTabId = tab?.id ?? null;
+});
+
+$("openPanelBtn").addEventListener("click", () => {
+  if (popupTabId === null) {
+    $("panelState").textContent = "Tab topilmadi. Oynani yopib, EZO belgisini qayta bosing.";
+    return;
+  }
+  chrome.sidePanel
+    .open({ tabId: popupTabId })
+    .then(() => window.close())
+    .catch(() => {
+      $("panelState").textContent = "Yon panelni ochib bo'lmadi (Chrome 116 yoki yangisi kerak).";
+    });
+});
+
 function renderBackend(result) {
   const view = describeBackend(result);
   const el = $("backendState");
