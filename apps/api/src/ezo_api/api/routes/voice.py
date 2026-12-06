@@ -7,7 +7,8 @@ client as a normal chat message).
 
 from __future__ import annotations
 
-from typing import Literal
+import uuid
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from fastapi.responses import Response
@@ -31,6 +32,7 @@ from ezo_api.schemas.voice import (
     RealtimeHangupIn,
     RealtimeOpenAIIn,
     RealtimeOpenAIOut,
+    RealtimeSpeakIn,
     RealtimeToolIn,
     RealtimeToolOut,
     RealtimeTurnIn,
@@ -42,7 +44,7 @@ from ezo_api.schemas.voice import (
 )
 from ezo_api.translation.translit import detect_script, to_latin
 from ezo_api.voice.audio import sniff_audio
-from ezo_api.voice.realtime import TOOL_NAME, RealtimeError, SessionClaims
+from ezo_api.voice.realtime import TOOL_NAME, RealtimeError, SessionClaims, instructions
 from ezo_api.voice.service import AllVoiceProvidersFailedError, VoiceAttempt
 
 router = APIRouter(prefix="/api/voice", tags=["voice"])
@@ -112,6 +114,7 @@ async def voice_status(services: ServicesDep, _: CurrentUser) -> VoiceStatusOut:
         realtime=bool(live),
         realtime_providers=list(live),
         realtime_max_minutes=services.realtime.config.max_minutes,
+        realtime_output_voice=services.realtime.config.output_voice,
         max_audio_mb=services.settings.voice_max_audio_mb,
         stores_audio=False,
         browser_fallback=True,
@@ -197,6 +200,10 @@ async def _about_user(session: SessionDep, user: User) -> list[str]:
     """Profile memories the live voice may know (only when the user allows recall)."""
     if not memory_policy(user.preferences).recall:
         return []
+    # An enrolled shared microphone is not assumed to be the account owner.
+    # Personal recall stays in the EZO tool after the optional voice check.
+    if (user.preferences or {}).get("_voice_profile"):
+        return []
     rows = await session.scalars(
         select(Memory.content)
         .where(
@@ -210,9 +217,38 @@ async def _about_user(session: SessionDep, user: User) -> list[str]:
     return list(rows.all())
 
 
+async def _live_conversation(
+    session: SessionDep, user: User, conversation_id: uuid.UUID | None
+) -> Conversation:
+    if conversation_id is not None:
+        row = await session.get(Conversation, conversation_id)
+        if row is None or row.user_id != user.id:
+            raise HTTPException(
+                404, detail={"code": "conversation_not_found", "message": "Not found."}
+            )
+        return row
+    row = Conversation(user_id=user.id, title="Live Talk")
+    session.add(row)
+    await session.flush()
+    return row
+
+
+def _bound_conversation(claims: SessionClaims, supplied: uuid.UUID | None) -> uuid.UUID | None:
+    bound = uuid.UUID(claims.conversation_id) if claims.conversation_id else None
+    if bound is not None and supplied is not None and bound != supplied:
+        raise HTTPException(
+            409,
+            detail={
+                "code": "live_conversation_mismatch",
+                "message": "Start a new live session to switch conversations.",
+            },
+        )
+    return bound or supplied
+
+
 @router.post("/realtime/elevenlabs", dependencies=[Depends(rate_limit("chat"))])
 async def realtime_elevenlabs(
-    _body: RealtimeElevenLabsIn, services: ServicesDep, current: CurrentUser
+    body: RealtimeElevenLabsIn, services: ServicesDep, current: CurrentUser, session: SessionDep
 ) -> RealtimeElevenLabsOut:
     """WebRTC: a short-lived conversation token for the owner's ElevenLabs agent."""
     if "elevenlabs" not in services.realtime.providers:
@@ -220,12 +256,18 @@ async def realtime_elevenlabs(
             RealtimeError("not_configured", "The ElevenLabs agent is off.", status=503)
         )
     _start_session(services, str(current.id))
+    conversation = await _live_conversation(session, current, body.conversation_id)
     try:
         conversation_token = await services.realtime.elevenlabs_connect()
     except RealtimeError as exc:
         raise _realtime_error(exc) from exc
-    claims = SessionClaims(str(current.id), "elevenlabs", "", services.realtime.expires_at())
+    claims = SessionClaims(
+        str(current.id), "elevenlabs", "", services.realtime.expires_at(), str(conversation.id)
+    )
+    await session.commit()
     return RealtimeElevenLabsOut(
+        conversation_id=conversation.id,
+        context=instructions(body.language, await _about_user(session, current)),
         conversation_token=conversation_token,
         token=services.realtime.sign(claims),
         max_seconds=services.realtime.config.max_minutes * 60,
@@ -242,14 +284,19 @@ async def realtime_openai(
             RealtimeError("not_configured", "OpenAI Realtime is off.", status=503)
         )
     _start_session(services, str(current.id))
+    conversation = await _live_conversation(session, current, body.conversation_id)
     try:
         answer, call_id = await services.realtime.openai_connect(
             body.sdp, body.language, await _about_user(session, current)
         )
     except RealtimeError as exc:
         raise _realtime_error(exc) from exc
-    claims = SessionClaims(str(current.id), "openai", call_id, services.realtime.expires_at())
+    claims = SessionClaims(
+        str(current.id), "openai", call_id, services.realtime.expires_at(), str(conversation.id)
+    )
+    await session.commit()
     return RealtimeOpenAIOut(
+        conversation_id=conversation.id,
         sdp=answer,
         token=services.realtime.sign(claims),
         max_seconds=services.realtime.config.max_minutes * 60,
@@ -263,19 +310,71 @@ async def realtime_gemini(
     """WebSocket: a single-use Gemini Live token with EZO's settings locked into it."""
     if "gemini" not in services.realtime.providers:
         raise _realtime_error(RealtimeError("not_configured", "Gemini Live is off.", status=503))
+    if services.realtime.config.output_voice == "elevenlabs":
+        voice = next((p for p in services.voice.tts if p.name == "elevenlabs"), None)
+        if voice is None or not getattr(voice, "supports_language", lambda _: True)(
+            body.language or "uz"
+        ):
+            raise HTTPException(
+                503,
+                detail={
+                    "code": "hybrid_voice_not_configured",
+                    "message": "Gemini Live + ElevenLabs needs ELEVENLABS_API_KEY and a supported "
+                    "EZO_ELEVENLABS_VOICE_ID (or _UZ). Agent ID is not a TTS voice ID.",
+                },
+            )
     _start_session(services, str(current.id))
+    conversation = await _live_conversation(session, current, body.conversation_id)
     try:
         ws_url, setup = await services.realtime.gemini_connect(
             body.language, await _about_user(session, current)
         )
     except RealtimeError as exc:
         raise _realtime_error(exc) from exc
-    claims = SessionClaims(str(current.id), "gemini", "", services.realtime.expires_at())
+    claims = SessionClaims(
+        str(current.id), "gemini", "", services.realtime.expires_at(), str(conversation.id)
+    )
+    await session.commit()
     return RealtimeGeminiOut(
+        output_voice=services.realtime.config.output_voice,
+        conversation_id=conversation.id,
         ws_url=ws_url,
         setup=setup,
         token=services.realtime.sign(claims),
         max_seconds=services.realtime.config.max_minutes * 60,
+    )
+
+
+# Phrase requests have their own HTTP bucket; VoiceService still enforces paid-call budgets.
+@router.post("/realtime/speak", dependencies=[Depends(rate_limit("live-speech"))])
+async def realtime_speak(
+    body: RealtimeSpeakIn, services: ServicesDep, current: CurrentUser
+) -> Response:
+    """Gemini's output transcript, spoken ONLY by the configured ElevenLabs voice."""
+    try:
+        claims = services.realtime.read(body.token, user_id=str(current.id))
+    except RealtimeError as exc:
+        raise _realtime_error(exc) from exc
+    if claims.provider != "gemini" or services.realtime.config.output_voice != "elevenlabs":
+        raise HTTPException(
+            409,
+            detail={
+                "code": "hybrid_voice_disabled",
+                "message": "This session does not use ElevenLabs output.",
+            },
+        )
+    try:
+        result = await services.voice.synthesize(
+            body.text,
+            detect_language(body.text, body.language or DEFAULT_LANGUAGE),
+            provider="elevenlabs",
+        )
+    except AllVoiceProvidersFailedError as exc:
+        raise _all_failed(exc) from exc
+    return Response(
+        result.value.data,
+        media_type=result.value.mime_type,
+        headers={"X-EZO-Voice-Provider": "elevenlabs", "Cache-Control": "no-store"},
     )
 
 
@@ -285,9 +384,10 @@ async def realtime_tool(
 ) -> RealtimeToolOut:
     """The live voice's `ezo` tool: one ordinary chat turn for the signed-in user."""
     try:
-        services.realtime.read(body.token, user_id=str(current.id))
+        claims = services.realtime.read(body.token, user_id=str(current.id))
     except RealtimeError as exc:
         raise _realtime_error(exc) from exc
+    conversation_id = _bound_conversation(claims, body.conversation_id)
     request = body.arguments.get("request")
     if body.name != TOOL_NAME or not isinstance(request, str) or not request.strip():
         return RealtimeToolOut(ok=False, output="Noma'lum asbob yoki bo'sh so'rov.")
@@ -295,7 +395,7 @@ async def realtime_tool(
         reply = await run_chat(
             ChatIn(
                 message=request.strip()[: services.settings.max_message_chars],
-                conversation_id=body.conversation_id,
+                conversation_id=conversation_id,
                 channel="voice",
                 language_hint=body.language,
             ),
@@ -308,7 +408,7 @@ async def realtime_tool(
         return RealtimeToolOut(
             ok=False,
             output=f"EZO javob bera olmadi ({exc.status_code}): {message}. Bajarildi dema.",
-            conversation_id=body.conversation_id,
+            conversation_id=conversation_id,
         )
     return RealtimeToolOut(
         ok=True,
@@ -336,8 +436,9 @@ async def realtime_turn(
     said = body.said.strip()[:MAX_TOOL_OUTPUT]
 
     conversation: Conversation | None = None
-    if body.conversation_id is not None:
-        conversation = await session.get(Conversation, body.conversation_id)
+    conversation_id = _bound_conversation(claims, body.conversation_id)
+    if conversation_id is not None:
+        conversation = await session.get(Conversation, conversation_id)
         if conversation is None or conversation.user_id != current.id:
             raise HTTPException(
                 404, detail={"code": "conversation_not_found", "message": "Not found."}
@@ -376,7 +477,12 @@ async def realtime_turn(
 
     created = 0
     policy = memory_policy(current.preferences)
-    if heard and policy.capture and services.settings.deployment_profile != "free-beta":
+    if (
+        heard
+        and policy.capture
+        and services.settings.deployment_profile != "free-beta"
+        and body.speaker_status not in ("unknown", "uncertain")
+    ):
         found = await extract_with_model(services.router, heard)
         capture = await MemoryService(session, services.memory_index).capture_from_message(
             current.id,
@@ -406,3 +512,111 @@ async def realtime_hangup(
     if claims.provider == "openai" and claims.call_id:
         await services.realtime.openai_hangup(claims.call_id)
     return Response(status_code=204)
+
+
+# Voice matching is opt-in, account-scoped and never grants access to an account.
+@router.get("/speaker", dependencies=[Depends(rate_limit("default"))])
+async def speaker_status(services: ServicesDep, current: CurrentUser) -> dict[str, object]:
+    from ezo_api.voice import speakers
+
+    profile = (current.preferences or {}).get(speakers.PROFILE_KEY) or {}
+    return {
+        "available": services.settings.speaker_recognition and speakers.available(),
+        "enrolled": bool(profile.get("model") == speakers.MODEL),
+        "name": profile.get("name") if profile.get("model") == speakers.MODEL else None,
+        "experimental": True,
+    }
+
+
+async def _speaker_embedding(file: UploadFile, services: ServicesDep) -> list[float]:
+    import asyncio
+
+    from ezo_api.voice import speakers
+
+    if not services.settings.speaker_recognition or not speakers.available():
+        raise HTTPException(
+            503,
+            detail={
+                "code": "speaker_unavailable",
+                "message": "Local speaker encoder is not enabled.",
+            },
+        )
+    data = await file.read(speakers.MAX_BYTES + 1)
+    try:
+        return await asyncio.to_thread(speakers.embed, data)
+    except speakers.SpeakerError as exc:
+        raise HTTPException(422, detail={"code": "speaker_sample", "message": str(exc)}) from exc
+    except (ImportError, RuntimeError, OSError) as exc:
+        raise HTTPException(
+            503,
+            detail={"code": "speaker_unavailable", "message": "Local voice model could not run."},
+        ) from exc
+
+
+@router.post("/speaker", dependencies=[Depends(rate_limit("chat"))])
+async def enroll_speaker(
+    services: ServicesDep,
+    current: CurrentUser,
+    session: SessionDep,
+    file: Annotated[UploadFile, File()],
+    name: str = Form(..., min_length=1, max_length=80),
+    consent: bool = Form(False),
+) -> dict[str, object]:
+    from ezo_api.voice import speakers
+
+    if not consent:
+        raise HTTPException(
+            422,
+            detail={"code": "consent_required", "message": "Voice profile consent is required."},
+        )
+    name = " ".join(name.split())
+    if not name or len(name.split()) > 4 or any(not (c.isalpha() or c in " '-‘’ʻʼ") for c in name):
+        raise HTTPException(
+            422, detail={"code": "speaker_name", "message": "Enter a short personal name."}
+        )
+    vector = await _speaker_embedding(file, services)
+    current.preferences = {
+        **(current.preferences or {}),
+        speakers.PROFILE_KEY: {
+            "model": speakers.MODEL,
+            "name": name.strip(),
+            "embedding": vector,
+            "consented_at": utcnow().isoformat(),
+        },
+    }
+    await session.commit()
+    return {"enrolled": True, "name": name.strip()}
+
+
+@router.delete("/speaker", status_code=204, dependencies=[Depends(rate_limit("default"))])
+async def forget_speaker(current: CurrentUser, session: SessionDep) -> Response:
+    from ezo_api.voice import speakers
+
+    prefs = dict(current.preferences or {})
+    prefs.pop(speakers.PROFILE_KEY, None)
+    current.preferences = prefs
+    await session.commit()
+    return Response(status_code=204)
+
+
+@router.post("/speaker/verify", dependencies=[Depends(rate_limit("chat"))])
+async def verify_speaker(
+    services: ServicesDep,
+    current: CurrentUser,
+    file: Annotated[UploadFile, File()],
+) -> dict[str, object]:
+    from ezo_api.voice import speakers
+
+    profile = (current.preferences or {}).get(speakers.PROFILE_KEY) or {}
+    if profile.get("model") != speakers.MODEL:
+        return {"status": "not_enrolled", "name": None}
+    vector = await _speaker_embedding(file, services)
+    try:
+        status = speakers.compare(
+            profile.get("embedding"), vector, services.settings.speaker_threshold
+        )
+    except speakers.SpeakerError as exc:
+        raise HTTPException(
+            409, detail={"code": "speaker_profile", "message": "Re-enroll your voice profile."}
+        ) from exc
+    return {"status": status, "name": profile["name"] if status == "recognized" else None}

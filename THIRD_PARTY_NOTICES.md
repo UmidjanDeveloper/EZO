@@ -97,3 +97,12 @@ installed package's metadata (2026-10-17).
 
 When third-party source code is copied into EZO, its required copyright and
 licence notice is added to this file in the same commit.
+
+
+## Optional speaker matching
+
+The optional CPU speaker feature uses [Resemblyzer](https://github.com/resemble-ai/Resemblyzer)
+(Apache-2.0) and its packaged pretrained voice encoder. It is installed only through
+`apps/api/requirements-speaker.txt` or the `speaker` Docker target, not the baseline API.
+PyTorch, VAD and audio dependencies retain their own licenses. No demo recordings are
+bundled in EZO; upstream public LibriSpeech clips were used only for a local smoke test.

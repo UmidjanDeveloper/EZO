@@ -16,6 +16,8 @@
  * in which nobody spoke.
  */
 
+import { watchSpeakerAudio } from "./speaker-audio";
+import { LiveQueue } from "./live-queue";
 import type { LanguageCode, RealtimeProvider } from "@ezo/shared";
 import { api } from "../api";
 import {
@@ -80,6 +82,43 @@ export function startLiveConversation(options: {
   const { events } = options;
   const queue = options.providers.filter(providerSupported);
   let ended = false;
+  let speakerAudio: Awaited<ReturnType<typeof watchSpeakerAudio>> | null = null;
+  let speakerStatus: "recognized" | "unknown" | "uncertain" | null = null;
+  type SpeakerStatus = "recognized" | "unknown" | "uncertain" | null;
+  let checkingSpeaker: Promise<SpeakerStatus> | null = null;
+  let speakerEpoch = 0;
+  let checkingEpoch = -1;
+  let announcedSpeaker = "";
+  let verifiedEpoch = -1;
+  let verifiedStatus: SpeakerStatus = null;
+  const identify = async (): Promise<SpeakerStatus> => {
+    const epoch = speakerEpoch;
+    if (checkingSpeaker && checkingEpoch === epoch) return checkingSpeaker;
+    const sample = speakerAudio?.sample();
+    if (!sample) return verifiedEpoch === epoch ? verifiedStatus : speakerStatus === null ? null : "uncertain";
+    checkingEpoch = epoch;
+    checkingSpeaker = api.verifySpeaker(sample).then((result) => {
+      if (ended || result.status === "not_enrolled") return "uncertain" as const;
+      if (epoch !== speakerEpoch) return result.status;
+      verifiedEpoch = epoch; verifiedStatus = result.status;
+      const announcement = `${result.status}:${result.name ?? ""}`;
+      const changed = announcedSpeaker !== announcement;
+      announcedSpeaker = announcement;
+      speakerStatus = result.status;
+      events.onSpeaker?.(result.status, result.name);
+      if (changed) session?.contextualUpdate?.(result.status === "recognized"
+        ? `Local voice similarity suggests ${result.name}. This is NOT authentication. If appropriate, greet them naturally by name (Uzbek: «${result.name}, labbay, eshitaman»).`
+        : "Voice does not confidently match the enrolled person. Do not assume their identity or discuss their saved personal memories. Ask who is speaking; do not claim certainty.");
+      return result.status;
+    }).catch(() => {
+      if (epoch === speakerEpoch) {
+        speakerStatus = "uncertain";
+        events.onSpeaker?.("uncertain", null);
+      }
+      return "uncertain" as const;
+    }).finally(() => { if (checkingEpoch === epoch) checkingSpeaker = null; });
+    return checkingSpeaker;
+  };
   let stream: MediaStream | null = null;
   let session: ProviderSession | null = null;
   let sayText: ((text: string) => void) | null = null;
@@ -91,7 +130,7 @@ export function startLiveConversation(options: {
   let turnSaid = "";
   let turnUsedTool = false;
   // Reports and tool calls run one after another: a new chat is created only once.
-  let pending: Promise<unknown> = Promise.resolve();
+  const queueWork = new LiveQueue();
   let lastActivity = performance.now();
   let maxTimer: ReturnType<typeof setTimeout> | undefined;
   let idleTimer: ReturnType<typeof setInterval> | undefined;
@@ -107,6 +146,7 @@ export function startLiveConversation(options: {
     clearTimeout(maxTimer);
     clearInterval(idleTimer);
     clearTimeout(connectTimer);
+    speakerAudio?.stop(); speakerAudio = null;
     session?.stop();
     session = null;
     stream?.getTracks().forEach((track) => track.stop());
@@ -125,7 +165,13 @@ export function startLiveConversation(options: {
 
   const tracked: LiveEvents = {
     ...events,
+    onPhase(phase) {
+      speakerAudio?.listen(phase === "listening");
+      events.onPhase(phase);
+    },
     onHeard(text) {
+      if (text.trim() && !turnHeard && speakerAudio) { speakerEpoch++; speakerStatus = "uncertain"; }
+      if (text.trim()) void identify();
       if (text.trim()) turnHeard = text;
       events.onHeard(text);
     },
@@ -144,35 +190,42 @@ export function startLiveConversation(options: {
     turnUsedTool = false;
     if (!heard || !token) return; // EZO spoke first (greeting) or nothing was heard
     const sessionToken = token;
-    pending = pending
-      .then(() =>
-        api.realtimeTurn({
+    const verification = identify();
+    speakerAudio?.clear();
+    void queueWork.run(async () => {
+        const identity = await verification;
+        return api.realtimeTurn({
           token: sessionToken,
           heard,
           said,
           tool_used: usedTool,
           conversation_id: conversationId,
           language: options.language,
-        }),
-      )
+          speaker_status: identity,
+        });
+      })
       .then((result) => follow(result.conversation_id))
-      .catch(() => undefined);
+      .catch((error) => events.onPersistenceError?.(error instanceof Error ? error.message : String(error)));
   };
 
-  const tool = async (sessionToken: string, name: string, args: Record<string, unknown>, signal: AbortSignal) => {
-    turnUsedTool = true;
-    await pending;
-    try {
-      const result = await api.realtimeTool(
-        { token: sessionToken, name, arguments: args, conversation_id: conversationId, language: options.language },
-        signal,
-      );
-      follow(result.conversation_id);
-      return result.output;
-    } catch (error) {
-      const message = error instanceof Error ? error.message : "unknown error";
-      return `EZO javob bera olmadi: ${message}. Bajarildi dema; foydalanuvchiga qisqa ayt.`;
-    }
+  const tool = (sessionToken: string, name: string, args: Record<string, unknown>, signal: AbortSignal) => {
+    return queueWork.run(async () => {
+      const identity = await identify();
+      if (identity !== null && identity !== "recognized") return "Ovoz hali tanilmadi. Shaxsiy xotira va amallarni ishlatma. Yana bir necha soniya tabiiy gapirishini so‘ra.";
+      try {
+        const result = await api.realtimeTool(
+          { token: sessionToken, name, arguments: args, conversation_id: conversationId, language: options.language },
+          signal,
+        );
+        if (result.ok) turnUsedTool = true;
+        follow(result.conversation_id);
+        return result.output;
+      } catch (error) {
+        const message = error instanceof Error ? error.message : "unknown error";
+        events.onPersistenceError?.(message);
+        return `EZO javob bera olmadi: ${message}. Bajarildi dema; foydalanuvchiga qisqa ayt.`;
+      }
+    });
   };
 
   const tryNext = (index: number) => {
@@ -197,8 +250,10 @@ export function startLiveConversation(options: {
       events: tracked,
       firstText: options.firstText ?? null,
       tool,
-      connected(sessionToken) {
-        if (ended || connected) return;
+      conversationId: () => conversationId,
+      connected(sessionToken, id) {
+        if (ended || connected || context !== current) return;
+        follow(id ?? null);
         connected = true;
         token = sessionToken;
         clearTimeout(connectTimer);
@@ -247,7 +302,23 @@ export function startLiveConversation(options: {
           return;
         }
         stream = media;
-        tryNext(0);
+        // Only explicitly enrolled accounts send short samples to the local encoder.
+        const timeout = new Promise<null>((resolve) => setTimeout(() => resolve(null), 1500));
+        void Promise.race([api.speakerStatus().catch(() => null), timeout]).then(async (status) => {
+          if (ended) return;
+          if (status?.enrolled) {
+            // Fail closed for personal tool recall when the enrolled encoder is offline.
+            speakerStatus = "uncertain";
+            if (status.available) {
+              try {
+                const capture = await watchSpeakerAudio(media);
+                if (ended) { capture.stop(); return; }
+                speakerAudio = capture;
+              } catch { events.onSpeaker?.("uncertain", null); }
+            }
+          }
+          tryNext(0);
+        });
       })
       .catch((error: unknown) => {
         const name = error instanceof DOMException ? error.name : "";

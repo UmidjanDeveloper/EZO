@@ -227,4 +227,216 @@ async def test_live_turn_reports_need_a_session_and_respect_consent(live) -> Non
             "conversation_id": "00000000-0000-0000-0000-000000000001",
         },
     )
-    assert foreign.status_code == 404
+    assert foreign.status_code == 409
+    assert foreign.json()["error"]["code"] == "live_conversation_mismatch"
+
+
+async def test_session_binds_tool_calls_without_client_conversation_id(live) -> None:  # type: ignore[no-untyped-def]
+    _, client, _ = live
+    started = (await client.post("/api/voice/realtime/elevenlabs", json={})).json()
+    ids = []
+    for question in ["Salom", "Boshqa savol", "Yana savol"]:
+        response = await client.post(
+            "/api/voice/realtime/tool",
+            json={
+                "token": started["token"],
+                "name": "ezo",
+                "arguments": {"request": question},
+            },
+        )
+        assert response.status_code == 200, response.text
+        ids.append(response.json()["conversation_id"])
+    assert ids == [started["conversation_id"]] * 3
+    assert len((await client.get("/api/conversations")).json()) == 1
+
+
+async def test_name_survives_delete_and_is_in_elevenlabs_context(live) -> None:  # type: ignore[no-untyped-def]
+    app, client, _ = live
+    await client.post("/api/personal/consent", json={"consent": True, "auto_memory": True})
+    started = (await client.post("/api/voice/realtime/elevenlabs", json={})).json()
+    response = await client.post(
+        "/api/voice/realtime/turn",
+        json={
+            "token": started["token"],
+            "heard": "Mening ismim Umidjon.",
+            "said": "Salom!",
+        },
+    )
+    assert response.json()["memories_saved"] >= 1
+    assert (
+        await client.delete(f"/api/conversations/{started['conversation_id']}")
+    ).status_code == 204
+    new = (await client.post("/api/voice/realtime/elevenlabs", json={})).json()
+    assert "Umidjon" in new["context"]
+    # Recall works without embeddings or a memory-extraction model response.
+    from sqlalchemy import select
+
+    from ezo_api.db.models import User
+    from ezo_api.memory.service import MemoryService
+
+    async with app.state.services.db.sessionmaker() as session:
+        user = await session.scalar(select(User))
+        found = await MemoryService(session).retrieve(user.id, "Mening ismim nima?")
+        assert any("Umidjon" in item.memory.content for item in found)
+
+
+async def test_unknown_voice_does_not_overwrite_name(live) -> None:  # type: ignore[no-untyped-def]
+    _, client, _ = live
+    await client.post("/api/personal/consent", json={"consent": True, "auto_memory": True})
+    start = (await client.post("/api/voice/realtime/gemini", json={})).json()
+    response = await client.post(
+        "/api/voice/realtime/turn",
+        json={
+            "token": start["token"],
+            "heard": "Mening ismim Boshqa.",
+            "said": "Salom",
+            "speaker_status": "unknown",
+        },
+    )
+    assert response.json()["memories_saved"] == 0
+    assert (await client.get("/api/memories")).json() == []
+
+
+async def test_voice_profile_requires_consent_and_can_be_revoked(live, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    from ezo_api.voice import speakers
+
+    app, client, _ = live
+    app.state.services.settings.speaker_recognition = True
+    monkeypatch.setattr(speakers, "available", lambda: True)
+    monkeypatch.setattr(speakers, "embed", lambda _: [1.0] + [0.0] * 255)
+    files = {"file": ("voice.wav", b"controlled fixture", "audio/wav")}
+    denied = await client.post("/api/voice/speaker", files=files, data={"name": "Umidjon"})
+    assert denied.status_code == 422
+    stored = await client.post(
+        "/api/voice/speaker", files=files, data={"name": "Umidjon", "consent": "true"}
+    )
+    assert stored.status_code == 200
+    assert (await client.get("/api/voice/speaker")).json()["enrolled"] is True
+    # Templates are private server data, never included in normal user preferences.
+    assert "embedding" not in (await client.get("/api/me")).text
+    # Live Talk's own memory checkbox saves preferences; that must not drop the profile.
+    saved = await client.patch(
+        "/api/me/preferences",
+        json={"memory_consent": True, "auto_memory": True, "memory_recall": True},
+    )
+    assert saved.status_code == 200
+    assert "embedding" not in saved.text
+    assert (await client.get("/api/voice/speaker")).json()["enrolled"] is True
+    matched = await client.post("/api/voice/speaker/verify", files=files)
+    assert matched.json() == {"status": "recognized", "name": "Umidjon"}
+    assert (await client.delete("/api/voice/speaker")).status_code == 204
+    assert (await client.get("/api/voice/speaker")).json()["enrolled"] is False
+    assert (await client.post("/api/voice/speaker/verify", files=files)).json()["name"] is None
+
+
+async def test_live_start_rejects_another_accounts_conversation(live) -> None:  # type: ignore[no-untyped-def]
+    from ezo_api.db.models import Conversation, User
+
+    app, client, upstream = live
+    async with app.state.services.db.sessionmaker() as session:
+        other = User(email="another@example.test", display_name="Other", preferences={})
+        session.add(other)
+        await session.flush()
+        conversation = Conversation(user_id=other.id, title="Private")
+        session.add(conversation)
+        await session.commit()
+        foreign_id = str(conversation.id)
+    before = len(upstream.requests)
+    denied = await client.post("/api/voice/realtime/gemini", json={"conversation_id": foreign_id})
+    assert denied.status_code == 404
+    assert len(upstream.requests) == before
+
+
+async def test_hybrid_session_speaks_only_with_elevenlabs(live) -> None:  # type: ignore[no-untyped-def]
+    from dataclasses import replace
+
+    from ezo_api.voice.service import VoiceService
+    from tests.fakes import FakeVoice
+
+    app, client, _ = live
+    app.state.services.realtime.config = replace(
+        app.state.services.realtime.config, output_voice="elevenlabs"
+    )
+    chosen, other = FakeVoice("elevenlabs"), FakeVoice("openai")
+    app.state.services.voice = VoiceService(tts=[other, chosen])
+    started = await client.post("/api/voice/realtime/gemini", json={"language": "uz"})
+    assert started.status_code == 200, started.text
+    assert started.json()["output_voice"] == "elevenlabs"
+    spoken = await client.post(
+        "/api/voice/realtime/speak",
+        json={
+            "token": started.json()["token"],
+            "text": "Umidjon, labbay, eshitaman.",
+            "language": "uz",
+        },
+    )
+    assert spoken.status_code == 200
+    assert spoken.headers["X-EZO-Voice-Provider"] == "elevenlabs"
+    assert chosen.calls and not other.calls
+
+
+async def test_hybrid_never_changes_voice_after_elevenlabs_fails(live) -> None:  # type: ignore[no-untyped-def]
+    from dataclasses import replace
+
+    from ezo_api.voice.service import VoiceService
+    from tests.fakes import FakeVoice
+
+    app, client, _ = live
+    app.state.services.realtime.config = replace(
+        app.state.services.realtime.config, output_voice="elevenlabs"
+    )
+    chosen, other = FakeVoice("elevenlabs", fail_kind="unavailable"), FakeVoice("openai")
+    app.state.services.voice = VoiceService(tts=[chosen, other])
+    token = (await client.post("/api/voice/realtime/gemini", json={})).json()["token"]
+    response = await client.post(
+        "/api/voice/realtime/speak", json={"token": token, "text": "Salom", "language": "uz"}
+    )
+    assert response.status_code == 502
+    assert not other.calls
+    invalid = await client.post(
+        "/api/voice/realtime/speak", json={"token": "invalid.fake-token", "text": "Salom"}
+    )
+    assert invalid.status_code == 403
+
+
+async def test_hybrid_missing_voice_is_explained_before_connecting(live) -> None:  # type: ignore[no-untyped-def]
+    from dataclasses import replace
+
+    from ezo_api.voice.service import VoiceService
+
+    app, client, upstream = live
+    app.state.services.realtime.config = replace(
+        app.state.services.realtime.config, output_voice="elevenlabs"
+    )
+    app.state.services.voice = VoiceService()
+    before = len(upstream.requests)
+    response = await client.post("/api/voice/realtime/gemini", json={})
+    assert response.status_code == 503
+    assert response.json()["error"]["code"] == "hybrid_voice_not_configured"
+    assert len(upstream.requests) == before
+
+
+async def test_hybrid_phrases_do_not_exhaust_the_chat_request_bucket(live) -> None:  # type: ignore[no-untyped-def]
+    from dataclasses import replace
+
+    from ezo_api.voice.service import VoiceService
+    from tests.fakes import FakeVoice
+
+    app, client, _ = live
+    app.state.services.settings.rate_limit_chat_per_minute = 2
+    app.state.services.realtime.config = replace(
+        app.state.services.realtime.config, output_voice="elevenlabs"
+    )
+    app.state.services.voice = VoiceService(tts=[FakeVoice("elevenlabs")])
+    start = await client.post("/api/voice/realtime/gemini", json={})
+    token = start.json()["token"]
+    for _ in range(4):
+        spoken = await client.post(
+            "/api/voice/realtime/speak", json={"token": token, "text": "Labbay"}
+        )
+        assert spoken.status_code == 200
+    tool = await client.post(
+        "/api/voice/realtime/tool",
+        json={"token": token, "name": "ezo", "arguments": {"request": "Salom"}},
+    )
+    assert tool.status_code == 200, tool.text

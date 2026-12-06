@@ -34,6 +34,7 @@ import { bargeInAllowed, watchForBargeIn } from "@/lib/voice/barge-in";
 import { publishVoiceLevel } from "@/lib/voice/level";
 import { currentSubtitle, subtitleAt } from "@/lib/voice/subtitle";
 import type { useChatSession } from "./useChatSession";
+import { VoiceMemoryControls } from "./VoiceMemoryControls";
 import { EzoLogo } from "../brand/EzoLogo";
 
 type Session = ReturnType<typeof useChatSession>;
@@ -162,7 +163,8 @@ export function VoiceStage({
   const subtitle = liveUsed
     ? currentSubtitle(spokenText)
     : subtitleAt(spokenText, timed && played.text === caption ? played.ms : 0);
-  const canLive = liveSetting === "on" && liveSupported && liveProviders.length > 0 && !liveFailed && !interp;
+  const hybridRequired = liveSetting === "on" && voiceStatus?.realtime_output_voice === "elevenlabs" && !interp;
+  const canLive = hybridRequired || (liveSetting === "on" && liveSupported && liveProviders.length > 0 && !liveFailed && !interp);
 
   const errorNotice = useCallback(
     (error: string) => {
@@ -347,7 +349,7 @@ export function VoiceStage({
         firstText,
         // Refs, not deps: a new conversation id must not restart a running live session.
         conversationId: conversationRef.current ?? null,
-        onConversation: (id) => followVoiceRef.current(id),
+        onConversation: (id) => { if (isCurrent()) followVoiceRef.current(id); },
         events: {
           onPhase: (next) => {
             if (!isCurrent()) return;
@@ -357,7 +359,15 @@ export function VoiceStage({
           onLevel: (level) => isCurrent() && publishVoiceLevel(level),
           onHeard: (text) => isCurrent() && setHeard(text),
           onReply: (text) => isCurrent() && setLiveReply(text),
-          onEnd: (reason, failure) => {
+          onSpeaker: (status, name) => {
+            if (!isCurrent()) return;
+            setNotice(status === "recognized"
+              ? `${name}, labbay, eshitaman.`
+              : uiLanguage === "uz" ? (status === "unknown" ? "Ovoz tanilmadi — boshqa odam bo‘lishi mumkin." : "Ovozni aniq ajrata olmadim. Yana bir necha soniya gapiring.")
+              : uiLanguage === "ru" ? "Не удалось уверенно узнать голос." : "Could not confidently recognize the voice.");
+          },
+          onPersistenceError: () => { if (isCurrent()) setNotice(uiLanguage === "uz" ? "Suhbatni saqlab bo‘lmadi. Ulanishni tekshiring; xotiraga yozilganini tasdiqlay olmayman." : uiLanguage === "ru" ? "Не удалось сохранить разговор. Проверьте подключение." : "Could not save the conversation. Check your connection."); },
+          onEnd: (reason, failure, detail) => {
             if (!isCurrent()) return;
             liveRef.current = null;
             publishVoiceLevel(0);
@@ -366,19 +376,19 @@ export function VoiceStage({
             setPhase("idle");
             if (reason && reason !== "stopped") setNotice(m.voice.live.ended[reason]);
             if (failure) {
-              if (FALL_BACK.has(failure)) {
+              if (FALL_BACK.has(failure) && voiceStatus?.realtime_output_voice !== "elevenlabs") {
                 setLiveFailed(true);
                 setLiveUsed(false);
                 if (engine) listenRef.current(); // carry on turn by turn
               }
-              setNotice(m.voice.live.failed[failure]); // after listen(), which clears notices
+              setNotice(m.voice.live.failed[failure] + (detail ? ` (${detail})` : "")); // after listen(), which clears notices
             }
           },
         },
       });
       liveRef.current = handle;
     },
-    [choice, engine, liveProviders, m.voice.live, voiceStatus?.realtime_max_minutes],
+    [choice, engine, liveProviders, m.voice.live, voiceStatus?.realtime_max_minutes, voiceStatus?.realtime_output_voice, uiLanguage],
   );
   const stopLive = useCallback(() => {
     const handle = liveRef.current;
@@ -636,7 +646,7 @@ export function VoiceStage({
         <label className="mb-2 flex items-center justify-between gap-2 rounded-xl border border-sky-100/10 px-3 py-2 text-xs text-sky-100">
           <span>
             <span className="block font-semibold">{m.voice.live.toggle}</span>
-            <span className="block text-sky-100/60">{m.voice.live.hint}</span>
+            <span className="block text-sky-100/60">{voiceStatus?.realtime_output_voice === "elevenlabs" ? "Gemini Live → ElevenLabs" : m.voice.live.hint}</span>
           </span>
           <input
             type="checkbox"
@@ -674,7 +684,8 @@ export function VoiceStage({
         />
       </label>
       {handsFree.enabled ? null : <ClapRow clap={clap} />}
-      </details>
+        <VoiceMemoryControls language={uiLanguage} stop={() => { stopLive(); stopListeningRef.current?.(); stopVoice(); stopStreaming(); turnRef.current++; setPhase("idle"); }} />
+    </details>
       <div className="absolute inset-0" data-testid="voice-scene"
         onPointerMove={(event) => { const r = event.currentTarget.getBoundingClientRect(); avatar?.setGaze({ yaw: (event.clientX-r.left)/r.width*2-1, pitch: (1-(event.clientY-r.top)/r.height*2)*0.6 }); }}
         onPointerLeave={() => avatar?.setGaze(null)}>

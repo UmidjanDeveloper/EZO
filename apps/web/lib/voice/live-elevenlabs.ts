@@ -17,6 +17,7 @@ import { classifyStartError, type ProviderContext, type ProviderSession } from "
 type VoiceSession = {
   endSession(): Promise<void>;
   sendUserMessage(text: string): void;
+  sendContextualUpdate?(text: string): void;
   getOutputVolume(): number;
   setVolume(options: { volume: number }): void;
 };
@@ -27,6 +28,7 @@ export function startElevenLabsLive(context: ProviderContext): ProviderSession {
   let closed = false;
   let connected = false;
   let token = "";
+  let chatId: string | null = null;
   let speaking = false;
   let frame = 0;
   let conversation: VoiceSession | null = null;
@@ -74,9 +76,9 @@ export function startElevenLabsLive(context: ProviderContext): ProviderSession {
   };
 
   void (async () => {
-    let session: { conversation_token: string; token: string };
+    let session: { conversation_token: string; token: string; conversation_id?: string | null; context?: string };
     try {
-      session = await api.realtimeElevenLabs(context.language, abort.signal);
+      session = await api.realtimeElevenLabs(context.language, abort.signal, context.conversationId?.() ?? null);
     } catch (error) {
       const { failure, retryable, detail } = classifyStartError(error);
       fail(failure, detail, retryable);
@@ -84,6 +86,7 @@ export function startElevenLabsLive(context: ProviderContext): ProviderSession {
     }
     if (closed) return;
     token = session.token;
+      chatId = session.conversation_id ?? null;
     try {
       const { Conversation } = await import("@elevenlabs/client");
       const deviceId = context.stream.getAudioTracks()[0]?.getSettings().deviceId;
@@ -96,7 +99,7 @@ export function startElevenLabsLive(context: ProviderContext): ProviderSession {
         onConnect: () => {
           if (closed || connected) return;
           connected = true;
-          context.connected(token);
+          context.connected(token, chatId);
           events.onPhase("listening");
           sayFirst();
         },
@@ -137,6 +140,7 @@ export function startElevenLabsLive(context: ProviderContext): ProviderSession {
         return;
       }
       conversation = started;
+      if (session.context) conversation.sendContextualUpdate?.(session.context);
       conversation.setVolume({ volume: voiceVolume() });
       meter();
       sayFirst();
@@ -147,6 +151,7 @@ export function startElevenLabsLive(context: ProviderContext): ProviderSession {
 
   return {
     stop,
+    contextualUpdate: (text) => { if (!closed) conversation?.sendContextualUpdate?.(text); },
     say(text) {
       if (closed || !conversation) return;
       context.activity();

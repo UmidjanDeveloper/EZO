@@ -175,6 +175,10 @@ class Settings(BaseSettings):
         default="background", alias="EZO_INGESTION_MODE"
     )
 
+    # Opt-in CPU speaker comparison. Never an authentication factor.
+    speaker_recognition: bool = Field(default=False, alias="EZO_SPEAKER_RECOGNITION")
+    speaker_threshold: float = Field(default=0.80, ge=0.65, le=0.99, alias="EZO_SPEAKER_THRESHOLD")
+
     # Research tools.
     # "auto": every configured provider in order (Tavily, Claude web search, Grounding with
     # Google Search through the Gemini key); the next one answers when one fails or finds
@@ -227,7 +231,10 @@ class Settings(BaseSettings):
     )
     elevenlabs_api_key: SecretStr | None = Field(default=None, alias="ELEVENLABS_API_KEY")
     elevenlabs_voice_id: str = Field(
-        default="", pattern=r"^[A-Za-z0-9_-]{0,100}$", alias="EZO_ELEVENLABS_VOICE_ID"
+        default="",
+        pattern=r"^[A-Za-z0-9_-]{0,100}$",
+        alias="EZO_ELEVENLABS_VOICE_ID",
+        validation_alias=AliasChoices("EZO_ELEVENLABS_VOICE_ID", "ELEVENLABS_VOICE_ID"),
     )
     elevenlabs_stt_model: str = Field(
         default="scribe_v3", pattern=r"^[A-Za-z0-9_-]{1,100}$", alias="EZO_ELEVENLABS_STT_MODEL"
@@ -245,7 +252,10 @@ class Settings(BaseSettings):
     # Uzbek default; multilingual v2 does not. A language with no voice is never spoken
     # by ElevenLabs.
     elevenlabs_voice_id_uz: str = Field(
-        default="", pattern=r"^[A-Za-z0-9_-]{0,100}$", alias="EZO_ELEVENLABS_VOICE_ID_UZ"
+        default="",
+        pattern=r"^[A-Za-z0-9_-]{0,100}$",
+        alias="EZO_ELEVENLABS_VOICE_ID_UZ",
+        validation_alias=AliasChoices("EZO_ELEVENLABS_VOICE_ID_UZ", "ELEVENLABS_VOICE_ID_UZ"),
     )
     elevenlabs_voice_id_en: str = Field(
         default="", pattern=r"^[A-Za-z0-9_-]{0,100}$", alias="EZO_ELEVENLABS_VOICE_ID_EN"
@@ -289,6 +299,9 @@ class Settings(BaseSettings):
     )
     realtime_gemini_voice: str = Field(
         default="", pattern=r"^[A-Za-z0-9_-]{0,40}$", alias="EZO_GEMINI_LIVE_VOICE"
+    )
+    realtime_output_voice: Literal["auto", "native", "elevenlabs"] = Field(
+        default="auto", alias="EZO_REALTIME_OUTPUT_VOICE"
     )
     realtime_max_minutes: int = Field(default=15, ge=1, le=60, alias="EZO_REALTIME_MAX_MINUTES")
     realtime_sessions_per_day: int = Field(

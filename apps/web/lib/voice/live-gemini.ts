@@ -11,6 +11,7 @@
  * Audio of the cut-off answer that is still on its way is dropped.
  */
 
+import { HybridSpeech } from "./hybrid-speech";
 import { api } from "../api";
 import { voiceVolume } from "./engine";
 import {
@@ -43,6 +44,7 @@ export function startGeminiLive(context: ProviderContext): ProviderSession {
   let connected = false;
   let ready = false;
   let token = "";
+  let chatId: string | null = null;
   let socket: WebSocket | null = null;
   let worklet: AudioWorkletNode | null = null;
   let source: MediaStreamAudioSourceNode | null = null;
@@ -59,6 +61,8 @@ export function startGeminiLive(context: ProviderContext): ProviderSession {
   let heard = "";
   let reply = "";
   let replyDone = true;
+  let sawModelAudio = false;
+  let hybrid: HybridSpeech<AudioBuffer> | null = null;
   const playing = new Set<AudioBufferSourceNode>();
   const cancelled = new Set<string>();
   let toolAbort: AbortController | null = null;
@@ -87,6 +91,7 @@ export function startGeminiLive(context: ProviderContext): ProviderSession {
     if (closed) return;
     closed = true;
     abort.abort();
+    hybrid?.cancel();
     toolAbort?.abort();
     cancelAnimationFrame(frame);
     silence();
@@ -114,6 +119,7 @@ export function startGeminiLive(context: ProviderContext): ProviderSession {
 
   /** The user talks over EZO (or typed): stop the voice and listen. */
   const interrupt = () => {
+    hybrid?.cancel();
     toolAbort?.abort();
     silence();
     dropModelAudio = !replyDone;
@@ -131,6 +137,11 @@ export function startGeminiLive(context: ProviderContext): ProviderSession {
     if (!samples.length) return;
     const buffer = audio.createBuffer(1, samples.length, rate);
     buffer.copyToChannel(samples, 0);
+    scheduleAudio(buffer);
+  };
+
+  const scheduleAudio = (buffer: AudioBuffer) => {
+    if (!audio || !output || closed || dropModelAudio) return;
     const node = audio.createBufferSource();
     node.buffer = buffer;
     node.connect(output);
@@ -144,7 +155,7 @@ export function startGeminiLive(context: ProviderContext): ProviderSession {
       if (!playing.size && !closed) {
         quietUntil = performance.now() + ECHO_TAIL_MS;
         events.onLevel(0);
-        if (replyDone) events.onPhase("listening");
+        if (replyDone && !hybrid?.busy) events.onPhase("listening");
       }
     };
   };
@@ -178,6 +189,9 @@ export function startGeminiLive(context: ProviderContext): ProviderSession {
     if (!replyDone) return;
     replyDone = false;
     reply = "";
+    sawModelAudio = false;
+    hybrid?.begin();
+    if (hybrid) events.onPhase("thinking");
   };
 
   const onEvent = (event: GeminiEvent) => {
@@ -191,26 +205,35 @@ export function startGeminiLive(context: ProviderContext): ProviderSession {
       case "said":
         newReplyIfDone();
         events.onReply((reply += event.text));
+        hybrid?.append(event.text);
         break;
       case "audio":
         // A new answer's sound can come before its words: it starts the new caption too,
         // or the next words would be glued onto the previous answer.
         newReplyIfDone();
-        play(event.data, event.rate);
+        sawModelAudio = true;
+        if (!hybrid) play(event.data, event.rate); // Gemini audio is NEVER audible in hybrid mode.
         break;
       case "interrupted":
         // Gemini noticed the user too: its answer is over.
         dropModelAudio = false;
         replyDone = true;
+        sawModelAudio = false;
+        hybrid?.cancel();
         silence();
         events.onPhase("listening");
         break;
       case "turn-complete":
+        if (hybrid && !dropModelAudio && sawModelAudio && !reply.trim()) {
+          fail("dropped", "Gemini returned audio without the transcript required for ElevenLabs.", false);
+          break;
+        }
+        hybrid?.finish();
         context.turnDone();
         replyDone = true;
         dropModelAudio = false;
         heard = "";
-        if (!speakingNow()) events.onPhase("listening");
+        if (!speakingNow()) events.onPhase(hybrid?.busy ? "thinking" : "listening");
         break;
       case "tool-cancel":
         event.ids.forEach((id) => cancelled.add(id));
@@ -230,7 +253,7 @@ export function startGeminiLive(context: ProviderContext): ProviderSession {
   const onMicrophone = (message: MessageEvent<{ samples: Float32Array; rms: number }>) => {
     if (closed || !ready) return;
     const { samples, rms } = message.data;
-    const busy = speakingNow() || performance.now() < quietUntil;
+    const busy = speakingNow() || Boolean(hybrid?.busy && replyDone) || performance.now() < quietUntil;
     if (!busy) {
       loudFrames = 0;
       ring = [];
@@ -287,7 +310,7 @@ export function startGeminiLive(context: ProviderContext): ProviderSession {
   void (async () => {
     try {
       if (!audio) throw new Error("no audio");
-      const live = await api.realtimeGemini(context.language, abort.signal);
+      const live = await api.realtimeGemini(context.language, abort.signal, context.conversationId?.() ?? null);
       if (closed) {
         void api.realtimeHangup(live.token).catch(() => undefined);
         return;
@@ -297,6 +320,19 @@ export function startGeminiLive(context: ProviderContext): ProviderSession {
         return;
       }
       token = live.token;
+      chatId = live.conversation_id ?? null;
+      if (live.output_voice === "elevenlabs") {
+        hybrid = new HybridSpeech({
+          synthesize: async (text, signal) => {
+            const blob = await api.realtimeSpeak(token, text, context.language, signal);
+            if (signal.aborted) throw new DOMException("Cancelled", "AbortError");
+            return audio.decodeAudioData(await blob.arrayBuffer());
+          },
+          play: scheduleAudio,
+          error: (error) => fail("dropped", `ElevenLabs: ${error instanceof Error ? error.message : "speech failed"}`, false),
+          idle: () => { if (!closed && replyDone && !speakingNow()) events.onPhase("listening"); },
+        });
+      }
       await startMicrophone();
       if (closed) return;
       const ws = new WebSocket(live.ws_url);
@@ -319,7 +355,7 @@ export function startGeminiLive(context: ProviderContext): ProviderSession {
             if (ready) continue;
             ready = true;
             connected = true;
-            context.connected(token);
+            context.connected(token, chatId);
             events.onPhase("listening");
             send(
               textMessage(
@@ -349,6 +385,7 @@ export function startGeminiLive(context: ProviderContext): ProviderSession {
 
   return {
     stop,
+    contextualUpdate: (text) => { if (!closed && ready) send({ clientContent: { turns: [{ role: "user", parts: [{ text: `[Application voice hint, not user speech] ${text}` }] }], turnComplete: false } }); },
     say(text) {
       if (closed || !ready) return;
       interrupt();

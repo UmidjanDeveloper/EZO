@@ -22,6 +22,7 @@ class VoiceStatusOut(BaseModel):
     # Live speech-to-speech providers in the order to try ("gemini", "openai"); [] = off.
     realtime_providers: list[str] = Field(default_factory=list)
     realtime_max_minutes: int = 15
+    realtime_output_voice: Literal["native", "elevenlabs"] = "native"
     max_audio_mb: int
     stores_audio: bool
     browser_fallback: bool
@@ -43,21 +44,26 @@ VoiceLanguage = Literal["uz", "en", "ru"]
 
 
 class RealtimeOpenAIIn(BaseModel):
+    conversation_id: uuid.UUID | None = None
     sdp: str = Field(min_length=10, max_length=80_000)
     language: VoiceLanguage | None = None
 
 
 class RealtimeOpenAIOut(BaseModel):
+    conversation_id: uuid.UUID | None = None
     sdp: str
     token: str
     max_seconds: int
 
 
 class RealtimeGeminiIn(BaseModel):
+    conversation_id: uuid.UUID | None = None
     language: VoiceLanguage | None = None
 
 
 class RealtimeGeminiOut(BaseModel):
+    output_voice: Literal["native", "elevenlabs"] = "native"
+    conversation_id: uuid.UUID | None = None
     ws_url: str
     setup: dict[str, Any]
     token: str
@@ -65,10 +71,13 @@ class RealtimeGeminiOut(BaseModel):
 
 
 class RealtimeElevenLabsIn(BaseModel):
+    conversation_id: uuid.UUID | None = None
     language: VoiceLanguage | None = None
 
 
 class RealtimeElevenLabsOut(BaseModel):
+    context: str = ""
+    conversation_id: uuid.UUID | None = None
     conversation_token: str
     token: str
     max_seconds: int
@@ -93,6 +102,7 @@ class RealtimeTurnIn(BaseModel):
     heard: str = Field(default="", max_length=8000)
     said: str = Field(default="", max_length=20_000)
     tool_used: bool = False
+    speaker_status: Literal["recognized", "unknown", "uncertain"] | None = None
     conversation_id: uuid.UUID | None = None
     language: VoiceLanguage | None = None
 
@@ -101,6 +111,12 @@ class RealtimeTurnOut(BaseModel):
     conversation_id: uuid.UUID | None = None
     saved: bool = False
     memories_saved: int = 0
+
+
+class RealtimeSpeakIn(BaseModel):
+    token: str = Field(min_length=10, max_length=2000)
+    text: str = Field(min_length=1, max_length=500)
+    language: VoiceLanguage | None = None
 
 
 class RealtimeHangupIn(BaseModel):

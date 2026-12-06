@@ -96,17 +96,20 @@ class VoiceService:
             self.stt, lambda p: p.transcribe(audio, mime_type, filename, language)
         )
 
-    async def synthesize(self, text: str, language: str | None) -> VoiceResult[SpeechAudio]:
+    async def synthesize(
+        self, text: str, language: str | None, *, provider: str | None = None
+    ) -> VoiceResult[SpeechAudio]:
         if not text.strip() or len(text) > self.max_text:
             raise AllVoiceProvidersFailedError(
                 [VoiceAttempt("limits", False, "bad_audio", "Speech text limit exceeded.")]
             )
         # A provider that says up front it cannot speak this language (ElevenLabs for an
         # unverified language) is skipped without an HTTP call; the next one (OpenAI) speaks.
-        able = [p for p in self.tts if _supports(p, language)]
+        selected = [p for p in self.tts if provider is None or p.name == provider]
+        able = [p for p in selected if _supports(p, language)]
         skipped = [
             VoiceAttempt(p.name, False, "unavailable", f"{p.name} is not verified for {language}.")
-            for p in self.tts
+            for p in selected
             if not _supports(p, language)
         ]
         if not able:

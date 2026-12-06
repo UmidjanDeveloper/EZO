@@ -77,5 +77,18 @@ RUN --mount=type=secret,id=system_ca \
     if [ -f /run/secrets/system_ca ]; then export SSL_CERT_FILE=/run/secrets/system_ca; fi; \
     UV_PROJECT_ENVIRONMENT=/opt/venv uv sync --frozen
 
+# Opt-in CPU speaker recognition. The default production image stays small.
+FROM runtime AS speaker
+USER root
+COPY --from=build /usr/local/bin/uv /usr/local/bin/uv
+COPY requirements-speaker.txt /app/requirements-speaker.txt
+RUN apt-get update && apt-get install -y --no-install-recommends gcc libc6-dev libsndfile1 \
+    && CC=gcc uv pip install --python /opt/venv/bin/python --torch-backend cpu \
+       -r /app/requirements-speaker.txt \
+    && apt-get purge -y gcc libc6-dev && apt-get autoremove -y \
+    && rm -rf /var/lib/apt/lists/* /root/.cache
+ENV EZO_SPEAKER_RECOGNITION=true
+USER ezo
+
 # The default image always excludes test/build tools.
 FROM runtime AS production

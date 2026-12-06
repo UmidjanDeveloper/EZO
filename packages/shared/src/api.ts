@@ -430,16 +430,26 @@ export function createApiClient(options: ApiClientOptions) {
     getSourceCapabilities: (id: string) =>
       request<SourceCapabilityAnalysis>(`/api/learning/sources/${id}/capabilities`),
 
+    speakerStatus: () => request<{ available: boolean; enrolled: boolean; name: string | null }>("/api/voice/speaker"),
+    enrollSpeaker: (audio: Blob, name: string) => {
+      const body = new FormData(); body.append("file", audio, "sample.wav"); body.append("name", name); body.append("consent", "true");
+      return request<{ enrolled: boolean; name: string }>("/api/voice/speaker", { method: "POST", body });
+    },
+    forgetSpeaker: () => request<void>("/api/voice/speaker", { method: "DELETE" }),
+    verifySpeaker: (audio: Blob) => {
+      const body = new FormData(); body.append("file", audio, "sample.wav");
+      return request<{ status: "recognized" | "unknown" | "uncertain" | "not_enrolled"; name: string | null }>("/api/voice/speaker/verify", { method: "POST", body });
+    },
     voiceStatus: () => request<VoiceStatus>("/api/voice/status"),
     /** Live voice (OpenAI Realtime): send the WebRTC offer, get the answer. */
-    realtimeOpenAI: (sdp: string, language: LanguageCode | null, signal?: AbortSignal) =>
-      request<RealtimeOpenAISession>("/api/voice/realtime/openai", { method: "POST", signal, ...json({ sdp, language }) }),
+    realtimeOpenAI: (sdp: string, language: LanguageCode | null, signal?: AbortSignal, conversationId: string | null = null) =>
+      request<RealtimeOpenAISession>("/api/voice/realtime/openai", { method: "POST", signal, ...json({ sdp, language, conversation_id: conversationId }) }),
     /** Live voice (Gemini Live): a single-use socket address with the setup locked in. */
     /** The owner's ElevenLabs agent: a short-lived conversation token (the key stays on the server). */
-    realtimeElevenLabs: (language: LanguageCode | null, signal?: AbortSignal) =>
-      request<RealtimeElevenLabsSession>("/api/voice/realtime/elevenlabs", { method: "POST", signal, ...json({ language }) }),
-    realtimeGemini: (language: LanguageCode | null, signal?: AbortSignal) =>
-      request<RealtimeGeminiSession>("/api/voice/realtime/gemini", { method: "POST", signal, ...json({ language }) }),
+    realtimeElevenLabs: (language: LanguageCode | null, signal?: AbortSignal, conversationId: string | null = null) =>
+      request<RealtimeElevenLabsSession>("/api/voice/realtime/elevenlabs", { method: "POST", signal, ...json({ language, conversation_id: conversationId }) }),
+    realtimeGemini: (language: LanguageCode | null, signal?: AbortSignal, conversationId: string | null = null) =>
+      request<RealtimeGeminiSession>("/api/voice/realtime/gemini", { method: "POST", signal, ...json({ language, conversation_id: conversationId }) }),
     /** The live voice asks EZO itself (one ordinary chat turn). */
     realtimeTool: (
       body: { token: string; name: string; arguments: Record<string, unknown>; conversation_id: string | null; language: LanguageCode | null },
@@ -451,9 +461,14 @@ export function createApiClient(options: ApiClientOptions) {
       heard: string;
       said: string;
       tool_used: boolean;
+      speaker_status?: "recognized" | "unknown" | "uncertain" | null;
       conversation_id: string | null;
       language: LanguageCode | null;
     }) => request<RealtimeTurnResult>("/api/voice/realtime/turn", { method: "POST", keepalive: true, ...json(body) }),
+    realtimeSpeak: async (token: string, text: string, language: LanguageCode | null, signal?: AbortSignal): Promise<Blob> => {
+      const response = await send("/api/voice/realtime/speak", { method: "POST", ...json({ token, text, language }), signal });
+      return response.blob();
+    },
     realtimeHangup: (token: string) =>
       request<void>("/api/voice/realtime/hangup", { method: "POST", keepalive: true, ...json({ token }) }),
     organizations: () => request<OrganizationProfile[]>("/api/writing/organizations"),

@@ -19,6 +19,8 @@ export interface LiveEvents {
   /** What EZO is saying in the current reply (grows while it speaks). */
   onReply(text: string): void;
   onProvider?(provider: RealtimeProvider): void;
+  onSpeaker?(status: "recognized" | "unknown" | "uncertain", name: string | null): void;
+  onPersistenceError?(detail: string): void;
   /** The session is over: a normal end (reason) or a failure (failure, detail). */
   onEnd(reason: LiveEndReason | null, failure: LiveFailure | null, detail?: string): void;
 }
@@ -34,7 +36,8 @@ export interface ProviderContext {
   /** Runs the `ezo` tool on the server; resolves with the text for the model. */
   tool(token: string, name: string, args: Record<string, unknown>, signal: AbortSignal): Promise<string>;
   /** The provider is connected and listening. */
-  connected(token: string): void;
+  conversationId?(): string | null;
+  connected(token: string, conversationId?: string | null): void;
   /** The provider failed. `retryable` (before connecting): the next provider may try. */
   fail(failure: LiveFailure, detail: string | undefined, retryable: boolean): void;
   /** The user spoke (keeps the session from ending as idle). */
@@ -47,6 +50,7 @@ export interface ProviderContext {
 
 export interface ProviderSession {
   stop(): void;
+  contextualUpdate?(text: string): void;
   /** Typed words from the user (interrupts EZO). */
   say?(text: string): void;
 }
