@@ -6,7 +6,7 @@ import time
 import uuid
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from sqlalchemy import select
 
 from ezo_api.api.deps import CurrentUser, ServicesDep, SessionDep, rate_limit
@@ -163,10 +163,22 @@ from datetime import datetime as _datetime  # noqa: E402
 from pydantic import BaseModel, Field  # noqa: E402
 
 from ezo_api.account.http import enforce_quota  # noqa: E402
+from ezo_api.db.base import utcnow as _utcnow  # noqa: E402
 from ezo_api.db.models import JarvisDevice, JarvisTask, JarvisTaskStep, TelegramRecipient  # noqa: E402
+from ezo_api.dispatch.contacts import (  # noqa: E402
+    ContactsError,
+    invite_code,
+    parse_contacts,
+    split_groups,
+)
+from ezo_api.dispatch.contacts import import_contacts as save_contacts  # noqa: E402
+from ezo_api.dispatch.service import client_for  # noqa: E402
 from ezo_api.jarvis.device_protocol import DeviceWork, SignedDeviceResult  # noqa: E402
 from ezo_api.jarvis.service import JarvisError, JarvisService  # noqa: E402
+from ezo_api.jarvis.telegram import TelegramError  # noqa: E402
 from ezo_api.security.audit import audit  # noqa: E402
+
+MAX_CONTACTS_BYTES = 5 * 1024 * 1024
 
 
 class PairingRequest(BaseModel):
@@ -183,11 +195,19 @@ class PairingConfirm(BaseModel):
 
 
 class RecipientIn(BaseModel):
-    label: str = Field(min_length=2, max_length=60)
+    label: str = Field(min_length=2, max_length=160)
 
 
 class RecipientPatch(BaseModel):
-    receives_reports: bool
+    receives_reports: bool | None = None
+    position: str | None = Field(default=None, max_length=160)
+    groups: list[str] | None = Field(default=None, max_length=10)
+    approve: bool | None = None
+    """True links a person who asked to join through the invite link ("requested")."""
+
+
+class InviteIn(BaseModel):
+    renew: bool = False
 
 
 class RecipientVerify(BaseModel):
@@ -234,6 +254,9 @@ def _recipient_out(recipient: TelegramRecipient) -> dict[str, Any]:
         "telegram_name": recipient.telegram_name,
         "verified_at": _iso(recipient.verified_at),
         "receives_reports": bool(recipient.receives_reports),
+        "position": recipient.position or "",
+        "groups": list(recipient.groups or []),
+        "phone": recipient.phone,
     }
 
 
@@ -390,7 +413,8 @@ async def verify_recipient(
 async def update_recipient(
     recipient_id: uuid.UUID, body: RecipientPatch, user: CurrentUser, session: SessionDep
 ) -> dict[str, Any]:
-    """Marks the owner's own chat: dispatch reports and decline notes are sent there."""
+    """The owner's own report chat, a person's position and groups, or approving someone who
+    asked to join through the invite link."""
     recipient = await session.scalar(
         select(TelegramRecipient).where(
             TelegramRecipient.id == recipient_id, TelegramRecipient.user_id == user.id
@@ -398,17 +422,94 @@ async def update_recipient(
     )
     if recipient is None:
         raise HTTPException(404, detail={"code": "not_found", "message": "Recipient not found."})
-    if body.receives_reports and recipient.status != "verified":
-        raise HTTPException(
-            409, detail={"code": "not_linked", "message": "Link this Telegram first."}
-        )
-    recipient.receives_reports = body.receives_reports
+    changes: dict[str, Any] = {}
+    if body.approve:
+        if recipient.status != "requested" or not recipient.chat_id:
+            raise HTTPException(
+                409, detail={"code": "not_requested", "message": "Nobody asked to join here."}
+            )
+        recipient.status, recipient.verified_at = "verified", _utcnow()
+        changes["approved"] = True
+    if body.receives_reports is not None:
+        if body.receives_reports and recipient.status != "verified":
+            raise HTTPException(
+                409, detail={"code": "not_linked", "message": "Link this Telegram first."}
+            )
+        recipient.receives_reports = body.receives_reports
+        changes["receives_reports"] = body.receives_reports
+    if body.position is not None:
+        recipient.position = " ".join(body.position.split())[:160]
+        changes["position"] = recipient.position
+    if body.groups is not None:
+        recipient.groups = split_groups(",".join(body.groups))
+        changes["groups"] = recipient.groups
     audit(
-        session, user.id, "jarvis.recipient.reports", "telegram_recipient", recipient.id,
-        {"receives_reports": body.receives_reports},
+        session, user.id, "jarvis.recipient.update", "telegram_recipient", recipient.id, changes
     )  # fmt: skip
     await session.commit()
     return _recipient_out(recipient)
+
+
+@router.post("/telegram/contacts/import")
+async def import_contacts(
+    user: CurrentUser,
+    session: SessionDep,
+    file: UploadFile = File(...),  # noqa: B008 (FastAPI dependency declaration)
+) -> dict[str, Any]:
+    """An Excel/CSV staff list: F.I.Sh., Lavozim (and Soha), Guruh, Telefon."""
+    data = await file.read(MAX_CONTACTS_BYTES + 1)
+    if len(data) > MAX_CONTACTS_BYTES:
+        raise HTTPException(413, detail={"code": "too_large", "message": "The file is over 5 MB."})
+    try:
+        rows = parse_contacts(data, file.filename or "")
+    except ContactsError as exc:
+        raise HTTPException(exc.status, detail={"code": exc.code, "message": exc.message}) from exc
+    if not rows:
+        raise HTTPException(422, detail={"code": "empty", "message": "No names in the table."})
+    result = await save_contacts(session, user.id, rows)
+    await session.commit()
+    return result
+
+
+@router.get("/telegram/invite")
+async def get_invite(
+    user: CurrentUser, session: SessionDep, services: ServicesDep
+) -> dict[str, Any]:
+    code = await invite_code(session, user.id)
+    if code is None:
+        return {"link": None}
+    return {"link": await _invite_link(services, code)}
+
+
+@router.post("/telegram/invite")
+async def create_invite(
+    body: InviteIn, user: CurrentUser, session: SessionDep, services: ServicesDep
+) -> dict[str, Any]:
+    """Makes (or with `renew` replaces) the one link the owner shares with the whole list."""
+    code = await invite_code(session, user.id, create=True, renew=body.renew)
+    assert code is not None
+    link = await _invite_link(services, code)
+    await session.commit()
+    return {"link": link}
+
+
+async def _invite_link(services: Any, code: str) -> str:
+    client = client_for(services)
+    if client is None:
+        raise HTTPException(
+            409,
+            detail={
+                "code": "telegram_not_configured",
+                "message": "EZO_TELEGRAM_BOT_TOKEN is not set on the server.",
+            },
+        )
+    try:
+        username = await client.bot_username()
+    except TelegramError as exc:
+        raise HTTPException(
+            502, detail={"code": "telegram_unavailable", "message": exc.message}
+        ) from exc
+    return f"https://t.me/{username}?start=j{code}"
 
 
 @router.get("/telegram/recipients")

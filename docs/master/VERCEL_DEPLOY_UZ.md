@@ -98,9 +98,31 @@ Sozlash (bir marta):
 
 1. Vercel'da (ezo-api) `EZO_TELEGRAM_BOT_TOKEN` (BotFather'dan) va
    `EZO_TELEGRAM_WEBHOOK_SECRET` (16+ belgi: harf, raqam, `_` yoki `-`) qo‘shing, keyin redeploy qiling.
-2. JARVIS sahifasi → «Telegram qabul qiluvchilar»: har bir xodimni qo‘shing, havolani
-   yuboring, u Start bossin, «Tekshirish»ni bosing. O‘zingizning Telegram’ingizni ham qo‘shib,
-   «Hisobotlar shu yerga» belgisini qo‘ying.
+2. JARVIS sahifasi → «Xodimlar ro‘yxati»: Excel (.xlsx) yoki CSV yuklang — ustunlar
+   F.I.Sh., Lavozim, Soha, Guruh, Telefon (sarlavha o‘zbek, rus yoki ingliz tilida bo‘lishi
+   mumkin). «Taklif havolasini yaratish»ni bosing va bitta havolani hammaga yuboring.
+   Har bir xodim havolani ochib «📱 Raqamimni yuborish»ni bosadi: Telegram uning o‘z raqamini
+   tasdiqlaydi (birovning kontaktini yuborsa, qabul qilinmaydi), EZO esa uni ro‘yxatdagi telefon
+   bo‘yicha ulaydi. Telegram ismi yoki username ahamiyatsiz. Ro‘yxatda yo‘q raqam «ulanishni
+   so‘ramoqda» bo‘lib turadi — «Tasdiqlash»ni bosmaguningizcha unga hech narsa yuborilmaydi.
+   O‘zingizning Telegram’ingizni ham ulab, «Hisobotlar shu yerga» belgisini qo‘ying.
+
+   Shundan keyin hokim odamlarni ismi, lavozimi yoki guruhi bilan aytadi: «bandlik bo‘yicha
+   o‘rinbosarimga ayt…», «hokim yordamchilariga ertaga majlis borligini ayt». EZO ro‘yxatdan
+   tanlaydi va o‘qib berishda kimga ketishini (lavozimi, guruhdagi soni, hali ulanmaganlar)
+   aytadi. Ikki kishiga mos kelsa — taxmin qilmaydi, qaysi biri ekanini so‘raydi.
+
+   Hokim shevada yoki shoshib gapirsa ham bo‘ladi («Umiddan so‘ra, nimaga qimagan, davay
+   tez»): EZO ma’nosini tushunadi va xodimga rasmiy, hurmatli matn yozadi («Hurmatli …,
+   … sababini zudlik bilan ma’lum qilishingizni so‘rayman»). Xabar sarlavhasi va ovozli xabarda
+   kim nomidan ekani aytiladi — standart: «Xatirchi tumani hokimi» (`EZO_DISPATCH_SENDER` bilan
+   o‘zgartiriladi). Savol («nega qilmadi?») ostida «✍️ Javob yozish» tugmasi bo‘ladi; xodimning
+   javobi darhol hokimning Telegram’iga keladi va hisobotga yoziladi.
+
+   Yig‘ilish joyi aytilmasa («ertaga soat 9 da yig‘ilish»), EZO «Yig‘ilish qayerda bo‘ladi?»
+   deb so‘raydi; javob («hokimiyatda», «Uyshun mahallasida», «3-maktabda») xabarga «📍 Joyi»
+   bo‘lib qo‘shiladi. Joysiz yig‘ilish xabari yuborilmaydi. Xodim tugmani bossa, xabarning
+   o‘zida javobi ko‘rinadi («✅ Javobingiz: qatnashaman») va bot qisqa tasdiq yozadi.
 3. Webhook'ni bir marta ro‘yxatdan o‘tkazing (egasi akkaunti bilan):
    `POST /api/telegram/webhook/register`. Holatini `GET /api/telegram/webhook/status` ko‘rsatadi.
    Webhook yoqilgach, cron Telegram'ni o‘qimaydi (Telegram ikkalasiga birdan ruxsat bermaydi).

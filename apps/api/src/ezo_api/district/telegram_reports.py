@@ -172,9 +172,14 @@ async def process(db: AsyncSession, client: TelegramClient | None) -> int:
         )
     )
     handled = 0
+    from ezo_api.dispatch.contacts import handle as handle_contacts
     from ezo_api.dispatch.service import handle as handle_dispatch
 
     for message in pending:
+        # Joining through the owner's invite link (sharing one's own phone number).
+        if await handle_contacts(db, client, message):
+            handled += 1
+            continue
         # Buttons on the owner's dispatches and the decline reason that follows one.
         if await handle_dispatch(db, client, message):
             if message.processed_at is None:

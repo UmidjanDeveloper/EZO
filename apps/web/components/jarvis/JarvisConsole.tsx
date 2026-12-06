@@ -1,11 +1,12 @@
 "use client";
 
 import { Button, Card, cn, Spinner } from "@ezo/ui";
-import { Check, Link2, Monitor, Play, RotateCcw, Send, X } from "lucide-react";
+import { Check, Copy, Link2, Monitor, Pencil, Play, RotateCcw, Send, Upload, Users, X } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { api } from "@/lib/api";
 import { useI18n } from "@/lib/i18n/context";
 import {
+  type ContactsImport,
   jarvisCall,
   JarvisCallError,
   type JarvisDevice,
@@ -200,10 +201,13 @@ function Recipients({ recipients, act }: { recipients: JarvisRecipient[]; act: A
         </Button>
       </div>
       <WebhookLine />
-      <ul className="space-y-2">
+      <Contacts recipients={recipients} act={act} />
+      <ul className="max-h-[28rem] space-y-2 overflow-y-auto pr-1" data-testid="jarvis-recipient-list">
         {recipients.map((r) => (
           <li key={r.id} className="text-sm">
-            <span className="font-medium text-ink">{r.label}</span>{" "}
+            <span className="font-medium text-ink">{r.label}</span>
+            {r.position ? <span className="text-xs text-ink-muted"> — {r.position}</span> : null}
+            {r.groups.length ? <span className="ml-1 text-xs text-accent">[{r.groups.join(", ")}]</span> : null}{" "}
             {r.status === "verified" ? (
               <span className="inline-flex flex-wrap items-center gap-2">
                 <span className="text-xs text-success">{t.linked}{r.telegram_name ? ` (${r.telegram_name})` : ""}</span>
@@ -220,6 +224,17 @@ function Recipients({ recipients, act }: { recipients: JarvisRecipient[]; act: A
                   {t.reportsHere}
                 </label>
               </span>
+            ) : r.status === "requested" ? (
+              <span className="inline-flex flex-wrap items-center gap-2">
+                <span className="text-xs text-warning">{t.requested}</span>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => void act(() => jarvisCall(`/api/jarvis/telegram/recipients/${r.id}`, { method: "PATCH", body: { approve: true } }))}
+                >
+                  {t.approve}
+                </Button>
+              </span>
             ) : pending[r.id] ? (
               <span className="inline-flex flex-wrap items-center gap-2">
                 <a className="text-xs text-accent underline" href={pending[r.id]!.link} target="_blank" rel="noreferrer">
@@ -234,12 +249,131 @@ function Recipients({ recipients, act }: { recipients: JarvisRecipient[]; act: A
                 </Button>
               </span>
             ) : (
-              <span className="text-xs text-warning">{t.notLinked}</span>
+              <span className="text-xs text-ink-faint">{r.phone ? t.waiting : t.notLinked}</span>
             )}
+            <RoleEditor recipient={r} act={act} />
           </li>
         ))}
       </ul>
     </Card>
+  );
+}
+
+/**
+ * The staff list and the one invite link: people join by sharing their own phone number
+ * (Telegram vouches for it) and EZO links them by the phone on the imported list.
+ */
+function Contacts({ recipients, act }: { recipients: JarvisRecipient[]; act: Act }) {
+  const { m, f } = useI18n();
+  const t = m.jarvisConsole.recipients;
+  const [link, setLink] = useState<string | null>(null);
+  const [note, setNote] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    jarvisCall<{ link: string | null }>("/api/jarvis/telegram/invite")
+      .then((r) => setLink(r.link))
+      .catch(() => setLink(null)); // no bot token yet: the button explains on press
+  }, []);
+  const people = recipients.filter((r) => r.status !== "revoked" && !r.receives_reports);
+  const linked = people.filter((r) => r.status === "verified").length;
+  const invite = (renew: boolean) =>
+    act(async () => {
+      const r = await jarvisCall<{ link: string }>("/api/jarvis/telegram/invite", { method: "POST", body: { renew } });
+      setLink(r.link);
+    });
+  return (
+    <div className="mb-4 rounded-lg border border-line p-3" data-testid="jarvis-contacts">
+      <h3 className="mb-1 flex items-center gap-2 text-sm font-medium text-ink">
+        <Users className="h-4 w-4" aria-hidden /> {t.contactsTitle}
+        {people.length ? <span className="text-xs font-normal text-ink-muted">· {f(t.summary, { linked, total: people.length })}</span> : null}
+      </h3>
+      <p className="mb-2 text-xs text-ink-muted">{t.contactsHint}</p>
+      <div className="flex flex-wrap items-center gap-2">
+        <label className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-line px-3 py-1.5 text-xs text-ink hover:border-accent">
+          <Upload className="h-3.5 w-3.5" aria-hidden /> {t.importFile}
+          <input
+            type="file"
+            accept=".xlsx,.csv"
+            className="sr-only"
+            data-testid="jarvis-contacts-file"
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              e.target.value = "";
+              if (!file) return;
+              const body = new FormData();
+              body.append("file", file);
+              void act(async () => {
+                const r = await jarvisCall<ContactsImport>("/api/jarvis/telegram/contacts/import", { method: "POST", body });
+                setNote(f(t.imported, { rows: r.rows, created: r.created, updated: r.updated }));
+              });
+            }}
+          />
+        </label>
+        {link ? (
+          <>
+            <code className="max-w-full truncate rounded bg-surface px-2 py-1 text-xs text-ink-soft" data-testid="jarvis-invite-link">
+              {link}
+            </code>
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={() =>
+                void navigator.clipboard?.writeText(link).then(() => {
+                  setCopied(true);
+                  setTimeout(() => setCopied(false), 1500);
+                })
+              }
+            >
+              <Copy className="h-3.5 w-3.5" aria-hidden /> {copied ? t.copied : t.copy}
+            </Button>
+            <Button size="sm" variant="ghost" onClick={() => window.confirm(t.inviteRenewConfirm) && void invite(true)}>
+              {t.inviteRenew}
+            </Button>
+          </>
+        ) : (
+          <Button size="sm" variant="secondary" onClick={() => void invite(false)}>
+            <Link2 className="h-3.5 w-3.5" aria-hidden /> {t.inviteMake}
+          </Button>
+        )}
+      </div>
+      {note ? <p className="mt-2 text-xs text-success">{note}</p> : null}
+    </div>
+  );
+}
+
+/** Position and groups decide who "bandlik bo'yicha o'rinbosar" or "hokim yordamchilari" are. */
+function RoleEditor({ recipient, act }: { recipient: JarvisRecipient; act: Act }) {
+  const { m } = useI18n();
+  const t = m.jarvisConsole.recipients;
+  const [open, setOpen] = useState(false);
+  const [position, setPosition] = useState(recipient.position);
+  const [groups, setGroups] = useState(recipient.groups.join(", "));
+  if (!open) {
+    return (
+      <button type="button" className="ml-2 inline-flex items-center text-xs text-ink-faint hover:text-accent" onClick={() => setOpen(true)} aria-label={t.edit}>
+        <Pencil className="h-3 w-3" aria-hidden />
+      </button>
+    );
+  }
+  return (
+    <span className="mt-1 flex flex-wrap items-center gap-2">
+      <input aria-label={t.positionLabel} placeholder={t.positionLabel} className={cn(INPUT, "max-w-xs py-1 text-xs")} value={position} onChange={(e) => setPosition(e.target.value)} />
+      <input aria-label={t.groupsLabel} placeholder={t.groupsLabel} className={cn(INPUT, "max-w-xs py-1 text-xs")} value={groups} onChange={(e) => setGroups(e.target.value)} />
+      <Button
+        size="sm"
+        onClick={() =>
+          void act(async () => {
+            await jarvisCall(`/api/jarvis/telegram/recipients/${recipient.id}`, {
+              method: "PATCH",
+              body: { position, groups: groups.split(",").map((g) => g.trim()).filter(Boolean) },
+            });
+            setOpen(false);
+          })
+        }
+      >
+        {t.save}
+      </Button>
+    </span>
   );
 }
 

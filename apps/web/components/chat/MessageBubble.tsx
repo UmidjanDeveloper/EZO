@@ -15,7 +15,7 @@ import { NoticeCard } from "../district/NoticeCard";
 import { EzoLogo } from "../brand/EzoLogo";
 import { Markdown } from "./Markdown";
 import { Sources } from "./Sources";
-import type { UiMessage } from "./types";
+import { STREAM_INTERRUPTED, type UiMessage } from "./types";
 
 interface Props {
   message: UiMessage;
@@ -98,7 +98,9 @@ export function MessageBubble({ message, onShowTrace }: Props) {
             <p className="flex items-center gap-2 font-medium text-danger">
               <AlertTriangle size={16} /> {m.chat.errorTitle}
             </p>
-            <p className="mt-1 text-ink">{message.error.message}</p>
+            <p className="mt-1 text-ink">
+              {message.error.code === STREAM_INTERRUPTED ? m.chat.streamInterrupted : message.error.message}
+            </p>
             {message.error.hint ? <p className="mt-1 text-ink-muted">{message.error.hint}</p> : null}
           </div>
         ) : message.content ? (

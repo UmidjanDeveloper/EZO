@@ -138,7 +138,7 @@ function FeatureList({ state }: { state: CapabilityState }) {
               <span
                 className={cn(
                   "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium",
-                  feat === "authorized_by_backend" ? "bg-success/12 text-success" : "bg-warning/12 text-warning",
+                  feat === "not_available" ? "bg-warning/12 text-warning" : "bg-success/12 text-success",
                 )}
               >
                 <ShieldAlert className="h-3 w-3" aria-hidden />

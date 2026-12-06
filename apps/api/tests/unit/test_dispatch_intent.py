@@ -23,6 +23,31 @@ from ezo_api.jarvis.telegram import parse_update
         "Juma kuni majlis bo'ladi, hammaga yetkaz",
         "Shahzodga xabar ber, soat 3 da kirsin",
         "Telegram orqali Botirga yoz: hisobotni yuborsin",
+        "Umidga yubor: ertaga soat 9 da kirsin",
+        "Botirga yozib qo'y, hisobotni kechiktirmasin",
+        # Spoken (voice) forms: the verbal noun and quoted text.
+        "Umidga \"Ertaga yig'ilish soat 9:00 larda bo'lishi\" haqida xabar yuborish.",
+        "Madamga aytsangiz, hisobotni bugun bersin",
+        "Telegram orqali Umidga ertaga soat 11:00 da yig'ilish borligini yozish.",
+        "Ertaga soat 9:00 da yig'ilish borligini Umidga yetkazish.",
+        "Telegram bot orqali Umidga ertaga soat 9:00 da yig'ilish borligini yozish.",
+        "Ertaga majlis borligini Umidga yozib qo'y",
+        # Dialect and pressure: questions to a person.
+        "Umiddan so'ra nimaga topshirig'imni qimagan",
+        "Umidga ayt davay tez tez hisobotni olib kelsin",
+        "Madamdan so'rab qo'y, nega bugun kelmadi",
+        "Umid nimaga topshiriqni qimagan, so'ra",
+        "Bandlik bo'yicha o'rinbosarimdan surishtir, nega hisobot kechikdi",
+        # As said: "yoz", "yetkaz", "ayt", "eslat".
+        "Umidga yetkaz, ertaga soat 9 da yig'ilish",
+        "Umidga eslat, ertaga soat 9 da yig'ilish bor",
+        "Ertaga soat 9 da yig'ilish borligini Umidga eslat",
+        "Umidga yoz, ertaga soat 9 da yig'ilish",
+        "Umidga ayt, ertaga soat 9 da kirsin",
+        # By role and by group.
+        "Bandlik bo'yicha o'rinbosarimga ayt, ertagacha hisobot bersin",
+        "70 ta hokim yordamchilariga ertaga majlis bo'lishini ayt",
+        "Hamma mahalla raislariga ertaga soat 9 da yig'ilish borligini yetkaz",
     ],
 )
 def test_dispatch_requests(text: str) -> None:
@@ -40,6 +65,15 @@ def test_dispatch_requests(text: str) -> None:
         "Bu haqda nima deysan?",
         "Downloads ichidagi eng oxirgi faylni PDF qilib Telegram orqali yubor",  # JARVIS
         "Telegram orqali yubor",  # nobody named
+        "Menga yubor",
+        "Umidga xabar yuborildimi?",
+        "Mendan nimani so'ramoqchisan?",
+        "Internetdan so'ra, dollar kursi qancha",
+        "Nega osmon ko'k?",
+        "Majlis bo'yicha hokimlikka xat yozib ber",
+        "Yig'ilish bayonnomasini vazirlikka yuborish uchun tayyorla",
+        "Kimga xabar yuborish mumkin?",
+        "Hisobotni Umidga faylda yubor",  # a file: JARVIS
     ],
 )
 def test_not_dispatch_requests(text: str) -> None:
@@ -75,3 +109,18 @@ def test_button_press_becomes_an_inbox_command_for_its_chat_only() -> None:
     })  # fmt: skip
     assert group is not None and group.chat_id == ""  # skipped, but read past
     assert parse_update({"nothing": 1}) is None
+
+
+def test_shared_contact_counts_only_when_it_is_the_senders_own_number() -> None:
+    def shared(user_id: int | None) -> str:
+        item = parse_update({
+            "update_id": 9,
+            "message": {"date": 5, "chat": {"id": 42, "type": "private"}, "from": {"id": 42},
+                        "contact": {"phone_number": "+998 90 000-00-01", "user_id": user_id}},
+        })  # fmt: skip
+        assert item is not None and item.chat_id == "42"
+        return item.text
+
+    assert shared(42) == "/contact 998900000001"
+    assert shared(7) == "/contact-other"  # someone else's contact card
+    assert shared(None) == "/contact-other"  # a typed-in contact without a Telegram account

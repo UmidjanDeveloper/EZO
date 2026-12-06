@@ -25,7 +25,7 @@ from ezo_api.db.models import (
     TelegramRecipient,
     User,
 )
-from ezo_api.dispatch.service import report_docx
+from ezo_api.dispatch.service import report_docx, voice_text
 from ezo_api.jarvis.telegram import TelegramClient
 from ezo_api.main import create_app
 from ezo_api.providers.base import ModelProvider
@@ -72,6 +72,8 @@ class FakeBot:
             return _ok({"message_id": self.next_id, "chat": chat, "document": {"file_id": "D"}})
         if method in ("answerCallbackQuery", "editMessageReplyMarkup", "setWebhook"):
             return _ok(True)
+        if method == "getMe":
+            return _ok({"id": 1, "is_bot": True, "username": "ezo_test_bot"})
         if method == "getWebhookInfo":
             return _ok({"url": "https://x", "pending_update_count": 0})
         return httpx.Response(404, json={"ok": False, "description": "unknown"})
@@ -154,7 +156,7 @@ def meeting_json(**extra: Any) -> str:
         "kind": "meeting", "everyone": True, "recipients": [],
         "title": "Ertangi yig'ilish",
         "message": "Ertaga soat 10:00 da hokimlikda yig'ilish bo'ladi.",
-        "when": "ertaga soat 10:00",
+        "when": "ertaga soat 10:00", "place": "Hokimiyatda",
     }  # fmt: skip
     data.update(extra)
     return json.dumps(data, ensure_ascii=False)
@@ -210,7 +212,10 @@ async def test_meeting_draft_read_back_then_ha_sends_text_and_one_voice(
     # Everyone linked, except the owner's own report chat and people not yet linked.
     assert sorted(r["label"] for r in card["recipients"]) == ["Botir", "Madamin"]
     system = fake_anthropic.requests[-1].system or ""
-    assert "barchaga quyidagi xabar ketadi (matn va ovozli xabar)" in system
+    assert (
+        "Barcha ulangan xodimlarga (2 kishi) quyidagi xabar ketadi (matn va ovozli xabar)" in system
+    )
+    assert "Telegramga ulanmagan, ularga bormaydi: Kutilmoqda" in system
     assert "«Ertaga soat 10:00 da hokimlikda yig'ilish bo'ladi.»" in system
     assert "Yuboraymi?" in system and "NOTHING is sent yet" in system
     assert bot.calls == [] and tts.calls == []  # a draft sends nothing and synthesizes nothing
@@ -223,12 +228,18 @@ async def test_meeting_draft_read_back_then_ha_sends_text_and_one_voice(
     [card] = events[-1][1]["message"]["metadata"]["dispatches"]
     assert card["status"] == "sent" and card["voice"] == "sent"
     assert card["counts"] == {
-        "total": 2, "attending": 0, "declined": 0, "accepted": 0, "waiting": 2, "failed": 0
+        "total": 2, "attending": 0, "declined": 0, "accepted": 0, "answered": 0, "waiting": 2,
+        "failed": 0,
     }  # fmt: skip
     texts = bot.of("sendMessage")
     assert sorted(t["chat_id"] for t in texts) == sorted([MADAMIN, BOTIR])
     for message in texts:
-        assert "📅 Yig'ilish haqida xabar" in message["text"]
+        assert message["text"].startswith(
+            "📅 Xatirchi tumani hokimining yig'ilish haqidagi xabari: Ertangi yig'ilish"
+        )
+        assert (
+            "— Xatirchi tumani hokimi nomidan, EZO yordamchisi orqali yuborildi" in message["text"]
+        )
         assert "🕒 Vaqti: ertaga soat 10:00" in message["text"]
         keyboard = json.loads(message["reply_markup"])["inline_keyboard"][0]
         assert [b["text"] for b in keyboard] == ["✅ Qatnashaman", "❌ Kela olmayman"]
@@ -268,7 +279,14 @@ async def test_buttons_reason_note_status_and_report(
     assert await webhook(api, press(3, MADAMIN, f"d:{madamin.id.hex}:y")) == 200
     assert (await deliveries(dispatch_app))["Madamin"].response == "attending"
     assert bot.of("answerCallbackQuery")[-1]["callback_query_id"] == "cb3"
-    assert bot.of("editMessageReplyMarkup", MADAMIN)  # the buttons go away once answered
+    # The message itself now shows the answer, without its buttons.
+    [edited] = bot.of("editMessageText", MADAMIN)
+    assert edited["text"].endswith(
+        "📍 Joyi: Hokimiyatda\n\nIltimos, qatnashishingizni quyidagi "
+        "tugma orqali bildiring.\n\n— Xatirchi tumani hokimi nomidan, "
+        "EZO yordamchisi orqali yuborildi\n\n✅ Javobingiz: qatnashaman"
+    )
+    assert json.loads(edited["reply_markup"]) == {"inline_keyboard": []}
     assert "Qatnashishingiz qayd etildi" in bot.of("sendMessage", MADAMIN)[-1]["text"]
 
     assert await webhook(api, press(4, BOTIR, f"d:{botir.id.hex}:n")) == 200
@@ -330,7 +348,9 @@ async def test_cancel_unknown_person_and_no_report_chat(
     events = await stream_chat(api, message="Shahzodga ayt, ertaga kelsin")
     assert "dispatches" not in events[-1][1]["message"]["metadata"]
     system = fake_anthropic.requests[-1].system or ""
-    assert "not linked to Telegram: Shahzod" in system and "Nothing was prepared or sent" in system
+    assert (
+        "“Shahzod”: nobody on the list fits" in system and "Nothing was prepared or sent" in system
+    )
 
     # A task gets a single "accepted" button; the report needs the owner's chat marked first.
     fake_anthropic.replies = [task, "Yuboraymi?"]
@@ -339,7 +359,7 @@ async def test_cancel_unknown_person_and_no_report_chat(
     assert (await api.post(f"/api/dispatches/{card['id']}/send")).status_code == 200
     [message] = bot.of("sendMessage", MADAMIN)
     assert (
-        message["text"].startswith("📌 Topshiriq: Hisobot")
+        message["text"].startswith("📌 Xatirchi tumani hokimining topshirig'i: Hisobot")
         and "⏰ Muddat: bugun" in message["text"]
     )
     assert [b["text"] for b in json.loads(message["reply_markup"])["inline_keyboard"][0]] == [
@@ -464,3 +484,101 @@ def test_report_docx_lists_everyone_with_state_and_reason() -> None:
     ]
     text = "\n".join(p.text for p in doc.paragraphs)
     assert "Keladi: 1   Kela olmaydi: 1   Javob bermagan: 1   Yetkazilmadi: 1" in text
+
+
+async def test_question_is_formal_and_the_written_answer_goes_to_the_hokim(
+    api: AsyncClient,
+    dispatch_app: FastAPI,
+    bot: FakeBot,
+    tts: FakeVoice,
+    fake_anthropic: FakeProvider,
+) -> None:
+    """ "Botirdan so'ra, nimaga topshirig'imni qimagan, davay tez": a formal question with
+    a "Javob yozish" button; the next message is the answer, forwarded to the hokim."""
+    await link_people(dispatch_app)
+    question = {
+        "kind": "question", "everyone": False, "people": [1], "groups": [], "unclear": [],
+        "title": "Topshiriq bajarilmagani sababi",
+        "message": "Hurmatli Botir, sizga berilgan topshiriq nima sababdan bajarilmaganini "
+        "zudlik bilan ma'lum qilishingizni so'rayman.",
+        "when": "bugun",
+    }  # fmt: skip
+    fake_anthropic.replies = [json.dumps(question, ensure_ascii=False), "Yuboraymi?"]
+    events = await stream_chat(
+        api, message="Botirdan so'ra, nimaga topshirig'imni qimagan, davay tez"
+    )
+    assert events[0][1]["agent"] == "chancery"
+    extract = fake_anthropic.requests[0].system or ""
+    assert "qimagan = qilmagan" in extract and "Xatirchi tumani hokimi" in extract
+    [card] = events[-1][1]["message"]["metadata"]["dispatches"]
+    assert card["kind"] == "question" and [r["label"] for r in card["recipients"]] == ["Botir"]
+    assert "“✍️ Javob yozish” tugmasi" in (fake_anthropic.requests[-1].system or "")
+
+    sent = await api.post(f"/api/dispatches/{card['id']}/send")
+    assert sent.status_code == 200 and sent.json()["status"] == "sent"
+    [message] = bot.of("sendMessage", BOTIR)
+    assert message["text"].startswith(
+        "❓ Xatirchi tumani hokimining so'rovi: Topshiriq bajarilmagani sababi"
+    )
+    assert "Hurmatli Botir" in message["text"] and "⏰ Javob muddati: bugun" in message["text"]
+    keyboard = json.loads(message["reply_markup"])["inline_keyboard"][0]
+    assert [b["text"] for b in keyboard] == ["✍️ Javob yozish"]
+    assert len(tts.calls) == 1 and len(bot.of("sendVoice", BOTIR)) == 1
+
+    botir = (await deliveries(dispatch_app))["Botir"]
+    # Before pressing the button an ordinary message is not taken as the answer.
+    assert await webhook(api, text_update(20, BOTIR, "Salom")) == 200
+    assert (await deliveries(dispatch_app))["Botir"].response is None
+    assert await webhook(api, press(21, BOTIR, f"d:{botir.id.hex}:r")) == 200
+    assert "javobingizni shu yerga yozib yuboring" in bot.of("sendMessage", BOTIR)[-1]["text"]
+    assert await webhook(api, text_update(22, BOTIR, "Material kechikdi, ertaga tugataman.")) == 200
+    botir = (await deliveries(dispatch_app))["Botir"]
+    assert botir.response == "answered" and botir.reason == "Material kechikdi, ertaga tugataman."
+    assert "javobingiz qayd etildi" in bot.of("sendMessage", BOTIR)[-1]["text"]
+    [note] = bot.of("sendMessage", OWNER)
+    assert note["text"].startswith("💬 Botir «Topshiriq bajarilmagani sababi» (bugun)")
+    assert note["text"].endswith("Material kechikdi, ertaga tugataman.")
+
+    out = (await api.get(f"/api/dispatches/{card['id']}")).json()
+    assert out["counts"]["answered"] == 1 and out["counts"]["waiting"] == 0
+
+
+def test_voice_note_says_on_whose_behalf_and_what_to_do() -> None:
+    question = Dispatch(kind="question", title="Sabab", text="Hurmatli Botir, sababini ayting.",
+                        when_text="bugun")  # fmt: skip
+    spoken = voice_text(question)
+    assert spoken.startswith("Assalomu alaykum. Sizga Xatirchi tumani hokimi nomidan murojaat.")
+    assert spoken.endswith("Javob muddati: bugun. Iltimos, javobingizni yozma ravishda yuboring.")
+
+
+async def test_meeting_without_a_place_asks_where_then_reads_back(
+    api: AsyncClient, dispatch_app: FastAPI, bot: FakeBot, fake_anthropic: FakeProvider
+) -> None:
+    await link_people(dispatch_app)
+    fake_anthropic.replies = [meeting_json(place=""), "Yig'ilish qayerda bo'ladi?"]
+    events = await stream_chat(api, message="Ertaga soat 10 da yig'ilish haqida barchaga xabar ber")
+    conversation = events[0][1]["conversation_id"]
+    [card] = events[-1][1]["message"]["metadata"]["dispatches"]
+    assert card["status"] == "draft" and card["place"] == ""
+    system = fake_anthropic.requests[-1].system or ""
+    assert "did not say WHERE the meeting is" in system and "NOTHING is sent yet" not in system
+
+    # "Ha" or the card's button cannot send a meeting with no place.
+    refused = await api.post(f"/api/dispatches/{card['id']}/send")
+    assert refused.status_code == 409 and refused.json()["error"]["code"] == "no_place"
+    assert bot.of("sendMessage") == []
+
+    fake_anthropic.replies = ['{"place": "Uyshun mahallasida"}', "Yuboraymi?"]
+    events = await stream_chat(api, message="Uyshun mahallasida", conversation_id=conversation)
+    assert events[0][1]["agent"] == "chancery"
+    [card] = events[-1][1]["message"]["metadata"]["dispatches"]
+    assert (
+        card["place"] == "Uyshun mahallasida" and "📍 Joyi: Uyshun mahallasida" in card["preview"]
+    )
+    system = fake_anthropic.requests[-1].system or ""
+    assert "Botir, Madaminga quyidagi xabar ketadi" in system
+    assert "— ertaga soat 10:00 — Uyshun mahallasida." in system and "Yuboraymi?" in system
+
+    fake_anthropic.replies = ["Yuborildi."]
+    await stream_chat(api, message="ha", conversation_id=conversation)
+    assert len(bot.of("sendMessage")) == 2

@@ -55,6 +55,7 @@ test("jarvis: only supported canonical endpoints are ever requested", async ({ p
     "GET /api/jarvis/capabilities",
     "GET /api/jarvis/devices",
     "GET /api/jarvis/tasks",
+    "GET /api/jarvis/telegram/invite",
     "GET /api/jarvis/telegram/recipients",
     "POST /api/jarvis/percentages",
   ]);

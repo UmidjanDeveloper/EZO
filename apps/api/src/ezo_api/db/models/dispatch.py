@@ -2,7 +2,8 @@
 
 A dispatch is a draft until the owner confirms it (a "ha"/"yubor" in chat or the card's
 "Yuborish" button). Each person gets one delivery row: what Telegram confirmed, and the
-person's answer (attending / declined with a reason / accepted). A decline reason is the
+person's answer (attending / declined with a reason / accepted / a written answer to a
+question such as "why was the task not done?"). A decline reason is the
 "Audit & Note" the owner reads in the report.
 """
 
@@ -16,10 +17,10 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from ezo_api.db.base import Base, Timestamps, UTCDateTime, UUIDPrimaryKey
 
-KINDS = ("task", "meeting")
+KINDS = ("task", "meeting", "question")
 STATUSES = ("draft", "sending", "sent", "partly_sent", "failed", "cancelled")
 DELIVERY_STATUSES = ("pending", "sent", "failed")
-RESPONSES = ("attending", "declined", "accepted")
+RESPONSES = ("attending", "declined", "accepted", "answered")
 
 
 def _in(column: str, values: tuple[str, ...]) -> str:
@@ -43,6 +44,9 @@ class Dispatch(UUIDPrimaryKey, Timestamps, Base):
     text: Mapped[str] = mapped_column(Text, default="")
     when_text: Mapped[str] = mapped_column(String(120), default="")
     """When the meeting is, as the owner said it ("ertaga soat 10:00 da")."""
+    place: Mapped[str] = mapped_column(String(200), default="")
+    """Where the meeting is ("hokimiyatda", "Uyshun mahallasida"); a meeting is not sent
+    without one."""
     status: Mapped[str] = mapped_column(String(16), default="draft")
     voice: Mapped[str] = mapped_column(String(16), default="")
     """'sent', 'failed' (the text still went) or '' before sending."""

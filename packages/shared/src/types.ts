@@ -969,13 +969,15 @@ export interface DistrictNotice {
   created_at: string | null;
 }
 
-/** A task or meeting notice to linked Telegram people, with their answers. */
+/** A task, meeting notice or question to linked Telegram people, with their answers. */
 export interface Dispatch {
   id: string;
-  kind: "task" | "meeting";
+  kind: "task" | "meeting" | "question";
   title: string;
   text: string;
   when_text: string;
+  /** Where a meeting is ("Hokimiyatda"); a meeting is not sent without one. */
+  place: string;
   status: "draft" | "sending" | "sent" | "partly_sent" | "failed" | "cancelled";
   /** "sent", "failed" (the text still went) or "" before sending. */
   voice: string;
@@ -986,11 +988,20 @@ export interface Dispatch {
   recipients: {
     label: string;
     status: "pending" | "sent" | "failed";
-    response: "attending" | "declined" | "accepted" | null;
+    /** "answered": a written answer to a question, in `reason`. */
+    response: "attending" | "declined" | "accepted" | "answered" | null;
     reason: string | null;
     error: string | null;
   }[];
-  counts: { total: number; attending: number; declined: number; accepted: number; waiting: number; failed: number };
+  counts: {
+    total: number;
+    attending: number;
+    declined: number;
+    accepted: number;
+    answered: number;
+    waiting: number;
+    failed: number;
+  };
 }
 
 export interface DistrictChannels {

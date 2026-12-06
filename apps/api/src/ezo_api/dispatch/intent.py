@@ -8,12 +8,14 @@ from ezo_api.core.text import normalize
 
 # Words ending in -ga that are not people ("menga ayt" is a question to EZO itself).
 _NOT_PEOPLE = (
-    "menga|senga|bizga|sizga|o'zimga|bunga|shunga|nimaga|qachonga|qayerga|ertaga|indinga|"
+    "menga|senga|kimga|bizga|sizga|o'zimga|bunga|shunga|nimaga|qachonga|qayerga|ertaga|indinga|"
     "bugunga|keyinga|oxiriga|telegramga|o'zbekchaga|inglizchaga|ruschaga|tiliga|hisobotga"
 )
+# Spoken requests often come as the verbal noun ("xabar yuborish") or "-sin"/"-ishingiz".
+_ASK = r"(i?b\s+qo'y\w*|i?b\s+ber\w*|ingiz|ing|gin|ish(ingiz|ing)?|sin|sangiz|ngiz|ng)?"
 _TELL = (
-    r"(ayt(ib\s+qo'y\w*|ib\s+ber\w*|ing|gin|ingiz)?|yetkaz(ib\s+qo'y\w*|ing|gin)?|"
-    r"xabar\s+(ber|yubor|qil|jo'nat)(ib\s+qo'y\w*|ing|gin)?)\b"
+    rf"(ayt{_ASK}|yetkaz{_ASK}|eslat{_ASK}|"
+    rf"xabar\s+(ber|yubor|qil|jo'nat){_ASK})\b"
 )
 PERSON = re.compile(
     rf"\b(?!(?:{_NOT_PEOPLE})\b)[a-z'ʻ’]{{3,}}(ga|ka|qa|larga)\s+(\S+\s+){{0,8}}?{_TELL}"
@@ -23,7 +25,31 @@ BROADCAST = re.compile(
     rf"\b(barchaga|hammaga|hammasiga|barcha\s+\w+(ga|larga)|ro'yxatdagilarga|xodimlarga)\b|"
     rf"{_TELL}|\b(chaqir|taklif\s+qil|ogohlantir)\w*"
 )
-TELEGRAM_SEND = re.compile(r"\btelegram(\s+orqali|dan|ga)?\s+(\S+\s+){0,3}?(yoz|yubor|jo'nat)\w*")
+# "Umidga yubor: ..." — sending words right after a named person (files are excluded below).
+PERSON_SEND = re.compile(
+    rf"\b(?!(?:{_NOT_PEOPLE})\b)[a-z'ʻ’]{{3,}}(ga|ka|qa|larga)\s+"
+    rf"(yubor|jo'nat|yoz){_ASK}\b"
+)
+# "Umiddan so'ra, nimaga qimagan", "Madamga so'rab qo'y": a question to a person.
+_NOT_SOURCES = "mendan|sendan|bizdan|sizdan|kimdan|undan|bundan|shundan|internetdan|telegramdan"
+PERSON_ASK = re.compile(
+    rf"\b(?!(?:{_NOT_PEOPLE}|{_NOT_SOURCES})\b)[a-z'ʻ’]{{3,}}(ga|ka|qa|larga|dan|lardan)\s+"
+    rf"(\S+\s+){{0,10}}?(so'ra|surishtir|aniqla){_ASK}\b"
+)
+# "Umid nimaga topshiriqni qimagan, so'ra": why + ask, the person named without a case ending.
+WHY_ASK = re.compile(
+    rf"\b(nimaga|nega|nima\s+uchun|nima\s+sababdan)\b.*\b(so'ra|surishtir){_ASK}\b"
+)
+TELEGRAM_SEND = re.compile(
+    r"\btelegram(\s+bot\w*)?(\s+orqali|dan|ga)?\s+(\S+\s+){0,12}?(yoz|yubor|jo'nat)\w*"
+)
+# "Ertaga soat 9 da yig'ilish borligini Umidga yozish": a meeting, a person, a send verb
+# at the end (Uzbek word order). Letters and minutes stay with the chancery drafter.
+PERSON_MEETING = re.compile(
+    rf"\b(?!(?:{_NOT_PEOPLE})\b)[a-z'ʻ’]{{3,}}(ga|ka|qa|larga)\s+(\S+\s+){{0,10}}?"
+    rf"(yoz|yubor|jo'nat){_ASK}\b"
+)
+LETTERS = re.compile(r"\b(xat|maktub|ariza|bayonnoma|so'rovnoma|rasmiy\s+so'rov)\w*")
 NAMED = re.compile(rf"\b(?!(?:{_NOT_PEOPLE})\b)[a-z'ʻ’]{{3,}}(ga|ka|qa|larga)\b")
 # Sending a file from the computer is JARVIS's job (approved device steps), not a dispatch.
 FILES = re.compile(
@@ -55,7 +81,14 @@ def wants_dispatch(text: str) -> bool:
     norm = normalize(text)
     if FILES.search(norm):
         return False
-    if PERSON.search(norm) or (TELEGRAM_SEND.search(norm) and NAMED.search(norm)):
+    if PERSON.search(norm) or PERSON_ASK.search(norm) or WHY_ASK.search(norm):
+        return True
+    # Bare "send/write to X" is a dispatch unless a letter or minutes are being sent.
+    if PERSON_SEND.search(norm) and not LETTERS.search(norm):
+        return True
+    if TELEGRAM_SEND.search(norm) and NAMED.search(norm):
+        return True
+    if MEETING.search(norm) and PERSON_MEETING.search(norm) and not LETTERS.search(norm):
         return True
     return bool(MEETING.search(norm) and BROADCAST.search(norm))
 

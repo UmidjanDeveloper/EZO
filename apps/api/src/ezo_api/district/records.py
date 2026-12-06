@@ -122,8 +122,8 @@ def _records(rows: list[list[Any]]) -> list[Record]:
     return out
 
 
-def from_table(data: bytes, filename: str) -> list[Record]:
-    """Records from an .xlsx or .csv file."""
+def table_rows(data: bytes, filename: str) -> list[list[Any]]:
+    """The raw rows of an .xlsx (first sheet) or .csv file."""
     lowered = filename.lower()
     if lowered.endswith(".xlsx"):
         from openpyxl import load_workbook
@@ -135,15 +135,20 @@ def from_table(data: bytes, filename: str) -> list[Record]:
         sheet = workbook.worksheets[0]
         rows = [list(r) for r in sheet.iter_rows(values_only=True, max_row=MAX_ROWS + 10)]
         workbook.close()
-        return _records(rows)
+        return rows
     if lowered.endswith(".csv"):
         text = data.decode("utf-8-sig", errors="replace")
         dialect = csv.Sniffer().sniff(text[:4096], delimiters=",;\t") if text.strip() else None
         reader = (
             csv.reader(io.StringIO(text), dialect) if dialect else csv.reader(io.StringIO(text))
         )
-        return _records([row for _, row in zip(range(MAX_ROWS + 10), reader, strict=False)])
+        return [list(row) for _, row in zip(range(MAX_ROWS + 10), reader, strict=False)]
     raise RecordsError("unsupported", "Upload an .xlsx or .csv file.")
+
+
+def from_table(data: bytes, filename: str) -> list[Record]:
+    """Records from an .xlsx or .csv file."""
+    return _records(table_rows(data, filename))
 
 
 def _path(item: Any, path: str) -> Any:

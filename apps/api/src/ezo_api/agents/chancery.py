@@ -82,10 +82,18 @@ Reply with ONLY one JSON object:
 Rules: use ONLY what the notes say (no invented names, numbers or dates); turn relative deadlines ("juma kuni", "bir hafta ichida") into dates from today; write in the notes' language; every instruction to someone is a task."""
 
 EXTRACT_DISPATCH = """The owner (a district hokim) asks EZO to send a Telegram message to people. Today is {today}.
-People EZO can reach on Telegram: {people}
+The owner speaks fast, in dialect, under pressure ("Umiddan so'ra nimaga qimagan", "ayt davay tez tez", "qimadiz", "opkesin", "bo'votti"). Understand the meaning: qimagan = qilmagan, qimadiz = qilmadingiz, davay / tez tez = zudlik bilan, nimaga = nima sababdan, so'ra = so'rang / aniqlang, opkel = olib kel.
+The message goes out on behalf of: {sender}.
+The owner's contacts (number. name — position [groups]):
+{people}
+Groups: {groups}
 Reply with ONLY one JSON object:
-{{"kind": "task"|"meeting", "everyone": bool (true only when the owner says everyone / all / barcha / hamma), "recipients": [str] (each person the owner names, written as in the list above when it is clearly that person, else as the owner said it without suffixes: "Madamga" -> "Madam"), "title": str (at most 8 words), "message": str (the message to the people in Uzbek Latin, polite, addressing them as "siz", as the hokim's instruction; keep every fact, date, time and place from the owner's words; add nothing), "when": str (the meeting time or deadline as the owner said it, or "")}}
-"meeting" = a meeting, session or gathering people must attend; anything else is a "task"."""
+{{"kind": "task"|"meeting"|"question", "everyone": bool (true only when the owner says everyone / all / barcha / hamma without naming a group or role), "people": [int] (the numbers of the people the owner means), "groups": [str] (group names copied exactly from "Groups" when the owner names a whole group), "unclear": [{{"said": str, "options": [int]}}] (each person or role the owner mentioned that fits several entries, or none; options = the numbers that could fit), "title": str (at most 8 words, formal), "message": str (see below), "when": str (the meeting time or deadline as the owner said it, or ""), "place": str (where the meeting is, as the owner said it: "hokimiyatda", "Uyshun mahallasida", "3-maktabda", "IT shaharchada", "Yoshlar markazida"; "" when not said — never guess a place)}}
+How to choose people: by name ("Madamga" / "Umiddan" = the entry whose name has Madam / Umid...), by position or role ("bandlik bo'yicha o'rinbosarimga" = the deputy whose position mentions bandlik/employment), or every entry whose position fits a plural role ("barcha mahalla raislariga"). Put a number in "people" only when exactly one entry fits that mention; if two or more fit, or none, put the mention in "unclear" — never guess.
+"meeting" = a meeting, session or gathering people must attend; "question" = the owner wants a written answer or explanation (why something was not done, what the state of a task is, when it will be ready); anything else is a "task".
+"message": a professional official message in literary Uzbek (Latin), 2-5 complete sentences, as {sender}'s office writes to staff: start with a respectful address (one person: "Hurmatli <name>," using the name as listed; several people: "Hurmatli hamkasblar,"); say clearly what is required or asked, with every fact, date, time, place and task from the owner's words; for a question, ask for the reason / explanation and how and by when it will be fixed; turn pressure into polite firmness ("zudlik bilan", "bugunoq", "kechiktirmasdan") — no slang, no dialect, no rudeness, no threats, no exclamation marks; never invent facts, deadlines, sums or names the owner did not say; do not sign it (the signature is added)."""
+
+EXTRACT_PLACE = """The owner was asked where a meeting will be held and answered. Reply with ONLY {"place": str}: the place in Uzbek Latin as a short locative phrase ("Hokimiyatda", "Uyshun mahallasida", "3-maktabda", "IT shaharchada", "Yoshlar markazida"); "" if the answer does not name a place."""
 
 LETTER = """Write the body of an official reply letter from the hokimiyat to a citizen's appeal, in Uzbek (Latin), formal and polite.
 Use ONLY the facts below and the user's instructions; do not promise anything the instructions do not say; no invented dates, sums or articles of law.
@@ -104,6 +112,20 @@ def _date(value: Any, fallback: date | None = None) -> date | None:
 def wants_chancery(text: str) -> bool:
     norm = normalize(text)
     return bool(APPEAL_NUMBER.search(norm) or TASK_NUMBER.search(norm))
+
+
+def _read_back(gathered: Gathered, draft: Any, who: str, missing: str) -> None:
+    extra = {
+        "meeting": " Ostida “✅ Qatnashaman / ❌ Kela olmayman” tugmalari bo'ladi.",
+        "question": " Ostida “✍️ Javob yozish” tugmasi bo'ladi; javob sizga keladi.",
+    }.get(draft.kind, "")
+    details = "".join(f" — {value}" for value in (draft.when_text, draft.place) if value)
+    gathered.notes.append(
+        "A Telegram DRAFT was prepared; NOTHING is sent yet. Reply with exactly this read-back "
+        f"(in the user's language): “{who} quyidagi xabar ketadi (matn va ovozli xabar): "
+        f"«{draft.text}»{details}.{extra}{missing} Yuboraymi?” "
+        "The owner confirms by saying “ha” / “yubor” or pressing “Yuborish” on the card below."
+    )
 
 
 class ChanceryAgent(Agent):
@@ -192,6 +214,16 @@ class ChanceryAgent(Agent):
         """Telegram tasks and meeting notices. False when the message is not about them."""
         tools, text = ctx.tools, ctx.turn.text
         db = tools.session
+        if (
+            tools.conversation_id
+            and not dispatch_intent.is_confirm(text)
+            and not dispatch_intent.is_cancel(text)
+            and not dispatch_intent.wants_dispatch(text)
+        ):
+            draft = await dispatch.latest_draft(db, tools.user_id, tools.conversation_id)
+            if draft is not None and dispatch.needs_place(draft):
+                await self._dispatch_place(ctx, gathered, draft)
+                return True
         if tools.conversation_id and (
             dispatch_intent.is_confirm(text) or dispatch_intent.is_cancel(text)
         ):
@@ -229,8 +261,8 @@ class ChanceryAgent(Agent):
     async def _dispatch_draft(self, ctx: GatherContext, gathered: Gathered, on: date) -> None:
         tools = ctx.tools
         db = tools.session
-        people = await dispatch.linked(db, tools.user_id)
-        if not people:
+        contacts = await dispatch.directory(db, tools.user_id)
+        if not any(c.linked for c in contacts):
             bot = (
                 ""
                 if tools.services.settings.telegram_bot_token
@@ -239,47 +271,78 @@ class ChanceryAgent(Agent):
                 )
             )
             gathered.notes.append(
-                "Nothing was prepared: no person is linked to EZO's Telegram bot yet. Explain briefly: on the JARVIS page, "
-                "“Telegram qabul qiluvchilar” → add the person's name → send them the link → they press Start → press “Tekshirish”."
-                + bot
+                "Nothing was prepared: nobody on the owner's contact list is linked to EZO's Telegram bot yet"
+                + (f" ({len(contacts)} contact(s) imported, none linked)" if contacts else "")
+                + ". Explain briefly: on the JARVIS page, import the staff list (Excel: F.I.Sh., Lavozim, Guruh, Telefon), "
+                "copy the invite link and send it to them; each person opens it and presses “📱 Raqamimni yuborish” — "
+                "Telegram confirms their own number and EZO links them by the list." + bot
             )
             return
-        names = ", ".join(sorted({n for _, known in people for n in known}))
         data = await self._json(
-            ctx, gathered, EXTRACT_DISPATCH.format(today=on.isoformat(), people=names),
+            ctx, gathered,
+            EXTRACT_DISPATCH.format(
+                today=on.isoformat(),
+                sender=dispatch.sender(),
+                people=dispatch.directory_text(contacts, ctx.turn.text),
+                groups=", ".join(dispatch.group_names(contacts)) or "(none)",
+            ),
             ctx.turn.text, "extract_dispatch",
         )  # fmt: skip
         if data is None:
             return
+
+        def listed(value: Any) -> list[Any]:
+            return value if isinstance(value, list) else []
+
         message = str(data.get("message") or "").strip()
-        asked = [str(n).strip() for n in data.get("recipients") or [] if str(n).strip()]
         everyone = bool(data.get("everyone"))
-        found = await dispatch.resolve(db, tools.user_id, asked, everyone=everyone)
-        problems = []
-        if found.unknown:
-            problems.append(
-                "not linked to Telegram: "
-                + ", ".join(found.unknown)
-                + f" (linked people: {', '.join(r.label for r, _ in people)})"
-            )
-        for name, options in found.ambiguous.items():
-            problems.append(f"“{name}” could be {', '.join(options)}")
-        if not message or not found.recipients or problems:
-            gathered.notes.append(
-                "Nothing was prepared or sent. "
-                + (
-                    "; ".join(problems)
-                    if problems
-                    else "Ask who should receive it and what to say."
+        chosen = dispatch.select_people(
+            contacts,
+            numbers=listed(data.get("people")),
+            groups=listed(data.get("groups")),
+            everyone=everyone,
+            names=listed(data.get("recipients")),
+            unclear=listed(data.get("unclear")),
+        )
+        if chosen.unclear:
+            questions = []
+            for said, options in chosen.unclear:
+                fits = "; ".join(c.line().split(". ", 1)[1] for c in options)
+                questions.append(
+                    f"“{said}”: " + (f"could be {fits}" if options else "nobody on the list fits")
                 )
-                + " Ask the owner to say exactly who (as named in the list) and what to send."
+            gathered.notes.append(
+                "Nothing was prepared or sent: it is not certain who is meant. "
+                + " | ".join(questions)
+                + ". Ask the owner which person exactly (by name), listing the options; never guess."
             )
             return
-        kind = "meeting" if data.get("kind") == "meeting" else "task"
+        if not message or not (chosen.recipients or chosen.unlinked):
+            gathered.notes.append(
+                "Nothing was prepared or sent. Ask the owner who should receive it and what to say."
+            )
+            return
+        unlinked = ", ".join(p.label for p in chosen.unlinked[:12]) + (
+            f" (+{len(chosen.unlinked) - 12})" if len(chosen.unlinked) > 12 else ""
+        )
+        if not chosen.recipients:
+            gathered.notes.append(
+                f"Nothing was prepared: the people meant are not linked to Telegram yet: {unlinked}. "
+                "Tell the owner to send them the invite link from the JARVIS page."
+            )
+            return
+        if len(chosen.recipients) > dispatch.MAX_RECIPIENTS:
+            gathered.notes.append(
+                f"Nothing was prepared: {len(chosen.recipients)} people is more than one message may "
+                f"go to ({dispatch.MAX_RECIPIENTS}). Ask the owner to name a smaller group."
+            )
+            return
+        said_kind = str(data.get("kind") or "")
+        kind = said_kind if said_kind in dispatch.KIND_NAMES else "task"
         draft = await dispatch.create_draft(
             db, tools.user_id, conversation_id=tools.conversation_id, kind=kind,
             title=str(data.get("title") or ""), text=message, when_text=str(data.get("when") or ""),
-            recipients=found.recipients,
+            recipients=chosen.recipients, place=str(data.get("place") or ""),
         )  # fmt: skip
         rows = await dispatch.deliveries(db, draft.id)
         gathered.dispatches.append(dispatch.dispatch_out(draft, rows))
@@ -291,20 +354,35 @@ class ChanceryAgent(Agent):
                 "error": None,
             }
         )
-        who = "barchaga" if everyone else ", ".join(d.label for d in rows) + "ga"
-        extra = (
-            " Ostida “✅ Qatnashaman / ❌ Kela olmayman” tugmalari bo'ladi."
-            if kind == "meeting"
-            else ""
-        )
-        gathered.notes.append(
-            "A Telegram DRAFT was prepared; NOTHING is sent yet. Reply with exactly this read-back "
-            f"(in the user's language): “{who} quyidagi xabar ketadi (matn va ovozli xabar): "
-            f"«{message}»"
-            + (f" — {draft.when_text}" if draft.when_text else "")
-            + f".{extra} Yuboraymi?” Recipients ({len(rows)}): {', '.join(d.label for d in rows)}. "
-            "The owner confirms by saying “ha” / “yubor” or pressing “Yuborish” on the card below."
-        )
+        who = dispatch.audience(chosen, everyone=everyone)
+        missing = f" Telegramga ulanmagan, ularga bormaydi: {unlinked}." if chosen.unlinked else ""
+        if dispatch.needs_place(draft):
+            gathered.notes.append(
+                "A Telegram meeting DRAFT was prepared for "
+                f"{who}, but the owner did not say WHERE the meeting is. NOTHING is sent. Ask "
+                "exactly one short question: “Yig'ilish qayerda bo'ladi? (masalan: hokimiyatda, "
+                "mahallada, maktabda, IT shaharchada, Yoshlar markazida)”. Do not read the "
+                "message back yet."
+            )
+            return
+        _read_back(gathered, draft, who, missing)
+
+    async def _dispatch_place(self, ctx: GatherContext, gathered: Gathered, draft: Any) -> None:
+        """The owner's answer to "Yig'ilish qayerda bo'ladi?"."""
+        db = ctx.tools.session
+        data = await self._json(ctx, gathered, EXTRACT_PLACE, ctx.turn.text, "extract_place")
+        place = str((data or {}).get("place") or "").strip()
+        rows = await dispatch.deliveries(db, draft.id)
+        if not place:
+            gathered.dispatches.append(dispatch.dispatch_out(draft, rows))
+            gathered.notes.append(
+                "The meeting place is still unknown; NOTHING is sent. Ask again in one line: "
+                "“Yig'ilish qayerda bo'ladi?” (or the owner can say “bekor qil”)."
+            )
+            return
+        await dispatch.set_place(db, draft, place)
+        gathered.dispatches.append(dispatch.dispatch_out(draft, rows))
+        _read_back(gathered, draft, dispatch.names_line([d.label for d in rows]), "")
 
     async def _dispatch_decide(
         self, ctx: GatherContext, gathered: Gathered, draft: Any, confirmed: bool
@@ -362,7 +440,12 @@ class ChanceryAgent(Agent):
             + (
                 " EZO will note who comes and who cannot (with reasons); the owner can ask “kim keladi?”."
                 if draft.kind == "meeting"
-                else ""
+                else (
+                    " Each written answer is forwarded to the owner's Telegram; the owner can ask "
+                    "“kim javob berdi?”."
+                    if draft.kind == "question"
+                    else ""
+                )
             )
         )
 

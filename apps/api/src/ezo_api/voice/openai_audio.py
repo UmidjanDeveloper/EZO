@@ -38,7 +38,11 @@ TTS_INSTRUCTIONS: dict[str, str] = {
     "ru": "Говори на естественном, беглом русском языке. Тепло, спокойно и чётко.",
 }
 # Spelling context for the recogniser: Uzbek is written in the Latin alphabet.
-UZ_TRANSCRIBE_PROMPT = "Assalomu alaykum! Bugun o'zbek tilida gaplashamiz. Rahmat, yaxshi."
+# Imperatives are written as said ("Umidga ayt", not "aytish"): a request must stay a request.
+UZ_TRANSCRIBE_PROMPT = (
+    "Assalomu alaykum! Bugun o'zbek tilida gaplashamiz. Umidga ayt, Madamga yetkaz, "
+    "Botirga yoz, eslat, xabar yubor. Rahmat, yaxshi."
+)
 
 
 def _voice_error(exc: Exception, provider: str) -> VoiceError:

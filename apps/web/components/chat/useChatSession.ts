@@ -8,7 +8,7 @@ import { api } from "@/lib/api";
 import { useApp } from "@/lib/app-state";
 import { nextEzoState, SETTLE_AFTER_MS, type EzoEvent, type EzoState } from "@/lib/ezo-state";
 import { NEW_CHAT_EVENT } from "@/lib/new-chat";
-import type { UiMessage } from "./types";
+import { STREAM_INTERRUPTED, type UiMessage } from "./types";
 
 export function fromApi(message: Message): UiMessage {
   return {
@@ -21,6 +21,9 @@ export function fromApi(message: Message): UiMessage {
     language: (message.language as LanguageCode | null) ?? undefined,
   };
 }
+
+/** Longer than the API may run (300 s on Vercel): silence past this means the reply is lost. */
+const STREAM_SILENCE_MS = 330_000;
 
 export function errorOf(error: unknown): NonNullable<UiMessage["error"]> {
   if (error instanceof ApiError) return { code: error.code, message: error.message, hint: error.hint };
@@ -220,6 +223,17 @@ export function useChatSession({ conversationId: initialId, projectId }: Options
       ]);
 
       let final: UiMessage | null = null;
+      // A reply always ends with "done" or "error". A stream that closes without either, or
+      // goes silent longer than the server may run, is shown as interrupted (never "thinking"
+      // forever).
+      let ended = false;
+      let silent = false;
+      let watchdog = setTimeout(() => {
+        silent = true;
+        controller.abort();
+      }, STREAM_SILENCE_MS);
+      const interrupted = () =>
+        updateLast((message) => ({ ...message, streaming: false, error: { code: STREAM_INTERRUPTED, message: "" } }));
       try {
         const stream = api.streamChat(
           {
@@ -235,6 +249,12 @@ export function useChatSession({ conversationId: initialId, projectId }: Options
           controller.signal,
         );
         for await (const event of stream) {
+          clearTimeout(watchdog);
+          watchdog = setTimeout(() => {
+            silent = true;
+            controller.abort();
+          }, STREAM_SILENCE_MS);
+          if (event.type === "done" || event.type === "error") ended = true;
           if (!live()) continue; // the user left: let the server finish, show nothing here
           if (event.type === "meta") {
             const meta = event.data;
@@ -271,12 +291,20 @@ export function useChatSession({ conversationId: initialId, projectId }: Options
             if (error.code === "all_providers_failed") void refreshStatus();
           }
         }
+        if (!ended && live()) {
+          signal({ type: "error" });
+          interrupted();
+        }
       } catch (error) {
-        if (live() && !controller.signal.aborted) {
+        if (live() && silent) {
+          signal({ type: "error" });
+          interrupted();
+        } else if (live() && !controller.signal.aborted) {
           signal({ type: "error" });
           updateLast((message) => ({ ...message, streaming: false, error: errorOf(error) }));
         }
       } finally {
+        clearTimeout(watchdog);
         if (live()) {
           signal({ type: "stopped" });
           updateLast((message) => ({ ...message, streaming: false }));

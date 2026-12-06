@@ -13,3 +13,6 @@ export interface UiMessage {
   streaming?: boolean;
   error?: ChatErrorEvent | { code: string; message: string; hint?: string };
 }
+
+/** Code of a reply whose stream closed or went silent before "done"/"error". */
+export const STREAM_INTERRUPTED = "stream_interrupted";
