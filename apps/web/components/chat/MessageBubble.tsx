@@ -10,6 +10,7 @@ import { useApp } from "@/lib/app-state";
 import { useI18n } from "@/lib/i18n/context";
 import { speak, speechSynthesisSupported, toSpeakableText } from "@/lib/speech";
 import { ArtifactCard } from "../artifacts/ArtifactCard";
+import { DispatchCard } from "@/components/dispatch/DispatchCard";
 import { NoticeCard } from "../district/NoticeCard";
 import { EzoLogo } from "../brand/EzoLogo";
 import { Markdown } from "./Markdown";
@@ -117,6 +118,10 @@ export function MessageBubble({ message, onShowTrace }: Props) {
 
         {!message.streaming
           ? (message.metadata?.district_notices ?? []).map((notice) => <NoticeCard key={notice.id} notice={notice} />)
+          : null}
+
+        {!message.streaming
+          ? (message.metadata?.dispatches ?? []).map((d) => <DispatchCard key={`${d.id}-${d.status}`} dispatch={d} />)
           : null}
 
         {!message.streaming && message.metadata?.citations?.length ? (

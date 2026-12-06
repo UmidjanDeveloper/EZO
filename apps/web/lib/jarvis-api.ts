@@ -135,6 +135,8 @@ export interface JarvisRecipient {
   label: string;
   status: "pending" | "verified" | "revoked";
   telegram_name: string | null;
+  /** The owner's own chat: dispatch reports and decline notes go here. */
+  receives_reports: boolean;
 }
 
 export interface JarvisStep {

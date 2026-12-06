@@ -309,6 +309,23 @@ async def _previous_user_text(session: AsyncSession, conversation_id: uuid.UUID)
     )
 
 
+async def _wants_dispatch(
+    session: AsyncSession, user_id: uuid.UUID, conversation_id: uuid.UUID, text: str, created: bool
+) -> bool:
+    """A Telegram task/meeting message, the "ha"/"yo'q" answer to its read-back, or a
+    question about the answers to one already sent."""
+    from ezo_api.dispatch import intent as dispatch_intent
+    from ezo_api.dispatch.service import latest_draft, latest_sent
+
+    if dispatch_intent.wants_dispatch(text):
+        return True
+    if not created and (dispatch_intent.is_confirm(text) or dispatch_intent.is_cancel(text)):
+        return await latest_draft(session, user_id, conversation_id) is not None
+    if dispatch_intent.wants_status(text) or dispatch_intent.wants_report_out(text):
+        return await latest_sent(session, user_id, meeting_first=False) is not None
+    return False
+
+
 async def _follows_district(session: AsyncSession, conversation_id: uuid.UUID, text: str) -> bool:
     """The previous answer in this conversation came from the District Center and this
     message asks to warn or write to someone ("Madaminga yubor", "uni ogohlantir")."""
@@ -471,6 +488,14 @@ class EzoCore:
                 # "Shu website'ni o'rgan: https://…", "github:owner/repo ni o'rgan",
                 # "O'rgangan manbalaringni ko'rsat": the Knowledge OS reads the source.
                 intent = IntentResult(Intent.LEARNING, 1.0, ("learning",), intent.scores)
+            elif (
+                turn.forced_agent is None
+                and not turn.attachments
+                and await _wants_dispatch(session, user.id, conversation.id, turn.text, created)
+            ):
+                # "Madamga ayt, shu topshiriqni bugunoq bajarsin", "Ertaga yig'ilish haqida
+                # barchaga xabar ber", then "ha" / "kim keladi?": a Telegram dispatch.
+                intent = IntentResult(Intent.CHANCERY, 1.0, ("telegram_dispatch",), intent.scores)
             elif turn.forced_agent is None and await _wants_data_analysis(session, user.id, turn):
                 # "Shu Excel'ni tahlil qil", "trend va prognoz": computed statistics + charts.
                 intent = IntentResult(Intent.DATA, 1.0, ("data_analysis",), intent.scores)
@@ -1149,6 +1174,7 @@ class EzoCore:
                 "sources_considered": len(gathered.sources),
                 "artifacts": gathered.artifacts,
                 **({"district_notices": gathered.notices} if gathered.notices else {}),
+                **({"dispatches": gathered.dispatches} if gathered.dispatches else {}),
             },
         )
         session.add(message)

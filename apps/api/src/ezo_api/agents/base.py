@@ -78,6 +78,8 @@ class Gathered:
     """Artifacts created during this turn ({id, title, type, version}); shown under the answer."""
     notices: list[dict[str, Any]] = field(default_factory=list)
     """District warning drafts made this turn; shown as cards to review and send."""
+    dispatches: list[dict[str, Any]] = field(default_factory=list)
+    """Telegram dispatches (tasks, meeting notices) drafted, sent or summarised this turn."""
 
 
 async def call_tool(

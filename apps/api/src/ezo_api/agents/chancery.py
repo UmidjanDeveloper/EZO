@@ -9,6 +9,11 @@
     "T-2026-0003 bajarildi"                    → task done
     "Muddati o'tganlarni eslat"                → warning drafts to the people responsible
     "Haftalik hisobot tayyorla"                → report (Word) from appeals, tasks and projects
+    "Madamga ayt, shu topshiriqni bugun bajarsin" / "Ertaga yig'ilish haqida barchaga xabar ber"
+                                    → a Telegram message (text + voice) DRAFT, read back; sent
+                                      after "ha"/"yubor" or the card's "Yuborish"
+    "Yig'ilishga kim keladi?"                  → who comes, who cannot (and why), who is silent
+    "Hisobotni telegramimga yubor"             → that report as text, voice and Word to Telegram
     anything else                              → what is overdue and due soon
 
 Numbers, dates and states come from the database; the model only extracts fields from the
@@ -31,7 +36,9 @@ from ezo_api.agents.llm import complete, extract_json
 from ezo_api.chancery import service as office
 from ezo_api.core.intent import Intent
 from ezo_api.core.text import normalize
-from ezo_api.db.models import Appeal, DistrictMember, DistrictNotice, GovTask
+from ezo_api.db.models import Appeal, DistrictMember, DistrictNotice, GovTask, User
+from ezo_api.dispatch import intent as dispatch_intent
+from ezo_api.dispatch import service as dispatch
 from ezo_api.district import service as district
 from ezo_api.providers.router import AllProvidersFailedError, StreamInterruptedError
 from ezo_api.providers.types import ChatMessage
@@ -60,6 +67,7 @@ _MONTH = re.compile(r"(oylik|monthly|месячн)")
 INSTRUCTIONS = """Role: EZO's devonxona (office) assistant for the hokimiyat.
 - Report ONLY what EZO's notes say was registered, changed or found: numbers, dates, people and states are facts from the database. Never invent appeals, tasks, deadlines or people.
 - Warnings are DRAFTS until the owner presses “Yuborish” on the card; never say a message was sent unless the notes say so.
+- Telegram messages (tasks, meeting notices) are DRAFTS until the owner says "ha"/"yubor" or presses “Yuborish”; when the notes give a read-back, say it exactly as given and ask "Yuboraymi?".
 - Be brief and businesslike; list overdue items first.
 - Answer in the user's language."""
 
@@ -72,6 +80,12 @@ EXTRACT_MINUTES = """Turn the user's meeting notes into structured minutes. Toda
 Reply with ONLY one JSON object:
 {{"title": str, "held_on": "YYYY-MM-DD" or null, "chair": str, "attendees": [str], "agenda": [str], "discussion": [str], "decisions": [str], "tasks": [{{"title": str, "assignee": str, "due_on": "YYYY-MM-DD" or null}}]}}
 Rules: use ONLY what the notes say (no invented names, numbers or dates); turn relative deadlines ("juma kuni", "bir hafta ichida") into dates from today; write in the notes' language; every instruction to someone is a task."""
+
+EXTRACT_DISPATCH = """The owner (a district hokim) asks EZO to send a Telegram message to people. Today is {today}.
+People EZO can reach on Telegram: {people}
+Reply with ONLY one JSON object:
+{{"kind": "task"|"meeting", "everyone": bool (true only when the owner says everyone / all / barcha / hamma), "recipients": [str] (each person the owner names, written as in the list above when it is clearly that person, else as the owner said it without suffixes: "Madamga" -> "Madam"), "title": str (at most 8 words), "message": str (the message to the people in Uzbek Latin, polite, addressing them as "siz", as the hokim's instruction; keep every fact, date, time and place from the owner's words; add nothing), "when": str (the meeting time or deadline as the owner said it, or "")}}
+"meeting" = a meeting, session or gathering people must attend; anything else is a "task"."""
 
 LETTER = """Write the body of an official reply letter from the hokimiyat to a citizen's appeal, in Uzbek (Latin), formal and polite.
 Use ONLY the facts below and the user's instructions; do not promise anything the instructions do not say; no invented dates, sums or articles of law.
@@ -109,7 +123,9 @@ class ChanceryAgent(Agent):
         on = office.today(ctx.tools.services.settings.timezone)
         appeal_no = APPEAL_NUMBER.search(norm)
         task_no = TASK_NUMBER.search(norm)
-        if appeal_no and _ANSWER_LETTER.search(norm):
+        if not (appeal_no or task_no) and await self._dispatch(ctx, gathered, on):
+            pass
+        elif appeal_no and _ANSWER_LETTER.search(norm):
             await self._reply_letter(ctx, gathered, appeal_no.group(0), on)
         elif appeal_no and _ANSWERED.search(norm):
             await self._set_appeal(ctx, gathered, appeal_no.group(0), on)
@@ -169,6 +185,224 @@ class ChanceryAgent(Agent):
                 "EZO could not read the request into fields, so nothing was saved. Ask the user to state it more clearly."
             )
         return data
+
+    # --- Telegram dispatches -----------------------------------------------------------------
+
+    async def _dispatch(self, ctx: GatherContext, gathered: Gathered, on: date) -> bool:
+        """Telegram tasks and meeting notices. False when the message is not about them."""
+        tools, text = ctx.tools, ctx.turn.text
+        db = tools.session
+        if tools.conversation_id and (
+            dispatch_intent.is_confirm(text) or dispatch_intent.is_cancel(text)
+        ):
+            draft = await dispatch.latest_draft(db, tools.user_id, tools.conversation_id)
+            if draft is not None:
+                await self._dispatch_decide(ctx, gathered, draft, dispatch_intent.is_confirm(text))
+                return True
+        if dispatch_intent.wants_report_out(text) or dispatch_intent.wants_status(text):
+            latest = await dispatch.latest_sent(db, tools.user_id)
+            if latest is not None:
+                if dispatch_intent.wants_report_out(text):
+                    await self._dispatch_report(ctx, gathered, latest)
+                else:
+                    rows = await dispatch.deliveries(db, latest.id)
+                    gathered.dispatches.append(dispatch.dispatch_out(latest, rows))
+                    gathered.notes.append(
+                        "Answers so far to the latest Telegram message (facts, say them plainly; "
+                        "for a voice answer say the counts and the decline reasons): "
+                        + dispatch.report_text(latest, dispatch.summarize(rows))
+                        + " The owner can say “hisobotni telegramimga yubor” to get it as text, "
+                        "voice and a Word file."
+                    )
+                return True
+        if dispatch_intent.wants_dispatch(text):
+            await self._dispatch_draft(ctx, gathered, on)
+            return True
+        return False
+
+    async def _is_owner(self, ctx: GatherContext) -> bool:
+        from ezo_api.account.entitlements import unlimited
+
+        user = await ctx.tools.session.get(User, ctx.tools.user_id)
+        return user is not None and unlimited(user, ctx.tools.services.settings.owner_email)
+
+    async def _dispatch_draft(self, ctx: GatherContext, gathered: Gathered, on: date) -> None:
+        tools = ctx.tools
+        db = tools.session
+        people = await dispatch.linked(db, tools.user_id)
+        if not people:
+            bot = (
+                ""
+                if tools.services.settings.telegram_bot_token
+                else (
+                    " The Telegram bot is not configured on the server yet (EZO_TELEGRAM_BOT_TOKEN); the administrator sets it first."
+                )
+            )
+            gathered.notes.append(
+                "Nothing was prepared: no person is linked to EZO's Telegram bot yet. Explain briefly: on the JARVIS page, "
+                "“Telegram qabul qiluvchilar” → add the person's name → send them the link → they press Start → press “Tekshirish”."
+                + bot
+            )
+            return
+        names = ", ".join(sorted({n for _, known in people for n in known}))
+        data = await self._json(
+            ctx, gathered, EXTRACT_DISPATCH.format(today=on.isoformat(), people=names),
+            ctx.turn.text, "extract_dispatch",
+        )  # fmt: skip
+        if data is None:
+            return
+        message = str(data.get("message") or "").strip()
+        asked = [str(n).strip() for n in data.get("recipients") or [] if str(n).strip()]
+        everyone = bool(data.get("everyone"))
+        found = await dispatch.resolve(db, tools.user_id, asked, everyone=everyone)
+        problems = []
+        if found.unknown:
+            problems.append(
+                "not linked to Telegram: "
+                + ", ".join(found.unknown)
+                + f" (linked people: {', '.join(r.label for r, _ in people)})"
+            )
+        for name, options in found.ambiguous.items():
+            problems.append(f"“{name}” could be {', '.join(options)}")
+        if not message or not found.recipients or problems:
+            gathered.notes.append(
+                "Nothing was prepared or sent. "
+                + (
+                    "; ".join(problems)
+                    if problems
+                    else "Ask who should receive it and what to say."
+                )
+                + " Ask the owner to say exactly who (as named in the list) and what to send."
+            )
+            return
+        kind = "meeting" if data.get("kind") == "meeting" else "task"
+        draft = await dispatch.create_draft(
+            db, tools.user_id, conversation_id=tools.conversation_id, kind=kind,
+            title=str(data.get("title") or ""), text=message, when_text=str(data.get("when") or ""),
+            recipients=found.recipients,
+        )  # fmt: skip
+        rows = await dispatch.deliveries(db, draft.id)
+        gathered.dispatches.append(dispatch.dispatch_out(draft, rows))
+        gathered.tool_calls.append(
+            {
+                "tool": "dispatch_draft",
+                "ok": True,
+                "summary": f"{len(rows)} recipient(s)",
+                "error": None,
+            }
+        )
+        who = "barchaga" if everyone else ", ".join(d.label for d in rows) + "ga"
+        extra = (
+            " Ostida “✅ Qatnashaman / ❌ Kela olmayman” tugmalari bo'ladi."
+            if kind == "meeting"
+            else ""
+        )
+        gathered.notes.append(
+            "A Telegram DRAFT was prepared; NOTHING is sent yet. Reply with exactly this read-back "
+            f"(in the user's language): “{who} quyidagi xabar ketadi (matn va ovozli xabar): "
+            f"«{message}»"
+            + (f" — {draft.when_text}" if draft.when_text else "")
+            + f".{extra} Yuboraymi?” Recipients ({len(rows)}): {', '.join(d.label for d in rows)}. "
+            "The owner confirms by saying “ha” / “yubor” or pressing “Yuborish” on the card below."
+        )
+
+    async def _dispatch_decide(
+        self, ctx: GatherContext, gathered: Gathered, draft: Any, confirmed: bool
+    ) -> None:
+        tools = ctx.tools
+        db = tools.session
+        if not confirmed:
+            await dispatch.cancel(db, draft)
+            gathered.dispatches.append(
+                dispatch.dispatch_out(draft, await dispatch.deliveries(db, draft.id))
+            )
+            gathered.notes.append(
+                "The Telegram draft was cancelled; nothing was sent. Say so in one line."
+            )
+            return
+        if not await self._is_owner(ctx):
+            gathered.notes.append(
+                "Only the owner account can send Telegram messages; nothing was sent. Say so."
+            )
+            return
+        client = dispatch.client_for(tools.services)
+        if client is None:
+            gathered.notes.append(
+                "Nothing was sent: the Telegram bot is not configured on the server (EZO_TELEGRAM_BOT_TOKEN). Say so."
+            )
+            return
+        try:
+            await dispatch.send(db, draft, telegram=client, voice=tools.services.voice)
+        except dispatch.DispatchError as exc:
+            gathered.notes.append(f"Nothing new was sent: {exc.message} Say so.")
+            return
+        # Messages left Telegram: keep that even if the chat stream is aborted (a rollback
+        # would turn it back into a draft, and a second "ha" would send it again).
+        await db.commit()
+        rows = await dispatch.deliveries(db, draft.id)
+        gathered.dispatches.append(dispatch.dispatch_out(draft, rows))
+        sent = [d.label for d in rows if d.status == "sent"]
+        failed = [f"{d.label} ({d.error})" for d in rows if d.status != "sent"]
+        gathered.tool_calls.append(
+            {
+                "tool": "dispatch_send",
+                "ok": bool(sent),
+                "summary": f"{len(sent)}/{len(rows)} sent",
+                "error": None if sent else "not delivered",
+            }
+        )
+        gathered.notes.append(
+            f"Telegram result (facts): delivered to {len(sent)} of {len(rows)}: {', '.join(sent) or 'nobody'}."
+            + (f" NOT delivered: {'; '.join(failed)}." if failed else "")
+            + (
+                " The voice message went too."
+                if draft.voice == "sent"
+                else f" The voice message did NOT go ({draft.voice_error or 'failed'}); the text did."
+            )
+            + (
+                " EZO will note who comes and who cannot (with reasons); the owner can ask “kim keladi?”."
+                if draft.kind == "meeting"
+                else ""
+            )
+        )
+
+    async def _dispatch_report(self, ctx: GatherContext, gathered: Gathered, latest: Any) -> None:
+        tools = ctx.tools
+        if not await self._is_owner(ctx):
+            gathered.notes.append("Only the owner account can send reports to Telegram. Say so.")
+            return
+        client = dispatch.client_for(tools.services)
+        if client is None:
+            gathered.notes.append(
+                "The Telegram bot is not configured (EZO_TELEGRAM_BOT_TOKEN); nothing was sent. Say so."
+            )
+            return
+        try:
+            result = await dispatch.send_report(
+                tools.session, latest, telegram=client, voice=tools.services.voice
+            )
+        except dispatch.DispatchError as exc:
+            gathered.notes.append(
+                f"The report was NOT sent: {exc.message} Say so and how to fix it."
+            )
+            return
+        await tools.session.commit()
+        rows = await dispatch.deliveries(tools.session, latest.id)
+        gathered.dispatches.append(dispatch.dispatch_out(latest, rows))
+        done = [r["label"] for r in result["chats"] if r.get("file")]
+        gathered.notes.append(
+            (
+                "The report was sent to Telegram (text, voice and Word) for: "
+                + ", ".join(done)
+                + "."
+                if done
+                else "Telegram did not accept the report: "
+                + "; ".join(str(r.get("error")) for r in result["chats"])
+                + "."
+            )
+            + " Report content: "
+            + result["summary"]
+        )
 
     # --- actions ----------------------------------------------------------------------------
 

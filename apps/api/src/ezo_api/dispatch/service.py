@@ -1,0 +1,662 @@
+"""Dispatch drafts, sending (text + one synthesized voice note), answers and reports.
+
+Rules:
+- nothing is sent from a draft until the owner confirms it; a dispatch is claimed with a
+  conditional update, so a chat "ha" and a card click cannot send it twice;
+- a delivery is "sent" only when Telegram confirms the text message for exactly that chat;
+- the voice note is synthesized once per dispatch and re-sent by Telegram's file id;
+- a button press is accepted only from the chat the message was delivered to.
+"""
+
+from __future__ import annotations
+
+import io
+import logging
+import re
+import uuid
+from dataclasses import dataclass, field
+from datetime import timedelta
+from typing import Any
+
+from sqlalchemy import select, update
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from ezo_api.core.text import normalize
+from ezo_api.db.base import utcnow
+from ezo_api.db.models import (
+    Dispatch,
+    DispatchDelivery,
+    DistrictMember,
+    TelegramInboxMessage,
+    TelegramRecipient,
+)
+from ezo_api.jarvis.telegram import (
+    Buttons,
+    TelegramClient,
+    TelegramError,
+    remove_buttons,
+    send_file,
+    send_text,
+    send_voice,
+)
+from ezo_api.security.audit import audit
+
+logger = logging.getLogger(__name__)
+
+VOICE_LABEL = "🔊 EZO yordamchisi ovozi (sun'iy)"
+SIGNATURE = "— EZO, hokim yordamchisi"
+ASK_REASON = "Iltimos, sababini yozib qoldiring."
+REASON_WINDOW = timedelta(days=3)
+MAX_RECIPIENTS = 60
+DOCX_MIME = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+_CALLBACK = re.compile(r"^/cb d:([0-9a-f]{32}):([yna])$")
+
+
+class DispatchError(Exception):
+    def __init__(self, code: str, message: str, status: int = 409) -> None:
+        self.code, self.message, self.status = code, message, status
+        super().__init__(message)
+
+
+# --- recipients ---------------------------------------------------------------------------
+
+
+@dataclass(slots=True)
+class Resolved:
+    recipients: list[TelegramRecipient] = field(default_factory=list)
+    unknown: list[str] = field(default_factory=list)
+    ambiguous: dict[str, list[str]] = field(default_factory=dict)
+
+
+def _tokens(text: str) -> list[str]:
+    return [t for t in re.split(r"[^\w']+", normalize(text)) if len(t) >= 3]
+
+
+async def linked(db: AsyncSession, user_id: uuid.UUID) -> list[tuple[TelegramRecipient, list[str]]]:
+    """Verified recipients with every name they are known by (label, Telegram name, and the
+    full name of a district person linked to them)."""
+    rows = list(
+        await db.scalars(
+            select(TelegramRecipient)
+            .where(TelegramRecipient.user_id == user_id, TelegramRecipient.status == "verified")
+            .order_by(TelegramRecipient.label)
+        )
+    )
+    members = list(
+        await db.execute(
+            select(DistrictMember.telegram_recipient_id, DistrictMember.full_name).where(
+                DistrictMember.user_id == user_id, DistrictMember.telegram_recipient_id.is_not(None)
+            )
+        )
+    )
+    names: dict[uuid.UUID, list[str]] = {
+        r.id: [r.label, *([r.telegram_name] if r.telegram_name else [])] for r in rows
+    }
+    for recipient_id, full_name in members:
+        if recipient_id in names:
+            names[recipient_id].append(full_name)
+    return [(r, names[r.id]) for r in rows]
+
+
+def _matches(name: str, known: list[str]) -> bool:
+    wanted = _tokens(name)
+    have = [t for k in known for t in _tokens(k)]
+    # "Madam" finds "Madamin aka"; every word of the asked name must match some known word.
+    return bool(wanted) and all(
+        any(h == w or (len(w) >= 4 and h.startswith(w)) or (len(h) >= 4 and w.startswith(h))
+            for h in have)
+        for w in wanted
+    )  # fmt: skip
+
+
+async def resolve(
+    db: AsyncSession, user_id: uuid.UUID, names: list[str], *, everyone: bool
+) -> Resolved:
+    people = await linked(db, user_id)
+    out = Resolved()
+    if everyone:
+        out.recipients = [r for r, _ in people if not r.receives_reports][:MAX_RECIPIENTS]
+        return out
+    for name in names:
+        hits = [r for r, known in people if _matches(name, known)]
+        if not hits:
+            out.unknown.append(name)
+        elif len(hits) > 1:
+            out.ambiguous[name] = [r.label for r in hits]
+        elif hits[0] not in out.recipients:
+            out.recipients.append(hits[0])
+    return out
+
+
+# --- drafts --------------------------------------------------------------------------------
+
+
+async def create_draft(
+    db: AsyncSession,
+    user_id: uuid.UUID,
+    *,
+    conversation_id: uuid.UUID | None,
+    kind: str,
+    title: str,
+    text: str,
+    when_text: str,
+    recipients: list[TelegramRecipient],
+) -> Dispatch:
+    if kind not in ("task", "meeting"):
+        raise DispatchError("bad_kind", "Unknown dispatch kind.", 422)
+    if not text.strip() or not recipients:
+        raise DispatchError("empty", "A dispatch needs a message and at least one person.", 422)
+    dispatch = Dispatch(
+        user_id=user_id,
+        conversation_id=conversation_id,
+        kind=kind,
+        title=title.strip()[:200],
+        text=text.strip()[:3000],
+        when_text=when_text.strip()[:120],
+        status="draft",
+    )
+    db.add(dispatch)
+    await db.flush()
+    for recipient in recipients[:MAX_RECIPIENTS]:
+        db.add(
+            DispatchDelivery(
+                dispatch_id=dispatch.id,
+                recipient_id=recipient.id,
+                label=recipient.label,
+                chat_id=recipient.chat_id or "",
+                status="pending",
+            )
+        )
+    await db.flush()
+    return dispatch
+
+
+async def deliveries(db: AsyncSession, dispatch_id: uuid.UUID) -> list[DispatchDelivery]:
+    return list(
+        await db.scalars(
+            select(DispatchDelivery)
+            .where(DispatchDelivery.dispatch_id == dispatch_id)
+            .order_by(DispatchDelivery.label)
+        )
+    )
+
+
+async def latest_draft(
+    db: AsyncSession, user_id: uuid.UUID, conversation_id: uuid.UUID
+) -> Dispatch | None:
+    return await db.scalar(
+        select(Dispatch)
+        .where(
+            Dispatch.user_id == user_id,
+            Dispatch.conversation_id == conversation_id,
+            Dispatch.status == "draft",
+            Dispatch.created_at > utcnow() - timedelta(hours=6),
+        )
+        .order_by(Dispatch.created_at.desc())
+        .limit(1)
+    )
+
+
+async def latest_sent(
+    db: AsyncSession, user_id: uuid.UUID, *, meeting_first: bool = True
+) -> Dispatch | None:
+    query = select(Dispatch).where(
+        Dispatch.user_id == user_id, Dispatch.status.in_(("sent", "partly_sent"))
+    )
+    if meeting_first:
+        meeting = await db.scalar(
+            query.where(Dispatch.kind == "meeting").order_by(Dispatch.sent_at.desc()).limit(1)
+        )
+        if meeting is not None:
+            return meeting
+    return await db.scalar(query.order_by(Dispatch.sent_at.desc()).limit(1))
+
+
+def message_text(dispatch: Dispatch) -> str:
+    if dispatch.kind == "meeting":
+        lines = ["📅 Yig'ilish haqida xabar"]
+        if dispatch.title:
+            lines[0] += f": {dispatch.title}"
+        lines += ["", dispatch.text]
+        if dispatch.when_text:
+            lines.append(f"🕒 Vaqti: {dispatch.when_text}")
+        lines += ["", "Iltimos, qatnashishingizni quyidagi tugma orqali bildiring."]
+    else:
+        heading = "📌 Topshiriq" + (f": {dispatch.title}" if dispatch.title else "")
+        lines = [heading, "", dispatch.text]
+        if dispatch.when_text:
+            lines.append(f"⏰ Muddat: {dispatch.when_text}")
+    lines += ["", SIGNATURE]
+    return "\n".join(lines)
+
+
+def voice_text(dispatch: Dispatch) -> str:
+    when = dispatch.when_text
+    if dispatch.kind == "meeting":
+        spoken = f"Assalomu alaykum. Yig'ilish haqida xabar. {dispatch.text}"
+        if when:
+            spoken += f" Vaqti: {when}."
+        spoken += " Iltimos, qatnashishingizni tugma orqali bildiring."
+    else:
+        spoken = f"Assalomu alaykum. Topshiriq. {dispatch.text}"
+        if when:
+            spoken += f" Muddat: {when}."
+    return spoken[:1500]
+
+
+def _buttons(dispatch: Dispatch, delivery: DispatchDelivery) -> Buttons:
+    key = f"d:{delivery.id.hex}:"
+    if dispatch.kind == "meeting":
+        return [[("✅ Qatnashaman", key + "y"), ("❌ Kela olmayman", key + "n")]]
+    return [[("✅ Qabul qildim", key + "a")]]
+
+
+# --- sending -------------------------------------------------------------------------------
+
+
+async def _synthesize(voice: Any, text: str) -> tuple[bytes | None, str, str]:
+    """(audio, mime, error). One synthesis per dispatch; a failure leaves the text-only send."""
+    if voice is None:
+        return None, "", "voice is not configured"
+    from ezo_api.voice.service import AllVoiceProvidersFailedError
+
+    try:
+        result = await voice.synthesize(text, "uz")
+    except AllVoiceProvidersFailedError as exc:
+        kinds = ",".join(sorted({a.kind or "failed" for a in exc.attempts}))
+        return None, "", f"voice failed ({kinds})"
+    return result.value.data, result.value.mime_type, ""
+
+
+async def send(
+    db: AsyncSession, dispatch: Dispatch, *, telegram: TelegramClient, voice: Any
+) -> Dispatch:
+    claimed = await db.execute(
+        update(Dispatch)
+        .where(Dispatch.id == dispatch.id, Dispatch.status == "draft")
+        .values(status="sending", updated_at=utcnow())
+        .execution_options(synchronize_session=False)
+    )
+    if claimed.rowcount != 1:  # type: ignore[attr-defined]
+        await db.refresh(dispatch)
+        raise DispatchError("already_handled", f"This message is already {dispatch.status}.")
+    await db.refresh(dispatch)
+    rows = await deliveries(db, dispatch.id)
+    audio, mime, voice_error = await _synthesize(voice, voice_text(dispatch))
+    file_id = ""
+    voice_sent = False
+    text = message_text(dispatch)
+    for delivery in rows:
+        if not delivery.chat_id:
+            delivery.status, delivery.error = "failed", "Telegram is not linked."
+            continue
+        try:
+            receipt = await send_text(
+                telegram, delivery.chat_id, text, buttons=_buttons(dispatch, delivery)
+            )
+        except TelegramError as exc:
+            delivery.status = "failed"
+            unsure = " (Telegram did not confirm; check before resending.)"
+            delivery.error = exc.message[:300] + (unsure if exc.outcome_unknown else "")
+            continue
+        delivery.status, delivery.text_message_id = "sent", receipt.message_id
+        if audio is None and not file_id:
+            continue
+        try:
+            voice_receipt = await send_voice(
+                telegram,
+                delivery.chat_id,
+                caption=VOICE_LABEL,
+                audio=None if file_id else audio,
+                mime_type=mime or "audio/mpeg",
+                file_name="ezo.ogg" if "ogg" in (mime or "") else "ezo.mp3",
+                file_id=file_id or None,
+            )
+        except TelegramError as exc:
+            delivery.error = f"voice: {exc.message}"[:300]
+            continue
+        delivery.voice_message_id = voice_receipt.message_id
+        file_id = file_id or voice_receipt.file_id
+        voice_sent = True
+    sent = sum(1 for d in rows if d.status == "sent")
+    dispatch.status = "sent" if sent == len(rows) else ("partly_sent" if sent else "failed")
+    dispatch.voice = "sent" if voice_sent else "failed"
+    dispatch.voice_error = voice_error[:200] if not voice_sent else ""
+    if not voice_sent and not voice_error and sent:
+        dispatch.voice_error = "Telegram refused the voice message"
+    dispatch.sent_at = utcnow()
+    audit(
+        db, dispatch.user_id, "dispatch.send", "dispatch", dispatch.id,
+        {"kind": dispatch.kind, "status": dispatch.status, "sent": sent, "total": len(rows),
+         "voice": dispatch.voice},
+    )  # fmt: skip
+    await db.flush()
+    return dispatch
+
+
+async def cancel(db: AsyncSession, dispatch: Dispatch) -> Dispatch:
+    if dispatch.status != "draft":
+        raise DispatchError("already_handled", f"This message is already {dispatch.status}.")
+    dispatch.status = "cancelled"
+    await db.flush()
+    return dispatch
+
+
+# --- answers from Telegram -----------------------------------------------------------------
+
+
+async def _report_chats(db: AsyncSession, user_id: uuid.UUID) -> list[TelegramRecipient]:
+    return list(
+        await db.scalars(
+            select(TelegramRecipient).where(
+                TelegramRecipient.user_id == user_id,
+                TelegramRecipient.status == "verified",
+                TelegramRecipient.receives_reports.is_(True),
+            )
+        )
+    )
+
+
+async def _reply(client: TelegramClient | None, chat_id: str, text: str) -> None:
+    if client is None:
+        return
+    try:
+        await send_text(client, chat_id, text)
+    except TelegramError as exc:
+        logger.warning("Dispatch reply failed: %s", exc.message)
+
+
+async def handle(
+    db: AsyncSession, client: TelegramClient | None, message: TelegramInboxMessage
+) -> bool:
+    """A button press on a dispatch, or the decline reason that follows one. True if handled."""
+    match = _CALLBACK.match(message.text)
+    if match:
+        await _button(db, client, message, uuid.UUID(match.group(1)), match.group(2))
+        return True
+    if message.text.startswith("/") or not message.chat_id:
+        return False
+    delivery = await db.scalar(
+        select(DispatchDelivery)
+        .where(
+            DispatchDelivery.chat_id == message.chat_id,
+            DispatchDelivery.awaiting_reason.is_(True),
+            DispatchDelivery.responded_at > utcnow() - REASON_WINDOW,
+        )
+        .order_by(DispatchDelivery.responded_at.desc())
+        .limit(1)
+    )
+    if delivery is None:
+        return False
+    await _reason(db, client, message, delivery)
+    return True
+
+
+async def _button(
+    db: AsyncSession,
+    client: TelegramClient | None,
+    message: TelegramInboxMessage,
+    delivery_id: uuid.UUID,
+    code: str,
+) -> None:
+    delivery = await db.get(DispatchDelivery, delivery_id)
+    if delivery is None or delivery.chat_id != message.chat_id or delivery.status != "sent":
+        message.processed_at, message.outcome = utcnow(), "dispatch_unknown"
+        return
+    dispatch = await db.get(Dispatch, delivery.dispatch_id)
+    if dispatch is None:
+        message.processed_at, message.outcome = utcnow(), "dispatch_unknown"
+        return
+    now = utcnow()
+    if code == "y":
+        delivery.response, delivery.reason, delivery.awaiting_reason = "attending", None, False
+        reply = "✅ Rahmat! Qatnashishingiz qayd etildi."
+    elif code == "n":
+        delivery.response, delivery.awaiting_reason = "declined", True
+        reply = ASK_REASON
+    else:
+        delivery.response, delivery.awaiting_reason = "accepted", False
+        reply = "✅ Rahmat! Topshiriqni qabul qilganingiz qayd etildi."
+    delivery.responded_at = now
+    message.processed_at, message.outcome = now, f"dispatch_{delivery.response}"
+    audit(
+        db, dispatch.user_id, "dispatch.answer", "dispatch_delivery", delivery.id,
+        {"dispatch_id": str(dispatch.id), "label": delivery.label, "response": delivery.response},
+    )  # fmt: skip
+    await db.flush()
+    if client is not None and delivery.text_message_id:
+        try:
+            await remove_buttons(client, delivery.chat_id, delivery.text_message_id)
+        except TelegramError as exc:
+            logger.info("Could not remove dispatch buttons: %s", exc.message)
+    await _reply(client, delivery.chat_id, reply)
+
+
+async def _reason(
+    db: AsyncSession,
+    client: TelegramClient | None,
+    message: TelegramInboxMessage,
+    delivery: DispatchDelivery,
+) -> None:
+    """The decline reason: stored on the delivery (the owner's Audit & Note) and passed on."""
+    dispatch = await db.get(Dispatch, delivery.dispatch_id)
+    delivery.reason = message.text.strip()[:1000]
+    delivery.awaiting_reason = False
+    message.processed_at, message.outcome = utcnow(), "dispatch_reason"
+    if dispatch is None:
+        await db.flush()
+        return
+    audit(
+        db, dispatch.user_id, "dispatch.decline_reason", "dispatch_delivery", delivery.id,
+        {"dispatch_id": str(dispatch.id), "label": delivery.label},
+    )  # fmt: skip
+    await db.flush()
+    await _reply(client, delivery.chat_id, "Rahmat, sababingiz qayd etildi va hokimga yetkaziladi.")
+    about = f"«{dispatch.title or dispatch.text[:80]}»" + (
+        f" ({dispatch.when_text})" if dispatch.when_text else ""
+    )
+    note = f"❌ {delivery.label} {about} ga kela olmaydi.\nSababi: {delivery.reason}"
+    for chat in await _report_chats(db, dispatch.user_id):
+        if chat.chat_id and chat.chat_id != delivery.chat_id:
+            await _reply(client, chat.chat_id, note)
+
+
+# --- summaries and reports -----------------------------------------------------------------
+
+
+@dataclass(slots=True)
+class Summary:
+    total: int
+    attending: list[str]
+    declined: list[tuple[str, str]]
+    accepted: list[str]
+    waiting: list[str]
+    failed: list[tuple[str, str]]
+
+
+def summarize(rows: list[DispatchDelivery]) -> Summary:
+    sent = [d for d in rows if d.status == "sent"]
+    return Summary(
+        total=len(rows),
+        attending=[d.label for d in sent if d.response == "attending"],
+        declined=[(d.label, d.reason or "") for d in sent if d.response == "declined"],
+        accepted=[d.label for d in sent if d.response == "accepted"],
+        waiting=[d.label for d in sent if d.response is None],
+        failed=[(d.label, d.error) for d in rows if d.status != "sent"],
+    )
+
+
+def _about(dispatch: Dispatch) -> str:
+    name = dispatch.title or dispatch.text[:80]
+    return f"«{name}»" + (f" ({dispatch.when_text})" if dispatch.when_text else "")
+
+
+def report_text(dispatch: Dispatch, s: Summary) -> str:
+    lines = [f"📊 Hisobot: {_about(dispatch)}", f"Yuborildi: {s.total - len(s.failed)} / {s.total}"]
+    if dispatch.kind == "meeting":
+        lines.append(f"✅ Keladi ({len(s.attending)}): " + (", ".join(s.attending) or "—"))
+        lines.append(f"❌ Kela olmaydi ({len(s.declined)}):")
+        lines += [f"  • {n} — {r or 'sabab yozilmagan'}" for n, r in s.declined] or ["  —"]
+    else:
+        lines.append(f"✅ Qabul qildi ({len(s.accepted)}): " + (", ".join(s.accepted) or "—"))
+    lines.append(f"⏳ Javob bermagan ({len(s.waiting)}): " + (", ".join(s.waiting) or "—"))
+    if s.failed:
+        lines.append(f"⚠️ Yetkazilmadi ({len(s.failed)}): " + ", ".join(n for n, _ in s.failed))
+    return "\n".join(lines)
+
+
+def spoken_report(dispatch: Dispatch, s: Summary) -> str:
+    parts = [f"{_about(dispatch)} bo'yicha hisobot."]
+    if dispatch.kind == "meeting":
+        parts.append(f"{len(s.attending)} kishi keladi.")
+        if s.declined:
+            reasons = "; ".join(f"{n}: {r or 'sabab yozilmagan'}" for n, r in s.declined)
+            parts.append(f"{len(s.declined)} kishi kela olmaydi. {reasons}.")
+    else:
+        parts.append(f"{len(s.accepted)} kishi topshiriqni qabul qildi.")
+    if s.waiting:
+        parts.append(f"{len(s.waiting)} kishi hali javob bermagan: {', '.join(s.waiting)}.")
+    if s.failed:
+        parts.append(f"{len(s.failed)} kishiga xabar yetkazilmadi.")
+    return " ".join(parts)[:1500]
+
+
+_RESPONSE_UZ = {
+    "attending": "Keladi",
+    "declined": "Kela olmaydi",
+    "accepted": "Qabul qildi",
+}
+
+
+def report_docx(dispatch: Dispatch, rows: list[DispatchDelivery]) -> bytes:
+    from docx import Document
+
+    s = summarize(rows)
+    doc = Document()
+    doc.add_heading("Hisobot: " + (dispatch.title or "Telegram xabari"), level=1)
+    kind = "Yig'ilish" if dispatch.kind == "meeting" else "Topshiriq"
+    doc.add_paragraph(f"{kind}: {dispatch.text}")
+    if dispatch.when_text:
+        doc.add_paragraph(f"Vaqti: {dispatch.when_text}")
+    if dispatch.sent_at:
+        doc.add_paragraph(f"Yuborilgan: {dispatch.sent_at:%Y-%m-%d %H:%M} (UTC)")
+    summary = doc.add_paragraph()
+    if dispatch.kind == "meeting":
+        summary.add_run(
+            f"Keladi: {len(s.attending)}   Kela olmaydi: {len(s.declined)}   "
+            f"Javob bermagan: {len(s.waiting)}   Yetkazilmadi: {len(s.failed)}"
+        ).bold = True
+    else:
+        summary.add_run(
+            f"Qabul qildi: {len(s.accepted)}   Javob bermagan: {len(s.waiting)}   "
+            f"Yetkazilmadi: {len(s.failed)}"
+        ).bold = True
+    table = doc.add_table(rows=1, cols=4)
+    table.style = "Table Grid"
+    headers = ("№", "F.I.Sh.", "Holati", "Sabab / izoh")
+    for cell, title in zip(table.rows[0].cells, headers, strict=True):
+        cell.text = title
+    for number, d in enumerate(rows, start=1):
+        if d.status != "sent":
+            state, note = "Yetkazilmadi", d.error
+        else:
+            state = _RESPONSE_UZ.get(d.response or "", "Javob bermagan")
+            note = d.reason or ("sabab yozilmagan" if d.response == "declined" else "")
+        for cell, value in zip(
+            table.add_row().cells, (str(number), d.label, state, note), strict=True
+        ):
+            cell.text = value
+    doc.add_paragraph()
+    doc.add_paragraph("Tayyorladi: EZO, hokim yordamchisi (avtomatik hisobot).")
+    out = io.BytesIO()
+    doc.save(out)
+    return out.getvalue()
+
+
+async def send_report(
+    db: AsyncSession, dispatch: Dispatch, *, telegram: TelegramClient, voice: Any
+) -> dict[str, Any]:
+    """Text, voice and a Word file to every chat the owner marked for reports."""
+    chats = [c for c in await _report_chats(db, dispatch.user_id) if c.chat_id]
+    if not chats:
+        raise DispatchError(
+            "no_report_chat",
+            "No Telegram chat is marked to receive reports. Mark the owner's own Telegram "
+            'on the JARVIS page ("Hisobotlar shu yerga").',
+        )
+    rows = await deliveries(db, dispatch.id)
+    s = summarize(rows)
+    text = report_text(dispatch, s)
+    document = report_docx(dispatch, rows)
+    audio, mime, voice_error = await _synthesize(voice, spoken_report(dispatch, s))
+    results: list[dict[str, Any]] = []
+    for chat in chats:
+        assert chat.chat_id is not None
+        row: dict[str, Any] = {"label": chat.label, "text": False, "voice": False, "file": False}
+        try:
+            await send_text(telegram, chat.chat_id, text)
+            row["text"] = True
+            if audio is not None:
+                await send_voice(
+                    telegram, chat.chat_id, caption=VOICE_LABEL, audio=audio,
+                    mime_type=mime or "audio/mpeg",
+                    file_name="hisobot.ogg" if "ogg" in (mime or "") else "hisobot.mp3",
+                )  # fmt: skip
+                row["voice"] = True
+            await send_file(
+                telegram, chat.chat_id, document, "hisobot.docx", DOCX_MIME, "📄 Hisobot (Word)"
+            )
+            row["file"] = True
+        except TelegramError as exc:
+            row["error"] = exc.message[:200]
+        results.append(row)
+    audit(
+        db, dispatch.user_id, "dispatch.report", "dispatch", dispatch.id,
+        {"chats": len(chats), "ok": sum(1 for r in results if r["file"])},
+    )  # fmt: skip
+    await db.flush()
+    return {"chats": results, "voice_error": voice_error, "summary": text}
+
+
+def dispatch_out(dispatch: Dispatch, rows: list[DispatchDelivery]) -> dict[str, Any]:
+    s = summarize(rows)
+    return {
+        "id": str(dispatch.id),
+        "kind": dispatch.kind,
+        "title": dispatch.title,
+        "text": dispatch.text,
+        "when_text": dispatch.when_text,
+        "status": dispatch.status,
+        "voice": dispatch.voice,
+        "voice_error": dispatch.voice_error,
+        "sent_at": dispatch.sent_at.isoformat() if dispatch.sent_at else None,
+        "preview": message_text(dispatch),
+        "recipients": [
+            {
+                "label": d.label,
+                "status": d.status,
+                "response": d.response,
+                "reason": d.reason,
+                "error": d.error or None,
+            }
+            for d in rows
+        ],
+        "counts": {
+            "total": s.total,
+            "attending": len(s.attending),
+            "declined": len(s.declined),
+            "accepted": len(s.accepted),
+            "waiting": len(s.waiting),
+            "failed": len(s.failed),
+        },
+    }
+
+
+def client_for(services: Any) -> TelegramClient | None:
+    """The bot client (a test can put one on services.district_telegram), or None without
+    a configured bot token."""
+    if services.district_telegram is not None:
+        return services.district_telegram  # type: ignore[no-any-return]
+    token = services.settings.telegram_bot_token
+    value = token.get_secret_value().strip() if token else ""
+    return TelegramClient(value) if value else None

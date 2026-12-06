@@ -13,12 +13,14 @@ from typing import Any
 
 from sqlalchemy import (
     BigInteger,
+    Boolean,
     CheckConstraint,
     ForeignKey,
     Index,
     String,
     Text,
     UniqueConstraint,
+    false,
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -157,6 +159,8 @@ class TelegramRecipient(UUIDPrimaryKey, Timestamps, Base):
     chat_id: Mapped[str | None] = mapped_column(String(32), nullable=True)
     telegram_name: Mapped[str | None] = mapped_column(String(120), nullable=True)
     verified_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    receives_reports: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    """The owner's own chat: dispatch reports and decline notes go here."""
 
 
 class TelegramInboxMessage(UUIDPrimaryKey, Base):

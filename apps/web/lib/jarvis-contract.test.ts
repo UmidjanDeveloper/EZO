@@ -48,6 +48,7 @@ describe("backend contract (canonical Codex FastAPI routes)", () => {
       "GET /api/jarvis/tasks",
       "GET /api/jarvis/tasks/{}",
       "GET /api/jarvis/telegram/recipients",
+      "PATCH /api/jarvis/telegram/recipients/{}",
       "POST /api/jarvis/devices/pairing",
       "POST /api/jarvis/devices/{}/confirm",
       "POST /api/jarvis/devices/{}/results",
