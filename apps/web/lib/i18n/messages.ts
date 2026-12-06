@@ -100,6 +100,7 @@ const uz = {
     offlineBody:
       "AI provayder ulanmagan. Loyiha ildizidagi .env fayliga API kalitini yozing va EZO’ni qayta ishga tushiring.",
     errorTitle: "Javob olinmadi",
+    streamInterrupted: "Javob yarim yo‘lda uzildi. Iltimos, xabarni qayta yuboring.",
     debug: "Iz (debug)",
     memorySaved: "Eslab qoldim",
     hint: "Enter — yuborish, Shift+Enter — yangi qator",
@@ -1128,6 +1129,7 @@ const en: Messages = {
     offlineTitle: "Offline mode",
     offlineBody: "No AI provider is connected. Add an API key to the .env file in the project root and restart EZO.",
     errorTitle: "No reply",
+    streamInterrupted: "The reply was cut off. Please send the message again.",
     debug: "Trace (debug)",
     memorySaved: "I’ll remember that",
     hint: "Enter to send, Shift+Enter for a new line",
@@ -2153,6 +2155,7 @@ const ru: Messages = {
     offlineTitle: "Офлайн-режим",
     offlineBody: "AI-провайдер не подключён. Добавьте API-ключ в файл .env в корне проекта и перезапустите EZO.",
     errorTitle: "Ответ не получен",
+    streamInterrupted: "Ответ прервался. Пожалуйста, отправьте сообщение ещё раз.",
     debug: "Трассировка",
     memorySaved: "Запомнил",
     hint: "Enter — отправить, Shift+Enter — новая строка",
