@@ -117,7 +117,14 @@ FEATURES: tuple[Feature, ...] = (
         "from the profile do not; OpenAlex live access was not verified from the build sandbox",
     ),
     Feature("jobs", "Durable tasks, jobs and background worker", "Phase 5", "planned"),
-    Feature("missions", "Persistent native missions in chat", "Phase 6", "planned"),
+    Feature(
+        "missions",
+        "Persistent native missions in chat",
+        "Phase 6",
+        "experimental",
+        "one durable mission type over the API: research → sourced report → presentation "
+        "(/api/missions: idempotent, resumable, cancellable); not yet started from chat",
+    ),
     Feature(
         "official_sources",
         "Official legal sources: connector framework, LEX.UZ proof of concept, sync",

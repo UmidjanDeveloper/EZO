@@ -5,9 +5,9 @@ Rule-based and transparent, like `core.intent`:
 - `needs_grounding`: a factual lookup about the world ("Xatirchi haqida ma'lumot ber",
   "Xatirchida nechta maktab bor?", "Navoiy viloyati hokimi kim?", "bugungi yangiliklar")
   that must be answered from sources, not from the model's memory.
-- `freshness`: "news" (dated reports from the last days are required), "volatile" (numbers
-  and office holders change: every figure needs its date), "stable" (history, geography)
-  or None.
+- `freshness`: "news" (dated reports from the last days are required), "volatile" (numbers,
+  prices and office holders change: every figure needs its date, but the current official
+  source counts, not only last week's news), "stable" (history, geography) or None.
 - `place_context`: a known place of Navoiy region with its official name, region and
   Russian/English names for searching. "Xatirchi" alone usually means Xatirchi district of
   Navoiy region; EZO says that it assumed this.
@@ -35,10 +35,18 @@ _LOOKUP = re.compile(
     r"\bкто (сейчас )?(хоким|глава|министр|директор|руководител)|\bновост|"
     r"\bҳақида\b.{0,30}\bмаълумот|\bнечта\b|\bқанча\b|\bаҳолиси|\bянгилик)"
 )
+# Asking for news or events: dated reports from the last days are the evidence.
 _NEWS = re.compile(
-    r"(\byangilik|\bbugun(gi)?\b|\bhozir(gi)?\b|\bso'nggi xabar|\boxirgi xabar|\bshu hafta|"
-    r"\bnews\b|\btoday\b|\bthis week\b|\bнов(ост|ое)|\bсегодня|\bна этой неделе|"
-    r"\bянгилик|\bбугун)"
+    r"(\byangilik|\bxabar(lar)?\b|\bvoqea|\bnima bo'ldi|\bnima sodir|\bso'nggi xabar|"
+    r"\boxirgi xabar|\bnews\b|\bheadlines?\b|\bwhat happened\b|\bнов(ост|ое)|"
+    r"\bчто (произошло|случилось)|\bсобыти|\bянгилик|\bвоқеа|\bнима бўлди)"
+)
+# "Now/today" alone: news only when the question is not about a figure, a price or an
+# office holder ("Xatirchi hozirgi hokimi kim?" needs the current official source, not a
+# news-only search of the last days).
+_NOW_WORDS = re.compile(
+    r"(\bbugun(gi)?\b|\bhozir(gi)?\b|\bshu hafta|\btoday\b|\bthis week\b|\bсегодня|"
+    r"\bна этой неделе|\bбугун)"
 )
 _VOLATILE = re.compile(
     r"(\bnech(a|ta)\b|\bqancha\b|\baholi|\bstatistik|\bko'rsatkich|\bhokimi\b|\brahbari\b|"
@@ -131,6 +139,8 @@ def freshness(text: str) -> Freshness | None:
         return "news"
     if _VOLATILE.search(lowered):
         return "volatile"
+    if _NOW_WORDS.search(lowered):
+        return "news"
     if _LOOKUP.search(lowered):
         return "stable"
     return None

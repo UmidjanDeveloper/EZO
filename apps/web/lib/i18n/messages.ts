@@ -110,6 +110,8 @@ const uz = {
     clearLibrary: "Kutubxonani tozalash",
     noLibraryResults: "Tanlangan kutubxonada mos ma'lumot topilmadi.",
     scopedToLibrary: "Suhbat “{name}” kutubxonasiga biriktirilgan",
+    libraryOnlyNotice:
+      "Faqat “{name}” kutubxonasi: internet ishlatilmaydi, savollaringiz tashqi qidiruv yoki API’larga yuborilmaydi.",
   },
   trace: {
     title: "Bajarilish izi",
@@ -1135,6 +1137,8 @@ const en: Messages = {
     clearLibrary: "Clear library",
     noLibraryResults: "No relevant information found in the selected library.",
     scopedToLibrary: "Conversation scoped to “{name}” library",
+    libraryOnlyNotice:
+      "Only the “{name}” library: the internet is not used and your questions are not sent to any web search or API.",
   },
   trace: {
     title: "Execution trace",
@@ -2157,6 +2161,8 @@ const ru: Messages = {
     clearLibrary: "Очистить библиотеку",
     noLibraryResults: "В выбранной библиотеке не найдено подходящей информации.",
     scopedToLibrary: "Чат привязан к библиотеке «{name}»",
+    libraryOnlyNotice:
+      "Только библиотека «{name}»: интернет не используется, ваши вопросы не отправляются в веб-поиск или внешние API.",
   },
   trace: {
     title: "Трассировка выполнения",

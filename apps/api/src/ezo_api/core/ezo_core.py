@@ -451,7 +451,19 @@ class EzoCore:
 
         with tracer.step("classify_intent") as step:
             intent = classify_intent(turn.text)
-            if (
+            library_only = (
+                conversation.library_id is not None
+                and turn.forced_agent is None
+                and not turn.attachments
+            )
+            if library_only and not wants_learning(turn.text, intent.intent):
+                # Library-only mode: the answer comes from the selected library, and nothing
+                # of the question goes to the internet (no web search, no weather or other
+                # data API, no page fetch), whatever the question looks like. Working on
+                # the library itself (analysing what was learned) stays with the learning
+                # agent below.
+                intent = IntentResult(Intent.RESEARCH, 1.0, ("library_only",), intent.scores)
+            elif (
                 turn.forced_agent is None
                 and not turn.attachments
                 and wants_learning(turn.text, intent.intent)

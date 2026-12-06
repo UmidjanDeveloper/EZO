@@ -3,6 +3,14 @@
 The only EZO process that talks to Docker for skills (runs as the `skill-worker` service of
 the `skills` Compose profile, like the document worker). It re-checks that the run's code
 hash is still the owner-approved one before running it.
+
+Crash recovery (lease + reconciliation): a claimed run holds a lease of `LEASE_SECONDS`
+from its start. The sandbox kills every run after `TIMEOUT_SECONDS`, so a run still
+"running" after its lease cannot be alive in any worker: its worker died (crash, restart,
+OOM kill). `reconcile_stale_runs` closes such runs as failed with a plain explanation and
+does NOT run them again: the outcome of the interrupted run is unknown, so repeating it is
+the owner's decision, never automatic. Every worker reconciles at start and then every
+`RECONCILE_EVERY_SECONDS`.
 """
 
 from __future__ import annotations
@@ -12,17 +20,55 @@ import asyncio
 import contextlib
 import logging
 import signal
+from datetime import datetime, timedelta
 from typing import Any
 
-from sqlalchemy import select, update
+from sqlalchemy import or_, select, update
 
 from ezo_api.db.base import utcnow
 from ezo_api.db.models import Skill, SkillRun
 from ezo_api.db.session import Database
 from ezo_api.settings import Settings
-from ezo_api.skills.sandbox import SandboxError, SkillSandbox
+from ezo_api.skills.sandbox import TIMEOUT_SECONDS, SandboxError, SkillSandbox
 
 logger = logging.getLogger("ezo.skills.worker")
+LEASE_SECONDS = TIMEOUT_SECONDS * 3 + 60
+RECONCILE_EVERY_SECONDS = 60.0
+INTERRUPTED = (
+    "The skill worker stopped during this run (worker {worker}), so its result is unknown. "
+    "It was not run again automatically; start it again if you still need it."
+)
+
+
+async def reconcile_stale_runs(db: Database, now: datetime | None = None) -> int:
+    """Close runs whose lease ran out (their worker died). Returns how many were closed."""
+    now = now or utcnow()
+    cutoff = now - timedelta(seconds=LEASE_SECONDS)
+    async with db.sessionmaker() as session:
+        stale = list(
+            await session.scalars(
+                select(SkillRun).where(
+                    SkillRun.status == "running",
+                    or_(SkillRun.started_at.is_(None), SkillRun.started_at < cutoff),
+                )
+            )
+        )
+        closed = 0
+        for run in stale:
+            result = await session.execute(
+                update(SkillRun)
+                .where(SkillRun.id == run.id, SkillRun.status == "running")
+                .values(
+                    status="failed",
+                    error=INTERRUPTED.format(worker=run.worker_id or "unknown"),
+                    finished_at=now,
+                )
+            )
+            closed += result.rowcount  # type: ignore[attr-defined]
+        await session.commit()
+    if closed:
+        logger.warning("closed %d skill run(s) left running by a stopped worker", closed)
+    return closed
 
 
 async def run_once(db: Database, sandbox: Any, worker_id: str) -> bool:
@@ -71,8 +117,16 @@ async def run_once(db: Database, sandbox: Any, worker_id: str) -> bool:
     except SandboxError as exc:
         values = {"status": "failed", "error": exc.message}
     async with db.sessionmaker() as session:
+        # Only our own, still-running claim is finished: a run that reconciliation already
+        # closed (this worker was presumed dead) keeps that honest record.
         await session.execute(
-            update(SkillRun).where(SkillRun.id == run.id).values(finished_at=utcnow(), **values)
+            update(SkillRun)
+            .where(
+                SkillRun.id == run.id,
+                SkillRun.status == "running",
+                SkillRun.worker_id == worker_id,
+            )
+            .values(finished_at=utcnow(), **values)
         )
         await session.commit()
     logger.info("skill run %s %s", run.id, values["status"])
@@ -88,8 +142,15 @@ async def serve(image: str, worker_id: str, poll_seconds: float = 0.5) -> None:
     for sig in (signal.SIGTERM, signal.SIGINT):
         loop.add_signal_handler(sig, stop.set)
     logger.info("EZO skill worker %s ready (image %s)", worker_id, image)
+    next_reconcile = 0.0
     try:
         while not stop.is_set():
+            if loop.time() >= next_reconcile:
+                try:
+                    await reconcile_stale_runs(db)
+                except Exception:
+                    logger.exception("skill run reconciliation failed")
+                next_reconcile = loop.time() + RECONCILE_EVERY_SECONDS
             try:
                 busy = await run_once(db, sandbox, worker_id)
             except Exception:

@@ -282,9 +282,11 @@ export function ChatView({ conversationId, projectId }: ChatViewProps) {
           data-testid="active-library-banner"
           className="mx-3 mb-1 flex items-center justify-between rounded-lg border border-accent/30 bg-accent/5 px-3 py-1 text-xs text-accent sm:mx-auto sm:w-full sm:max-w-3xl"
         >
-          <div className="flex items-center gap-1.5 truncate">
-            <BookOpen size={13} className="shrink-0" />
-            <span className="truncate">{f(m.chat.scopedToLibrary, { name: libraryName })}</span>
+          <div className="flex items-start gap-1.5">
+            <BookOpen size={13} className="mt-0.5 shrink-0" />
+            <span data-testid="library-only-notice">
+              {f(m.chat.libraryOnlyNotice, { name: libraryName })}
+            </span>
           </div>
           <button
             type="button"

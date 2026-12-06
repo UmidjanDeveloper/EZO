@@ -41,13 +41,14 @@ async def test_existing_student_data_survives_additive_master_migrations(client,
                 )
         migrate(database_url, "head")
         with engine.connect() as connection:
-            assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0035"
+            assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0036"
             if postgres:
                 names = [
                     "source_refresh_policies",
                     "source_refresh_runs",
                     "source_refresh_blobs",
                     "student_learning_paths",
+                    "research_missions",
                 ]
                 assert (
                     connection.scalar(

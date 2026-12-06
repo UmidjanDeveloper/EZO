@@ -12,6 +12,7 @@ from ezo_api import __version__
 from ezo_api.api.deps import CurrentUser, ServicesDep, SessionDep, rate_limit
 from ezo_api.api.serializers import user_out
 from ezo_api.db.models import AgentRun, User
+from ezo_api.knowledge.retrieval.rerank import describe_reranker
 from ezo_api.maturity import FEATURES
 from ezo_api.memory.consent import apply_consent_change
 from ezo_api.providers.registry import KNOWN_PROVIDERS, key_warnings
@@ -94,6 +95,7 @@ async def status(services: ServicesDep, session: SessionDep, _: CurrentUser) -> 
             "available": False,
             "reason": "LibreOffice is not installed (or EZO_OFFICE_CONVERTER=none).",
         },
+        reranker=describe_reranker(services.settings),
         agents=[
             AgentInfo(
                 key=spec.key,

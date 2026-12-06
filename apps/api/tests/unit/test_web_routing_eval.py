@@ -68,3 +68,23 @@ def test_routing_accuracy_and_no_needless_research() -> None:
     assert under == []
     assert accuracy >= 0.95, wrong
     print("per kind:", dict(Counter(c["expect"] for c in cases)))
+
+
+HELDOUT = [
+    Path(__file__).parents[1] / "fixtures" / "eval" / f"web_routing_heldout_v{n}.json"
+    for n in (1, 2)
+]
+
+
+@pytest.mark.parametrize("path", HELDOUT, ids=lambda p: p.stem)
+def test_heldout_routing_accuracy(path: Path) -> None:
+    """Questions written apart from the rules (v1 measured 41/48 before its fixes; v2 was
+    measured once, untouched). Over- and under-routing to the web stay zero."""
+    data = json.loads(path.read_text(encoding="utf-8"))
+    cases = data["cases"]
+    wrong = [(c["id"], c["text"], c["expect"], route(c)) for c in cases if route(c) != c["expect"]]
+    print(f"{path.stem}: {len(cases) - len(wrong)}/{len(cases)}", wrong)
+    web = {"world_fact", "time_dependent", "web_search", "mixed"}
+    assert [c["id"] for c in cases if c["expect"] == "chat" and route(c) in web] == []
+    assert [c["id"] for c in cases if c["expect"] in web and route(c) == "chat"] == []
+    assert 1 - len(wrong) / len(cases) >= 0.95, wrong

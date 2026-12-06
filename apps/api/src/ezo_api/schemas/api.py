@@ -271,6 +271,8 @@ class SystemStatus(BaseModel):
     """Configured image providers in fallback order (empty: no image generation)."""
     ocr: dict[str, Any] = {}
     office_converter: dict[str, Any] = {}
+    reranker: dict[str, Any] = {}
+    """Library reranking: provider set, key set (never the value), active or fused order."""
     """Word/Excel → PDF engine (LibreOffice) status."""
     """OCR engine status: provider, version, installed language packs (or why it is off)."""
     personality: dict[str, Any]

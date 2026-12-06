@@ -234,6 +234,9 @@ business) → Phases 8–13 · J single-user beta · K SaaS (deferred until the 
 ### Phase 6 — Persistent native missions
 - Mission tables + migration, missions started from chat for complex requests, progress
   (“3/5 steps”), approval cards for external-impact actions
+- **Started (2026-12-06, experimental):** one durable mission type over the API
+  (`/api/missions`): research → sourced report → presentation, idempotent, resumable after
+  a lease expires, cancellable, with per-stage errors. Not yet started from chat.
 
 ### Phase 7 — Uzbekistan government and legal intelligence
 - **Done (2026-11-19):** `OfficialSourceConnector` framework, legal documents with revisions,

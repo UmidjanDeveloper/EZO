@@ -21,7 +21,11 @@ from ezo_api.db.models import (
 )
 from ezo_api.knowledge.embeddings.service import EmbeddingError, EmbeddingService
 from ezo_api.knowledge.retrieval.keyword import SEARCHABLE_STATUSES, keyword_search
-from ezo_api.knowledge.retrieval.rerank import PassthroughReranker, Reranker
+from ezo_api.knowledge.retrieval.rerank import (
+    PassthroughReranker,
+    Reranker,
+    rerank_with_report,
+)
 from ezo_api.knowledge.retrieval.sources import SourceRef
 from ezo_api.knowledge.vectorstores import VectorFilter, VectorStoreResolver
 from ezo_api.memory.scoring import stems
@@ -147,13 +151,10 @@ class Retriever:
 
         rows = await self._load(session, [c.chunk_id for c in relevant])
         ordered = [c for c in relevant if c.chunk_id in rows]
-        ordered = await self.reranker.rerank(
-            query, ordered, [rows[c.chunk_id][0].text for c in ordered]
+        ordered, report = await rerank_with_report(
+            self.reranker, query, ordered, [rows[c.chunk_id][0].text for c in ordered]
         )
-        diagnostics["reranker"] = getattr(self.reranker, "name", "custom")
-        rerank_error = getattr(self.reranker, "last_error", None)
-        if rerank_error:
-            diagnostics["rerank_error"] = rerank_error
+        diagnostics.update(report.diagnostics())
 
         # Context selection: per-document cap, character budget, no duplicates.
         sources: list[SourceRef] = []

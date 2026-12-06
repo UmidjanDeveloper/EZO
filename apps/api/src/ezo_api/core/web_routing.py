@@ -50,11 +50,17 @@ _WORLD_FACT = re.compile(
     r"\bkim\b|\bkim\b.{0,25}\b(prezident|bosh vazir|chempion)\w*|"
     r"\b(eng )?(so'nggi|oxirgi|yangi)\b.{0,30}\bversiya|\bversiyasi\b.{0,10}\b(qaysi|nechanchi)|"
     r"\bqaysi (sanada|yili|yilda)\b|"
-    r"\bwhen (was|were|did|is|will|does)\b|\bwho (won|invented|founded|discovered)\b|"
+    r"\bkim\b.{0,15}\b(yozgan|ixtiro qilgan|kashf qilgan|asos solgan|qurgan|yaratgan)\b|"
+    r"\b(yozgan|ixtiro qilgan|kashf qilgan|asos solgan|qurgan|yaratgan)\b.{0,15}\bkim\b|"
+    r"\bwhen (was|were|did|is|will|does)\b|"
+    r"\bwho (won|invented|founded|discovered|wrote|composed|painted|directed|built|created)\b|"
+    r"\bwhich (country|city|team|club|company|nation|player)\b.{0,30}"
+    r"\b(won|hosted|invented|founded|leads|produces)\b|"
     r"\bwho is the (current )?(president|prime minister|ceo|winner|champion|mayor|governor|"
     r"head|leader)\b|\b(latest|newest|current) (version|release)\b|"
     r"\bкогда\b.{0,30}\b(вышел|вышла|вышло|выйдет|был|была|было|произош|основан|родил|умер|"
-    r"принят|состоял|изобрет)|\bкто (сейчас|сегодня|выиграл|победил|стал|изобрел|основал)\b|"
+    r"принят|состоял|изобрет)|\bкто (сейчас|сегодня|выиграл|победил|стал|изобрел|основал|"
+    r"написал|открыл|построил|создал)\b|"
     r"\bкто\b.{0,20}\b(президент|премьер|министр|глава|чемпион|хоким)|"
     r"\b(последн|новейш)\w* верси|"
     r"\bқачон\b.{0,30}\b(чиқ|бўлиб ўт|туғил|очил|қабул қил)|\bким\b.{0,20}\b(ютди|ғолиб)|"
@@ -64,7 +70,9 @@ _WORLD_FACT = re.compile(
 _EVENTS = re.compile(
     r"(\b(dunyo|bugun|kecha|shu hafta|o'tgan hafta|mamlakat|o'zbekiston|jahon|toshkent)\w*\b"
     r".{0,30}\b(nima bo'ldi|nima sodir|nimalar bo'l|qanday voqea|voqealar)|"
-    r"\bqanday voqealar\b|\bwhat happened (today|yesterday|this week|in the world)\b|"
+    r"\bqanday voqealar\b|"
+    r"\bwhat happened\b.{0,25}\b(today|yesterday|this week|last week|recently|in the world|"
+    r"news)\b|\bin the news\b|"
     r"\b(today'?s|latest) (news|events|headlines)\b|"
     r"\bчто (произошло|случилось)\b.{0,25}\b(сегодня|вчера|в мире|в стране|на этой неделе)|"
     r"\b(дунё|бугун)\w*\b.{0,30}\bнима бўлди)"
@@ -85,6 +93,7 @@ _NOW = re.compile(
 _ASKS_WEB = re.compile(
     r"(internetdan|internetda|internet orqali|\bgoogle\w*\b|\bweb\w* (qidir|search)|"
     r"saytlardan|onlayn (qidir|top)|search (the )?(web|internet|online)|look (it )?up online|"
+    r"\b(find|search|look up|check)\b.{0,60}\b(online|on the internet|on the web)\b|"
     r"найди в интернете|в интернете|поищи в сети|гугл|интернетдан)"
 )
 _ASKS_FILE = re.compile(
@@ -109,7 +118,14 @@ _CLOCK = re.compile(
     r"(\b(bugun|ertaga|kecha)\b.{0,12}\b(qaysi|nechanchi)\b.{0,6}\b(sana|kun)|\bsoat necha\b|"
     r"\bwhat (day|time|date) is it\b|\bкакое сегодня число\b|\bкоторый час\b|\bсоат неча\b)"
 )
-_ARITHMETIC = re.compile(r"\d\s*[-+*/x×÷^]\s*\d|\bkvadrat|\bildiz|\bfoizi\b|\bsquare root")
+_ARITHMETIC = re.compile(
+    r"\d\s*[-+*/x×÷^]\s*\d|\bkvadrat|\bildiz|\bfoizi\b|\bsquare root|"
+    r"\d+\s*(plus|minus|times|multiplied by|divided by|плюс|минус|умножить на|разделить на|"
+    r"qo'shuv|ayiruv|karra|ko'paytir\w*|bo'lin\w*)\s*\d"
+)
+_PRICE_QUESTION = re.compile(r"\?|\b(qancha|how much|what is|what's|сколько|какая|какой|қанча)\b")
+# Prices change: "Какая сейчас цена на золото?", "price of bitcoin".
+_PRICE = re.compile(r"\b(narx(i|lari)?|price( of)?|cost of|цен[аы]|стоимост\w*|нарх(и)?)\b")
 _GREETING = re.compile(
     r"^\s*(salom|assalomu alaykum|qalaysan|yaxshimisiz|rahmat|hello|hi|hey|thanks|"
     r"привет|здравствуй|спасибо|салом|раҳмат)\b"
@@ -234,12 +250,15 @@ def route_web(
     if world and not events and _ADDRESSED.search(lowered) and not _OFFICE.search(lowered):
         return WebRoute("chat", "personal", text)
     grounded = needs_grounding(text)
-    if not (world or events or grounded):
+    price = bool(_PRICE.search(lowered) and _PRICE_QUESTION.search(lowered))
+    if not (world or events or grounded or price):
         return WebRoute("chat", "no_lookup", text)
     if wants_file:
         return WebRoute("mixed", "lookup_then_file", text)
     if _OFFICE.search(lowered):
         return WebRoute("time_dependent", "office_holder", text)
+    if price:
+        return WebRoute("time_dependent", "price", text)
     fresh = freshness(text)
     if events or fresh == "news":
         return WebRoute("time_dependent", "events", text)
