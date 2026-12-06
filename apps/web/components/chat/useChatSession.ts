@@ -296,6 +296,7 @@ export function useChatSession({ conversationId: initialId, projectId }: Options
   // of a new chat names it; every turn reloads the saved messages so the chat shows them.
   const followVoice = useCallback(
     (id: string) => {
+      if (conversationId && conversationId !== id) return;
       const view = viewRef.current;
       if (!conversationId) {
         setConversationId(id);

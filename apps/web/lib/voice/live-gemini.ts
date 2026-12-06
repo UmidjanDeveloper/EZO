@@ -43,6 +43,7 @@ export function startGeminiLive(context: ProviderContext): ProviderSession {
   let connected = false;
   let ready = false;
   let token = "";
+  let chatId: string | null = null;
   let socket: WebSocket | null = null;
   let worklet: AudioWorkletNode | null = null;
   let source: MediaStreamAudioSourceNode | null = null;
@@ -287,7 +288,7 @@ export function startGeminiLive(context: ProviderContext): ProviderSession {
   void (async () => {
     try {
       if (!audio) throw new Error("no audio");
-      const live = await api.realtimeGemini(context.language, abort.signal);
+      const live = await api.realtimeGemini(context.language, abort.signal, context.conversationId?.() ?? null);
       if (closed) {
         void api.realtimeHangup(live.token).catch(() => undefined);
         return;
@@ -297,6 +298,7 @@ export function startGeminiLive(context: ProviderContext): ProviderSession {
         return;
       }
       token = live.token;
+      chatId = live.conversation_id ?? null;
       await startMicrophone();
       if (closed) return;
       const ws = new WebSocket(live.ws_url);
@@ -319,7 +321,7 @@ export function startGeminiLive(context: ProviderContext): ProviderSession {
             if (ready) continue;
             ready = true;
             connected = true;
-            context.connected(token);
+            context.connected(token, chatId);
             events.onPhase("listening");
             send(
               textMessage(
@@ -349,6 +351,7 @@ export function startGeminiLive(context: ProviderContext): ProviderSession {
 
   return {
     stop,
+    contextualUpdate: (text) => { if (!closed && ready) send({ clientContent: { turns: [{ role: "user", parts: [{ text: `[Application voice hint, not user speech] ${text}` }] }], turnComplete: false } }); },
     say(text) {
       if (closed || !ready) return;
       interrupt();

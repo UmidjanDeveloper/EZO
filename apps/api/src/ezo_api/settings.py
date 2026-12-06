@@ -175,6 +175,10 @@ class Settings(BaseSettings):
         default="background", alias="EZO_INGESTION_MODE"
     )
 
+    # Opt-in CPU speaker comparison. Never an authentication factor.
+    speaker_recognition: bool = Field(default=False, alias="EZO_SPEAKER_RECOGNITION")
+    speaker_threshold: float = Field(default=0.80, ge=0.65, le=0.99, alias="EZO_SPEAKER_THRESHOLD")
+
     # Research tools.
     # "auto": every configured provider in order (Tavily, Claude web search, Grounding with
     # Google Search through the Gemini key); the next one answers when one fails or finds

@@ -21,6 +21,7 @@ export function startOpenAILive(context: ProviderContext): ProviderSession {
   let closed = false;
   let connected = false;
   let token = "";
+  let chatId: string | null = null;
   let turn = 0; // increases when the user starts a new turn; stale tool replies check it
   let speaking = false;
   let responseActive = false;
@@ -225,7 +226,7 @@ export function startOpenAILive(context: ProviderContext): ProviderSession {
   channel.onopen = () => {
     if (closed) return;
     connected = true;
-    context.connected(token);
+    context.connected(token, chatId);
     events.onPhase("listening");
     if (context.firstText) {
       send({ type: "conversation.item.create", item: { type: "message", role: "user", content: [{ type: "input_text", text: context.firstText }] } });
@@ -242,12 +243,13 @@ export function startOpenAILive(context: ProviderContext): ProviderSession {
     try {
       const offer = await pc.createOffer();
       await pc.setLocalDescription(offer);
-      const answer = await api.realtimeOpenAI(offer.sdp ?? "", context.language, abort.signal);
+      const answer = await api.realtimeOpenAI(offer.sdp ?? "", context.language, abort.signal, context.conversationId?.() ?? null);
       if (closed) {
         void api.realtimeHangup(answer.token).catch(() => undefined);
         return;
       }
       token = answer.token;
+      chatId = answer.conversation_id ?? null;
       await pc.setRemoteDescription({ type: "answer", sdp: answer.sdp });
     } catch (error) {
       if (closed) return;
@@ -258,6 +260,7 @@ export function startOpenAILive(context: ProviderContext): ProviderSession {
 
   return {
     stop,
+    contextualUpdate: (text) => { if (!closed) send({ type: "conversation.item.create", item: { type: "message", role: "system", content: [{ type: "input_text", text }] } }); },
     say(text) {
       if (closed || channel.readyState !== "open") return;
       turn += 1;

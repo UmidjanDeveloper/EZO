@@ -190,5 +190,20 @@ async def test_a_model_that_finds_nothing_keeps_the_pattern_memories(
     fake_anthropic.replies = ["Xo'p.", '{"memories": []}']
     await stream_chat(client, message="Mening ismim Umid.")
     assert [m["content"] for m in (await client.get("/api/memories")).json()] == [
-        "Mening ismim Umid."
+        "Foydalanuvchining ismi: Umid."
     ]
+
+
+async def test_model_finding_another_fact_does_not_discard_explicit_name(
+    client: AsyncClient, fake_anthropic: FakeProvider
+) -> None:
+    await client.post("/api/personal/consent", json={"consent": True, "auto_memory": True})
+    fake_anthropic.replies = [
+        "Salom.",
+        '{"memories": [{"content": "Prefers concise replies", '
+        '"category": "preference", "importance": 0.7}]}',
+    ]
+    await stream_chat(client, message="Mening ismim Umidjon. Qisqa javoblarni afzal ko'raman.")
+    memories = (await client.get("/api/memories")).json()
+    assert any("Umidjon" in m["content"] for m in memories)
+    assert any("concise" in m["content"] for m in memories)

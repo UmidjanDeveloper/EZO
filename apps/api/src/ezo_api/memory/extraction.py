@@ -14,6 +14,7 @@ import unicodedata
 from dataclasses import dataclass
 
 from ezo_api.core.text import normalize
+from ezo_api.memory.names import declared_name
 from ezo_api.memory.sensitive import sensitive_reason
 
 MIN_IMPORTANCE = 0.55
@@ -116,6 +117,13 @@ def extract_candidates(text: str) -> list[MemoryCandidate]:
     for raw_sentence in _SENTENCE_SPLIT.split(text):
         sentence = _LEADING_ADDRESS.sub("", unicodedata.normalize("NFC", raw_sentence.strip()))
         if len(sentence) < 8 or sentence.endswith("?"):
+            continue
+        name = declared_name(sentence)
+        if name:
+            content = f"Foydalanuvchining ismi: {name}."
+            if normalize(content) not in seen:
+                seen.add(normalize(content))
+                candidates.append(MemoryCandidate(content, "personal", 0.95, 0.98, False))
             continue
         lowered = normalize(sentence)
         for rule in _RULES:

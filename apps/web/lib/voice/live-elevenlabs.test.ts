@@ -77,7 +77,7 @@ describe("ElevenLabs agent live voice", () => {
     const context = makeContext();
     startElevenLabsLive(context);
     await flush();
-    expect(server.realtimeElevenLabs).toHaveBeenCalledWith(null, expect.any(AbortSignal));
+    expect(server.realtimeElevenLabs).toHaveBeenCalledWith(null, expect.any(AbortSignal), null);
     const options = sdk.options!;
     expect(options.conversationToken).toBe("lk-token");
     expect(options.connectionType).toBe("webrtc");
@@ -85,7 +85,7 @@ describe("ElevenLabs agent live voice", () => {
     expect(sdk.session.setVolume).toHaveBeenCalledWith({ volume: 0.8 });
 
     options.onConnect({ conversationId: "c1" });
-    expect(context.connected).toHaveBeenCalledWith("ezo-session");
+    expect(context.connected).toHaveBeenCalledWith("ezo-session", null);
     options.onModeChange({ mode: "speaking" });
     expect(context.events.onPhase).toHaveBeenLastCalledWith("speaking");
     options.onMessage({ message: "What's the weather?", role: "user" });

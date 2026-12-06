@@ -16,6 +16,7 @@ from ezo_api.db.models import Memory
 from ezo_api.knowledge.embeddings.service import EmbeddingError, EmbeddingService
 from ezo_api.knowledge.vectorstores import VectorFilter, VectorRecord, VectorStoreResolver
 from ezo_api.memory.extraction import MemoryCandidate, extract_safe_candidates
+from ezo_api.memory.names import is_name_memory
 from ezo_api.memory.scoring import combined_score, hybrid_score, relevance, stems
 from ezo_api.memory.sensitive import sensitive_reason
 
@@ -194,17 +195,35 @@ class MemoryService:
         outcome = extract_safe_candidates(text)
         # The model's third-person version of a fact replaces the pattern's copy of it;
         # an explicit "eslab qol ..." is always kept as said.
-        accepted = [c for c in outcome.accepted if c.explicit or not extra]
+        accepted = list(outcome.accepted)
         skipped = outcome.skipped_sensitive
+        has_declared_name = any(is_name_memory(c.content) for c in outcome.accepted)
         for candidate in extra:
+            if has_declared_name and is_name_memory(candidate.content):
+                continue
             if sensitive_reason(candidate.content):
                 skipped += 1
             else:
                 accepted.append(candidate)
+        renamed: list[Memory] = []
         created: list[Memory] = []
         reinforced: list[Memory] = []
         for candidate in accepted:
-            existing = await self._find_similar(user_id, project_id, candidate.content)
+            existing = None
+            if is_name_memory(candidate.content):
+                existing = next(
+                    (
+                        m
+                        for m in await self._scope(user_id, None)
+                        if m.source == "auto" and is_name_memory(m.content)
+                    ),
+                    None,
+                )
+                if existing is not None:
+                    existing.content = candidate.content
+                    renamed.append(existing)
+            if existing is None:
+                existing = await self._find_similar(user_id, project_id, candidate.content)
             if existing is not None:
                 # Repetition is a signal: a repeated statement becomes more important.
                 boosted = max(existing.importance, candidate.importance) + 0.05
@@ -220,6 +239,8 @@ class MemoryService:
         if created:
             await self.session.flush()
             await self.index_memories(created)
+        if renamed:
+            await self.index_memories(renamed)
         return CaptureResult(created, reinforced, skipped)
 
     @staticmethod

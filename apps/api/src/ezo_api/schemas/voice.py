@@ -43,21 +43,25 @@ VoiceLanguage = Literal["uz", "en", "ru"]
 
 
 class RealtimeOpenAIIn(BaseModel):
+    conversation_id: uuid.UUID | None = None
     sdp: str = Field(min_length=10, max_length=80_000)
     language: VoiceLanguage | None = None
 
 
 class RealtimeOpenAIOut(BaseModel):
+    conversation_id: uuid.UUID | None = None
     sdp: str
     token: str
     max_seconds: int
 
 
 class RealtimeGeminiIn(BaseModel):
+    conversation_id: uuid.UUID | None = None
     language: VoiceLanguage | None = None
 
 
 class RealtimeGeminiOut(BaseModel):
+    conversation_id: uuid.UUID | None = None
     ws_url: str
     setup: dict[str, Any]
     token: str
@@ -65,10 +69,13 @@ class RealtimeGeminiOut(BaseModel):
 
 
 class RealtimeElevenLabsIn(BaseModel):
+    conversation_id: uuid.UUID | None = None
     language: VoiceLanguage | None = None
 
 
 class RealtimeElevenLabsOut(BaseModel):
+    context: str = ""
+    conversation_id: uuid.UUID | None = None
     conversation_token: str
     token: str
     max_seconds: int
@@ -93,6 +100,7 @@ class RealtimeTurnIn(BaseModel):
     heard: str = Field(default="", max_length=8000)
     said: str = Field(default="", max_length=20_000)
     tool_used: bool = False
+    speaker_status: Literal["recognized", "unknown", "uncertain"] | None = None
     conversation_id: uuid.UUID | None = None
     language: VoiceLanguage | None = None
 

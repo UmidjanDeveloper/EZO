@@ -34,6 +34,7 @@ import { bargeInAllowed, watchForBargeIn } from "@/lib/voice/barge-in";
 import { publishVoiceLevel } from "@/lib/voice/level";
 import { currentSubtitle, subtitleAt } from "@/lib/voice/subtitle";
 import type { useChatSession } from "./useChatSession";
+import { VoiceMemoryControls } from "./VoiceMemoryControls";
 import { EzoLogo } from "../brand/EzoLogo";
 
 type Session = ReturnType<typeof useChatSession>;
@@ -347,7 +348,7 @@ export function VoiceStage({
         firstText,
         // Refs, not deps: a new conversation id must not restart a running live session.
         conversationId: conversationRef.current ?? null,
-        onConversation: (id) => followVoiceRef.current(id),
+        onConversation: (id) => { if (isCurrent()) followVoiceRef.current(id); },
         events: {
           onPhase: (next) => {
             if (!isCurrent()) return;
@@ -357,6 +358,14 @@ export function VoiceStage({
           onLevel: (level) => isCurrent() && publishVoiceLevel(level),
           onHeard: (text) => isCurrent() && setHeard(text),
           onReply: (text) => isCurrent() && setLiveReply(text),
+          onSpeaker: (status, name) => {
+            if (!isCurrent()) return;
+            setNotice(status === "recognized"
+              ? `${name}, labbay, eshitaman.`
+              : uiLanguage === "uz" ? (status === "unknown" ? "Ovoz tanilmadi — boshqa odam bo‘lishi mumkin." : "Ovozni aniq ajrata olmadim. Yana bir necha soniya gapiring.")
+              : uiLanguage === "ru" ? "Не удалось уверенно узнать голос." : "Could not confidently recognize the voice.");
+          },
+          onPersistenceError: () => { if (isCurrent()) setNotice(uiLanguage === "uz" ? "Suhbatni saqlab bo‘lmadi. Ulanishni tekshiring; xotiraga yozilganini tasdiqlay olmayman." : uiLanguage === "ru" ? "Не удалось сохранить разговор. Проверьте подключение." : "Could not save the conversation. Check your connection."); },
           onEnd: (reason, failure) => {
             if (!isCurrent()) return;
             liveRef.current = null;
@@ -378,7 +387,7 @@ export function VoiceStage({
       });
       liveRef.current = handle;
     },
-    [choice, engine, liveProviders, m.voice.live, voiceStatus?.realtime_max_minutes],
+    [choice, engine, liveProviders, m.voice.live, voiceStatus?.realtime_max_minutes, uiLanguage],
   );
   const stopLive = useCallback(() => {
     const handle = liveRef.current;
@@ -674,7 +683,8 @@ export function VoiceStage({
         />
       </label>
       {handsFree.enabled ? null : <ClapRow clap={clap} />}
-      </details>
+        <VoiceMemoryControls language={uiLanguage} stop={() => { stopLive(); stopListeningRef.current?.(); stopVoice(); stopStreaming(); turnRef.current++; setPhase("idle"); }} />
+    </details>
       <div className="absolute inset-0" data-testid="voice-scene"
         onPointerMove={(event) => { const r = event.currentTarget.getBoundingClientRect(); avatar?.setGaze({ yaw: (event.clientX-r.left)/r.width*2-1, pitch: (1-(event.clientY-r.top)/r.height*2)*0.6 }); }}
         onPointerLeave={() => avatar?.setGaze(null)}>

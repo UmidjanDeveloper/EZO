@@ -307,6 +307,7 @@ class SessionClaims:
     provider: Provider
     call_id: str
     expires_at: int
+    conversation_id: str | None = None
 
 
 def _b64(data: bytes) -> str:
@@ -325,6 +326,7 @@ def sign_session(key: bytes, claims: SessionClaims) -> str:
                 "p": claims.provider,
                 "c": claims.call_id,
                 "x": claims.expires_at,
+                "d": claims.conversation_id,
             },
             separators=(",", ":"),
         ).encode()
@@ -353,6 +355,7 @@ def read_session(
             provider=data["p"],
             call_id=str(data["c"]),
             expires_at=int(data["x"]),
+            conversation_id=data.get("d"),
         )
     except (ValueError, KeyError, TypeError) as exc:
         raise denied from exc

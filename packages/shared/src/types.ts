@@ -12,6 +12,8 @@ export interface Preferences {
   response_language: ResponseLanguage;
   humor: HumorPreference;
   auto_memory: boolean;
+  memory_consent?: boolean;
+  memory_recall?: boolean | null;
 }
 
 export interface User {
@@ -391,6 +393,7 @@ export type RealtimeProvider = "elevenlabs" | "gemini" | "openai";
 
 /** OpenAI Realtime: the answer to the browser's WebRTC offer and the signed session. */
 export interface RealtimeOpenAISession {
+  conversation_id?: string | null;
   sdp: string;
   token: string;
   max_seconds: number;
@@ -398,12 +401,15 @@ export interface RealtimeOpenAISession {
 
 /** Gemini Live: a single-use socket address and the setup locked into it. */
 export interface RealtimeElevenLabsSession {
+  context?: string;
+  conversation_id?: string | null;
   conversation_token: string;
   token: string;
   max_seconds: number;
 }
 
 export interface RealtimeGeminiSession {
+  conversation_id?: string | null;
   ws_url: string;
   setup: Record<string, unknown>;
   token: string;

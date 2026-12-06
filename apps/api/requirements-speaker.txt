@@ -1,0 +1,5 @@
+# Optional CPU voice encoder; install in a dedicated image/environment, not the API baseline.
+# Evaluate thresholds with consented real recordings before enabling for users.
+resemblyzer==0.1.4
+# Resemblyzer's VAD still imports pkg_resources.
+setuptools>=70,<81
