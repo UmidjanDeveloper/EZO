@@ -8,12 +8,14 @@ from ezo_api.core.text import normalize
 
 # Words ending in -ga that are not people ("menga ayt" is a question to EZO itself).
 _NOT_PEOPLE = (
-    "menga|senga|bizga|sizga|o'zimga|bunga|shunga|nimaga|qachonga|qayerga|ertaga|indinga|"
+    "menga|senga|kimga|bizga|sizga|o'zimga|bunga|shunga|nimaga|qachonga|qayerga|ertaga|indinga|"
     "bugunga|keyinga|oxiriga|telegramga|o'zbekchaga|inglizchaga|ruschaga|tiliga|hisobotga"
 )
+# Spoken requests often come as the verbal noun ("xabar yuborish") or "-sin"/"-ishingiz".
+_ASK = r"(ib\s+qo'y\w*|ib\s+ber\w*|ingiz|ing|gin|ish(ingiz|ing)?|sin|sangiz)?"
 _TELL = (
-    r"(ayt(ib\s+qo'y\w*|ib\s+ber\w*|ing|gin|ingiz)?|yetkaz(ib\s+qo'y\w*|ing|gin)?|"
-    r"xabar\s+(ber|yubor|qil|jo'nat)(ib\s+qo'y\w*|ing|gin)?)\b"
+    rf"(ayt{_ASK}|yetkaz{_ASK}|"
+    rf"xabar\s+(ber|yubor|qil|jo'nat){_ASK})\b"
 )
 PERSON = re.compile(
     rf"\b(?!(?:{_NOT_PEOPLE})\b)[a-z'ʻ’]{{3,}}(ga|ka|qa|larga)\s+(\S+\s+){{0,8}}?{_TELL}"
@@ -26,7 +28,7 @@ BROADCAST = re.compile(
 # "Umidga yubor: ..." — sending words right after a named person (files are excluded below).
 PERSON_SEND = re.compile(
     rf"\b(?!(?:{_NOT_PEOPLE})\b)[a-z'ʻ’]{{3,}}(ga|ka|qa|larga)\s+"
-    r"(yubor|jo'nat|yoz)(ib\s+qo'y\w*|ing|gin|ingiz)?\b"
+    rf"(yubor|jo'nat|yoz){_ASK}\b"
 )
 TELEGRAM_SEND = re.compile(r"\btelegram(\s+orqali|dan|ga)?\s+(\S+\s+){0,3}?(yoz|yubor|jo'nat)\w*")
 NAMED = re.compile(rf"\b(?!(?:{_NOT_PEOPLE})\b)[a-z'ʻ’]{{3,}}(ga|ka|qa|larga)\b")

@@ -25,6 +25,9 @@ from ezo_api.jarvis.telegram import parse_update
         "Telegram orqali Botirga yoz: hisobotni yuborsin",
         "Umidga yubor: ertaga soat 9 da kirsin",
         "Botirga yozib qo'y, hisobotni kechiktirmasin",
+        # Spoken (voice) forms: the verbal noun and quoted text.
+        "Umidga \"Ertaga yig'ilish soat 9:00 larda bo'lishi\" haqida xabar yuborish.",
+        "Madamga aytsangiz, hisobotni bugun bersin",
         # By role and by group.
         "Bandlik bo'yicha o'rinbosarimga ayt, ertagacha hisobot bersin",
         "70 ta hokim yordamchilariga ertaga majlis bo'lishini ayt",
@@ -47,6 +50,8 @@ def test_dispatch_requests(text: str) -> None:
         "Downloads ichidagi eng oxirgi faylni PDF qilib Telegram orqali yubor",  # JARVIS
         "Telegram orqali yubor",  # nobody named
         "Menga yubor",
+        "Umidga xabar yuborildimi?",
+        "Kimga xabar yuborish mumkin?",
         "Hisobotni Umidga faylda yubor",  # a file: JARVIS
     ],
 )
