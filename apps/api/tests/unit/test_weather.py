@@ -197,3 +197,24 @@ def test_past_day_only_for_past_dates() -> None:
     assert weather.past_day("10.01.2025 da havo", SATURDAY) == date(2025, 1, 10)
     assert weather.past_day("2027-01-10 da havo", SATURDAY) is None
     assert weather.past_day("ertaga havo", SATURDAY) is None
+
+
+def test_question_words_are_not_places_and_stems_keep_their_ta() -> None:
+    from datetime import date
+
+    from ezo_api.apis.router import plan
+    from ezo_api.weather import default_place, place_candidates
+
+    assert place_candidates("Where is Bukhara located?") == ["Bukhara"]
+    assert place_candidates("Где находится город Навои?") == ["Навои"]
+    assert place_candidates("Qayerda joylashgan Nurota?") == ["Nurota"]
+    assert place_candidates("Toshkentta nima gap?")[0] == "Toshkent"
+    assert place_candidates("Moskvada ob-havo")[0] == "Moskva"
+    geocode = [
+        n
+        for n in plan(
+            "Where is Bukhara located?", default=default_place("Xatirchi"), today=date(2026, 12, 6)
+        )
+        if n.topic == "geocode"
+    ]
+    assert geocode and geocode[0].calls[0] == ("geocode", {"q": "Bukhara", "limit": 3})

@@ -105,8 +105,15 @@ _NOT_PLACES = frozenset(
     "ezo salom assalomu bugun ertaga indinga hozir menga bizga qanday qanaqa nima necha "
     "iltimos ayt aytib hafta haftalik ob-havo obi havo what weather today tomorrow is will "
     "the please hello hi погода сегодня завтра какая какой скажи привет здравствуйте "
-    "dushanba seshanba chorshanba payshanba juma shanba yakshanba".split()
+    "dushanba seshanba chorshanba payshanba juma shanba yakshanba "
+    # question and command words that open a sentence ("Where is Bukhara?")
+    "where who which how when why what find show tell give locate qayerda qayer qayerga "
+    "qaysi qachon kim qancha qani top toping ko'rsat где как кто когда какой какая куда "
+    "откуда найди покажи сколько қаерда қаер қайси қачон ким".split()
 )
+# Uzbek -ta / -ka / -qa follow only a matching consonant ("Toshkentta", "Buxorokka" is not a
+# word): "Nurota" keeps its "ta".
+_SUFFIX_AFTER = {"ta": "ptkfsxhqcş", "ka": "k", "qa": "q"}
 _SUFFIX = re.compile(r"(dagi|ning|da|ta|ga|ka|qa|ni|dan|tan|де|да|га|ни|нинг|дан|е|у|а)$")
 _CAPITALISED = re.compile(r"(?<![\w'])([A-ZА-ЯЁЎҚҒҲ][\w'‘’ʻ-]{2,})")
 
@@ -131,6 +138,9 @@ def place_candidates(text: str) -> list[str]:
         if clean in _NOT_PLACES:
             continue
         stem = _SUFFIX.sub("", clean) if len(clean) > 5 else clean
+        suffix = clean[len(stem) :]
+        if suffix in _SUFFIX_AFTER and stem[-1:] not in _SUFFIX_AFTER[suffix]:
+            stem = clean
         for name in (word[: len(stem)] if len(clean) == len(word) else stem, word):
             if len(name) >= 3 and name not in names:
                 names.append(name)

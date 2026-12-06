@@ -117,7 +117,14 @@ FEATURES: tuple[Feature, ...] = (
         "from the profile do not; OpenAlex live access was not verified from the build sandbox",
     ),
     Feature("jobs", "Durable tasks, jobs and background worker", "Phase 5", "planned"),
-    Feature("missions", "Persistent native missions in chat", "Phase 6", "planned"),
+    Feature(
+        "missions",
+        "Persistent native missions in chat",
+        "Phase 6",
+        "experimental",
+        "one durable mission type over the API: research → sourced report → presentation "
+        "(/api/missions: idempotent, resumable, cancellable); not yet started from chat",
+    ),
     Feature(
         "official_sources",
         "Official legal sources: connector framework, LEX.UZ proof of concept, sync",
@@ -134,7 +141,15 @@ FEATURES: tuple[Feature, ...] = (
         "tested against fakes, not yet against the live services from the build sandbox",
     ),
     Feature("data_analyst", "Data analyst agent and dashboards", "Phase 10", "planned"),
-    Feature("browser_agent", "Approved browser actions", "Phase 11", "planned"),
+    Feature(
+        "browser_agent",
+        "Approved browser actions",
+        "Phase 11",
+        "experimental",
+        "Chrome side panel: click / type / scroll one approved step at a time on the tab the "
+        "user invoked EZO on, each result checked; no navigation, no automatic submit; tested "
+        "on scripted pages in Chromium, not yet on real sites",
+    ),
     Feature("video", "Video / motion studio", "Phase 12", "planned"),
     Feature(
         "ruflo",

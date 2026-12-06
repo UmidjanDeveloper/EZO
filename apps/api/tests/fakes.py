@@ -114,11 +114,14 @@ class FakeWebSearch(WebSearchProvider):
     """Error kind raised with `error` (auth, quota, network, provider)."""
     by_query: dict[str, list[WebResult]] = field(default_factory=dict)
     """Results for queries containing the key (checked before `results`)."""
+    recent_flags: list[bool] = field(default_factory=list)
+    """The `recent` (news-only) flag of every search, in order."""
 
     async def search(
         self, query: str, max_results: int = 5, recent: bool = False
     ) -> list[WebResult]:
         self.queries.append(query)
+        self.recent_flags.append(recent)
         if self.error:
             raise WebSearchError(self.error, self.kind)  # type: ignore[arg-type]
         for key, results in self.by_query.items():

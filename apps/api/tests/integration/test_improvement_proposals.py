@@ -89,3 +89,29 @@ async def test_foreign_library_and_unknown_fields_rejected(client, app):
     assert (
         await client.post("/api/admin/governance/improvements", json={**base, "execute": True})
     ).status_code == 422
+
+
+async def test_failure_case_is_evidence_for_an_eval_never_an_action(client, app):
+    path = "/api/admin/governance/improvements/failure-cases"
+    body = {
+        "text": "Qaysi davlat 2022 jahon chempionatida g'olib bo'lgan?",
+        "expected_kind": "world_fact",
+    }
+    assert (await client.post(path, json=body)).status_code == 403  # owner only
+    await admin(client, app)
+    r = await client.post(path, json=body)
+    assert r.status_code == 201, r.text
+    record = r.json()
+    case = record["case"]
+    assert (
+        case["observed"] == "chat" and case["expect"] == "world_fact" and case["kind"] == "routing"
+    )
+    assert record["execution_authorized"] is False
+    assert record["merge_authorized"] is False and record["deployment_authorized"] is False
+    # Something EZO already routes right is not a failure.
+    ok = await client.post(path, json={"text": "Salom, qalaysan?", "expected_kind": "chat"})
+    assert ok.status_code == 409
+    bad = await client.post(path, json={"text": "x", "expected_kind": "deploy"})
+    assert bad.status_code == 422
+    listed = (await client.get(path)).json()
+    assert [row["case"]["id"] for row in listed] == [case["id"]]

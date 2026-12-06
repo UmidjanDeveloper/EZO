@@ -1,0 +1,163 @@
+{
+ "name": "web_routing_heldout",
+ "version": "2.0.0",
+ "created": "2026-12-06",
+ "description": "Second held-out set, written after the v1 held-out fixes and measured once without tuning.",
+ "kinds": [
+  "chat",
+  "world_fact",
+  "time_dependent",
+  "web_search",
+  "data_api",
+  "library",
+  "file_op",
+  "mixed"
+ ],
+ "cases": [
+  {
+   "id": "g01",
+   "lang": "uz-latn",
+   "text": "Yaxshi tong! Bugun kayfiyatim zo'r",
+   "expect": "chat"
+  },
+  {
+   "id": "g02",
+   "lang": "uz-latn",
+   "text": "Bahor haqida to'rt qatorli she'r to'qib ber",
+   "expect": "chat"
+  },
+  {
+   "id": "g03",
+   "lang": "en",
+   "text": "Translate 'thank you very much' into Russian",
+   "expect": "chat"
+  },
+  {
+   "id": "g04",
+   "lang": "ru",
+   "text": "Сколько будет 12 умножить на 9?",
+   "expect": "chat"
+  },
+  {
+   "id": "g05",
+   "lang": "uz-latn",
+   "text": "Bu matndagi imlo xatolarini tuzat: bugun men maktabga bordm",
+   "expect": "chat"
+  },
+  {
+   "id": "g06",
+   "lang": "uz-cyrl",
+   "text": "Раҳмат сизга",
+   "expect": "chat"
+  },
+  {
+   "id": "g07",
+   "lang": "en",
+   "text": "Who painted the Mona Lisa?",
+   "expect": "world_fact"
+  },
+  {
+   "id": "g08",
+   "lang": "uz-latn",
+   "text": "Amir Temur qachon tug'ilgan?",
+   "expect": "world_fact"
+  },
+  {
+   "id": "g09",
+   "lang": "ru",
+   "text": "Кто написал роман «Война и мир»?",
+   "expect": "world_fact"
+  },
+  {
+   "id": "g10",
+   "lang": "en",
+   "text": "When did Uzbekistan become independent?",
+   "expect": "world_fact"
+  },
+  {
+   "id": "g11",
+   "lang": "uz-latn",
+   "text": "Konimex tumani hokimi kim?",
+   "expect": "time_dependent"
+  },
+  {
+   "id": "g12",
+   "lang": "en",
+   "text": "What is the price of Bitcoin right now?",
+   "expect": "time_dependent"
+  },
+  {
+   "id": "g13",
+   "lang": "uz-latn",
+   "text": "Bugungi asosiy yangiliklar qanday?",
+   "expect": "time_dependent"
+  },
+  {
+   "id": "g14",
+   "lang": "ru",
+   "text": "Кто сейчас генеральный секретарь ООН?",
+   "expect": "time_dependent"
+  },
+  {
+   "id": "g15",
+   "lang": "en",
+   "text": "Who is the current prime minister of the UK?",
+   "expect": "time_dependent"
+  },
+  {
+   "id": "g16",
+   "lang": "uz-latn",
+   "text": "Python'ning eng so'nggi versiyasi qaysi?",
+   "expect": "time_dependent"
+  },
+  {
+   "id": "g17",
+   "lang": "uz-latn",
+   "text": "Google orqali Navoiydagi mehmonxonalarni top",
+   "expect": "web_search"
+  },
+  {
+   "id": "g18",
+   "lang": "en",
+   "text": "Look up online the opening hours of the Louvre",
+   "expect": "web_search"
+  },
+  {
+   "id": "g19",
+   "lang": "uz-latn",
+   "text": "Samarqandda hozir havo necha gradus?",
+   "expect": "data_api"
+  },
+  {
+   "id": "g20",
+   "lang": "uz-latn",
+   "text": "Rubl kursi bugun qancha?",
+   "expect": "data_api"
+  },
+  {
+   "id": "g21",
+   "lang": "en",
+   "text": "What about Tokyo?",
+   "expect": "data_api",
+   "previous": "What's the weather in Paris?"
+  },
+  {
+   "id": "g22",
+   "lang": "uz-latn",
+   "text": "Internetdan Navoiy viloyati iqtisodiyoti haqida ma'lumot topib Word hisobot qil",
+   "expect": "mixed"
+  },
+  {
+   "id": "g23",
+   "lang": "en",
+   "text": "Can you explain what recursion is?",
+   "expect": "chat"
+  },
+  {
+   "id": "g24",
+   "lang": "uz-latn",
+   "text": "Qachon uchrashamiz deb o'ylaysan?",
+   "expect": "chat"
+  }
+ ]
+}

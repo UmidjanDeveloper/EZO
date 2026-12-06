@@ -260,3 +260,22 @@ async def test_core_acts_collection_is_read_in_the_background(
     assert all(item["read"] for item in hokimiyat["items"])
     [run] = (await legal.client.get("/api/official/runs")).json()
     assert run["status"] in ("completed", "partial") and run["counts"]["new"] == 12
+
+
+async def test_the_exact_article_stays_in_the_citation(
+    legal: Legal, fake_anthropic: FakeProvider
+) -> None:
+    """Acceptance case 10: the answer cites the article (section) it comes from, with the
+    document number and the stored revision, not only the act's URL."""
+    await sync(legal, LRU_682)
+    fake_anthropic.reply = "Hujjatlar milliy bazada eʼlon qilinadi [1]."
+    events = await stream_chat(
+        legal.client,
+        message="Normativ-huquqiy hujjatlar qonunida rasmiy eʼlon qilish qaysi moddada?",
+    )
+    system = system_of(fake_anthropic)
+    assert "2-modda" in system
+    citation = events[-1][1]["message"]["metadata"]["citations"][0]
+    assert "2-modda" in (citation.get("heading") or "") + (citation.get("location") or "")
+    assert citation["revision_number"] == 1
+    assert citation["extra"]["legal"]["document_number"] == "O‘RQ-682"

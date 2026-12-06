@@ -1,0 +1,311 @@
+{
+ "name": "web_routing_heldout",
+ "version": "1.0.0",
+ "created": "2026-12-06",
+ "description": "Held-out routing questions written after v1 and before any rule change for them. Measured 41/48 (0.854) on first run; the general rule gaps it exposed (authorship/which-country questions, 'what happened in the news', price questions, 'find ... online', word arithmetic) were then fixed, so it is no longer held out. h16 ('qayerda joylashgan' goes to the geo data API) is kept as an open, debatable miss. v2 is the untouched estimate.",
+ "kinds": [
+  "chat",
+  "world_fact",
+  "time_dependent",
+  "web_search",
+  "data_api",
+  "library",
+  "file_op",
+  "mixed"
+ ],
+ "cases": [
+  {
+   "id": "h01",
+   "lang": "uz-latn",
+   "text": "Assalomu alaykum, ishlar qalay?",
+   "expect": "chat"
+  },
+  {
+   "id": "h02",
+   "lang": "uz-latn",
+   "text": "Menga tug'ilgan kun tabrigi yozib ber",
+   "expect": "chat"
+  },
+  {
+   "id": "h03",
+   "lang": "uz-latn",
+   "text": "Quyidagi gapni ingliz tiliga o'gir: Bugun majlis soat 3 da",
+   "expect": "chat"
+  },
+  {
+   "id": "h04",
+   "lang": "uz-latn",
+   "text": "125 ning 8 foizini hisobla",
+   "expect": "chat"
+  },
+  {
+   "id": "h05",
+   "lang": "uz-latn",
+   "text": "Shu xatni rasmiyroq qilib qayta yoz: hurmatli hokim, Xatirchida yo'l buzilgan",
+   "expect": "chat"
+  },
+  {
+   "id": "h06",
+   "lang": "en",
+   "text": "Write a short poem about autumn",
+   "expect": "chat"
+  },
+  {
+   "id": "h07",
+   "lang": "en",
+   "text": "What is 17 times 23?",
+   "expect": "chat"
+  },
+  {
+   "id": "h08",
+   "lang": "ru",
+   "text": "Переведи на узбекский: доброе утро",
+   "expect": "chat"
+  },
+  {
+   "id": "h09",
+   "lang": "ru",
+   "text": "Привет! Как дела?",
+   "expect": "chat"
+  },
+  {
+   "id": "h10",
+   "lang": "uz-cyrl",
+   "text": "Салом, яхшимисиз?",
+   "expect": "chat"
+  },
+  {
+   "id": "h11",
+   "lang": "uz-latn",
+   "text": "Rahmat, juda yaxshi tushuntirding",
+   "expect": "chat"
+  },
+  {
+   "id": "h12",
+   "lang": "en",
+   "text": "Fix the grammar: me and him goes to school",
+   "expect": "chat"
+  },
+  {
+   "id": "h13",
+   "lang": "uz-latn",
+   "text": "Eyfel minorasi qachon qurilgan?",
+   "expect": "world_fact"
+  },
+  {
+   "id": "h14",
+   "lang": "en",
+   "text": "When did the Berlin Wall fall?",
+   "expect": "world_fact"
+  },
+  {
+   "id": "h15",
+   "lang": "ru",
+   "text": "Когда была основана Самарканд?",
+   "expect": "world_fact"
+  },
+  {
+   "id": "h16",
+   "lang": "uz-latn",
+   "text": "Nurota tumani qayerda joylashgan?",
+   "expect": "world_fact"
+  },
+  {
+   "id": "h17",
+   "lang": "en",
+   "text": "Who wrote the novel 'One Hundred Years of Solitude'?",
+   "expect": "world_fact"
+  },
+  {
+   "id": "h18",
+   "lang": "uz-latn",
+   "text": "Navoiy viloyati maydoni qancha?",
+   "expect": "time_dependent"
+  },
+  {
+   "id": "h19",
+   "lang": "uz-cyrl",
+   "text": "Хатирчи тумани ҳақида маълумот беринг",
+   "expect": "world_fact"
+  },
+  {
+   "id": "h20",
+   "lang": "en",
+   "text": "Which country hosted the 2018 FIFA World Cup?",
+   "expect": "world_fact"
+  },
+  {
+   "id": "h21",
+   "lang": "uz-latn",
+   "text": "O'zbekiston bosh vaziri hozir kim?",
+   "expect": "time_dependent"
+  },
+  {
+   "id": "h22",
+   "lang": "en",
+   "text": "Who is the current CEO of OpenAI?",
+   "expect": "time_dependent"
+  },
+  {
+   "id": "h23",
+   "lang": "ru",
+   "text": "Какая сейчас цена на золото?",
+   "expect": "time_dependent"
+  },
+  {
+   "id": "h24",
+   "lang": "uz-latn",
+   "text": "Karmana tumani hokimi kim?",
+   "expect": "time_dependent"
+  },
+  {
+   "id": "h25",
+   "lang": "en",
+   "text": "What happened in the news this week?",
+   "expect": "time_dependent"
+  },
+  {
+   "id": "h26",
+   "lang": "uz-latn",
+   "text": "So'nggi yangiliklarni aytib ber",
+   "expect": "time_dependent"
+  },
+  {
+   "id": "h27",
+   "lang": "ru",
+   "text": "Кто выиграл последний чемпионат мира по футболу?",
+   "expect": "time_dependent"
+  },
+  {
+   "id": "h28",
+   "lang": "uz-latn",
+   "text": "Navoiy viloyatida nechta maktab bor?",
+   "expect": "time_dependent"
+  },
+  {
+   "id": "h29",
+   "lang": "en",
+   "text": "Latest version of Node.js?",
+   "expect": "time_dependent"
+  },
+  {
+   "id": "h30",
+   "lang": "uz-cyrl",
+   "text": "Ҳозир Ўзбекистон президенти ким?",
+   "expect": "time_dependent"
+  },
+  {
+   "id": "h31",
+   "lang": "uz-latn",
+   "text": "Internetdan Toshkentdagi eng yaxshi IT kurslarini qidirib ber",
+   "expect": "web_search"
+  },
+  {
+   "id": "h32",
+   "lang": "en",
+   "text": "Search the web for reviews of the Samsung Galaxy S25",
+   "expect": "web_search"
+  },
+  {
+   "id": "h33",
+   "lang": "ru",
+   "text": "Найди в интернете расписание поездов Ташкент–Навои",
+   "expect": "web_search"
+  },
+  {
+   "id": "h34",
+   "lang": "uz-latn",
+   "text": "Ertaga Navoiyda havo qanday bo'ladi?",
+   "expect": "data_api"
+  },
+  {
+   "id": "h35",
+   "lang": "en",
+   "text": "What is the euro to sum exchange rate today?",
+   "expect": "data_api"
+  },
+  {
+   "id": "h36",
+   "lang": "ru",
+   "text": "Какая погода в Бухаре?",
+   "expect": "data_api"
+  },
+  {
+   "id": "h37",
+   "lang": "uz-latn",
+   "text": "Buxoroda-chi?",
+   "expect": "data_api",
+   "previous": "Toshkentda bugun havo qanday?"
+  },
+  {
+   "id": "h38",
+   "lang": "en",
+   "text": "And in Germany?",
+   "expect": "time_dependent",
+   "previous": "Who is the president of France now?"
+  },
+  {
+   "id": "h39",
+   "lang": "uz-latn",
+   "text": "Qaysi yili?",
+   "expect": "world_fact",
+   "previous": "Alisher Navoiy qayerda tug'ilgan?"
+  },
+  {
+   "id": "h40",
+   "lang": "uz-latn",
+   "text": "Kutubxonamdagi nizomda ta'til haqida nima deyilgan?",
+   "expect": "library",
+   "library_scope": true
+  },
+  {
+   "id": "h41",
+   "lang": "uz-latn",
+   "text": "Shu PDF faylni qisqacha mazmunini ber",
+   "expect": "file_op",
+   "attachments": true
+  },
+  {
+   "id": "h42",
+   "lang": "uz-latn",
+   "text": "Internetdan O'zbekiston eksporti haqida topib, prezentatsiya qilib ber",
+   "expect": "mixed"
+  },
+  {
+   "id": "h43",
+   "lang": "en",
+   "text": "Find the latest AI news online and make a Word report",
+   "expect": "mixed"
+  },
+  {
+   "id": "h44",
+   "lang": "uz-latn",
+   "text": "Mening ismim nima edi?",
+   "expect": "chat"
+  },
+  {
+   "id": "h45",
+   "lang": "uz-latn",
+   "text": "Sen kimsan?",
+   "expect": "chat"
+  },
+  {
+   "id": "h46",
+   "lang": "en",
+   "text": "How do I reverse a list in Python?",
+   "expect": "chat"
+  },
+  {
+   "id": "h47",
+   "lang": "uz-latn",
+   "text": "Soat necha bo'ldi?",
+   "expect": "chat"
+  },
+  {
+   "id": "h48",
+   "lang": "ru",
+   "text": "Сколько будет 45 плюс 18?",
+   "expect": "chat"
+  }
+ ]
+}

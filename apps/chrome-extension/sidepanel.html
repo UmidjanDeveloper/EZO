@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>EZO — sahifada amal</title>
+  <style>
+    :root {
+      --bg: #0d1117; --card-bg: #161b22; --border: #30363d; --accent: #10b981;
+      --text: #f0f6fc; --text-muted: #8b949e; --warn: #d29922; --bad: #f85149;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { background: var(--bg); color: var(--text); padding: 14px; font-size: 13px; }
+    h1 { font-size: 14px; margin-bottom: 10px; }
+    .badge { background: rgba(210, 153, 34, 0.15); color: var(--warn); border: 1px solid rgba(210, 153, 34, 0.4); padding: 1px 6px; border-radius: 4px; font-size: 10px; margin-left: 6px; }
+    .card { background: var(--card-bg); border: 1px solid var(--border); border-radius: 8px; padding: 12px; margin-bottom: 12px; }
+    .muted { color: var(--text-muted); font-size: 11px; line-height: 1.45; }
+    .btn { cursor: pointer; border: none; padding: 6px 12px; border-radius: 6px; font-size: 12px; font-weight: 600; background: var(--accent); color: #000; margin-top: 8px; }
+    .btn:disabled { opacity: 0.5; cursor: default; }
+    .btn.secondary { background: transparent; color: var(--text); border: 1px solid var(--border); }
+    textarea { width: 100%; min-height: 64px; background: #0b0f14; color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 6px 8px; font-size: 12px; margin-top: 4px; resize: vertical; }
+    ol { padding-left: 18px; margin-top: 8px; }
+    li { margin-bottom: 10px; line-height: 1.4; }
+    .why { color: var(--text-muted); font-size: 11px; }
+    .risky { color: var(--warn); font-size: 11px; display: block; margin-top: 4px; }
+    .result[data-status="verified"] { color: var(--accent); }
+    .result[data-status="not_verified"] { color: var(--bad); }
+    .result[data-status="unknown"] { color: var(--warn); }
+    .row { display: flex; gap: 6px; flex-wrap: wrap; }
+  </style>
+</head>
+<body>
+  <h1>EZO — sahifada amal <span class="badge">EXPERIMENTAL</span></h1>
+
+  <section class="card">
+    <p class="muted">Faqat siz EZO belgisini bosgan tabda ishlaydi. Sahifadagi matn buyruq emas: u faqat ma'lumot sifatida o'qiladi.
+      Har bir qadam (bosish, yozish, aylantirish) siz "Bajarish"ni bosgandagina bajariladi va natijasi tekshiriladi.
+      Parol va karta maydonlari o'qilmaydi va ularga yozilmaydi. Formani avtomatik yuborish yo'q.</p>
+  </section>
+
+  <section class="card">
+    <button class="btn" id="readBtn" type="button">1. Sahifani o'qish</button>
+    <p id="readState" class="muted" role="status" style="margin-top: 8px;"></p>
+    <label class="muted" id="goalLabel" hidden>2. Nima qilish kerak?
+      <textarea id="goal" placeholder="Masalan: qidiruvga 'Xatirchi tumani' deb yoz va qidir"></textarea>
+    </label>
+    <div class="row">
+      <button class="btn" id="planBtn" type="button" hidden>3. EZO'dan reja so'rash (yuboriladi)</button>
+      <button class="btn secondary" id="resetBtn" type="button" hidden>Bekor qilish</button>
+    </div>
+    <p id="planState" class="muted" role="status" style="margin-top: 8px;"></p>
+  </section>
+
+  <section class="card" id="stepsCard" hidden>
+    <p class="muted">Har qadamni o'qing va o'zingiz bajaring. Keyingi qadam faqat oldingisi tugagach ochiladi.</p>
+    <ol id="steps"></ol>
+    <button class="btn secondary" id="recheckBtn" type="button" hidden>Qayta tekshirish</button>
+    <p id="recheckState" class="muted result" role="status" style="margin-top: 6px;"></p>
+  </section>
+
+  <script type="module" src="sidepanel.js"></script>
+</body>
+</html>

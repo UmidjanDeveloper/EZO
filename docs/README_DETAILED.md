@@ -170,6 +170,13 @@ shows which providers are connected and which model each route uses.
   for the latest news. EZO plans search queries, searches, prefers official/primary sources,
   reads the best pages and answers with dated, cited facts. Needs an Anthropic key (Claude web
   search) or a `TAVILY_API_KEY`; without either EZO tells you web search is not configured.
+  A page counts as evidence only when one of its sentences holds both the subject and the
+  kind of answer asked for (a figure, a date, a name); each part of a question ("aholisi va
+  maydoni") needs its own. A country-wide or region-wide figure is never given as a
+  district's figure. Each source shows its publication date, the date its figure refers to
+  and when EZO read it; forum and social posts are marked as opinion. What no page answered
+  is said at the end ("Topilmadi: …"). Only news questions search the news index; office
+  holders, prices and figures search everything, newest first.
 - **Smarter memory:** with an OpenAI or Gemini key, memories are found by meaning (not just
   matching words), mixed with importance, recency and project relevance.
 - **Search modes:** meaning-based (“semantic”) search needs an OpenAI or Gemini key for
