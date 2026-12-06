@@ -1,0 +1,103 @@
+/** Texts of the Telegram dispatch card. Uzbek is the reference; en and ru must have every key. */
+const uz = {
+  task: "Telegram topshiriq",
+  meeting: "Yig‘ilish xabari",
+  /** {names} is a comma-separated list of people. */
+  to: "Kimga: {names}",
+  statuses: {
+    draft: "qoralama — hali yuborilmadi",
+    sending: "yuborilmoqda",
+    sent: "yuborildi",
+    partlySent: "qisman yuborildi",
+    failed: "yuborilmadi",
+    cancelled: "bekor qilindi",
+  },
+  voiceNote: "Matn bilan birga ovozli xabar ham ketadi (🔊 EZO yordamchisi ovozi, sun’iy).",
+  voiceSent: "Ovozli xabar ham yuborildi.",
+  /** {error} is the reason, e.g. "voice failed (quota)". */
+  voiceFailed: "Ovozli xabar ketmadi ({error}); matn yuborildi.",
+  send: "Yuborish",
+  sending: "Yuborilmoqda…",
+  cancel: "Bekor qilish",
+  /** {count} people. */
+  confirmSend: "Telegram’da {count} kishiga yuborilsinmi?",
+  ownerOnly: "Faqat egasi (hokimlik akkaunti) yubora oladi.",
+  attending: "keladi",
+  declined: "kela olmaydi",
+  accepted: "qabul qildi",
+  waiting: "javob bermagan",
+  notDelivered: "yetkazilmadi",
+  /** {attending} {declined} {waiting} are counts. */
+  meetingCounts: "Keladi: {attending} · Kela olmaydi: {declined} · Javob bermagan: {waiting}",
+  /** {accepted} {waiting} are counts. */
+  taskCounts: "Qabul qildi: {accepted} · Javob bermagan: {waiting}",
+  refresh: "Yangilash",
+  report: "Hisobotni Telegram’ga",
+  reportSent: "Hisobot Telegram’ga yuborildi (matn, ovoz, Word).",
+};
+
+const en: typeof uz = {
+  task: "Telegram task",
+  meeting: "Meeting notice",
+  to: "To: {names}",
+  statuses: {
+    draft: "draft — not sent yet",
+    sending: "sending",
+    sent: "sent",
+    partlySent: "partly sent",
+    failed: "not sent",
+    cancelled: "cancelled",
+  },
+  voiceNote: "A voice message goes with the text (🔊 EZO assistant voice, synthetic).",
+  voiceSent: "The voice message was sent too.",
+  voiceFailed: "The voice message did not go ({error}); the text was sent.",
+  send: "Send",
+  sending: "Sending…",
+  cancel: "Cancel",
+  confirmSend: "Send to {count} people on Telegram?",
+  ownerOnly: "Only the owner (hokimiyat account) can send.",
+  attending: "coming",
+  declined: "can’t come",
+  accepted: "accepted",
+  waiting: "no answer",
+  notDelivered: "not delivered",
+  meetingCounts: "Coming: {attending} · Can’t come: {declined} · No answer: {waiting}",
+  taskCounts: "Accepted: {accepted} · No answer: {waiting}",
+  refresh: "Refresh",
+  report: "Report to Telegram",
+  reportSent: "The report was sent to Telegram (text, voice, Word).",
+};
+
+const ru: typeof uz = {
+  task: "Поручение в Telegram",
+  meeting: "Уведомление о совещании",
+  to: "Кому: {names}",
+  statuses: {
+    draft: "черновик — ещё не отправлено",
+    sending: "отправляется",
+    sent: "отправлено",
+    partlySent: "отправлено частично",
+    failed: "не отправлено",
+    cancelled: "отменено",
+  },
+  voiceNote: "Вместе с текстом уйдёт голосовое сообщение (🔊 голос помощника EZO, синтезированный).",
+  voiceSent: "Голосовое сообщение тоже отправлено.",
+  voiceFailed: "Голосовое сообщение не ушло ({error}); текст отправлен.",
+  send: "Отправить",
+  sending: "Отправка…",
+  cancel: "Отменить",
+  confirmSend: "Отправить {count} людям в Telegram?",
+  ownerOnly: "Отправлять может только владелец (аккаунт хокимията).",
+  attending: "придёт",
+  declined: "не сможет",
+  accepted: "принял",
+  waiting: "нет ответа",
+  notDelivered: "не доставлено",
+  meetingCounts: "Придут: {attending} · Не смогут: {declined} · Нет ответа: {waiting}",
+  taskCounts: "Приняли: {accepted} · Нет ответа: {waiting}",
+  refresh: "Обновить",
+  report: "Отчёт в Telegram",
+  reportSent: "Отчёт отправлен в Telegram (текст, голос, Word).",
+};
+
+export const dispatch = { uz, en, ru };

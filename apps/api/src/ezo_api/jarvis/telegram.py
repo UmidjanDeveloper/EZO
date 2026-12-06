@@ -13,6 +13,7 @@ stored in the database, returned by the API or put into error messages.
 from __future__ import annotations
 
 import hashlib
+import json
 import logging
 import re
 from dataclasses import dataclass
@@ -185,11 +186,22 @@ class TextReceipt:
     message_id: int
 
 
-async def send_text(client: TelegramClient, chat_id: str, text: str) -> TextReceipt:
-    """A plain text message, recorded only when Telegram confirms it for exactly that chat."""
-    result = await client._call(
-        "sendMessage", data={"chat_id": chat_id, "text": text[:4000]}, sends=True
+Buttons = list[list[tuple[str, str]]]
+"""Inline keyboard rows of (label, callback data ≤ 64 bytes)."""
+
+
+def _markup(buttons: Buttons) -> str:
+    return json.dumps(
+        {
+            "inline_keyboard": [
+                [{"text": label, "callback_data": data} for label, data in row] for row in buttons
+            ]
+        },
+        ensure_ascii=False,
     )
+
+
+def _confirmed(result: Any, chat_id: str) -> dict[str, Any]:
     if (
         not isinstance(result, dict)
         or not isinstance(result.get("message_id"), int)
@@ -198,7 +210,116 @@ async def send_text(client: TelegramClient, chat_id: str, text: str) -> TextRece
         raise TelegramError(
             "unverified", "Telegram's answer does not confirm this delivery.", outcome_unknown=True
         )
+    return result
+
+
+async def send_text(
+    client: TelegramClient, chat_id: str, text: str, *, buttons: Buttons | None = None
+) -> TextReceipt:
+    """A text message, recorded only when Telegram confirms it for exactly that chat."""
+    data: dict[str, Any] = {"chat_id": chat_id, "text": text[:4000]}
+    if buttons:
+        data["reply_markup"] = _markup(buttons)
+    result = _confirmed(await client._call("sendMessage", data=data, sends=True), chat_id)
     return TextReceipt(chat_id=str(chat_id), message_id=int(result["message_id"]))
+
+
+@dataclass(frozen=True, slots=True)
+class VoiceReceipt:
+    chat_id: str
+    message_id: int
+    file_id: str
+    """Telegram's id for the uploaded audio: later recipients get it without a new upload."""
+
+
+async def send_voice(
+    client: TelegramClient,
+    chat_id: str,
+    *,
+    caption: str,
+    audio: bytes | None = None,
+    file_name: str = "ezo.mp3",
+    mime_type: str = "audio/mpeg",
+    file_id: str | None = None,
+) -> VoiceReceipt:
+    """A playable voice message (Telegram takes OGG/Opus, MP3 or M4A), from bytes or an
+    earlier upload's file id."""
+    data: dict[str, Any] = {"chat_id": chat_id, "caption": caption[:1000]}
+    files = None
+    if file_id:
+        data["voice"] = file_id
+    elif audio and len(audio) <= MAX_DOCUMENT_BYTES:
+        files = {"voice": (file_name, audio, mime_type)}
+    else:
+        raise TelegramError("too_large", "The voice message is empty or over 20 MB.")
+    result = _confirmed(
+        await client._call("sendVoice", data=data, files=files, sends=True), chat_id
+    )
+    # Telegram sends a file it cannot play as a voice note back as an audio/document.
+    sent = result.get("voice") or result.get("audio") or result.get("document") or {}
+    return VoiceReceipt(
+        chat_id=str(chat_id),
+        message_id=int(result["message_id"]),
+        file_id=str(sent.get("file_id") or ""),
+    )
+
+
+async def send_file(
+    client: TelegramClient, chat_id: str, data: bytes, file_name: str, mime_type: str, caption: str
+) -> TextReceipt:
+    if not data or len(data) > MAX_DOCUMENT_BYTES:
+        raise TelegramError("too_large", "The document is empty or over 20 MB.")
+    result = _confirmed(
+        await client._call(
+            "sendDocument",
+            data={"chat_id": chat_id, "caption": caption[:1000]},
+            files={"document": (file_name, data, mime_type)},
+            sends=True,
+        ),
+        chat_id,
+    )
+    return TextReceipt(chat_id=str(chat_id), message_id=int(result["message_id"]))
+
+
+async def answer_callback(client: TelegramClient, callback_id: str, text: str = "") -> None:
+    """Stops the button's loading spinner (and shows `text` briefly)."""
+    data = {"callback_query_id": callback_id}
+    if text:
+        data["text"] = text[:200]
+    await client._call("answerCallbackQuery", data=data)
+
+
+async def remove_buttons(client: TelegramClient, chat_id: str, message_id: int) -> None:
+    await client._call(
+        "editMessageReplyMarkup",
+        data={"chat_id": chat_id, "message_id": message_id, "reply_markup": _markup([])},
+    )
+
+
+WEBHOOK_UPDATES = '["message","callback_query"]'
+
+
+async def set_webhook(client: TelegramClient, url: str, secret: str) -> None:
+    await client._call(
+        "setWebhook",
+        data={"url": url, "secret_token": secret, "allowed_updates": WEBHOOK_UPDATES},
+    )
+
+
+async def delete_webhook(client: TelegramClient) -> None:
+    await client._call("deleteWebhook", data={"drop_pending_updates": "false"})
+
+
+async def webhook_info(client: TelegramClient) -> dict[str, Any]:
+    """Whether a webhook is set and its last error; the URL itself is not returned."""
+    result = await client._call("getWebhookInfo")
+    info = result if isinstance(result, dict) else {}
+    return {
+        "set": bool(info.get("url")),
+        "pending_updates": int(info.get("pending_update_count") or 0),
+        "last_error": str(info.get("last_error_message") or "")[:200],
+        "last_error_date": int(info.get("last_error_date") or 0),
+    }
 
 
 @dataclass(frozen=True, slots=True)
@@ -208,35 +329,56 @@ class IncomingText:
     name: str
     text: str
     date: int
+    callback_id: str = ""
+    """Set for a pressed inline button; `text` is then "/cb <callback data>"."""
+
+
+def _sender_name(sender: dict[str, Any]) -> str:
+    name = " ".join(
+        str(part) for part in (sender.get("first_name"), sender.get("last_name")) if part
+    ) or str(sender.get("username") or "")
+    return name[:120]
+
+
+def parse_update(update: Any) -> IncomingText | None:
+    """A private text message or a pressed button; other updates give an empty chat id (the
+    caller skips them but moves past them). None when it is not an update at all."""
+    if not isinstance(update, dict) or not isinstance(update.get("update_id"), int):
+        return None
+    update_id = update["update_id"]
+    callback = update.get("callback_query")
+    if isinstance(callback, dict):
+        message = callback.get("message") or {}
+        chat = message.get("chat") or {}
+        data = callback.get("data")
+        if chat.get("type") != "private" or not isinstance(data, str):
+            return IncomingText(update_id, "", "", "", 0)
+        return IncomingText(
+            update_id,
+            str(chat.get("id")),
+            _sender_name(callback.get("from") or {}),
+            "/cb " + data[:64],
+            int(message.get("date") or 0),
+            callback_id=str(callback.get("id") or ""),
+        )
+    message = update.get("message")
+    if not isinstance(message, dict) or not isinstance(message.get("text"), str):
+        return IncomingText(update_id, "", "", "", 0)  # skip, but move past it
+    chat = message.get("chat") or {}
+    return IncomingText(
+        update_id,
+        str(chat.get("id")) if chat.get("type") == "private" else "",
+        _sender_name(message.get("from") or {}),
+        message["text"][:4000],
+        int(message.get("date") or 0),
+    )
 
 
 async def get_updates(client: TelegramClient, offset: int | None) -> list[IncomingText]:
-    """Private text messages after `offset` (Telegram forgets the earlier ones once asked with
-    a higher offset, so callers store what they read)."""
-    data: dict[str, Any] = {"limit": 100, "timeout": 0, "allowed_updates": '["message"]'}
+    """Private text messages and pressed buttons after `offset` (Telegram forgets the earlier
+    ones once asked with a higher offset, so callers store what they read)."""
+    data: dict[str, Any] = {"limit": 100, "timeout": 0, "allowed_updates": WEBHOOK_UPDATES}
     if offset is not None:
         data["offset"] = offset
     result = await client._call("getUpdates", data=data)
-    out: list[IncomingText] = []
-    for update in result if isinstance(result, list) else []:
-        if not isinstance(update, dict) or not isinstance(update.get("update_id"), int):
-            continue
-        message = update.get("message")
-        if not isinstance(message, dict) or not isinstance(message.get("text"), str):
-            out.append(IncomingText(update["update_id"], "", "", "", 0))  # skip, but move past it
-            continue
-        chat = message.get("chat") or {}
-        sender = message.get("from") or {}
-        name = " ".join(
-            str(part) for part in (sender.get("first_name"), sender.get("last_name")) if part
-        ) or str(sender.get("username") or "")
-        out.append(
-            IncomingText(
-                update["update_id"],
-                str(chat.get("id")) if chat.get("type") == "private" else "",
-                name[:120],
-                message["text"][:4000],
-                int(message.get("date") or 0),
-            )
-        )
-    return out
+    return [item for u in (result if isinstance(result, list) else []) if (item := parse_update(u))]

@@ -83,6 +83,28 @@ qo‘shing:
 `EZO_TELEGRAM_BOT_TOKEN`'ni qo‘shsangiz, xodimlarning hisobotlari har cron chaqiruvida
 (~10 daqiqada) o‘qiladi.
 
+### Topshiriq va yig‘ilish xabarlari (Telegram + ovoz)
+
+Hokim chatda yoki ovozda aytadi: «Madamga ayt, shu topshiriqni bugunoq bajarsin» yoki
+«Ertaga soat 10 da yig‘ilish haqida barchaga xabar ber». EZO xabarni o‘qib beradi va
+«Yuboraymi?» deb so‘raydi. «Ha» yoki kartadagi «Yuborish» bosilgandan keyingina har bir
+odamga matn va ovozli xabar (🔊 EZO yordamchisi ovozi, sun’iy) ketadi. Yig‘ilish
+xabarida [✅ Qatnashaman] [❌ Kela olmayman] tugmalari bo‘ladi. «Kela olmayman» bosilsa,
+bot sababini so‘raydi; sabab bazaga yoziladi va hokimning Telegram’iga darhol yuboriladi.
+«Kim keladi?» deb so‘ralsa, EZO javob beradi. «Hisobotni telegramimga yubor» deyilsa,
+hisobot matn, ovoz va Word fayl ko‘rinishida keladi.
+
+Sozlash (bir marta):
+
+1. Vercel'da (ezo-api) `EZO_TELEGRAM_BOT_TOKEN` (BotFather'dan) va
+   `EZO_TELEGRAM_WEBHOOK_SECRET` (16+ belgi: harf, raqam, `_` yoki `-`) qo‘shing, keyin redeploy qiling.
+2. JARVIS sahifasi → «Telegram qabul qiluvchilar»: har bir xodimni qo‘shing, havolani
+   yuboring, u Start bossin, «Tekshirish»ni bosing. O‘zingizning Telegram’ingizni ham qo‘shib,
+   «Hisobotlar shu yerga» belgisini qo‘ying.
+3. Webhook'ni bir marta ro‘yxatdan o‘tkazing (egasi akkaunti bilan):
+   `POST /api/telegram/webhook/register`. Holatini `GET /api/telegram/webhook/status` ko‘rsatadi.
+   Webhook yoqilgach, cron Telegram'ni o‘qimaydi (Telegram ikkalasiga birdan ruxsat bermaydi).
+
 ## Eslatma: avtomatik deploy o‘chirilgan
 
 `apps/web/vercel.json` va API loyihasida GitHub'ga har push qilinganda avtomatik deploy

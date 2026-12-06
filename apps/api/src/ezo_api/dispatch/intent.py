@@ -1,0 +1,79 @@
+"""Which chat messages are about Telegram dispatches (all matched on `normalize`d text)."""
+
+from __future__ import annotations
+
+import re
+
+from ezo_api.core.text import normalize
+
+# Words ending in -ga that are not people ("menga ayt" is a question to EZO itself).
+_NOT_PEOPLE = (
+    "menga|senga|bizga|sizga|o'zimga|bunga|shunga|nimaga|qachonga|qayerga|ertaga|indinga|"
+    "bugunga|keyinga|oxiriga|telegramga|o'zbekchaga|inglizchaga|ruschaga|tiliga|hisobotga"
+)
+_TELL = (
+    r"(ayt(ib\s+qo'y\w*|ib\s+ber\w*|ing|gin|ingiz)?|yetkaz(ib\s+qo'y\w*|ing|gin)?|"
+    r"xabar\s+(ber|yubor|qil|jo'nat)(ib\s+qo'y\w*|ing|gin)?)\b"
+)
+PERSON = re.compile(
+    rf"\b(?!(?:{_NOT_PEOPLE})\b)[a-z'ʻ’]{{3,}}(ga|ka|qa|larga)\s+(\S+\s+){{0,8}}?{_TELL}"
+)
+MEETING = re.compile(r"\b(yig'ilish|majlis|kengash|soveshchaniye|uchrashuv|planyorka)\w*")
+BROADCAST = re.compile(
+    rf"\b(barchaga|hammaga|hammasiga|barcha\s+\w+(ga|larga)|ro'yxatdagilarga|xodimlarga)\b|"
+    rf"{_TELL}|\b(chaqir|taklif\s+qil|ogohlantir)\w*"
+)
+TELEGRAM_SEND = re.compile(r"\btelegram(\s+orqali|dan|ga)?\s+(\S+\s+){0,3}?(yoz|yubor|jo'nat)\w*")
+NAMED = re.compile(rf"\b(?!(?:{_NOT_PEOPLE})\b)[a-z'ʻ’]{{3,}}(ga|ka|qa|larga)\b")
+# Sending a file from the computer is JARVIS's job (approved device steps), not a dispatch.
+FILES = re.compile(
+    r"\b(fayl\w*|pdf\w*|hujjat\w*|papka\w*|downloads|yuklamalar\w*|word\w*|excel\w*|"
+    r"rasm\w*|skrinshot\w*|file|folder)\b"
+)
+
+STATUS = re.compile(
+    r"\b(kim(lar)?\s+(keladi|kelmaydi|kela\s+olmaydi|qatnashadi|javob\s+ber\w*)|"
+    r"kela\s+olmay\w*|qatnashmay\w*|nechta(si)?\s+(odam\s+)?keladi|necha\s+kishi\s+keladi|"
+    r"(yig'ilish|majlis|topshiriq)\w*\s+(bo'yicha\s+)?(javob|natija|hisobot)\w*|"
+    r"javob\s+berma\w*|kim\s+qabul\s+qil\w*)"
+)
+REPORT_OUT = re.compile(
+    r"\b(hisobot|natija)\w*\b.*\b(telegram\w*|word|docx|fayl\w*|yubor\w*|jo'nat\w*|tayyorla\w*)"
+)
+
+CONFIRM = re.compile(
+    r"^(ha+|xa+|ha\s+yubor\w*|yubor\w*|jo'nat\w*|tasdiqla\w*|mayli|ok|okay|albatta|to'g'ri|"
+    r"ha,?\s+to'g'ri\w*|ha,?\s+yubor\w*|yes|send( it)?|да|отправь\w*)[\s.!]*$"
+)
+CANCEL = re.compile(
+    r"^(yo'q|yoq|bekor\s+qil\w*|bekor|yuborma\w*|to'xta\w*|kerak\s+emas|no|cancel|нет|отмена)[\s.!]*$"
+)
+
+
+def wants_dispatch(text: str) -> bool:
+    """A request to tell someone (or everyone) something through Telegram."""
+    norm = normalize(text)
+    if FILES.search(norm):
+        return False
+    if PERSON.search(norm) or (TELEGRAM_SEND.search(norm) and NAMED.search(norm)):
+        return True
+    return bool(MEETING.search(norm) and BROADCAST.search(norm))
+
+
+def wants_status(text: str) -> bool:
+    return bool(STATUS.search(normalize(text)))
+
+
+def wants_report_out(text: str) -> bool:
+    norm = normalize(text)
+    return bool(REPORT_OUT.search(norm)) and bool(
+        MEETING.search(norm) or re.search(r"\b(topshiriq|xabar|javob)\w*", norm)
+    )
+
+
+def is_confirm(text: str) -> bool:
+    return len(text) <= 60 and bool(CONFIRM.match(normalize(text).strip(" ,")))
+
+
+def is_cancel(text: str) -> bool:
+    return len(text) <= 60 and bool(CANCEL.match(normalize(text).strip(" ,")))

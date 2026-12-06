@@ -73,6 +73,8 @@ export interface MessageMetadata {
   artifacts?: ArtifactRef[];
   /** District warning drafts made in this turn (sent only after the owner approves). */
   district_notices?: DistrictNotice[];
+  /** Telegram tasks / meeting notices drafted, sent or summarised in this turn. */
+  dispatches?: Dispatch[];
   /** Uploaded documents attached to a user message (ids, and their names). */
   attachments?: string[];
   attachment_names?: string[];
@@ -965,6 +967,30 @@ export interface DistrictNotice {
   approved_at: string | null;
   results: Record<string, { ok: boolean; id?: string | number; error?: string; unknown?: boolean }>;
   created_at: string | null;
+}
+
+/** A task or meeting notice to linked Telegram people, with their answers. */
+export interface Dispatch {
+  id: string;
+  kind: "task" | "meeting";
+  title: string;
+  text: string;
+  when_text: string;
+  status: "draft" | "sending" | "sent" | "partly_sent" | "failed" | "cancelled";
+  /** "sent", "failed" (the text still went) or "" before sending. */
+  voice: string;
+  voice_error: string;
+  sent_at: string | null;
+  /** The exact Telegram text each person receives. */
+  preview: string;
+  recipients: {
+    label: string;
+    status: "pending" | "sent" | "failed";
+    response: "attending" | "declined" | "accepted" | null;
+    reason: string | null;
+    error: string | null;
+  }[];
+  counts: { total: number; attending: number; declined: number; accepted: number; waiting: number; failed: number };
 }
 
 export interface DistrictChannels {

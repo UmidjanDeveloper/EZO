@@ -62,7 +62,12 @@ async def tick(request: Request, services: ServicesDep) -> dict[str, Any]:
         if settings.telegram_bot_token
         else ""
     )
-    if bot_token:
+    from ezo_api.api.routes.telegram import webhook_mode
+
+    if bot_token and webhook_mode(settings):
+        # Telegram pushes updates to the webhook; getUpdates would be refused (409).
+        result["telegram"] = "webhook"
+    elif bot_token:
         from ezo_api.district.telegram_reports import poll_once
         from ezo_api.jarvis.telegram import TelegramClient, TelegramError
 
