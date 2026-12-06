@@ -27,16 +27,18 @@ class CallBudget:
         self.slots = asyncio.Semaphore(concurrency)
 
     @asynccontextmanager
-    async def admit(self) -> AsyncIterator[None]:
+    async def admit(self, *, count: bool = True) -> AsyncIterator[None]:
+        """`count=False`: concurrency and timeout only (the caller keeps its own budget)."""
         async with asyncio.timeout(self.timeout):
             async with self.slots:
                 now = time.monotonic()
                 if now - self.started >= 86400:
                     self.started, self.remaining = now, self.calls
-                if self.remaining <= 0:
-                    raise UsageLimitError("Process-local provider call budget exhausted.")
-                # No await between checking and reserving; failed calls also consume budget.
-                self.remaining -= 1
+                if count:
+                    if self.remaining <= 0:
+                        raise UsageLimitError("Process-local provider call budget exhausted.")
+                    # No await between checking and reserving; failed calls also count.
+                    self.remaining -= 1
                 yield
 
 

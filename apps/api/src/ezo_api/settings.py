@@ -304,6 +304,11 @@ class Settings(BaseSettings):
         default="auto", alias="EZO_REALTIME_OUTPUT_VOICE"
     )
     realtime_max_minutes: int = Field(default=15, ge=1, le=60, alias="EZO_REALTIME_MAX_MINUTES")
+    # Characters per user per rolling 24 hours that the Gemini → ElevenLabs live voice may
+    # speak (ElevenLabs bills characters). Stored in the database, so it holds on serverless.
+    realtime_speech_chars_per_day: int = Field(
+        default=20_000, ge=500, le=10_000_000, alias="EZO_REALTIME_SPEECH_CHARS_PER_DAY"
+    )
     realtime_sessions_per_day: int = Field(
         default=60, ge=1, le=1000, alias="EZO_REALTIME_SESSIONS_PER_DAY"
     )
