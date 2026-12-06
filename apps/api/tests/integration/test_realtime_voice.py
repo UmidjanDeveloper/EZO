@@ -337,3 +337,98 @@ async def test_live_start_rejects_another_accounts_conversation(live) -> None:  
     denied = await client.post("/api/voice/realtime/gemini", json={"conversation_id": foreign_id})
     assert denied.status_code == 404
     assert len(upstream.requests) == before
+
+
+async def test_hybrid_session_speaks_only_with_elevenlabs(live) -> None:  # type: ignore[no-untyped-def]
+    from dataclasses import replace
+
+    from ezo_api.voice.service import VoiceService
+    from tests.fakes import FakeVoice
+
+    app, client, _ = live
+    app.state.services.realtime.config = replace(
+        app.state.services.realtime.config, output_voice="elevenlabs"
+    )
+    chosen, other = FakeVoice("elevenlabs"), FakeVoice("openai")
+    app.state.services.voice = VoiceService(tts=[other, chosen])
+    started = await client.post("/api/voice/realtime/gemini", json={"language": "uz"})
+    assert started.status_code == 200, started.text
+    assert started.json()["output_voice"] == "elevenlabs"
+    spoken = await client.post(
+        "/api/voice/realtime/speak",
+        json={
+            "token": started.json()["token"],
+            "text": "Umidjon, labbay, eshitaman.",
+            "language": "uz",
+        },
+    )
+    assert spoken.status_code == 200
+    assert spoken.headers["X-EZO-Voice-Provider"] == "elevenlabs"
+    assert chosen.calls and not other.calls
+
+
+async def test_hybrid_never_changes_voice_after_elevenlabs_fails(live) -> None:  # type: ignore[no-untyped-def]
+    from dataclasses import replace
+
+    from ezo_api.voice.service import VoiceService
+    from tests.fakes import FakeVoice
+
+    app, client, _ = live
+    app.state.services.realtime.config = replace(
+        app.state.services.realtime.config, output_voice="elevenlabs"
+    )
+    chosen, other = FakeVoice("elevenlabs", fail_kind="unavailable"), FakeVoice("openai")
+    app.state.services.voice = VoiceService(tts=[chosen, other])
+    token = (await client.post("/api/voice/realtime/gemini", json={})).json()["token"]
+    response = await client.post(
+        "/api/voice/realtime/speak", json={"token": token, "text": "Salom", "language": "uz"}
+    )
+    assert response.status_code == 502
+    assert not other.calls
+    invalid = await client.post(
+        "/api/voice/realtime/speak", json={"token": "invalid.fake-token", "text": "Salom"}
+    )
+    assert invalid.status_code == 403
+
+
+async def test_hybrid_missing_voice_is_explained_before_connecting(live) -> None:  # type: ignore[no-untyped-def]
+    from dataclasses import replace
+
+    from ezo_api.voice.service import VoiceService
+
+    app, client, upstream = live
+    app.state.services.realtime.config = replace(
+        app.state.services.realtime.config, output_voice="elevenlabs"
+    )
+    app.state.services.voice = VoiceService()
+    before = len(upstream.requests)
+    response = await client.post("/api/voice/realtime/gemini", json={})
+    assert response.status_code == 503
+    assert response.json()["error"]["code"] == "hybrid_voice_not_configured"
+    assert len(upstream.requests) == before
+
+
+async def test_hybrid_phrases_do_not_exhaust_the_chat_request_bucket(live) -> None:  # type: ignore[no-untyped-def]
+    from dataclasses import replace
+
+    from ezo_api.voice.service import VoiceService
+    from tests.fakes import FakeVoice
+
+    app, client, _ = live
+    app.state.services.settings.rate_limit_chat_per_minute = 2
+    app.state.services.realtime.config = replace(
+        app.state.services.realtime.config, output_voice="elevenlabs"
+    )
+    app.state.services.voice = VoiceService(tts=[FakeVoice("elevenlabs")])
+    start = await client.post("/api/voice/realtime/gemini", json={})
+    token = start.json()["token"]
+    for _ in range(4):
+        spoken = await client.post(
+            "/api/voice/realtime/speak", json={"token": token, "text": "Labbay"}
+        )
+        assert spoken.status_code == 200
+    tool = await client.post(
+        "/api/voice/realtime/tool",
+        json={"token": token, "name": "ezo", "arguments": {"request": "Salom"}},
+    )
+    assert tool.status_code == 200, tool.text

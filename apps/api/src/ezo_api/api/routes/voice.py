@@ -32,6 +32,7 @@ from ezo_api.schemas.voice import (
     RealtimeHangupIn,
     RealtimeOpenAIIn,
     RealtimeOpenAIOut,
+    RealtimeSpeakIn,
     RealtimeToolIn,
     RealtimeToolOut,
     RealtimeTurnIn,
@@ -113,6 +114,7 @@ async def voice_status(services: ServicesDep, _: CurrentUser) -> VoiceStatusOut:
         realtime=bool(live),
         realtime_providers=list(live),
         realtime_max_minutes=services.realtime.config.max_minutes,
+        realtime_output_voice=services.realtime.config.output_voice,
         max_audio_mb=services.settings.voice_max_audio_mb,
         stores_audio=False,
         browser_fallback=True,
@@ -308,6 +310,19 @@ async def realtime_gemini(
     """WebSocket: a single-use Gemini Live token with EZO's settings locked into it."""
     if "gemini" not in services.realtime.providers:
         raise _realtime_error(RealtimeError("not_configured", "Gemini Live is off.", status=503))
+    if services.realtime.config.output_voice == "elevenlabs":
+        voice = next((p for p in services.voice.tts if p.name == "elevenlabs"), None)
+        if voice is None or not getattr(voice, "supports_language", lambda _: True)(
+            body.language or "uz"
+        ):
+            raise HTTPException(
+                503,
+                detail={
+                    "code": "hybrid_voice_not_configured",
+                    "message": "Gemini Live + ElevenLabs needs ELEVENLABS_API_KEY and a supported "
+                    "EZO_ELEVENLABS_VOICE_ID (or _UZ). Agent ID is not a TTS voice ID.",
+                },
+            )
     _start_session(services, str(current.id))
     conversation = await _live_conversation(session, current, body.conversation_id)
     try:
@@ -321,11 +336,45 @@ async def realtime_gemini(
     )
     await session.commit()
     return RealtimeGeminiOut(
+        output_voice=services.realtime.config.output_voice,
         conversation_id=conversation.id,
         ws_url=ws_url,
         setup=setup,
         token=services.realtime.sign(claims),
         max_seconds=services.realtime.config.max_minutes * 60,
+    )
+
+
+# Phrase requests have their own HTTP bucket; VoiceService still enforces paid-call budgets.
+@router.post("/realtime/speak", dependencies=[Depends(rate_limit("live-speech"))])
+async def realtime_speak(
+    body: RealtimeSpeakIn, services: ServicesDep, current: CurrentUser
+) -> Response:
+    """Gemini's output transcript, spoken ONLY by the configured ElevenLabs voice."""
+    try:
+        claims = services.realtime.read(body.token, user_id=str(current.id))
+    except RealtimeError as exc:
+        raise _realtime_error(exc) from exc
+    if claims.provider != "gemini" or services.realtime.config.output_voice != "elevenlabs":
+        raise HTTPException(
+            409,
+            detail={
+                "code": "hybrid_voice_disabled",
+                "message": "This session does not use ElevenLabs output.",
+            },
+        )
+    try:
+        result = await services.voice.synthesize(
+            body.text,
+            detect_language(body.text, body.language or DEFAULT_LANGUAGE),
+            provider="elevenlabs",
+        )
+    except AllVoiceProvidersFailedError as exc:
+        raise _all_failed(exc) from exc
+    return Response(
+        result.value.data,
+        media_type=result.value.mime_type,
+        headers={"X-EZO-Voice-Provider": "elevenlabs", "Cache-Control": "no-store"},
     )
 
 

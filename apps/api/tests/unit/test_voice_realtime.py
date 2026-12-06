@@ -234,3 +234,40 @@ def test_provider_errors_never_echo_a_key_of_either_google_format() -> None:
     message = _provider_message(httpx.Response(400, json=body))
     assert "AIzaSy" not in message and "AQ.Ab8" not in message and "xyz" not in message
     assert message.count("***") == 3
+
+
+def test_gemini_understands_while_elevenlabs_only_speaks() -> None:
+    config = _config(
+        GEMINI_API_KEY="gm-test",
+        ELEVENLABS_API_KEY="xi-test",
+        EZO_ELEVENLABS_VOICE_ID_UZ="chosen_voice",
+    )
+    assert config.providers == ["gemini"]
+    assert config.output_voice == "elevenlabs"
+    # An ElevenLabs agent ID is not needed: no ElevenLabs/OpenAI recognition is selected.
+    setup = gemini_setup(config, "gemini-3.1-flash-live-preview", "uz")
+    assert setup["inputAudioTranscription"]["languageCodes"] == ["uz-UZ"]
+    assert "Xatirchi" in setup["inputAudioTranscription"]["customVocabulary"]
+    assert setup["outputAudioTranscription"] == {}
+
+
+def test_native_output_is_an_explicit_choice() -> None:
+    config = _config(
+        GEMINI_API_KEY="gm-test",
+        ELEVENLABS_API_KEY="xi-test",
+        EZO_ELEVENLABS_VOICE_ID="chosen_voice",
+        EZO_REALTIME_OUTPUT_VOICE="native",
+    )
+    assert config.output_voice == "native"
+    assert config.providers == ["gemini"]
+
+
+def test_standard_voice_id_alias_is_accepted_but_agent_id_is_not_a_voice() -> None:
+    alias = _config(
+        GEMINI_API_KEY="gm-test", ELEVENLABS_API_KEY="xi-test", ELEVENLABS_VOICE_ID="chosen_voice"
+    )
+    assert alias.output_voice == "elevenlabs" and alias.providers == ["gemini"]
+    agent_only = _config(
+        GEMINI_API_KEY="gm-test", ELEVENLABS_API_KEY="xi-test", EZO_ELEVENLABS_AGENT_ID="agent_demo"
+    )
+    assert agent_only.output_voice == "native"

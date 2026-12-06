@@ -384,6 +384,7 @@ export interface VoiceStatus {
   /** Live speech-to-speech providers in the order to try; [] = turn-by-turn voice only. */
   realtime_providers?: RealtimeProvider[];
   realtime_max_minutes?: number;
+  realtime_output_voice?: "native" | "elevenlabs";
   max_audio_mb: number;
   stores_audio: boolean;
   browser_fallback: boolean;
@@ -409,6 +410,7 @@ export interface RealtimeElevenLabsSession {
 }
 
 export interface RealtimeGeminiSession {
+  output_voice?: "native" | "elevenlabs";
   conversation_id?: string | null;
   ws_url: string;
   setup: Record<string, unknown>;

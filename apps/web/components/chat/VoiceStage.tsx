@@ -163,7 +163,8 @@ export function VoiceStage({
   const subtitle = liveUsed
     ? currentSubtitle(spokenText)
     : subtitleAt(spokenText, timed && played.text === caption ? played.ms : 0);
-  const canLive = liveSetting === "on" && liveSupported && liveProviders.length > 0 && !liveFailed && !interp;
+  const hybridRequired = liveSetting === "on" && voiceStatus?.realtime_output_voice === "elevenlabs" && !interp;
+  const canLive = hybridRequired || (liveSetting === "on" && liveSupported && liveProviders.length > 0 && !liveFailed && !interp);
 
   const errorNotice = useCallback(
     (error: string) => {
@@ -366,7 +367,7 @@ export function VoiceStage({
               : uiLanguage === "ru" ? "Не удалось уверенно узнать голос." : "Could not confidently recognize the voice.");
           },
           onPersistenceError: () => { if (isCurrent()) setNotice(uiLanguage === "uz" ? "Suhbatni saqlab bo‘lmadi. Ulanishni tekshiring; xotiraga yozilganini tasdiqlay olmayman." : uiLanguage === "ru" ? "Не удалось сохранить разговор. Проверьте подключение." : "Could not save the conversation. Check your connection."); },
-          onEnd: (reason, failure) => {
+          onEnd: (reason, failure, detail) => {
             if (!isCurrent()) return;
             liveRef.current = null;
             publishVoiceLevel(0);
@@ -375,19 +376,19 @@ export function VoiceStage({
             setPhase("idle");
             if (reason && reason !== "stopped") setNotice(m.voice.live.ended[reason]);
             if (failure) {
-              if (FALL_BACK.has(failure)) {
+              if (FALL_BACK.has(failure) && voiceStatus?.realtime_output_voice !== "elevenlabs") {
                 setLiveFailed(true);
                 setLiveUsed(false);
                 if (engine) listenRef.current(); // carry on turn by turn
               }
-              setNotice(m.voice.live.failed[failure]); // after listen(), which clears notices
+              setNotice(m.voice.live.failed[failure] + (detail ? ` (${detail})` : "")); // after listen(), which clears notices
             }
           },
         },
       });
       liveRef.current = handle;
     },
-    [choice, engine, liveProviders, m.voice.live, voiceStatus?.realtime_max_minutes, uiLanguage],
+    [choice, engine, liveProviders, m.voice.live, voiceStatus?.realtime_max_minutes, voiceStatus?.realtime_output_voice, uiLanguage],
   );
   const stopLive = useCallback(() => {
     const handle = liveRef.current;
@@ -645,7 +646,7 @@ export function VoiceStage({
         <label className="mb-2 flex items-center justify-between gap-2 rounded-xl border border-sky-100/10 px-3 py-2 text-xs text-sky-100">
           <span>
             <span className="block font-semibold">{m.voice.live.toggle}</span>
-            <span className="block text-sky-100/60">{m.voice.live.hint}</span>
+            <span className="block text-sky-100/60">{voiceStatus?.realtime_output_voice === "elevenlabs" ? "Gemini Live → ElevenLabs" : m.voice.live.hint}</span>
           </span>
           <input
             type="checkbox"

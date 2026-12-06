@@ -13,6 +13,10 @@ so EZO can be interrupted mid-sentence like a person (barge-in):
 - **Gemini Live** over a WebSocket. The server creates a single-use, short-lived token with
   the whole setup locked into it (`/v1alpha/auth_tokens`); the browser opens the socket.
 
+When Gemini and an ElevenLabs TTS voice are configured, the hybrid uses Gemini for
+microphone audio and conversation, and the output transcript is spoken by ElevenLabs.
+Gemini's native audio is not played. Native provider speech is still an explicit option.
+
 All of them talk Uzbek first (dialects included) and call one tool, `ezo`, for anything that
 needs EZO itself: facts, today's data, documents, memory, laws, tasks. That tool runs the
 ordinary chat pipeline on the server for the signed-in user, so the live voice uses the
@@ -253,6 +257,7 @@ class RealtimeConfig:
     openai_voice: str = "cedar"
     gemini_model: str = ""
     gemini_voice: str = ""
+    output_voice: Literal["native", "elevenlabs"] = "native"
     max_minutes: int = 15
     sessions_per_day: int = 60
     openai_base: str = OPENAI_BASE
@@ -273,6 +278,12 @@ class RealtimeConfig:
             "openai": bool(openai_key),
         }
         choice = settings.realtime_provider
+        tts_voice = bool(settings.elevenlabs_voice_id or settings.elevenlabs_voice_id_uz)
+        hybrid = settings.realtime_output_voice == "elevenlabs" or (
+            settings.realtime_output_voice == "auto"
+            and bool(gemini_key and eleven_key and tts_voice)
+            and choice in ("auto", "gemini")
+        )
         providers: list[Provider] = []
         if settings.deployment_profile != "free-beta" and choice != "off":
             # The owner's ElevenLabs agent first (his own voice), then Gemini, then OpenAI.
@@ -281,6 +292,9 @@ class RealtimeConfig:
                 order = ["openai"]
             elif choice in ("elevenlabs", "gemini"):
                 order = [choice]
+            if hybrid:
+                # Never silently change the requested voice or recognition engine.
+                order = ["gemini"]
             providers = [name for name in order if available[name]]
         return cls(
             providers=providers,
@@ -292,6 +306,7 @@ class RealtimeConfig:
             openai_voice=settings.realtime_openai_voice,
             gemini_model=settings.realtime_gemini_model,
             gemini_voice=settings.realtime_gemini_voice,
+            output_voice="elevenlabs" if hybrid else "native",
             max_minutes=settings.realtime_max_minutes,
             sessions_per_day=settings.realtime_sessions_per_day,
         )

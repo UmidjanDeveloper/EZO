@@ -465,6 +465,10 @@ export function createApiClient(options: ApiClientOptions) {
       conversation_id: string | null;
       language: LanguageCode | null;
     }) => request<RealtimeTurnResult>("/api/voice/realtime/turn", { method: "POST", keepalive: true, ...json(body) }),
+    realtimeSpeak: async (token: string, text: string, language: LanguageCode | null, signal?: AbortSignal): Promise<Blob> => {
+      const response = await send("/api/voice/realtime/speak", { method: "POST", ...json({ token, text, language }), signal });
+      return response.blob();
+    },
     realtimeHangup: (token: string) =>
       request<void>("/api/voice/realtime/hangup", { method: "POST", keepalive: true, ...json({ token }) }),
     organizations: () => request<OrganizationProfile[]>("/api/writing/organizations"),
