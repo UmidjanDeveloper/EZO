@@ -213,13 +213,37 @@ def _confirmed(result: Any, chat_id: str) -> dict[str, Any]:
     return result
 
 
+def _contact_keyboard(label: str) -> str:
+    return json.dumps(
+        {
+            "keyboard": [[{"text": label, "request_contact": True}]],
+            "one_time_keyboard": True,
+            "resize_keyboard": True,
+        },
+        ensure_ascii=False,
+    )
+
+
 async def send_text(
-    client: TelegramClient, chat_id: str, text: str, *, buttons: Buttons | None = None
+    client: TelegramClient,
+    chat_id: str,
+    text: str,
+    *,
+    buttons: Buttons | None = None,
+    ask_contact: str | None = None,
+    remove_keyboard: bool = False,
 ) -> TextReceipt:
-    """A text message, recorded only when Telegram confirms it for exactly that chat."""
+    """A text message, recorded only when Telegram confirms it for exactly that chat.
+
+    `ask_contact` shows one button with that label that shares the person's own phone number
+    (Telegram only offers their own); `remove_keyboard` hides it again."""
     data: dict[str, Any] = {"chat_id": chat_id, "text": text[:4000]}
     if buttons:
         data["reply_markup"] = _markup(buttons)
+    elif ask_contact:
+        data["reply_markup"] = _contact_keyboard(ask_contact)
+    elif remove_keyboard:
+        data["reply_markup"] = json.dumps({"remove_keyboard": True})
     result = _confirmed(await client._call("sendMessage", data=data, sends=True), chat_id)
     return TextReceipt(chat_id=str(chat_id), message_id=int(result["message_id"]))
 
@@ -362,6 +386,21 @@ def parse_update(update: Any) -> IncomingText | None:
             callback_id=str(callback.get("id") or ""),
         )
     message = update.get("message")
+    contact = message.get("contact") if isinstance(message, dict) else None
+    if isinstance(message, dict) and isinstance(contact, dict):
+        # A shared phone number counts only when it is the sender's own (Telegram sets
+        # contact.user_id to the sender for the "share my number" button).
+        chat = message.get("chat") or {}
+        sender = message.get("from") or {}
+        own = contact.get("user_id") is not None and contact.get("user_id") == sender.get("id")
+        phone = re.sub(r"\D", "", str(contact.get("phone_number") or ""))[:16]
+        return IncomingText(
+            update_id,
+            str(chat.get("id")) if chat.get("type") == "private" else "",
+            _sender_name(sender),
+            f"/contact {phone}" if own and phone else "/contact-other",
+            int(message.get("date") or 0),
+        )
     if not isinstance(message, dict) or not isinstance(message.get("text"), str):
         return IncomingText(update_id, "", "", "", 0)  # skip, but move past it
     chat = message.get("chat") or {}

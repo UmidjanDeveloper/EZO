@@ -14,6 +14,7 @@ import io
 import logging
 import re
 import uuid
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import timedelta
 from typing import Any
@@ -47,7 +48,8 @@ VOICE_LABEL = "🔊 EZO yordamchisi ovozi (sun'iy)"
 SIGNATURE = "— EZO, hokim yordamchisi"
 ASK_REASON = "Iltimos, sababini yozib qoldiring."
 REASON_WINDOW = timedelta(days=3)
-MAX_RECIPIENTS = 60
+MAX_RECIPIENTS = 150
+DIRECTORY_LIMIT = 400
 DOCX_MIME = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 _CALLBACK = re.compile(r"^/cb d:([0-9a-f]{32}):([yna])$")
 
@@ -62,23 +64,51 @@ class DispatchError(Exception):
 
 
 @dataclass(slots=True)
-class Resolved:
+class Contact:
+    """One numbered entry of the owner's contact list, as the model sees it."""
+
+    number: int
+    person: TelegramRecipient
+    names: list[str]
+
+    @property
+    def linked(self) -> bool:
+        return self.person.status == "verified" and bool(self.person.chat_id)
+
+    def line(self) -> str:
+        role = f" — {self.person.position}" if self.person.position else ""
+        groups = f" [{', '.join(self.person.groups)}]" if self.person.groups else ""
+        tg = "" if self.linked else " (Telegram: not linked)"
+        return f"{self.number}. {self.person.label}{role}{groups}{tg}"
+
+
+@dataclass(slots=True)
+class Selection:
     recipients: list[TelegramRecipient] = field(default_factory=list)
-    unknown: list[str] = field(default_factory=list)
-    ambiguous: dict[str, list[str]] = field(default_factory=dict)
+    """Chosen and linked: these receive the message."""
+    unlinked: list[TelegramRecipient] = field(default_factory=list)
+    """Chosen but not on Telegram yet: named in the read-back, never sent to."""
+    groups: dict[str, int] = field(default_factory=dict)
+    """Group name -> how many people of it are chosen."""
+    unclear: list[tuple[str, list[Contact]]] = field(default_factory=list)
+    """What the owner said that fits nobody or several people: asked, never guessed."""
 
 
 def _tokens(text: str) -> list[str]:
     return [t for t in re.split(r"[^\w']+", normalize(text)) if len(t) >= 3]
 
 
-async def linked(db: AsyncSession, user_id: uuid.UUID) -> list[tuple[TelegramRecipient, list[str]]]:
-    """Verified recipients with every name they are known by (label, Telegram name, and the
-    full name of a district person linked to them)."""
+async def directory(db: AsyncSession, user_id: uuid.UUID) -> list[Contact]:
+    """The owner's contacts (linked or not; the owner's own report chat and people still
+    asking to join left out), numbered, with every name each one is known by."""
     rows = list(
         await db.scalars(
             select(TelegramRecipient)
-            .where(TelegramRecipient.user_id == user_id, TelegramRecipient.status == "verified")
+            .where(
+                TelegramRecipient.user_id == user_id,
+                TelegramRecipient.status.in_(("pending", "verified")),
+                TelegramRecipient.receives_reports.is_(False),
+            )
             .order_by(TelegramRecipient.label)
         )
     )
@@ -93,39 +123,126 @@ async def linked(db: AsyncSession, user_id: uuid.UUID) -> list[tuple[TelegramRec
         r.id: [r.label, *([r.telegram_name] if r.telegram_name else [])] for r in rows
     }
     for recipient_id, full_name in members:
-        if recipient_id in names:
+        if recipient_id in names and full_name not in names[recipient_id]:
             names[recipient_id].append(full_name)
-    return [(r, names[r.id]) for r in rows]
+    return [Contact(i, r, names[r.id]) for i, r in enumerate(rows, start=1)]
+
+
+async def linked(db: AsyncSession, user_id: uuid.UUID) -> list[Contact]:
+    return [c for c in await directory(db, user_id) if c.linked]
+
+
+def _word_match(w: str, h: str) -> bool:
+    return h == w or (len(w) >= 4 and h.startswith(w)) or (len(h) >= 4 and w.startswith(h))
 
 
 def _matches(name: str, known: list[str]) -> bool:
     wanted = _tokens(name)
     have = [t for k in known for t in _tokens(k)]
     # "Madam" finds "Madamin aka"; every word of the asked name must match some known word.
-    return bool(wanted) and all(
-        any(h == w or (len(w) >= 4 and h.startswith(w)) or (len(h) >= 4 and w.startswith(h))
-            for h in have)
-        for w in wanted
-    )  # fmt: skip
+    return bool(wanted) and all(any(_word_match(w, h) for h in have) for w in wanted)
 
 
-async def resolve(
-    db: AsyncSession, user_id: uuid.UUID, names: list[str], *, everyone: bool
-) -> Resolved:
-    people = await linked(db, user_id)
-    out = Resolved()
+def group_names(contacts: list[Contact]) -> list[str]:
+    seen: dict[str, str] = {}
+    for c in contacts:
+        for g in c.person.groups or []:
+            seen.setdefault(normalize(g), g)
+    return sorted(seen.values(), key=normalize)
+
+
+def directory_text(contacts: list[Contact], request: str, limit: int = DIRECTORY_LIMIT) -> str:
+    """The numbered list for the model. A long list is narrowed to the entries that share a
+    word with the request (names, positions, groups), so every relevant person still fits."""
+    shown = contacts
+    if len(contacts) > limit:
+        asked = _tokens(request)
+        shown = [
+            c
+            for c in contacts
+            if any(
+                _word_match(w, h)
+                for h in _tokens(" ".join([*c.names, c.person.position, *c.person.groups]))
+                for w in asked
+                if len(w) >= 4
+            )
+        ][:limit]
+    return "\n".join(c.line() for c in shown) or "(no entry matches the request words)"
+
+
+def _number(value: Any) -> int | None:
+    try:
+        return int(str(value).strip().rstrip("."))
+    except ValueError:
+        return None
+
+
+def select_people(
+    contacts: list[Contact],
+    *,
+    numbers: Sequence[Any],
+    groups: Sequence[Any],
+    everyone: bool,
+    names: Sequence[Any] = (),
+    unclear: Sequence[Any] = (),
+) -> Selection:
+    """Turns the model's choice into people, checked against the list: only numbers and
+    group names that exist count; anything else becomes a question for the owner."""
+    by_number = {c.number: c for c in contacts}
+    known_groups = {normalize(g): g for g in group_names(contacts)}
+    chosen: dict[int, Contact] = {}
+    out = Selection()
     if everyone:
-        out.recipients = [r for r, _ in people if not r.receives_reports][:MAX_RECIPIENTS]
-        return out
-    for name in names:
-        hits = [r for r, known in people if _matches(name, known)]
-        if not hits:
-            out.unknown.append(name)
-        elif len(hits) > 1:
-            out.ambiguous[name] = [r.label for r in hits]
-        elif hits[0] not in out.recipients:
-            out.recipients.append(hits[0])
+        chosen = {c.number: c for c in contacts}
+    for value in numbers:
+        n = _number(value)
+        if n is not None and n in by_number:
+            chosen[n] = by_number[n]
+    for value in groups:
+        key = normalize(str(value)).strip()
+        group = known_groups.get(key)
+        if group is None:
+            out.unclear.append((f"«{value}» guruhi", []))
+            continue
+        members = [c for c in contacts if key in {normalize(g) for g in c.person.groups}]
+        out.groups[group] = len(members)
+        chosen.update({c.number: c for c in members})
+    for value in names:
+        name = str(value).strip()
+        hits = [c for c in contacts if _matches(name, c.names)]
+        if len(hits) == 1:
+            chosen[hits[0].number] = hits[0]
+        elif name:
+            out.unclear.append((name, hits[:8]))
+    for item in unclear:
+        said = str(item.get("said") if isinstance(item, dict) else item).strip()
+        options = item.get("options") if isinstance(item, dict) else []
+        picks = [by_number[n] for v in options or [] if (n := _number(v)) in by_number]
+        if said:
+            out.unclear.append((said, picks[:8]))
+    for c in sorted(chosen.values(), key=lambda c: c.number):
+        (out.recipients if c.linked else out.unlinked).append(c.person)
     return out
+
+
+def audience(chosen: Selection, *, everyone: bool) -> str:
+    """Who gets it, for the read-back: groups with counts, then each person by position."""
+    total = len(chosen.recipients)
+    if everyone:
+        return f"Barcha ulangan xodimlarga ({total} kishi)"
+    in_groups = {
+        p.id
+        for p in chosen.recipients
+        if {normalize(g) for g in p.groups or []} & {normalize(g) for g in chosen.groups}
+    }
+    parts = [f"«{g}» guruhiga ({n} kishi)" for g, n in chosen.groups.items()]
+    singles = [p for p in chosen.recipients if p.id not in in_groups]
+    for p in singles[:8]:
+        parts.append(f"{p.label}" + (f" ({p.position})" if p.position else "") + "ga")
+    if len(singles) > 8:
+        parts.append(f"yana {len(singles) - 8} kishiga")
+    text = ", ".join(parts)
+    return text if not chosen.groups or not singles else f"{text} — jami {total} kishi"
 
 
 # --- drafts --------------------------------------------------------------------------------

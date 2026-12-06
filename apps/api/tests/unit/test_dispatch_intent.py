@@ -23,6 +23,10 @@ from ezo_api.jarvis.telegram import parse_update
         "Juma kuni majlis bo'ladi, hammaga yetkaz",
         "Shahzodga xabar ber, soat 3 da kirsin",
         "Telegram orqali Botirga yoz: hisobotni yuborsin",
+        # By role and by group.
+        "Bandlik bo'yicha o'rinbosarimga ayt, ertagacha hisobot bersin",
+        "70 ta hokim yordamchilariga ertaga majlis bo'lishini ayt",
+        "Hamma mahalla raislariga ertaga soat 9 da yig'ilish borligini yetkaz",
     ],
 )
 def test_dispatch_requests(text: str) -> None:
@@ -75,3 +79,18 @@ def test_button_press_becomes_an_inbox_command_for_its_chat_only() -> None:
     })  # fmt: skip
     assert group is not None and group.chat_id == ""  # skipped, but read past
     assert parse_update({"nothing": 1}) is None
+
+
+def test_shared_contact_counts_only_when_it_is_the_senders_own_number() -> None:
+    def shared(user_id: int | None) -> str:
+        item = parse_update({
+            "update_id": 9,
+            "message": {"date": 5, "chat": {"id": 42, "type": "private"}, "from": {"id": 42},
+                        "contact": {"phone_number": "+998 90 000-00-01", "user_id": user_id}},
+        })  # fmt: skip
+        assert item is not None and item.chat_id == "42"
+        return item.text
+
+    assert shared(42) == "/contact 998900000001"
+    assert shared(7) == "/contact-other"  # someone else's contact card
+    assert shared(None) == "/contact-other"  # a typed-in contact without a Telegram account

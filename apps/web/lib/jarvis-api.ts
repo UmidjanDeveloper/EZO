@@ -103,10 +103,12 @@ const JARVIS_ROUTE = /^\/api\/jarvis\/[A-Za-z0-9_\-/]+$/;
  * check every referenced route against the backend source. */
 export async function jarvisCall<T>(path: string, init: { method?: string; body?: unknown } = {}, fetchImpl: JarvisFetch = fetch): Promise<T> {
   if (!JARVIS_ROUTE.test(path)) throw new JarvisCallError(0, "invalid_route", "Invalid JARVIS route.");
+  // A file goes as multipart (the browser sets the boundary); anything else as JSON.
+  const form = init.body instanceof FormData;
   const res = await fetchImpl(`${apiUrl()}${path}`, {
     method: init.method ?? "GET",
-    headers: headers(init.body !== undefined),
-    body: init.body === undefined ? undefined : JSON.stringify(init.body),
+    headers: headers(init.body !== undefined && !form),
+    body: init.body === undefined ? undefined : form ? (init.body as FormData) : JSON.stringify(init.body),
   });
   const text = await res.text();
   let body: unknown = null;
@@ -133,10 +135,22 @@ export interface JarvisDevice {
 export interface JarvisRecipient {
   id: string;
   label: string;
-  status: "pending" | "verified" | "revoked";
+  /** "requested": shared a number through the invite link that is not on the list; the owner approves. */
+  status: "pending" | "requested" | "verified" | "revoked";
   telegram_name: string | null;
   /** The owner's own chat: dispatch reports and decline notes go here. */
   receives_reports: boolean;
+  /** Their job, e.g. "Hokim o'rinbosari (Bandlik)": the owner can name people by role. */
+  position: string;
+  /** Groups the owner sends to at once, e.g. "Hokim yordamchilari". */
+  groups: string[];
+  phone: string | null;
+}
+
+export interface ContactsImport {
+  rows: number;
+  created: number;
+  updated: number;
 }
 
 export interface JarvisStep {

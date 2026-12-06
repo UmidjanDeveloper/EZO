@@ -139,20 +139,34 @@ class JarvisAuthorization(UUIDPrimaryKey, Base):
     used_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
 
 
-class TelegramRecipient(UUIDPrimaryKey, Timestamps, Base):
-    """A person who started EZO's Telegram bot with a one-time link code.
+RECIPIENT_STATES = ("pending", "requested", "verified", "revoked")
 
-    Telegram bots can only message chats that started them; EZO never guesses a chat.
+
+class TelegramRecipient(UUIDPrimaryKey, Timestamps, Base):
+    """A person in the owner's Telegram contacts.
+
+    Telegram bots can only message chats that started them; EZO never guesses a chat. A
+    person is linked either by a one-time `/start <code>` link, or through the owner's shared
+    invite link by sharing their own phone number (Telegram vouches for it), which must match
+    the phone in the imported contact list. A number not on the list becomes "requested"
+    and waits for the owner.
     """
 
     __tablename__ = "telegram_recipients"
     __table_args__ = (
         UniqueConstraint("user_id", "label"),
-        CheckConstraint(_in("status", ("pending", "verified", "revoked")), name="status"),
+        CheckConstraint(_in("status", RECIPIENT_STATES), name="status"),
+        Index("ix_telegram_recipients_user_phone", "user_id", "phone"),
     )
     user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
-    label: Mapped[str] = mapped_column(String(60))
-    """How the owner names this person (e.g. "Baxtiyor"); matched case-insensitively."""
+    label: Mapped[str] = mapped_column(String(160))
+    """How the owner names this person (usually the full name); matched case-insensitively."""
+    position: Mapped[str] = mapped_column(String(160), default="", server_default="")
+    """Their job, e.g. "Hokim o'rinbosari (bandlik)": the owner can name people by role."""
+    groups: Mapped[list[str]] = mapped_column(JSONType, default=list)
+    """Groups the owner sends to at once, e.g. ["Hokim yordamchilari"]."""
+    phone: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    """998XXXXXXXXX; a shared Telegram contact with this number links the person."""
     status: Mapped[str] = mapped_column(String(16), default="pending")
     link_code_sha256: Mapped[str | None] = mapped_column(String(64), nullable=True)
     link_expires_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
@@ -161,6 +175,20 @@ class TelegramRecipient(UUIDPrimaryKey, Timestamps, Base):
     verified_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
     receives_reports: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     """The owner's own chat: dispatch reports and decline notes go here."""
+
+
+class TelegramInvite(UUIDPrimaryKey, Timestamps, Base):
+    """The owner's shared bot link (`/start j<code>`): whoever opens it is asked for their own
+    phone number, which links them only if it is on the owner's contact list.
+
+    The code is kept readable so the owner can copy the link again: on its own it links nobody
+    (Telegram must vouch for a phone number that is already on the owner's list)."""
+
+    __tablename__ = "telegram_invites"
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), unique=True
+    )
+    code: Mapped[str] = mapped_column(String(32), unique=True)
 
 
 class TelegramInboxMessage(UUIDPrimaryKey, Base):

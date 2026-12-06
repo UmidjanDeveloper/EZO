@@ -28,6 +28,7 @@ from ezo_api.db.models.jarvis import (
     JarvisTask,
     JarvisTaskStep,
     TelegramInboxMessage,
+    TelegramInvite,
     TelegramRecipient,
 )
 from ezo_api.db.models.knowledge import (
@@ -121,6 +122,7 @@ __all__ = [
     "StudyCard",
     "StudyReview",
     "TelegramInboxMessage",
+    "TelegramInvite",
     "TelegramRecipient",
     "ToolCall",
     "UsageEvent",

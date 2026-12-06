@@ -66,6 +66,8 @@ class FakeBot:
             return _ok({"message_id": self.next_id, "chat": chat, "document": {"file_id": "D"}})
         if method in ("answerCallbackQuery", "editMessageReplyMarkup", "setWebhook"):
             return _ok(True)
+        if method == "getMe":
+            return _ok({"id": 1, "is_bot": True, "username": "ezo_test_bot"})
         if method == "getWebhookInfo":
             return _ok({"url": "https://x", "pending_update_count": 0})
         return httpx.Response(404, json={"ok": False, "description": "unknown"})
@@ -204,7 +206,10 @@ async def test_meeting_draft_read_back_then_ha_sends_text_and_one_voice(
     # Everyone linked, except the owner's own report chat and people not yet linked.
     assert sorted(r["label"] for r in card["recipients"]) == ["Botir", "Madamin"]
     system = fake_anthropic.requests[-1].system or ""
-    assert "barchaga quyidagi xabar ketadi (matn va ovozli xabar)" in system
+    assert (
+        "Barcha ulangan xodimlarga (2 kishi) quyidagi xabar ketadi (matn va ovozli xabar)" in system
+    )
+    assert "Telegramga ulanmagan, ularga bormaydi: Kutilmoqda" in system
     assert "«Ertaga soat 10:00 da hokimlikda yig'ilish bo'ladi.»" in system
     assert "Yuboraymi?" in system and "NOTHING is sent yet" in system
     assert bot.calls == [] and tts.calls == []  # a draft sends nothing and synthesizes nothing
@@ -324,7 +329,9 @@ async def test_cancel_unknown_person_and_no_report_chat(
     events = await stream_chat(api, message="Shahzodga ayt, ertaga kelsin")
     assert "dispatches" not in events[-1][1]["message"]["metadata"]
     system = fake_anthropic.requests[-1].system or ""
-    assert "not linked to Telegram: Shahzod" in system and "Nothing was prepared or sent" in system
+    assert (
+        "“Shahzod”: nobody on the list fits" in system and "Nothing was prepared or sent" in system
+    )
 
     # A task gets a single "accepted" button; the report needs the owner's chat marked first.
     fake_anthropic.replies = [task, "Yuboraymi?"]

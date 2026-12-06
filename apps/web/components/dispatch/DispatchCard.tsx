@@ -18,6 +18,12 @@ export function answerLabel(r: Dispatch["recipients"][number], t: Texts): string
   return t.waiting;
 }
 
+/** The first names, then "+N" (a group message can go to dozens of people). */
+export function names(recipients: Dispatch["recipients"], shown = 6): string {
+  const head = recipients.slice(0, shown).map((r) => r.label).join(", ");
+  return recipients.length > shown ? `${head} +${recipients.length - shown}` : head;
+}
+
 /**
  * A Telegram task or meeting notice. A draft shows the exact text people will receive and is
  * sent only on "Send" (or the owner's "ha" in chat); afterwards the card shows the server's
@@ -68,7 +74,7 @@ export function DispatchCard({ dispatch: initial }: { dispatch: Dispatch }) {
           {status}
         </span>
       </div>
-      <p className="mt-1 text-xs text-ink-muted">{f(t.to, { names: dispatch.recipients.map((r) => r.label).join(", ") })}</p>
+      <p className="mt-1 text-xs text-ink-muted">{f(t.to, { names: names(dispatch.recipients) })}</p>
       <p className="mt-2 whitespace-pre-wrap rounded-lg bg-surface px-3 py-2 text-ink-soft" data-testid="dispatch-preview">
         {dispatch.preview}
       </p>
