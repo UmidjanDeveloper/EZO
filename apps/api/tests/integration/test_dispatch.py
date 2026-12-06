@@ -18,7 +18,13 @@ from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import select
 
-from ezo_api.db.models import Dispatch, DispatchDelivery, TelegramRecipient, User
+from ezo_api.db.models import (
+    Dispatch,
+    DispatchDelivery,
+    TelegramInboxMessage,
+    TelegramRecipient,
+    User,
+)
 from ezo_api.dispatch.service import report_docx
 from ezo_api.jarvis.telegram import TelegramClient
 from ezo_api.main import create_app
@@ -410,6 +416,36 @@ async def test_webhook_absent_without_secret_and_cron_skips_polling_in_webhook_m
     assert webhook_mode(make_settings(database_url, EZO_TELEGRAM_BOT_TOKEN="1:x",
                                       EZO_TELEGRAM_WEBHOOK_SECRET=SECRET))  # fmt: skip
     assert not webhook_mode(make_settings(database_url, EZO_TELEGRAM_BOT_TOKEN="1:x"))
+
+
+async def test_webhook_works_when_the_api_requires_a_token(
+    database_url: str, providers: dict[str, ModelProvider], bot: FakeBot
+) -> None:
+    """Production runs in token mode; Telegram cannot send EZO's API token, only its secret."""
+    settings = make_settings(
+        database_url, EZO_AUTH_MODE="token", EZO_API_TOKEN="o" * 40,
+        EZO_TELEGRAM_BOT_TOKEN="123:test", EZO_TELEGRAM_WEBHOOK_SECRET=SECRET,
+    )  # fmt: skip
+    app = create_app(settings, providers=providers)
+    app.state.services.district_telegram = TelegramClient(
+        "123:test", transport=httpx.MockTransport(bot.handler)
+    )
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as tg:
+        update = text_update(1, "555", "Salom")
+        assert await webhook(tg, update, secret="wrong") == 401
+        assert await webhook(tg, update) == 200
+        huge = await tg.post(
+            "/api/telegram/webhook",
+            content=b"x" * (300 * 1024),
+            headers={"X-Telegram-Bot-Api-Secret-Token": SECRET},
+        )
+        assert huge.status_code == 200
+        # Every other route still needs the token.
+        assert (await tg.get("/api/telegram/webhook/status")).status_code == 401
+    async with app.state.services.db.sessionmaker() as db:
+        stored = list(await db.scalars(select(TelegramInboxMessage)))
+    assert [m.text for m in stored] == ["Salom"]
+    await app.state.services.db.dispose()
 
 
 def test_report_docx_lists_everyone_with_state_and_reason() -> None:
