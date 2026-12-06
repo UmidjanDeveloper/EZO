@@ -314,6 +314,14 @@ async def test_voice_profile_requires_consent_and_can_be_revoked(live, monkeypat
     assert (await client.get("/api/voice/speaker")).json()["enrolled"] is True
     # Templates are private server data, never included in normal user preferences.
     assert "embedding" not in (await client.get("/api/me")).text
+    # Live Talk's own memory checkbox saves preferences; that must not drop the profile.
+    saved = await client.patch(
+        "/api/me/preferences",
+        json={"memory_consent": True, "auto_memory": True, "memory_recall": True},
+    )
+    assert saved.status_code == 200
+    assert "embedding" not in saved.text
+    assert (await client.get("/api/voice/speaker")).json()["enrolled"] is True
     matched = await client.post("/api/voice/speaker/verify", files=files)
     assert matched.json() == {"status": "recognized", "name": "Umidjon"}
     assert (await client.delete("/api/voice/speaker")).status_code == 204

@@ -193,18 +193,28 @@ class MemoryService:
         """Store memorable, non-sensitive statements from a user message (and `extra`
         candidates found by a model, filtered the same way)."""
         outcome = extract_safe_candidates(text)
-        # The model's third-person version of a fact replaces the pattern's copy of it;
-        # an explicit "eslab qol ..." is always kept as said.
-        accepted = list(outcome.accepted)
         skipped = outcome.skipped_sensitive
         has_declared_name = any(is_name_memory(c.content) for c in outcome.accepted)
+        found: list[MemoryCandidate] = []
         for candidate in extra:
             if has_declared_name and is_name_memory(candidate.content):
                 continue
             if sensitive_reason(candidate.content):
                 skipped += 1
             else:
-                accepted.append(candidate)
+                found.append(candidate)
+        # The model's third-person version of a fact replaces the pattern's copy of that
+        # same fact; other pattern facts, declared names and "eslab qol ..." are kept.
+        covered = [stems(c.content) for c in found]
+        accepted = [
+            c
+            for c in outcome.accepted
+            if c.explicit
+            or is_name_memory(c.content)
+            or not (own := stems(c.content))
+            or not any(own <= other for other in covered)
+        ]
+        accepted.extend(found)
         renamed: list[Memory] = []
         created: list[Memory] = []
         reinforced: list[Memory] = []

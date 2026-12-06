@@ -266,7 +266,9 @@ async def update_preferences(
     merged = apply_consent_change(
         current_prefs, body.model_dump(exclude_unset=True, exclude_none=True)
     )
-    user.preferences = Preferences.model_validate(merged).model_dump()
+    # Server-owned keys (voice profile, position) are not user-editable settings: keep them.
+    kept = {k: v for k, v in (user.preferences or {}).items() if k not in Preferences.model_fields}
+    user.preferences = {**kept, **Preferences.model_validate(merged).model_dump()}
     audit(
         session,
         user.id,
