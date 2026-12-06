@@ -1,0 +1,70 @@
+"""Routing evaluation over the versioned dataset (tests/fixtures/eval/web_routing_v1.json).
+
+Deterministic assertions only, no model and no network: this measures the routing
+decision, not answer quality or any live provider.
+"""
+
+import json
+from collections import Counter
+from datetime import date
+from pathlib import Path
+
+import pytest
+
+from ezo_api.apis.router import plan
+from ezo_api.core.web_routing import route_web
+from ezo_api.weather import default_place, wants_weather
+
+DATASET = Path(__file__).parents[1] / "fixtures" / "eval" / "web_routing_v1.json"
+DATA = json.loads(DATASET.read_text(encoding="utf-8"))
+_HOME = default_place("Xatirchi")
+
+
+def data_api(text: str) -> bool:
+    """As in production with web search configured: news goes to web research, not to the
+    news API (EzoCore._wants_live_data)."""
+    needs = plan(text, default=_HOME, today=date(2026, 12, 6))
+    return wants_weather(text) or any(n.topic != "news" for n in needs)
+
+
+def route(case: dict) -> str:
+    return route_web(
+        case["text"],
+        previous_user=case.get("previous"),
+        library_scope=bool(case.get("library_scope")),
+        attachments=bool(case.get("attachments")),
+        data_api=data_api,
+    ).kind
+
+
+def test_dataset_shape() -> None:
+    cases = DATA["cases"]
+    assert DATA["version"] and len(cases) >= 50
+    assert len({c["id"] for c in cases}) == len(cases)
+    assert {c["lang"] for c in cases} == {"uz-latn", "uz-cyrl", "ru", "en"}
+    assert all(c["expect"] in DATA["kinds"] for c in cases)
+
+
+@pytest.mark.parametrize(
+    "case", [c for c in DATA["cases"] if "mandatory" in c], ids=lambda c: c["id"]
+)
+def test_mandatory_cases_route_exactly(case: dict) -> None:
+    assert route(case) == case["expect"], case["text"]
+
+
+def test_routing_accuracy_and_no_needless_research() -> None:
+    cases = DATA["cases"]
+    wrong = [(c["id"], c["text"], c["expect"], route(c)) for c in cases if route(c) != c["expect"]]
+    accuracy = 1 - len(wrong) / len(cases)
+    print(f"routing accuracy {accuracy:.3f} ({len(cases) - len(wrong)}/{len(cases)})")
+    for row in wrong:
+        print("  miss:", row)
+    # Chat must never be sent to a search provider (cost, privacy, latency).
+    web = {"world_fact", "time_dependent", "web_search", "mixed"}
+    over = [c["id"] for c in cases if c["expect"] == "chat" and route(c) in web]
+    assert over == []
+    # A question that needs the internet must not be answered from memory.
+    under = [c["id"] for c in cases if c["expect"] in web and route(c) not in web]
+    assert under == []
+    assert accuracy >= 0.95, wrong
+    print("per kind:", dict(Counter(c["expect"] for c in cases)))

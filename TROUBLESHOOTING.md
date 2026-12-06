@@ -101,6 +101,13 @@ Add `ANTHROPIC_API_KEY` (EZO uses Claude’s web search) or a `TAVILY_API_KEY`
 (https://tavily.com) to `.env` and restart. `EZO_WEB_SEARCH_PROVIDER=none` turns web search off.
 If searches fail with quota errors, the provider’s plan limit was reached.
 
+With several keys set, `auto` tries them in order (Tavily, Claude, Gemini, then Wikipedia)
+and moves on when one fails or finds nothing. The owner can see the chain, which key is
+cooling down after a rejection, and each provider's recent outcomes at
+`GET /api/status/web-search` (free: no provider is called). `POST /api/status/web-search/test`
+runs one real query per provider and reports tested / rejected / quota / degraded; paid
+providers charge for it, so it is owner-only and limited to a few runs a day.
+
 ## Semantic search was enabled later / embedding model changed
 
 Vectors are stored per embedding model. After adding an OpenAI/Gemini key or changing

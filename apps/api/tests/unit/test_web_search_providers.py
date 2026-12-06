@@ -6,7 +6,7 @@ import httpx
 import pytest
 
 from ezo_api.tools.web_search import (
-    FallbackWebSearch,
+    ChainWebSearch,
     GeminiWebSearch,
     TavilySearch,
     WebSearchError,
@@ -117,8 +117,8 @@ async def test_tavily_error_kinds(status: int, kind: str) -> None:
 def test_auto_uses_gemini_when_it_is_the_only_key() -> None:
     provider = build_web_search("auto", None, None, "", gemini_key="g", gemini_model="m")
     assert provider is not None and provider.name == "gemini"
-    tavily = build_web_search("auto", "t", None, "", gemini_key="g", gemini_model="m")
-    assert tavily is not None and tavily.name == "tavily"
+    both = build_web_search("auto", "t", None, "", gemini_key="g", gemini_model="m")
+    assert both is not None and both.name == "tavily+gemini"
     assert build_web_search("none", "t", None, "", gemini_key="g", gemini_model="m") is None
     assert build_web_search("auto", None, None, "") is None
 
@@ -191,19 +191,27 @@ async def test_fallback_answers_when_the_main_key_is_rejected_and_skips_it_for_a
         calls.append("wiki")
         return httpx.Response(200, json=WIKI)
 
-    search = FallbackWebSearch(
-        gemini(google), WikipediaSearch(transport=httpx.MockTransport(wikipedia))
+    search = ChainWebSearch(
+        [gemini(google), WikipediaSearch(transport=httpx.MockTransport(wikipedia))]
     )
-    first = await search.search("Xatirchi tumani")
-    assert first and first[0].provider == "wikipedia"
-    assert search.last_fallback_reason and "PERMISSION_DENIED" in search.last_fallback_reason
-    await search.search("Xatirchi tumani tarixi")
+    first = await search.search_report("Xatirchi tumani")
+    assert first.results and first.results[0].provider == "wikipedia"
+    assert first.used == "wikipedia" and first.encyclopedic
+    assert first.attempts[0].outcome == "auth" and "PERMISSION_DENIED" in first.attempts[0].message
+    second = await search.search_report("Xatirchi tumani tarixi")
     assert calls == ["google", "wiki", "wiki"]  # the rejected key is not retried at once
+    assert second.attempts[0].outcome == "skipped"
+    assert search.describe()[0]["cooling_down"] and search.describe()[0]["cooldown_kind"] == "auth"
+    # Request-scoped: nothing about a request is kept on the shared provider object.
+    assert not hasattr(search, "last_fallback_reason")
 
 
-def test_build_adds_wikipedia_only_when_asked() -> None:
+def test_build_chains_every_configured_provider_with_wikipedia_last() -> None:
     both = build_web_search("auto", None, None, "", "g", "m", fallback="wikipedia")
-    assert isinstance(both, FallbackWebSearch) and both.name == "gemini+wikipedia"
+    assert isinstance(both, ChainWebSearch) and both.name == "gemini+wikipedia"
+    # The production setting (Tavily and Gemini keys, default fallback): all three, in order.
+    prod = build_web_search("auto", "t", None, "", "g", "m", fallback="wikipedia")
+    assert isinstance(prod, ChainWebSearch) and prod.name == "tavily+gemini+wikipedia"
     alone = build_web_search("auto", None, None, "", fallback="wikipedia")
     assert isinstance(alone, WikipediaSearch)
-    assert build_web_search("none", None, None, "", fallback="wikipedia") is None
+    assert build_web_search("none", "t", None, "", "g", "m", fallback="wikipedia") is None
