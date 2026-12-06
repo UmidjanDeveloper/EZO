@@ -171,6 +171,7 @@ def draft_json(**choice: Any) -> str:
     data = {
         "kind": "meeting", "everyone": False, "people": [], "groups": [], "unclear": [],
         "title": "Majlis", "message": "Ertaga soat 9:00 da majlis bo'ladi.", "when": "ertaga 9:00",
+        "place": "Hokimiyatda",
     }  # fmt: skip
     data.update(choice)
     return json.dumps(data, ensure_ascii=False)

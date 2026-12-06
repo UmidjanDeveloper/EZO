@@ -976,6 +976,8 @@ export interface Dispatch {
   title: string;
   text: string;
   when_text: string;
+  /** Where a meeting is ("Hokimiyatda"); a meeting is not sent without one. */
+  place: string;
   status: "draft" | "sending" | "sent" | "partly_sent" | "failed" | "cancelled";
   /** "sent", "failed" (the text still went) or "" before sending. */
   voice: string;

@@ -44,6 +44,9 @@ class Dispatch(UUIDPrimaryKey, Timestamps, Base):
     text: Mapped[str] = mapped_column(Text, default="")
     when_text: Mapped[str] = mapped_column(String(120), default="")
     """When the meeting is, as the owner said it ("ertaga soat 10:00 da")."""
+    place: Mapped[str] = mapped_column(String(200), default="")
+    """Where the meeting is ("hokimiyatda", "Uyshun mahallasida"); a meeting is not sent
+    without one."""
     status: Mapped[str] = mapped_column(String(16), default="draft")
     voice: Mapped[str] = mapped_column(String(16), default="")
     """'sent', 'failed' (the text still went) or '' before sending."""

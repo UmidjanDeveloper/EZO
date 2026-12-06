@@ -73,6 +73,15 @@ class DeliveryReceipt:
         }
 
 
+def _ipv4_transport() -> httpx.AsyncHTTPTransport:
+    """IPv4 only, and a failed connect is retried (nothing was sent yet, so it is safe).
+
+    Serverless hosts without IPv6 egress can hang on Telegram's AAAA address until the
+    connect timeout; binding to 0.0.0.0 keeps the connection on IPv4."""
+    # The outgoing source address (it picks IPv4); nothing listens on it.
+    return httpx.AsyncHTTPTransport(local_address="0.0.0.0", retries=2)  # noqa: S104
+
+
 class TelegramClient:
     def __init__(self, token: str, *, transport: httpx.AsyncBaseTransport | None = None) -> None:
         if not token or ":" not in token:
@@ -93,7 +102,8 @@ class TelegramClient:
     ) -> Any:
         try:
             async with httpx.AsyncClient(
-                transport=self._transport, timeout=httpx.Timeout(30.0, connect=10.0)
+                transport=self._transport or _ipv4_transport(),
+                timeout=httpx.Timeout(30.0, connect=10.0),
             ) as client:
                 response = await client.post(self._url(method), data=data, files=files)
         except httpx.TimeoutException:
@@ -311,6 +321,17 @@ async def answer_callback(client: TelegramClient, callback_id: str, text: str = 
     if text:
         data["text"] = text[:200]
     await client._call("answerCallbackQuery", data=data)
+
+
+async def edit_text(client: TelegramClient, chat_id: str, message_id: int, text: str) -> None:
+    """Replace a sent message's text and drop its buttons (shows the person's answer in it)."""
+    await client._call(
+        "editMessageText",
+        data={
+            "chat_id": chat_id, "message_id": message_id, "text": text[:4096],
+            "reply_markup": _markup([]),
+        },
+    )  # fmt: skip
 
 
 async def remove_buttons(client: TelegramClient, chat_id: str, message_id: int) -> None:

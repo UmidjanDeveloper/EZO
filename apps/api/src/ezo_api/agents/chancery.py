@@ -88,10 +88,12 @@ The owner's contacts (number. name — position [groups]):
 {people}
 Groups: {groups}
 Reply with ONLY one JSON object:
-{{"kind": "task"|"meeting"|"question", "everyone": bool (true only when the owner says everyone / all / barcha / hamma without naming a group or role), "people": [int] (the numbers of the people the owner means), "groups": [str] (group names copied exactly from "Groups" when the owner names a whole group), "unclear": [{{"said": str, "options": [int]}}] (each person or role the owner mentioned that fits several entries, or none; options = the numbers that could fit), "title": str (at most 8 words, formal), "message": str (see below), "when": str (the meeting time or deadline as the owner said it, or "")}}
+{{"kind": "task"|"meeting"|"question", "everyone": bool (true only when the owner says everyone / all / barcha / hamma without naming a group or role), "people": [int] (the numbers of the people the owner means), "groups": [str] (group names copied exactly from "Groups" when the owner names a whole group), "unclear": [{{"said": str, "options": [int]}}] (each person or role the owner mentioned that fits several entries, or none; options = the numbers that could fit), "title": str (at most 8 words, formal), "message": str (see below), "when": str (the meeting time or deadline as the owner said it, or ""), "place": str (where the meeting is, as the owner said it: "hokimiyatda", "Uyshun mahallasida", "3-maktabda", "IT shaharchada", "Yoshlar markazida"; "" when not said — never guess a place)}}
 How to choose people: by name ("Madamga" / "Umiddan" = the entry whose name has Madam / Umid...), by position or role ("bandlik bo'yicha o'rinbosarimga" = the deputy whose position mentions bandlik/employment), or every entry whose position fits a plural role ("barcha mahalla raislariga"). Put a number in "people" only when exactly one entry fits that mention; if two or more fit, or none, put the mention in "unclear" — never guess.
 "meeting" = a meeting, session or gathering people must attend; "question" = the owner wants a written answer or explanation (why something was not done, what the state of a task is, when it will be ready); anything else is a "task".
 "message": a professional official message in literary Uzbek (Latin), 2-5 complete sentences, as {sender}'s office writes to staff: start with a respectful address (one person: "Hurmatli <name>," using the name as listed; several people: "Hurmatli hamkasblar,"); say clearly what is required or asked, with every fact, date, time, place and task from the owner's words; for a question, ask for the reason / explanation and how and by when it will be fixed; turn pressure into polite firmness ("zudlik bilan", "bugunoq", "kechiktirmasdan") — no slang, no dialect, no rudeness, no threats, no exclamation marks; never invent facts, deadlines, sums or names the owner did not say; do not sign it (the signature is added)."""
+
+EXTRACT_PLACE = """The owner was asked where a meeting will be held and answered. Reply with ONLY {"place": str}: the place in Uzbek Latin as a short locative phrase ("Hokimiyatda", "Uyshun mahallasida", "3-maktabda", "IT shaharchada", "Yoshlar markazida"); "" if the answer does not name a place."""
 
 LETTER = """Write the body of an official reply letter from the hokimiyat to a citizen's appeal, in Uzbek (Latin), formal and polite.
 Use ONLY the facts below and the user's instructions; do not promise anything the instructions do not say; no invented dates, sums or articles of law.
@@ -110,6 +112,20 @@ def _date(value: Any, fallback: date | None = None) -> date | None:
 def wants_chancery(text: str) -> bool:
     norm = normalize(text)
     return bool(APPEAL_NUMBER.search(norm) or TASK_NUMBER.search(norm))
+
+
+def _read_back(gathered: Gathered, draft: Any, who: str, missing: str) -> None:
+    extra = {
+        "meeting": " Ostida “✅ Qatnashaman / ❌ Kela olmayman” tugmalari bo'ladi.",
+        "question": " Ostida “✍️ Javob yozish” tugmasi bo'ladi; javob sizga keladi.",
+    }.get(draft.kind, "")
+    details = "".join(f" — {value}" for value in (draft.when_text, draft.place) if value)
+    gathered.notes.append(
+        "A Telegram DRAFT was prepared; NOTHING is sent yet. Reply with exactly this read-back "
+        f"(in the user's language): “{who} quyidagi xabar ketadi (matn va ovozli xabar): "
+        f"«{draft.text}»{details}.{extra}{missing} Yuboraymi?” "
+        "The owner confirms by saying “ha” / “yubor” or pressing “Yuborish” on the card below."
+    )
 
 
 class ChanceryAgent(Agent):
@@ -198,6 +214,16 @@ class ChanceryAgent(Agent):
         """Telegram tasks and meeting notices. False when the message is not about them."""
         tools, text = ctx.tools, ctx.turn.text
         db = tools.session
+        if (
+            tools.conversation_id
+            and not dispatch_intent.is_confirm(text)
+            and not dispatch_intent.is_cancel(text)
+            and not dispatch_intent.wants_dispatch(text)
+        ):
+            draft = await dispatch.latest_draft(db, tools.user_id, tools.conversation_id)
+            if draft is not None and dispatch.needs_place(draft):
+                await self._dispatch_place(ctx, gathered, draft)
+                return True
         if tools.conversation_id and (
             dispatch_intent.is_confirm(text) or dispatch_intent.is_cancel(text)
         ):
@@ -316,7 +342,7 @@ class ChanceryAgent(Agent):
         draft = await dispatch.create_draft(
             db, tools.user_id, conversation_id=tools.conversation_id, kind=kind,
             title=str(data.get("title") or ""), text=message, when_text=str(data.get("when") or ""),
-            recipients=chosen.recipients,
+            recipients=chosen.recipients, place=str(data.get("place") or ""),
         )  # fmt: skip
         rows = await dispatch.deliveries(db, draft.id)
         gathered.dispatches.append(dispatch.dispatch_out(draft, rows))
@@ -329,19 +355,34 @@ class ChanceryAgent(Agent):
             }
         )
         who = dispatch.audience(chosen, everyone=everyone)
-        extra = {
-            "meeting": " Ostida “✅ Qatnashaman / ❌ Kela olmayman” tugmalari bo'ladi.",
-            "question": " Ostida “✍️ Javob yozish” tugmasi bo'ladi; javob sizga keladi.",
-        }.get(kind, "")
         missing = f" Telegramga ulanmagan, ularga bormaydi: {unlinked}." if chosen.unlinked else ""
-        gathered.notes.append(
-            "A Telegram DRAFT was prepared; NOTHING is sent yet. Reply with exactly this read-back "
-            f"(in the user's language): “{who} quyidagi xabar ketadi (matn va ovozli xabar): "
-            f"«{message}»"
-            + (f" — {draft.when_text}" if draft.when_text else "")
-            + f".{extra}{missing} Yuboraymi?” "
-            "The owner confirms by saying “ha” / “yubor” or pressing “Yuborish” on the card below."
-        )
+        if dispatch.needs_place(draft):
+            gathered.notes.append(
+                "A Telegram meeting DRAFT was prepared for "
+                f"{who}, but the owner did not say WHERE the meeting is. NOTHING is sent. Ask "
+                "exactly one short question: “Yig'ilish qayerda bo'ladi? (masalan: hokimiyatda, "
+                "mahallada, maktabda, IT shaharchada, Yoshlar markazida)”. Do not read the "
+                "message back yet."
+            )
+            return
+        _read_back(gathered, draft, who, missing)
+
+    async def _dispatch_place(self, ctx: GatherContext, gathered: Gathered, draft: Any) -> None:
+        """The owner's answer to "Yig'ilish qayerda bo'ladi?"."""
+        db = ctx.tools.session
+        data = await self._json(ctx, gathered, EXTRACT_PLACE, ctx.turn.text, "extract_place")
+        place = str((data or {}).get("place") or "").strip()
+        rows = await dispatch.deliveries(db, draft.id)
+        if not place:
+            gathered.dispatches.append(dispatch.dispatch_out(draft, rows))
+            gathered.notes.append(
+                "The meeting place is still unknown; NOTHING is sent. Ask again in one line: "
+                "“Yig'ilish qayerda bo'ladi?” (or the owner can say “bekor qil”)."
+            )
+            return
+        await dispatch.set_place(db, draft, place)
+        gathered.dispatches.append(dispatch.dispatch_out(draft, rows))
+        _read_back(gathered, draft, dispatch.names_line([d.label for d in rows]), "")
 
     async def _dispatch_decide(
         self, ctx: GatherContext, gathered: Gathered, draft: Any, confirmed: bool

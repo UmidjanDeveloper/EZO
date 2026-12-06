@@ -118,6 +118,11 @@ Sozlash (bir marta):
    kim nomidan ekani aytiladi — standart: «Xatirchi tumani hokimi» (`EZO_DISPATCH_SENDER` bilan
    o‘zgartiriladi). Savol («nega qilmadi?») ostida «✍️ Javob yozish» tugmasi bo‘ladi; xodimning
    javobi darhol hokimning Telegram’iga keladi va hisobotga yoziladi.
+
+   Yig‘ilish joyi aytilmasa («ertaga soat 9 da yig‘ilish»), EZO «Yig‘ilish qayerda bo‘ladi?»
+   deb so‘raydi; javob («hokimiyatda», «Uyshun mahallasida», «3-maktabda») xabarga «📍 Joyi»
+   bo‘lib qo‘shiladi. Joysiz yig‘ilish xabari yuborilmaydi. Xodim tugmani bossa, xabarning
+   o‘zida javobi ko‘rinadi («✅ Javobingiz: qatnashaman») va bot qisqa tasdiq yozadi.
 3. Webhook'ni bir marta ro‘yxatdan o‘tkazing (egasi akkaunti bilan):
    `POST /api/telegram/webhook/register`. Holatini `GET /api/telegram/webhook/status` ko‘rsatadi.
    Webhook yoqilgach, cron Telegram'ni o‘qimaydi (Telegram ikkalasiga birdan ruxsat bermaydi).

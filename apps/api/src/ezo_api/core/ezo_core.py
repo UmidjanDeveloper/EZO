@@ -321,6 +321,13 @@ async def _wants_dispatch(
         return True
     if not created and (dispatch_intent.is_confirm(text) or dispatch_intent.is_cancel(text)):
         return await latest_draft(session, user_id, conversation_id) is not None
+    if not created and len(text.split()) <= 15:
+        # The answer to "Yig'ilish qayerda bo'ladi?" ("Hokimiyatda", "Uyshun mahallasida").
+        from ezo_api.dispatch.service import needs_place
+
+        draft = await latest_draft(session, user_id, conversation_id)
+        if draft is not None and needs_place(draft):
+            return True
     if dispatch_intent.wants_status(text) or dispatch_intent.wants_report_out(text):
         return await latest_sent(session, user_id, meeting_first=False) is not None
     return False

@@ -35,7 +35,7 @@ from ezo_api.jarvis.telegram import (
     Buttons,
     TelegramClient,
     TelegramError,
-    remove_buttons,
+    edit_text,
     send_file,
     send_text,
     send_voice,
@@ -270,6 +270,7 @@ async def create_draft(
     text: str,
     when_text: str,
     recipients: list[TelegramRecipient],
+    place: str = "",
 ) -> Dispatch:
     if kind not in KIND_NAMES:
         raise DispatchError("bad_kind", "Unknown dispatch kind.", 422)
@@ -282,6 +283,7 @@ async def create_draft(
         title=title.strip()[:200],
         text=text.strip()[:3000],
         when_text=when_text.strip()[:120],
+        place=place.strip()[:200],
         status="draft",
     )
     db.add(dispatch)
@@ -308,6 +310,24 @@ async def deliveries(db: AsyncSession, dispatch_id: uuid.UUID) -> list[DispatchD
             .order_by(DispatchDelivery.label)
         )
     )
+
+
+def names_line(labels: Sequence[str], shown: int = 6) -> str:
+    """ "Umidjon, Botir ga" / "A, B, … va yana 64 kishiga" for a read-back."""
+    head = ", ".join(labels[:shown])
+    more = f" va yana {len(labels) - shown} kishi" if len(labels) > shown else ""
+    return f"{head}{more}ga"
+
+
+def needs_place(dispatch: Dispatch) -> bool:
+    return dispatch.kind == "meeting" and not dispatch.place.strip()
+
+
+async def set_place(db: AsyncSession, dispatch: Dispatch, place: str) -> None:
+    if dispatch.status != "draft":
+        raise DispatchError("already_handled", f"This message is already {dispatch.status}.")
+    dispatch.place = place.strip()[:200]
+    await db.flush()
 
 
 async def latest_draft(
@@ -348,6 +368,8 @@ def message_text(dispatch: Dispatch) -> str:
         lines = [f"📅 {who}ning yig'ilish haqidagi xabari{title}", "", dispatch.text]
         if dispatch.when_text:
             lines.append(f"🕒 Vaqti: {dispatch.when_text}")
+        if dispatch.place:
+            lines.append(f"📍 Joyi: {dispatch.place}")
         lines += ["", "Iltimos, qatnashishingizni quyidagi tugma orqali bildiring."]
     elif dispatch.kind == "question":
         lines = [f"❓ {who}ning so'rovi{title}", "", dispatch.text]
@@ -370,6 +392,8 @@ def voice_text(dispatch: Dispatch) -> str:
     if dispatch.kind == "meeting":
         if when:
             spoken += f" Yig'ilish vaqti: {when}."
+        if dispatch.place:
+            spoken += f" Joyi: {dispatch.place}."
         spoken += " Iltimos, qatnashishingizni tugma orqali bildiring."
     elif dispatch.kind == "question":
         if when:
@@ -411,6 +435,10 @@ async def _synthesize(voice: Any, text: str) -> tuple[bytes | None, str, str]:
 async def send(
     db: AsyncSession, dispatch: Dispatch, *, telegram: TelegramClient, voice: Any
 ) -> Dispatch:
+    if needs_place(dispatch):
+        raise DispatchError(
+            "no_place", "Yig'ilish joyi aytilmagan: qayerda bo'lishini ayting, keyin yuboraman."
+        )
     claimed = await db.execute(
         update(Dispatch)
         .where(Dispatch.id == dispatch.id, Dispatch.status == "draft")
@@ -551,16 +579,20 @@ async def _button(
     if code == "y":
         delivery.response, delivery.reason, delivery.awaiting_reason = "attending", None, False
         reply = "✅ Rahmat! Qatnashishingiz qayd etildi."
+        status = "✅ Javobingiz: qatnashaman"
     elif code == "n":
         delivery.response, delivery.awaiting_reason = "declined", True
         reply = ASK_REASON
+        status = "❌ Javobingiz: kela olmayman — sababini shu chatga yozing"
     elif code == "r":
         # The answer itself arrives as the person's next message (see _reason).
         delivery.awaiting_reason = True
         reply = ASK_ANSWER
+        status = "✍️ Javobingizni shu chatga yozing"
     else:
         delivery.response, delivery.awaiting_reason = "accepted", False
         reply = "✅ Rahmat! Topshiriqni qabul qilganingiz qayd etildi."
+        status = "✅ Topshiriq qabul qilindi"
     delivery.responded_at = now
     message.processed_at, message.outcome = now, f"dispatch_{delivery.response or 'answering'}"
     audit(
@@ -568,11 +600,16 @@ async def _button(
         {"dispatch_id": str(dispatch.id), "label": delivery.label, "response": delivery.response},
     )  # fmt: skip
     await db.flush()
+    # Two visible confirmations: the message itself shows the answer (its buttons go), and
+    # a short reply follows; either one is enough if Telegram drops the other.
     if client is not None and delivery.text_message_id:
         try:
-            await remove_buttons(client, delivery.chat_id, delivery.text_message_id)
+            await edit_text(
+                client, delivery.chat_id, delivery.text_message_id,
+                f"{message_text(dispatch)}\n\n{status}",
+            )  # fmt: skip
         except TelegramError as exc:
-            logger.info("Could not remove dispatch buttons: %s", exc.message)
+            logger.warning("Could not mark the dispatch message answered: %s", exc.message)
     await _reply(client, delivery.chat_id, reply)
 
 
@@ -798,6 +835,7 @@ def dispatch_out(dispatch: Dispatch, rows: list[DispatchDelivery]) -> dict[str, 
         "title": dispatch.title,
         "text": dispatch.text,
         "when_text": dispatch.when_text,
+        "place": dispatch.place,
         "status": dispatch.status,
         "voice": dispatch.voice,
         "voice_error": dispatch.voice_error,

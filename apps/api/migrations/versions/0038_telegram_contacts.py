@@ -5,7 +5,7 @@
   itself through the invite link but is not on the owner's list;
 - telegram_invites: the owner's one shared bot link (its code links nobody by itself).
 - dispatches: a "question" kind ("why was the task not done?") whose written answers are
-  stored as the "answered" response.
+  stored as the "answered" response, and the meeting place.
 - PostgreSQL: row level security on, no privileges for PUBLIC/anon/authenticated (Supabase
   data API); EZO's API is the only door.
 
@@ -51,6 +51,9 @@ def upgrade() -> None:
         )
 
     with op.batch_alter_table("dispatches", schema=None) as batch_op:
+        batch_op.add_column(
+            sa.Column("place", sa.String(length=200), server_default="", nullable=False)
+        )
         batch_op.drop_constraint("kind", type_="check")
         batch_op.create_check_constraint("kind", "kind IN ('task','meeting','question')")
     with op.batch_alter_table("dispatch_deliveries", schema=None) as batch_op:
@@ -105,6 +108,7 @@ def downgrade() -> None:
     with op.batch_alter_table("dispatches", schema=None) as batch_op:
         batch_op.drop_constraint("kind", type_="check")
         batch_op.create_check_constraint("kind", "kind IN ('task','meeting')")
+        batch_op.drop_column("place")
     op.execute("DELETE FROM telegram_recipients WHERE status = 'requested'")
     with op.batch_alter_table("telegram_recipients", schema=None) as batch_op:
         batch_op.drop_constraint("status", type_="check")
