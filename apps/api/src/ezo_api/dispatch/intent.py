@@ -14,7 +14,7 @@ _NOT_PEOPLE = (
 # Spoken requests often come as the verbal noun ("xabar yuborish") or "-sin"/"-ishingiz".
 _ASK = r"(ib\s+qo'y\w*|ib\s+ber\w*|ingiz|ing|gin|ish(ingiz|ing)?|sin|sangiz)?"
 _TELL = (
-    rf"(ayt{_ASK}|yetkaz{_ASK}|"
+    rf"(ayt{_ASK}|yetkaz{_ASK}|eslat{_ASK}|"
     rf"xabar\s+(ber|yubor|qil|jo'nat){_ASK})\b"
 )
 PERSON = re.compile(

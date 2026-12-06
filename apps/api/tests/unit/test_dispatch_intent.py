@@ -32,6 +32,12 @@ from ezo_api.jarvis.telegram import parse_update
         "Ertaga soat 9:00 da yig'ilish borligini Umidga yetkazish.",
         "Telegram bot orqali Umidga ertaga soat 9:00 da yig'ilish borligini yozish.",
         "Ertaga majlis borligini Umidga yozib qo'y",
+        # As said: "yoz", "yetkaz", "ayt", "eslat".
+        "Umidga yetkaz, ertaga soat 9 da yig'ilish",
+        "Umidga eslat, ertaga soat 9 da yig'ilish bor",
+        "Ertaga soat 9 da yig'ilish borligini Umidga eslat",
+        "Umidga yoz, ertaga soat 9 da yig'ilish",
+        "Umidga ayt, ertaga soat 9 da kirsin",
         # By role and by group.
         "Bandlik bo'yicha o'rinbosarimga ayt, ertagacha hisobot bersin",
         "70 ta hokim yordamchilariga ertaga majlis bo'lishini ayt",

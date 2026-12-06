@@ -83,7 +83,8 @@ UZ_TRANSCRIBE_PROMPT = (
     "o'zbekcha yozing, boshqa tilga tarjima qilmang. Adabiy til va shevalar: bo'votti, "
     "bo'lyapti, qivor, qilib ber, opkel, olib kel, qanaqa, nechta, nima gap. O', g', q, x, h "
     "tovushlarini farqlang. Atamalar: hokimiyat, hokim, mahalla, murojaat, topshiriq, qaror, "
-    "bandlik, hisobot, Excel, EZO."
+    "bandlik, hisobot, Excel, EZO. Buyruqlarni aytilgandek yozing: Umidga ayt, yetkaz, yoz, "
+    "eslat, xabar yubor (aytish, yozish emas)."
 )
 UZ_VOCABULARY = [
     "EZO",
