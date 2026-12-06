@@ -176,7 +176,9 @@ class Settings(BaseSettings):
     )
 
     # Research tools.
-    # "auto": Tavily, then Claude web search, then Grounding with Google Search (Gemini key).
+    # "auto": every configured provider in order (Tavily, Claude web search, Grounding with
+    # Google Search through the Gemini key); the next one answers when one fails or finds
+    # nothing. A named provider: only that one. "none": no web search (not even Wikipedia).
     web_search_provider: Literal["auto", "anthropic", "tavily", "gemini", "none"] = Field(
         default="auto", alias="EZO_WEB_SEARCH_PROVIDER"
     )
@@ -187,8 +189,8 @@ class Settings(BaseSettings):
         alias="EZO_WEB_SEARCH_GEMINI_MODEL",
     )
     tavily_api_key: SecretStr | None = Field(default=None, alias="TAVILY_API_KEY")
-    # When the web search provider fails (rejected key, used-up quota) or none is set,
-    # Wikipedia's search API (no key) still gives real pages to read. "none" turns it off.
+    # The chain's last link: Wikipedia's search API (no key) when every provider failed or
+    # found nothing. Never used for recent news. "none" turns it off.
     web_search_fallback: Literal["wikipedia", "none"] = Field(
         default="wikipedia", alias="EZO_WEB_SEARCH_FALLBACK"
     )

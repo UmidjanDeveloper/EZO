@@ -186,6 +186,10 @@ _FAILURE_TEXT = {
     "auth": "The web search provider rejected EZO's key, so nothing was searched online.",
     "quota": "The web search quota is used up for now, so nothing (more) was searched online.",
     "network": "The web search provider could not be reached (network problem).",
+    "timeout": "The web search provider did not answer in time.",
+    "invalid_response": "The web search provider sent an answer EZO could not read.",
+    "blocked": "The web search provider refused this query.",
+    "unsupported_query": "The web search provider did not accept this query.",
     "provider": "The web search provider returned an error.",
 }
 
@@ -194,7 +198,17 @@ def search_failure_note(kinds: list[str], *, any_results: bool) -> str | None:
     """One honest sentence about why web evidence is missing (None when it is not)."""
     if any_results:
         return None
-    for kind in ("not_configured", "auth", "quota", "network", "provider"):
+    for kind in (
+        "not_configured",
+        "auth",
+        "quota",
+        "network",
+        "timeout",
+        "invalid_response",
+        "blocked",
+        "unsupported_query",
+        "provider",
+    ):
         if kind in kinds:
             return (
                 _FAILURE_TEXT[kind]

@@ -179,7 +179,7 @@ shows which providers are connected and which model each route uses.
 | Setting (`.env`) | What it does | Default |
 |---|---|---|
 | `TAVILY_API_KEY` | Web search through Tavily | empty |
-| `EZO_WEB_SEARCH_PROVIDER` | `auto`, `anthropic`, `tavily` or `none` | `auto` |
+| `EZO_WEB_SEARCH_PROVIDER` | `auto` (every configured provider in order: Tavily, Anthropic, Gemini), `anthropic`, `tavily`, `gemini` or `none` | `auto` |
 | `EZO_MAX_UPLOAD_MB` | Largest upload | `25` |
 | `EZO_STORAGE_DIR` | Where uploaded files are kept | `apps/api/storage` (Docker: volume `ezo-storage`) |
 | `EZO_VECTOR_STORE` | `auto`, `pgvector` or `local` | `auto` |

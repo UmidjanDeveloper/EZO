@@ -47,6 +47,7 @@ from ezo_api.core.language import (
 )
 from ezo_api.core.text import normalize
 from ezo_api.core.trace import Tracer
+from ezo_api.core.web_routing import WebRoute, is_chat, is_follow_up, route_web
 from ezo_api.db.base import utcnow
 from ezo_api.db.models import (
     AgentRun,
@@ -94,7 +95,11 @@ if TYPE_CHECKING:
 
 # "Internetdan qidir", "search the web": the research agent's job, even without web search.
 # "12 * 7 nechta?", "5 ning kvadrati necha?": arithmetic, not a lookup.
-_ARITHMETIC = re.compile(r"\d\s*[-+*/x×÷^]\s*\d|\bkvadrat|\bildiz|\bfoizi\b|\bsquare root")
+# A developer request that is a task (write/fix/build code), not a question about the world.
+_CODE_TASK = re.compile(
+    r"\b(yoz|tuz|tuzat|yarat|qur|debug|fix|write|build|implement|refactor|o'rnat|install|"
+    r"deploy|kod\w*|code|script|функци|напиши|исправ|установ)"
+)
 _ASKS_FOR_WEB = re.compile(r"internet|\bweb\b|google|saytlar|интернет|в сети|гугл")
 
 # Agents whose answers come from retrieval: in a library-scoped conversation they answer
@@ -294,6 +299,16 @@ async def _follows_weather(session: AsyncSession, conversation_id: uuid.UUID, te
     return previous is not None and wants_weather(previous)
 
 
+async def _previous_user_text(session: AsyncSession, conversation_id: uuid.UUID) -> str | None:
+    """The conversation's previous user message (the current one is saved after routing)."""
+    return await session.scalar(
+        select(Message.content)
+        .where(Message.conversation_id == conversation_id, Message.role == "user")
+        .order_by(Message.created_at.desc())
+        .limit(1)
+    )
+
+
 async def _follows_district(session: AsyncSession, conversation_id: uuid.UUID, text: str) -> bool:
     """The previous answer in this conversation came from the District Center and this
     message asks to warn or write to someone ("Madaminga yubor", "uni ogohlantir")."""
@@ -387,6 +402,37 @@ class EzoCore:
             enabled=hub.enabled,
         )
         return bool(needs)
+
+    async def _web_route(
+        self,
+        session: AsyncSession,
+        conversation: Conversation,
+        created: bool,
+        text: str,
+        current: Intent,
+    ) -> WebRoute | None:
+        """The web route of a general or developer message that needs the internet (None:
+        the current agent keeps it). Chat, translation, editing and arithmetic never do."""
+        previous = (
+            await _previous_user_text(session, conversation.id)
+            if not created and is_follow_up(text)
+            else None
+        )
+        route = route_web(
+            text,
+            previous_user=previous,
+            library_scope=conversation.library_id is not None,
+            data_api=lambda t: self._wants_live_data(t, Intent.GENERAL),
+        )
+        if route.kind not in ("world_fact", "time_dependent", "web_search"):
+            return None
+        if (
+            current == Intent.DEVELOPER
+            and route.kind != "web_search"
+            and _CODE_TASK.search(normalize(text))
+        ):
+            return None  # "Python'da fayl o'qish kodini yoz": the developer agent's task
+        return route
 
     async def prepare(self, session: AsyncSession, user: User, turn: TurnInput) -> PreparedTurn:
         tracer = Tracer()
@@ -540,6 +586,7 @@ class EzoCore:
                 and needs_grounding(turn.text)
                 and (place := place_context(turn.text)) is not None
                 and freshness(turn.text) != "news"
+                and is_chat(turn.text) is None  # "Bu matnni tahrir qil: …Xatirchi…" is editing
             ):
                 # "Xatirchi tumanida nechta maktab bor?", "Xatirchi aholisi qancha?": a fact
                 # about a district is searched and read, never answered from memory (and not
@@ -556,15 +603,25 @@ class EzoCore:
                 # live numbers from the public data APIs (ezo_api.apis) the question needs.
                 intent = IntentResult(Intent.GENERAL, 1.0, ("live_data",), intent.scores)
             elif (
-                intent.intent == Intent.GENERAL
+                intent.intent in (Intent.GENERAL, Intent.DEVELOPER)
                 and turn.forced_agent is None
                 and not turn.attachments
-                and needs_grounding(turn.text)
-                and not _ARITHMETIC.search(turn.text)
+                and (
+                    web_route := await self._web_route(
+                        session, conversation, created, turn.text, intent.intent
+                    )
+                )
+                is not None
             ):
-                # "Navoiy viloyati hokimi kim?", "Xatirchi haqida ma'lumot ber": factual
-                # lookups go to research (search, read, cite) instead of the model's memory.
-                intent = IntentResult(Intent.RESEARCH, 0.9, ("grounding",), intent.scores)
+                # "Navoiy viloyati hokimi kim?", "iPhone 16 qachon chiqarilgan?", "Bugun
+                # dunyoda nima bo'ldi?", "Python 3.14 qachon chiqdi?", then "Qaysi sanada?":
+                # facts about the world go to research (search, read, cite), never memory.
+                intent = IntentResult(
+                    Intent.RESEARCH,
+                    0.9,
+                    ("grounding", web_route.kind, web_route.reason),
+                    intent.scores,
+                )
             step.summary = f"{intent.intent.value} ({intent.confidence:.2f})" + (
                 f" signals={list(intent.signals)}" if intent.signals else ""
             )

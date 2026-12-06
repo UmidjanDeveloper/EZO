@@ -27,6 +27,7 @@ from ezo_api.schemas.api import (
     UserOut,
 )
 from ezo_api.security.audit import audit
+from ezo_api.tools.web_search import ChainWebSearch, WebSearchError, search_providers
 
 logger = logging.getLogger(__name__)
 # The health probe is public and never rate limited (a busy limiter must not make the
@@ -129,13 +130,7 @@ async def test_providers(
     Costs a few tokens each, so only the installation owner (or Super Admin) may run it.
     Results are kinds such as "ok" or "auth"; nothing about a key is returned.
     """
-    from ezo_api.account.entitlements import unlimited
-
-    if not unlimited(user, services.settings.owner_email):
-        raise HTTPException(
-            status_code=403,
-            detail={"code": "forbidden", "message": "Only the owner can test provider keys."},
-        )
+    _require_owner(services, user, "test provider keys")
     router_ = services.router
     warnings = key_warnings(services.settings)
     results = []
@@ -152,6 +147,103 @@ async def test_providers(
         )
     await session.commit()
     return {"offline": router_.is_offline, "providers": results}
+
+
+def _require_owner(services: ServicesDep, user: User, what: str) -> None:
+    from ezo_api.account.entitlements import unlimited
+
+    if not unlimited(user, services.settings.owner_email):
+        raise HTTPException(
+            status_code=403,
+            detail={"code": "forbidden", "message": f"Only the owner can {what}."},
+        )
+
+
+# A neutral, public query: no user data ever goes into a diagnostic search.
+WEB_SEARCH_PROBE_QUERY = "Navoiy viloyati"
+WEB_SEARCH_PROBE_PER_DAY = 10
+_PROBE_STATUS = {
+    "ok": "tested",
+    "no_results": "degraded",
+    "auth": "rejected",
+    "quota": "quota",
+}
+
+
+@router.get("/status/web-search", dependencies=limited)
+async def web_search_status(services: ServicesDep, user: CurrentUser) -> dict[str, object]:
+    """Which web search providers are configured, in which order, and how they did in this
+    process (cooldown after a rejected key or used-up quota). Calls no provider (free);
+    owner only. Key values are never returned, only whether each setting is set."""
+    _require_owner(services, user, "see web search diagnostics")
+    settings = services.settings
+    provider = services.web_search
+    if isinstance(provider, ChainWebSearch):
+        chain = provider.describe()
+    else:
+        chain = [
+            {"name": p.name, "encyclopedic": p.encyclopedic, "cooling_down": False}
+            for p in search_providers(provider)
+        ]
+    return {
+        "provider_setting": settings.web_search_provider,
+        "fallback_setting": settings.web_search_fallback,
+        "keys_set": {
+            "TAVILY_API_KEY": settings.tavily_api_key is not None,
+            "ANTHROPIC_API_KEY": settings.anthropic_api_key is not None,
+            "GEMINI_API_KEY": settings.gemini_api_key is not None,
+        },
+        "chain": chain,
+        "limits": {
+            "mode": settings.research_mode,
+            "max_seconds": settings.research_max_seconds,
+            "max_queries": settings.research_max_queries,
+            "max_pages": settings.research_max_pages,
+        },
+        "probe": "not run: POST /api/status/web-search/test runs one real, paid query per provider",
+    }
+
+
+@router.post("/status/web-search/test", dependencies=[Depends(rate_limit("chat"))])
+async def test_web_search(
+    services: ServicesDep, session: SessionDep, user: CurrentUser
+) -> dict[str, object]:
+    """The owner's explicit web search test: ONE real query per configured provider.
+
+    Paid providers (Tavily, Claude, Gemini) charge for it, so it is a separate POST, owner
+    only, and limited to a few runs a day. The query is a fixed public phrase.
+    Status per provider: tested / rejected / quota / degraded (with the error kind).
+    """
+    _require_owner(services, user, "test web search providers")
+    services.daily_limiter.check(f"web-search-test:{user.id}", WEB_SEARCH_PROBE_PER_DAY)
+    rows: list[dict[str, object]] = []
+    for provider in search_providers(services.web_search):
+        try:
+            results = await provider.search(WEB_SEARCH_PROBE_QUERY, 1, False)
+            outcome = "ok" if results else "no_results"
+            message = ""
+        except WebSearchError as exc:
+            outcome, message = exc.kind, exc.message
+        status = _PROBE_STATUS.get(outcome, "degraded")
+        audit(
+            session,
+            user.id,
+            "web_search.provider_test",
+            "web_search",
+            provider.name,
+            {"outcome": outcome},
+        )
+        rows.append(
+            {
+                "name": provider.name,
+                "status": status,
+                "outcome": outcome,
+                "message": message[:200],
+                "paid": not provider.encyclopedic,
+            }
+        )
+    await session.commit()
+    return {"query": WEB_SEARCH_PROBE_QUERY, "providers": rows, "configured": bool(rows)}
 
 
 @router.get("/me", dependencies=limited)

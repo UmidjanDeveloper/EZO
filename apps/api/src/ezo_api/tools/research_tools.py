@@ -18,7 +18,12 @@ from ezo_api.knowledge.retrieval.sources import SourceRef
 from ezo_api.learning.service import resolve_library_documents
 from ezo_api.tools.base import Tool, ToolContext, ToolResult
 from ezo_api.tools.reliability import score_url
-from ezo_api.tools.web_search import WebSearchError
+from ezo_api.tools.web_search import (
+    ChainWebSearch,
+    SearchAttempt,
+    SearchReport,
+    WebSearchError,
+)
 
 FETCH_EXCERPT_CHARS = 4_000
 # Search providers that link results through their own redirect service (Grounding with
@@ -113,15 +118,39 @@ class WebSearchTool(Tool[WebSearchArgs]):
                 error="Web search is not configured.",
                 data={"error_kind": "not_configured"},
             )
-        try:
-            results = await provider.search(args.query, args.max_results, args.recent)
-        except WebSearchError as exc:
+        if isinstance(provider, ChainWebSearch):
+            report = await provider.search_report(args.query, args.max_results, args.recent)
+        else:
+            report = SearchReport(query=args.query)
+            try:
+                report.results = await provider.search(args.query, args.max_results, args.recent)
+            except WebSearchError as exc:
+                return ToolResult(
+                    ok=False,
+                    summary="",
+                    error=exc.message,
+                    data={"error_kind": exc.kind, "provider": provider.name},
+                )
+            outcome = "ok" if report.results else "no_results"
+            report.attempts.append(
+                SearchAttempt(provider.name, args.query, outcome, len(report.results))
+            )
+            report.used = provider.name if report.results else None
+        diagnostics = report.diagnostics()
+        error = report.error()
+        if error is not None:
             return ToolResult(
-                ok=False, summary="", error=exc.message, data={"error_kind": exc.kind}
+                ok=False,
+                summary="",
+                error=error.message,
+                data={"error_kind": error.kind, **diagnostics},
             )
         sources: list[SourceRef] = []
-        for item in results:
+        for item in report.results:
             reliability, primary, tier = score_url(_scored_url(item.url, item.title))
+            extra: dict[str, object] = {"provider": item.provider, "snippet_only": True}
+            if item.encyclopedic:
+                extra["encyclopedic"] = True
             sources.append(
                 SourceRef(
                     kind="web",
@@ -132,16 +161,26 @@ class WebSearchTool(Tool[WebSearchArgs]):
                     date=item.published,
                     reliability=reliability,
                     primary=primary,
-                    extra={"provider": item.provider, "snippet_only": True},
+                    extra=extra,
                 )
             )
-        fallback_reason = getattr(provider, "last_fallback_reason", None)
-        used = "wikipedia" if fallback_reason else provider.name
+        # Providers that failed or found nothing before the one that answered (this request).
+        before = report.failed_before
+        fallback_reason = (
+            "; ".join(f"{a.provider}: {a.message or a.outcome}" for a in before)
+            if sources and before
+            else None
+        )
+        if fallback_reason:
+            diagnostics["fallback_reason"] = fallback_reason
+        if not sources:
+            diagnostics["error_kind"] = "no_results"
+        used = report.used or "none"
         return ToolResult(
             ok=True,
             summary=f"{len(sources)} results via {used}"
-            + (f" (main search failed: {fallback_reason})" if fallback_reason else ""),
-            data={"fallback_reason": fallback_reason} if fallback_reason else None,
+            + (f" (earlier providers: {fallback_reason})" if fallback_reason else ""),
+            data=diagnostics,
             sources=sources,
         )
 

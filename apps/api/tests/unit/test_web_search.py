@@ -111,7 +111,9 @@ async def test_anthropic_web_search_error_object() -> None:
 
 
 def test_provider_selection() -> None:
-    assert build_web_search("auto", "t", "a", "m").name == "tavily"  # type: ignore[union-attr]
+    # "auto" chains every configured provider, in a fixed order.
+    assert build_web_search("auto", "t", "a", "m").name == "tavily+anthropic"  # type: ignore[union-attr]
+    assert build_web_search("tavily", "t", "a", "m").name == "tavily"  # type: ignore[union-attr]
     assert build_web_search("auto", None, "a", "m").name == "anthropic"  # type: ignore[union-attr]
     assert build_web_search("auto", None, None, "m") is None
     assert build_web_search("none", "t", "a", "m") is None

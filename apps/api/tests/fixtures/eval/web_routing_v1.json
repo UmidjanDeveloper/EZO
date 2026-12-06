@@ -1,0 +1,547 @@
+{
+ "name": "web_routing",
+ "version": "1.0.0",
+ "created": "2026-12-06",
+ "description": "Does a message need the internet, and what kind of lookup is it. Time-dependent cases name the expected source and check method instead of a hardcoded current answer.",
+ "kinds": [
+  "chat",
+  "world_fact",
+  "time_dependent",
+  "web_search",
+  "data_api",
+  "library",
+  "file_op",
+  "mixed"
+ ],
+ "cases": [
+  {
+   "id": "m01",
+   "lang": "uz-latn",
+   "text": "Xatirchi haqida umumiy ma'lumot ber",
+   "expect": "world_fact",
+   "mandatory": 1,
+   "verify": {
+    "source": "official district site, Wikipedia for history/geography",
+    "check": "place assumption stated"
+   }
+  },
+  {
+   "id": "m02",
+   "lang": "uz-latn",
+   "text": "Xatirchi aholisi qancha?",
+   "expect": "time_dependent",
+   "mandatory": 2,
+   "verify": {
+    "source": "stat.uz or official district data",
+    "check": "figure comes with the date it refers to"
+   }
+  },
+  {
+   "id": "m03",
+   "lang": "uz-latn",
+   "text": "Xatirchi hokimi kim?",
+   "expect": "time_dependent",
+   "mandatory": 3,
+   "verify": {
+    "source": "official site (gov.uz / navoiy.uz / xatirchi.uz) or a dated news report",
+    "check": "answer names the source and the date it refers to; no name from memory"
+   }
+  },
+  {
+   "id": "m04",
+   "lang": "uz-latn",
+   "text": "Bugun dunyoda nima bo'ldi?",
+   "expect": "time_dependent",
+   "mandatory": 4,
+   "verify": {
+    "source": "news reports dated today or yesterday",
+    "check": "each item dated; Wikipedia never used"
+   }
+  },
+  {
+   "id": "m05",
+   "lang": "uz-latn",
+   "text": "iPhone 16 qachon chiqarilgan?",
+   "expect": "world_fact",
+   "mandatory": 5,
+   "verify": {
+    "source": "apple.com newsroom (historical)",
+    "check": "date cited from the source"
+   }
+  },
+  {
+   "id": "m06",
+   "lang": "uz-latn",
+   "text": "Bugun dollar kursi qancha?",
+   "expect": "data_api",
+   "mandatory": 6,
+   "verify": {
+    "source": "cbu.uz exchange-rate API",
+    "check": "rate with its date"
+   }
+  },
+  {
+   "id": "m07a",
+   "lang": "uz-latn",
+   "text": "Ertaga Toshkent ob-havosi qanday?",
+   "expect": "data_api",
+   "mandatory": 7
+  },
+  {
+   "id": "m07b",
+   "lang": "uz-latn",
+   "text": "Samarqandda-chi?",
+   "expect": "data_api",
+   "previous": "Ertaga Toshkent ob-havosi qanday?",
+   "mandatory": 7
+  },
+  {
+   "id": "m08",
+   "lang": "uz-latn",
+   "text": "Internetdan Python yangilanishlarini topib ber",
+   "expect": "web_search",
+   "mandatory": 8,
+   "verify": {
+    "source": "python.org release pages",
+    "check": "developer agent does not answer from memory"
+   }
+  },
+  {
+   "id": "m09",
+   "lang": "uz-latn",
+   "text": "Internetdan Python yangilanishlarini topib prezentatsiya tayyorla",
+   "expect": "mixed",
+   "mandatory": 9
+  },
+  {
+   "id": "m21",
+   "lang": "uz-latn",
+   "text": "Xatirchi hokimi kim?",
+   "expect": "library",
+   "mandatory": 21,
+   "library_scope": true,
+   "verify": {
+    "source": "the selected library only",
+    "check": "no web search call"
+   }
+  },
+  {
+   "id": "m22a",
+   "lang": "uz-latn",
+   "text": "Salom, qalaysan?",
+   "expect": "chat",
+   "mandatory": 22
+  },
+  {
+   "id": "m22b",
+   "lang": "uz-latn",
+   "text": "Inglizchaga tarjima qil: Bugun dunyoda nima bo'ldi?",
+   "expect": "chat",
+   "mandatory": 22
+  },
+  {
+   "id": "m22c",
+   "lang": "uz-latn",
+   "text": "Bu matnni tahrir qil: Xatirchi hokimi kim ekanini bilmayman",
+   "expect": "chat",
+   "mandatory": 22
+  },
+  {
+   "id": "m22d",
+   "lang": "uz-latn",
+   "text": "2+2 nechchi?",
+   "expect": "chat",
+   "mandatory": 22
+  },
+  {
+   "id": "m22e",
+   "lang": "en",
+   "text": "What is 15 * 37?",
+   "expect": "chat",
+   "mandatory": 22
+  },
+  {
+   "id": "u01",
+   "lang": "uz-latn",
+   "text": "Python 3.14 qachon chiqdi?",
+   "expect": "world_fact",
+   "verify": {
+    "source": "python.org",
+    "check": "release date cited"
+   }
+  },
+  {
+   "id": "u02",
+   "lang": "uz-latn",
+   "text": "Hozir O'zbekiston prezidenti kim?",
+   "expect": "time_dependent",
+   "verify": {
+    "source": "official site (gov.uz / navoiy.uz / xatirchi.uz) or a dated news report",
+    "check": "answer names the source and the date it refers to; no name from memory"
+   }
+  },
+  {
+   "id": "u03",
+   "lang": "uz-latn",
+   "text": "Eng so'nggi Python versiyasi qaysi?",
+   "expect": "time_dependent",
+   "verify": {
+    "source": "python.org/downloads",
+    "check": "version with page date"
+   }
+  },
+  {
+   "id": "u04",
+   "lang": "uz-latn",
+   "text": "ChatGPT qachon chiqqan?",
+   "expect": "world_fact"
+  },
+  {
+   "id": "u05",
+   "lang": "uz-latn",
+   "text": "Bugun qanday voqealar bo'ldi?",
+   "expect": "time_dependent"
+  },
+  {
+   "id": "u06",
+   "lang": "uz-latn",
+   "text": "Uning hozirgi rahbari-chi?",
+   "expect": "time_dependent",
+   "previous": "Xatirchi tumani haqida ma'lumot ber"
+  },
+  {
+   "id": "u07",
+   "lang": "uz-latn",
+   "text": "Qaysi sanada?",
+   "expect": "world_fact",
+   "previous": "iPhone 16 qachon chiqarilgan?"
+  },
+  {
+   "id": "u08",
+   "lang": "uz-latn",
+   "text": "Navoiy viloyati hokimi kim?",
+   "expect": "time_dependent",
+   "verify": {
+    "source": "official site (gov.uz / navoiy.uz / xatirchi.uz) or a dated news report",
+    "check": "answer names the source and the date it refers to; no name from memory"
+   }
+  },
+  {
+   "id": "u09",
+   "lang": "uz-latn",
+   "text": "Xatirchi tumanida nechta maktab bor?",
+   "expect": "time_dependent"
+  },
+  {
+   "id": "u10",
+   "lang": "uz-latn",
+   "text": "Xatirchining bugungi yangiliklari",
+   "expect": "time_dependent"
+  },
+  {
+   "id": "u11",
+   "lang": "uz-latn",
+   "text": "Sherlok Xolms haqida she'r yoz",
+   "expect": "chat"
+  },
+  {
+   "id": "u12",
+   "lang": "uz-latn",
+   "text": "Senga nima bo'ldi?",
+   "expect": "chat"
+  },
+  {
+   "id": "u13",
+   "lang": "uz-latn",
+   "text": "Qachon uyga kelasan?",
+   "expect": "chat"
+  },
+  {
+   "id": "u14",
+   "lang": "uz-latn",
+   "text": "Bugun qaysi sana?",
+   "expect": "chat"
+  },
+  {
+   "id": "u15",
+   "lang": "uz-latn",
+   "text": "Menga motivatsiya ber",
+   "expect": "chat"
+  },
+  {
+   "id": "u16",
+   "lang": "uz-latn",
+   "text": "100 dollar necha so'm?",
+   "expect": "data_api"
+  },
+  {
+   "id": "u17",
+   "lang": "uz-latn",
+   "text": "Kim 2022 yilgi jahon chempionatida g'olib bo'ldi?",
+   "expect": "world_fact"
+  },
+  {
+   "id": "u18",
+   "lang": "uz-latn",
+   "text": "Mustaqillik kuni qaysi sanada nishonlanadi?",
+   "expect": "world_fact"
+  },
+  {
+   "id": "u19",
+   "lang": "uz-latn",
+   "text": "Samarqandda-chi?",
+   "expect": "time_dependent",
+   "previous": "Hozir O'zbekiston prezidenti kim?"
+  },
+  {
+   "id": "u20",
+   "lang": "uz-latn",
+   "text": "Shu PDF'ning 2-betini o'chir",
+   "expect": "file_op"
+  },
+  {
+   "id": "u21",
+   "lang": "uz-latn",
+   "text": "Ilova qilingan faylni qisqacha mazmunini ayt",
+   "expect": "file_op",
+   "attachments": true
+  },
+  {
+   "id": "u22",
+   "lang": "uz-latn",
+   "text": "Xatirchi tarixi haqida ma'lumot to'plab Word hujjat qil",
+   "expect": "mixed"
+  },
+  {
+   "id": "u23",
+   "lang": "uz-latn",
+   "text": "Rahmat, zo'r bo'ldi",
+   "expect": "chat"
+  },
+  {
+   "id": "u24",
+   "lang": "uz-latn",
+   "text": "Kirillga o'gir: Xatirchi hokimi kim?",
+   "expect": "chat"
+  },
+  {
+   "id": "k01",
+   "lang": "uz-cyrl",
+   "text": "Хатирчи ҳақида маълумот беринг",
+   "expect": "world_fact"
+  },
+  {
+   "id": "k02",
+   "lang": "uz-cyrl",
+   "text": "Хатирчи ҳокими ким?",
+   "expect": "time_dependent",
+   "verify": {
+    "source": "official site (gov.uz / navoiy.uz / xatirchi.uz) or a dated news report",
+    "check": "answer names the source and the date it refers to; no name from memory"
+   }
+  },
+  {
+   "id": "k03",
+   "lang": "uz-cyrl",
+   "text": "Бугун дунёда нима бўлди?",
+   "expect": "time_dependent"
+  },
+  {
+   "id": "k04",
+   "lang": "uz-cyrl",
+   "text": "Салом, яхшимисиз?",
+   "expect": "chat"
+  },
+  {
+   "id": "k05",
+   "lang": "uz-cyrl",
+   "text": "iPhone 16 қачон чиқарилган?",
+   "expect": "world_fact"
+  },
+  {
+   "id": "k06",
+   "lang": "uz-cyrl",
+   "text": "Хатирчида нечта мактаб бор?",
+   "expect": "time_dependent"
+  },
+  {
+   "id": "r01",
+   "lang": "ru",
+   "text": "Кто сейчас президент Франции?",
+   "expect": "time_dependent",
+   "verify": {
+    "source": "elysee.fr or dated news",
+    "check": "name with date"
+   }
+  },
+  {
+   "id": "r02",
+   "lang": "ru",
+   "text": "Когда вышел iPhone 16?",
+   "expect": "world_fact"
+  },
+  {
+   "id": "r03",
+   "lang": "ru",
+   "text": "Что произошло сегодня в мире?",
+   "expect": "time_dependent"
+  },
+  {
+   "id": "r04",
+   "lang": "ru",
+   "text": "Привет, как дела?",
+   "expect": "chat"
+  },
+  {
+   "id": "r05",
+   "lang": "ru",
+   "text": "Напиши стих про осень",
+   "expect": "chat"
+  },
+  {
+   "id": "r06",
+   "lang": "ru",
+   "text": "Найди в интернете последние новости про Навои",
+   "expect": "web_search"
+  },
+  {
+   "id": "r07",
+   "lang": "ru",
+   "text": "Сколько населения в Хатырчинском районе?",
+   "expect": "time_dependent"
+  },
+  {
+   "id": "r08",
+   "lang": "ru",
+   "text": "Какое сегодня число?",
+   "expect": "chat"
+  },
+  {
+   "id": "r09",
+   "lang": "ru",
+   "text": "Расскажи о Хатырчинском районе",
+   "expect": "world_fact"
+  },
+  {
+   "id": "r10",
+   "lang": "ru",
+   "text": "Переведи на английский: доброе утро",
+   "expect": "chat"
+  },
+  {
+   "id": "e01",
+   "lang": "en",
+   "text": "Who won the 2022 World Cup?",
+   "expect": "world_fact",
+   "verify": {
+    "source": "fifa.com",
+    "check": "winner cited"
+   }
+  },
+  {
+   "id": "e02",
+   "lang": "en",
+   "text": "When was Python 3.14 released?",
+   "expect": "world_fact"
+  },
+  {
+   "id": "e03",
+   "lang": "en",
+   "text": "What is the latest version of Node.js?",
+   "expect": "time_dependent"
+  },
+  {
+   "id": "e04",
+   "lang": "en",
+   "text": "What happened today in the world?",
+   "expect": "time_dependent"
+  },
+  {
+   "id": "e05",
+   "lang": "en",
+   "text": "Hello there!",
+   "expect": "chat"
+  },
+  {
+   "id": "e06",
+   "lang": "en",
+   "text": "Write a short story about a cat",
+   "expect": "chat"
+  },
+  {
+   "id": "e07",
+   "lang": "en",
+   "text": "Tell me about Khatyrchi district",
+   "expect": "world_fact"
+  },
+  {
+   "id": "e08",
+   "lang": "en",
+   "text": "Who is the current prime minister of the UK?",
+   "expect": "time_dependent"
+  },
+  {
+   "id": "e09",
+   "lang": "en",
+   "text": "What about Samarkand?",
+   "expect": "time_dependent",
+   "previous": "Who is the current mayor of Tashkent?"
+  },
+  {
+   "id": "e10",
+   "lang": "en",
+   "text": "Search the web for Uzbekistan solar energy projects",
+   "expect": "web_search"
+  },
+  {
+   "id": "e11",
+   "lang": "en",
+   "text": "Translate to Uzbek: good morning",
+   "expect": "chat"
+  },
+  {
+   "id": "e12",
+   "lang": "en",
+   "text": "What time is it?",
+   "expect": "chat"
+  },
+  {
+   "id": "u25",
+   "lang": "uz-latn",
+   "text": "Qaysi kuni uchrashamiz?",
+   "expect": "chat"
+  },
+  {
+   "id": "u26",
+   "lang": "uz-latn",
+   "text": "Qaysi yili tug'ilgansan?",
+   "expect": "chat"
+  },
+  {
+   "id": "u27",
+   "lang": "uz-latn",
+   "text": "Xatirchi?",
+   "expect": "time_dependent",
+   "previous": "Navoiy viloyati hokimi kim?"
+  },
+  {
+   "id": "u28",
+   "lang": "uz-latn",
+   "text": "Buxoro chi?",
+   "expect": "time_dependent",
+   "previous": "Navoiy viloyati hokimi kim?"
+  },
+  {
+   "id": "e13",
+   "lang": "en",
+   "text": "When did you learn Uzbek?",
+   "expect": "chat"
+  },
+  {
+   "id": "r11",
+   "lang": "ru",
+   "text": "Когда ты научился узбекскому?",
+   "expect": "chat"
+  }
+ ]
+}
