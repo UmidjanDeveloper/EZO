@@ -12,6 +12,7 @@ reads the bot with getUpdates (Telegram refuses both at once).
 from __future__ import annotations
 
 import hmac
+import json
 import logging
 import re
 from typing import Any
@@ -77,11 +78,15 @@ async def telegram_webhook(request: Request, services: ServicesDep) -> dict[str,
     given = request.headers.get("x-telegram-bot-api-secret-token", "")
     if not hmac.compare_digest(given.encode(), secret.encode()):
         raise HTTPException(401, detail={"code": "unauthorized", "message": "Unauthorized."})
-    body = await request.body()
-    if len(body) > MAX_UPDATE_BYTES:
-        return {"ok": True}
+    # The edge guard lets this path through without EZO's API token, so the size limit is
+    # enforced here while the body arrives.
+    body = bytearray()
+    async for chunk in request.stream():
+        body.extend(chunk)
+        if len(body) > MAX_UPDATE_BYTES:
+            return {"ok": True}
     try:
-        update = await request.json()
+        update = json.loads(body)
     except ValueError:
         return {"ok": True}
     item = parse_update(update)

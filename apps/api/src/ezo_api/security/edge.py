@@ -45,6 +45,9 @@ PUBLIC_PATHS = frozenset(
         "/api/auth/owner-setup",
         # Its own secret (EZO_CRON_SECRET), checked in the route.
         "/api/cron/tick",
+        # Telegram cannot send EZO's API token; the route checks Telegram's secret header
+        # (EZO_TELEGRAM_WEBHOOK_SECRET) before reading the body, and reads at most 256 KB.
+        "/api/telegram/webhook",
     }
 )
 SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
