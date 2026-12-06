@@ -28,6 +28,10 @@ from ezo_api.jarvis.telegram import parse_update
         # Spoken (voice) forms: the verbal noun and quoted text.
         "Umidga \"Ertaga yig'ilish soat 9:00 larda bo'lishi\" haqida xabar yuborish.",
         "Madamga aytsangiz, hisobotni bugun bersin",
+        "Telegram orqali Umidga ertaga soat 11:00 da yig'ilish borligini yozish.",
+        "Ertaga soat 9:00 da yig'ilish borligini Umidga yetkazish.",
+        "Telegram bot orqali Umidga ertaga soat 9:00 da yig'ilish borligini yozish.",
+        "Ertaga majlis borligini Umidga yozib qo'y",
         # By role and by group.
         "Bandlik bo'yicha o'rinbosarimga ayt, ertagacha hisobot bersin",
         "70 ta hokim yordamchilariga ertaga majlis bo'lishini ayt",
@@ -51,6 +55,8 @@ def test_dispatch_requests(text: str) -> None:
         "Telegram orqali yubor",  # nobody named
         "Menga yubor",
         "Umidga xabar yuborildimi?",
+        "Majlis bo'yicha hokimlikka xat yozib ber",
+        "Yig'ilish bayonnomasini vazirlikka yuborish uchun tayyorla",
         "Kimga xabar yuborish mumkin?",
         "Hisobotni Umidga faylda yubor",  # a file: JARVIS
     ],

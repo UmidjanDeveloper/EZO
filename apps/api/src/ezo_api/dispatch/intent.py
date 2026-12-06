@@ -30,7 +30,16 @@ PERSON_SEND = re.compile(
     rf"\b(?!(?:{_NOT_PEOPLE})\b)[a-z'ʻ’]{{3,}}(ga|ka|qa|larga)\s+"
     rf"(yubor|jo'nat|yoz){_ASK}\b"
 )
-TELEGRAM_SEND = re.compile(r"\btelegram(\s+orqali|dan|ga)?\s+(\S+\s+){0,3}?(yoz|yubor|jo'nat)\w*")
+TELEGRAM_SEND = re.compile(
+    r"\btelegram(\s+bot\w*)?(\s+orqali|dan|ga)?\s+(\S+\s+){0,12}?(yoz|yubor|jo'nat)\w*"
+)
+# "Ertaga soat 9 da yig'ilish borligini Umidga yozish": a meeting, a person, a send verb
+# at the end (Uzbek word order). Letters and minutes stay with the chancery drafter.
+PERSON_MEETING = re.compile(
+    rf"\b(?!(?:{_NOT_PEOPLE})\b)[a-z'ʻ’]{{3,}}(ga|ka|qa|larga)\s+(\S+\s+){{0,10}}?"
+    rf"(yoz|yubor|jo'nat){_ASK}\b"
+)
+LETTERS = re.compile(r"\b(xat|maktub|ariza|bayonnoma|so'rovnoma|rasmiy\s+so'rov)\w*")
 NAMED = re.compile(rf"\b(?!(?:{_NOT_PEOPLE})\b)[a-z'ʻ’]{{3,}}(ga|ka|qa|larga)\b")
 # Sending a file from the computer is JARVIS's job (approved device steps), not a dispatch.
 FILES = re.compile(
@@ -62,9 +71,14 @@ def wants_dispatch(text: str) -> bool:
     norm = normalize(text)
     if FILES.search(norm):
         return False
-    if PERSON.search(norm) or PERSON_SEND.search(norm):
+    if PERSON.search(norm):
+        return True
+    # Bare "send/write to X" is a dispatch unless a letter or minutes are being sent.
+    if PERSON_SEND.search(norm) and not LETTERS.search(norm):
         return True
     if TELEGRAM_SEND.search(norm) and NAMED.search(norm):
+        return True
+    if MEETING.search(norm) and PERSON_MEETING.search(norm) and not LETTERS.search(norm):
         return True
     return bool(MEETING.search(norm) and BROADCAST.search(norm))
 

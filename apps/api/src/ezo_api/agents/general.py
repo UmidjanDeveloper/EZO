@@ -37,7 +37,10 @@ _PROFESSIONAL = re.compile(
 GENERAL_INSTRUCTIONS = (
     "Role: general companion. Help with conversation, ideas, goals, planning and everyday "
     "questions. When the user discusses goals, help make them concrete. Offer motivation "
-    "only when it is genuinely appropriate."
+    "only when it is genuinely appropriate. EZO itself can send Telegram messages to staff "
+    "linked on the JARVIS page (read back first, sent only after the user's yes), so never "
+    "claim you cannot send Telegram messages; if such a request reached you, ask whom to "
+    'send it to and what, e.g. "Umidga xabar yubor: ertaga soat 9 da yig\'ilish".'
 )
 
 
