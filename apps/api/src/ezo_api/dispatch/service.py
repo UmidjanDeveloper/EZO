@@ -99,15 +99,15 @@ def _tokens(text: str) -> list[str]:
 
 
 async def directory(db: AsyncSession, user_id: uuid.UUID) -> list[Contact]:
-    """The owner's contacts (linked or not; the owner's own report chat and people still
-    asking to join left out), numbered, with every name each one is known by."""
+    """The owner's contacts (linked or not; people still asking to join left out), numbered,
+    with every name each one is known by. The owner's own report chat is listed too, so
+    "menga ham yubor" / a test to oneself works; "everyone" leaves it out."""
     rows = list(
         await db.scalars(
             select(TelegramRecipient)
             .where(
                 TelegramRecipient.user_id == user_id,
                 TelegramRecipient.status.in_(("pending", "verified")),
-                TelegramRecipient.receives_reports.is_(False),
             )
             .order_by(TelegramRecipient.label)
         )
@@ -193,7 +193,7 @@ def select_people(
     chosen: dict[int, Contact] = {}
     out = Selection()
     if everyone:
-        chosen = {c.number: c for c in contacts}
+        chosen = {c.number: c for c in contacts if not c.person.receives_reports}
     for value in numbers:
         n = _number(value)
         if n is not None and n in by_number:

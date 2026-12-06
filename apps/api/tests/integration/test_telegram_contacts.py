@@ -222,3 +222,20 @@ async def test_chat_chooses_people_by_role_and_group(
     assert "dispatches" not in events[-1][1]["message"]["metadata"]
     assert "«Sportchilar» guruhi" in (fake_anthropic.requests[-1].system or "")
     assert bot.of("sendVoice") == []
+
+
+def test_selection_keeps_the_owners_chat_out_of_everyone_but_not_out_of_names() -> None:
+    from ezo_api.dispatch.service import Contact, select_people
+
+    def person(label: str, reports: bool = False) -> TelegramRecipient:
+        return TelegramRecipient(
+            label=label, status="verified", chat_id="1", receives_reports=reports,
+            position="", groups=[],
+        )  # fmt: skip
+
+    contacts = [Contact(1, person("Umidjon", reports=True), ["Umidjon"]),
+                Contact(2, person("Botir"), ["Botir"])]  # fmt: skip
+    everyone = select_people(contacts, numbers=[], groups=[], everyone=True)
+    assert [p.label for p in everyone.recipients] == ["Botir"]
+    named = select_people(contacts, numbers=[1], groups=[], everyone=False)
+    assert [p.label for p in named.recipients] == ["Umidjon"]

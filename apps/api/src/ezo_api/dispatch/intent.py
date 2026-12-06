@@ -23,6 +23,11 @@ BROADCAST = re.compile(
     rf"\b(barchaga|hammaga|hammasiga|barcha\s+\w+(ga|larga)|ro'yxatdagilarga|xodimlarga)\b|"
     rf"{_TELL}|\b(chaqir|taklif\s+qil|ogohlantir)\w*"
 )
+# "Umidga yubor: ..." — sending words right after a named person (files are excluded below).
+PERSON_SEND = re.compile(
+    rf"\b(?!(?:{_NOT_PEOPLE})\b)[a-z'ʻ’]{{3,}}(ga|ka|qa|larga)\s+"
+    r"(yubor|jo'nat|yoz)(ib\s+qo'y\w*|ing|gin|ingiz)?\b"
+)
 TELEGRAM_SEND = re.compile(r"\btelegram(\s+orqali|dan|ga)?\s+(\S+\s+){0,3}?(yoz|yubor|jo'nat)\w*")
 NAMED = re.compile(rf"\b(?!(?:{_NOT_PEOPLE})\b)[a-z'ʻ’]{{3,}}(ga|ka|qa|larga)\b")
 # Sending a file from the computer is JARVIS's job (approved device steps), not a dispatch.
@@ -55,7 +60,9 @@ def wants_dispatch(text: str) -> bool:
     norm = normalize(text)
     if FILES.search(norm):
         return False
-    if PERSON.search(norm) or (TELEGRAM_SEND.search(norm) and NAMED.search(norm)):
+    if PERSON.search(norm) or PERSON_SEND.search(norm):
+        return True
+    if TELEGRAM_SEND.search(norm) and NAMED.search(norm):
         return True
     return bool(MEETING.search(norm) and BROADCAST.search(norm))
 

@@ -23,6 +23,8 @@ from ezo_api.jarvis.telegram import parse_update
         "Juma kuni majlis bo'ladi, hammaga yetkaz",
         "Shahzodga xabar ber, soat 3 da kirsin",
         "Telegram orqali Botirga yoz: hisobotni yuborsin",
+        "Umidga yubor: ertaga soat 9 da kirsin",
+        "Botirga yozib qo'y, hisobotni kechiktirmasin",
         # By role and by group.
         "Bandlik bo'yicha o'rinbosarimga ayt, ertagacha hisobot bersin",
         "70 ta hokim yordamchilariga ertaga majlis bo'lishini ayt",
@@ -44,6 +46,8 @@ def test_dispatch_requests(text: str) -> None:
         "Bu haqda nima deysan?",
         "Downloads ichidagi eng oxirgi faylni PDF qilib Telegram orqali yubor",  # JARVIS
         "Telegram orqali yubor",  # nobody named
+        "Menga yubor",
+        "Hisobotni Umidga faylda yubor",  # a file: JARVIS
     ],
 )
 def test_not_dispatch_requests(text: str) -> None:
