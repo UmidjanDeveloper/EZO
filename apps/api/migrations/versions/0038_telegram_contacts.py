@@ -4,6 +4,8 @@
   phone (998XXXXXXXXX) with an index, and the "requested" state for a number that shared
   itself through the invite link but is not on the owner's list;
 - telegram_invites: the owner's one shared bot link (its code links nobody by itself).
+- dispatches: a "question" kind ("why was the task not done?") whose written answers are
+  stored as the "answered" response.
 - PostgreSQL: row level security on, no privileges for PUBLIC/anon/authenticated (Supabase
   data API); EZO's API is the only door.
 
@@ -48,6 +50,16 @@ def upgrade() -> None:
             "status", "status IN ('pending','requested','verified','revoked')"
         )
 
+    with op.batch_alter_table("dispatches", schema=None) as batch_op:
+        batch_op.drop_constraint("kind", type_="check")
+        batch_op.create_check_constraint("kind", "kind IN ('task','meeting','question')")
+    with op.batch_alter_table("dispatch_deliveries", schema=None) as batch_op:
+        batch_op.drop_constraint("response", type_="check")
+        batch_op.create_check_constraint(
+            "response",
+            "response IS NULL OR response IN ('attending','declined','accepted','answered')",
+        )
+
     op.create_table(
         "telegram_invites",
         sa.Column("user_id", sa.Uuid(), nullable=False),
@@ -83,6 +95,16 @@ def upgrade() -> None:
 
 def downgrade() -> None:
     op.drop_table("telegram_invites")
+    op.execute("DELETE FROM dispatches WHERE kind = 'question'")
+    op.execute("UPDATE dispatch_deliveries SET response = NULL WHERE response = 'answered'")
+    with op.batch_alter_table("dispatch_deliveries", schema=None) as batch_op:
+        batch_op.drop_constraint("response", type_="check")
+        batch_op.create_check_constraint(
+            "response", "response IS NULL OR response IN ('attending','declined','accepted')"
+        )
+    with op.batch_alter_table("dispatches", schema=None) as batch_op:
+        batch_op.drop_constraint("kind", type_="check")
+        batch_op.create_check_constraint("kind", "kind IN ('task','meeting')")
     op.execute("DELETE FROM telegram_recipients WHERE status = 'requested'")
     with op.batch_alter_table("telegram_recipients", schema=None) as batch_op:
         batch_op.drop_constraint("status", type_="check")

@@ -25,7 +25,7 @@ from ezo_api.db.models import (
     TelegramRecipient,
     User,
 )
-from ezo_api.dispatch.service import report_docx
+from ezo_api.dispatch.service import report_docx, voice_text
 from ezo_api.jarvis.telegram import TelegramClient
 from ezo_api.main import create_app
 from ezo_api.providers.base import ModelProvider
@@ -228,12 +228,18 @@ async def test_meeting_draft_read_back_then_ha_sends_text_and_one_voice(
     [card] = events[-1][1]["message"]["metadata"]["dispatches"]
     assert card["status"] == "sent" and card["voice"] == "sent"
     assert card["counts"] == {
-        "total": 2, "attending": 0, "declined": 0, "accepted": 0, "waiting": 2, "failed": 0
+        "total": 2, "attending": 0, "declined": 0, "accepted": 0, "answered": 0, "waiting": 2,
+        "failed": 0,
     }  # fmt: skip
     texts = bot.of("sendMessage")
     assert sorted(t["chat_id"] for t in texts) == sorted([MADAMIN, BOTIR])
     for message in texts:
-        assert "📅 Yig'ilish haqida xabar" in message["text"]
+        assert message["text"].startswith(
+            "📅 Xatirchi tumani hokimining yig'ilish haqidagi xabari: Ertangi yig'ilish"
+        )
+        assert (
+            "— Xatirchi tumani hokimi nomidan, EZO yordamchisi orqali yuborildi" in message["text"]
+        )
         assert "🕒 Vaqti: ertaga soat 10:00" in message["text"]
         keyboard = json.loads(message["reply_markup"])["inline_keyboard"][0]
         assert [b["text"] for b in keyboard] == ["✅ Qatnashaman", "❌ Kela olmayman"]
@@ -346,7 +352,7 @@ async def test_cancel_unknown_person_and_no_report_chat(
     assert (await api.post(f"/api/dispatches/{card['id']}/send")).status_code == 200
     [message] = bot.of("sendMessage", MADAMIN)
     assert (
-        message["text"].startswith("📌 Topshiriq: Hisobot")
+        message["text"].startswith("📌 Xatirchi tumani hokimining topshirig'i: Hisobot")
         and "⏰ Muddat: bugun" in message["text"]
     )
     assert [b["text"] for b in json.loads(message["reply_markup"])["inline_keyboard"][0]] == [
@@ -471,3 +477,68 @@ def test_report_docx_lists_everyone_with_state_and_reason() -> None:
     ]
     text = "\n".join(p.text for p in doc.paragraphs)
     assert "Keladi: 1   Kela olmaydi: 1   Javob bermagan: 1   Yetkazilmadi: 1" in text
+
+
+async def test_question_is_formal_and_the_written_answer_goes_to_the_hokim(
+    api: AsyncClient,
+    dispatch_app: FastAPI,
+    bot: FakeBot,
+    tts: FakeVoice,
+    fake_anthropic: FakeProvider,
+) -> None:
+    """ "Botirdan so'ra, nimaga topshirig'imni qimagan, davay tez": a formal question with
+    a "Javob yozish" button; the next message is the answer, forwarded to the hokim."""
+    await link_people(dispatch_app)
+    question = {
+        "kind": "question", "everyone": False, "people": [1], "groups": [], "unclear": [],
+        "title": "Topshiriq bajarilmagani sababi",
+        "message": "Hurmatli Botir, sizga berilgan topshiriq nima sababdan bajarilmaganini "
+        "zudlik bilan ma'lum qilishingizni so'rayman.",
+        "when": "bugun",
+    }  # fmt: skip
+    fake_anthropic.replies = [json.dumps(question, ensure_ascii=False), "Yuboraymi?"]
+    events = await stream_chat(
+        api, message="Botirdan so'ra, nimaga topshirig'imni qimagan, davay tez"
+    )
+    assert events[0][1]["agent"] == "chancery"
+    extract = fake_anthropic.requests[0].system or ""
+    assert "qimagan = qilmagan" in extract and "Xatirchi tumani hokimi" in extract
+    [card] = events[-1][1]["message"]["metadata"]["dispatches"]
+    assert card["kind"] == "question" and [r["label"] for r in card["recipients"]] == ["Botir"]
+    assert "“✍️ Javob yozish” tugmasi" in (fake_anthropic.requests[-1].system or "")
+
+    sent = await api.post(f"/api/dispatches/{card['id']}/send")
+    assert sent.status_code == 200 and sent.json()["status"] == "sent"
+    [message] = bot.of("sendMessage", BOTIR)
+    assert message["text"].startswith(
+        "❓ Xatirchi tumani hokimining so'rovi: Topshiriq bajarilmagani sababi"
+    )
+    assert "Hurmatli Botir" in message["text"] and "⏰ Javob muddati: bugun" in message["text"]
+    keyboard = json.loads(message["reply_markup"])["inline_keyboard"][0]
+    assert [b["text"] for b in keyboard] == ["✍️ Javob yozish"]
+    assert len(tts.calls) == 1 and len(bot.of("sendVoice", BOTIR)) == 1
+
+    botir = (await deliveries(dispatch_app))["Botir"]
+    # Before pressing the button an ordinary message is not taken as the answer.
+    assert await webhook(api, text_update(20, BOTIR, "Salom")) == 200
+    assert (await deliveries(dispatch_app))["Botir"].response is None
+    assert await webhook(api, press(21, BOTIR, f"d:{botir.id.hex}:r")) == 200
+    assert "javobingizni shu yerga yozib yuboring" in bot.of("sendMessage", BOTIR)[-1]["text"]
+    assert await webhook(api, text_update(22, BOTIR, "Material kechikdi, ertaga tugataman.")) == 200
+    botir = (await deliveries(dispatch_app))["Botir"]
+    assert botir.response == "answered" and botir.reason == "Material kechikdi, ertaga tugataman."
+    assert "javobingiz qayd etildi" in bot.of("sendMessage", BOTIR)[-1]["text"]
+    [note] = bot.of("sendMessage", OWNER)
+    assert note["text"].startswith("💬 Botir «Topshiriq bajarilmagani sababi» (bugun)")
+    assert note["text"].endswith("Material kechikdi, ertaga tugataman.")
+
+    out = (await api.get(f"/api/dispatches/{card['id']}")).json()
+    assert out["counts"]["answered"] == 1 and out["counts"]["waiting"] == 0
+
+
+def test_voice_note_says_on_whose_behalf_and_what_to_do() -> None:
+    question = Dispatch(kind="question", title="Sabab", text="Hurmatli Botir, sababini ayting.",
+                        when_text="bugun")  # fmt: skip
+    spoken = voice_text(question)
+    assert spoken.startswith("Assalomu alaykum. Sizga Xatirchi tumani hokimi nomidan murojaat.")
+    assert spoken.endswith("Javob muddati: bugun. Iltimos, javobingizni yozma ravishda yuboring.")

@@ -111,6 +111,13 @@ Sozlash (bir marta):
    o‘rinbosarimga ayt…», «hokim yordamchilariga ertaga majlis borligini ayt». EZO ro‘yxatdan
    tanlaydi va o‘qib berishda kimga ketishini (lavozimi, guruhdagi soni, hali ulanmaganlar)
    aytadi. Ikki kishiga mos kelsa — taxmin qilmaydi, qaysi biri ekanini so‘raydi.
+
+   Hokim shevada yoki shoshib gapirsa ham bo‘ladi («Umiddan so‘ra, nimaga qimagan, davay
+   tez»): EZO ma’nosini tushunadi va xodimga rasmiy, hurmatli matn yozadi («Hurmatli …,
+   … sababini zudlik bilan ma’lum qilishingizni so‘rayman»). Xabar sarlavhasi va ovozli xabarda
+   kim nomidan ekani aytiladi — standart: «Xatirchi tumani hokimi» (`EZO_DISPATCH_SENDER` bilan
+   o‘zgartiriladi). Savol («nega qilmadi?») ostida «✍️ Javob yozish» tugmasi bo‘ladi; xodimning
+   javobi darhol hokimning Telegram’iga keladi va hisobotga yoziladi.
 3. Webhook'ni bir marta ro‘yxatdan o‘tkazing (egasi akkaunti bilan):
    `POST /api/telegram/webhook/register`. Holatini `GET /api/telegram/webhook/status` ko‘rsatadi.
    Webhook yoqilgach, cron Telegram'ni o‘qimaydi (Telegram ikkalasiga birdan ruxsat bermaydi).

@@ -2,7 +2,7 @@
 
 import type { Dispatch } from "@ezo/shared";
 import { Button } from "@ezo/ui";
-import { CalendarClock, ClipboardList, FileText, RefreshCw, Send, X } from "lucide-react";
+import { CalendarClock, ClipboardList, FileText, MessageCircleQuestionMark, RefreshCw, Send, X } from "lucide-react";
 import { useState } from "react";
 import { api } from "@/lib/api";
 import { useI18n } from "@/lib/i18n/context";
@@ -15,6 +15,7 @@ export function answerLabel(r: Dispatch["recipients"][number], t: Texts): string
   if (r.response === "attending") return t.attending;
   if (r.response === "declined") return t.declined + (r.reason ? ` — ${r.reason}` : "");
   if (r.response === "accepted") return t.accepted;
+  if (r.response === "answered") return t.answered + (r.reason ? ` — ${r.reason}` : "");
   return t.waiting;
 }
 
@@ -45,7 +46,8 @@ export function DispatchCard({ dispatch: initial }: { dispatch: Dispatch }) {
     cancelled: t.statuses.cancelled,
   }[dispatch.status];
   const sent = dispatch.status === "sent" || dispatch.status === "partly_sent";
-  const Icon = dispatch.kind === "meeting" ? CalendarClock : ClipboardList;
+  const Icon =
+    dispatch.kind === "meeting" ? CalendarClock : dispatch.kind === "question" ? MessageCircleQuestionMark : ClipboardList;
 
   async function act(run: () => Promise<Dispatch | null>, done?: string) {
     setBusy(true);
@@ -66,7 +68,7 @@ export function DispatchCard({ dispatch: initial }: { dispatch: Dispatch }) {
     <div className="mt-3 rounded-xl border border-line bg-surface-raised p-3 text-sm" data-testid="dispatch-card">
       <div className="flex flex-wrap items-center gap-2">
         <Icon size={16} className="text-accent" aria-hidden />
-        <span className="font-medium">{dispatch.kind === "meeting" ? t.meeting : t.task}</span>
+        <span className="font-medium">{t[dispatch.kind]}</span>
         <span
           className={`rounded-full px-2 py-0.5 text-xs ${dispatch.status === "sent" ? "bg-success/15 text-success" : dispatch.status === "draft" ? "bg-accent/10 text-accent" : "bg-danger/10 text-danger"}`}
           data-testid="dispatch-status"
@@ -92,7 +94,9 @@ export function DispatchCard({ dispatch: initial }: { dispatch: Dispatch }) {
           <p className="mt-2 text-xs font-medium" data-testid="dispatch-counts">
             {dispatch.kind === "meeting"
               ? f(t.meetingCounts, { attending: dispatch.counts.attending, declined: dispatch.counts.declined, waiting: dispatch.counts.waiting })
-              : f(t.taskCounts, { accepted: dispatch.counts.accepted, waiting: dispatch.counts.waiting })}
+              : dispatch.kind === "question"
+                ? f(t.questionCounts, { answered: dispatch.counts.answered, waiting: dispatch.counts.waiting })
+                : f(t.taskCounts, { accepted: dispatch.counts.accepted, waiting: dispatch.counts.waiting })}
           </p>
           <ul className="mt-1 space-y-0.5 text-xs">
             {dispatch.recipients.map((r) => (

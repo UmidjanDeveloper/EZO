@@ -32,6 +32,12 @@ from ezo_api.jarvis.telegram import parse_update
         "Ertaga soat 9:00 da yig'ilish borligini Umidga yetkazish.",
         "Telegram bot orqali Umidga ertaga soat 9:00 da yig'ilish borligini yozish.",
         "Ertaga majlis borligini Umidga yozib qo'y",
+        # Dialect and pressure: questions to a person.
+        "Umiddan so'ra nimaga topshirig'imni qimagan",
+        "Umidga ayt davay tez tez hisobotni olib kelsin",
+        "Madamdan so'rab qo'y, nega bugun kelmadi",
+        "Umid nimaga topshiriqni qimagan, so'ra",
+        "Bandlik bo'yicha o'rinbosarimdan surishtir, nega hisobot kechikdi",
         # As said: "yoz", "yetkaz", "ayt", "eslat".
         "Umidga yetkaz, ertaga soat 9 da yig'ilish",
         "Umidga eslat, ertaga soat 9 da yig'ilish bor",
@@ -61,6 +67,9 @@ def test_dispatch_requests(text: str) -> None:
         "Telegram orqali yubor",  # nobody named
         "Menga yubor",
         "Umidga xabar yuborildimi?",
+        "Mendan nimani so'ramoqchisan?",
+        "Internetdan so'ra, dollar kursi qancha",
+        "Nega osmon ko'k?",
         "Majlis bo'yicha hokimlikka xat yozib ber",
         "Yig'ilish bayonnomasini vazirlikka yuborish uchun tayyorla",
         "Kimga xabar yuborish mumkin?",

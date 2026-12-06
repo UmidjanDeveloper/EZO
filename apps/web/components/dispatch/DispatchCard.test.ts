@@ -13,6 +13,7 @@ const t = {
   attending: "coming",
   declined: "not coming",
   accepted: "accepted",
+  answered: "answered",
   waiting: "waiting",
 } as Parameters<typeof answerLabel>[1];
 
@@ -27,5 +28,8 @@ describe("DispatchCard helpers", () => {
     expect(answerLabel(row("A", { status: "failed" }), t)).toBe("not delivered");
     expect(answerLabel(row("A", { response: "declined", reason: "Kasalman" }), t)).toBe("not coming — Kasalman");
     expect(answerLabel(row("A"), t)).toBe("waiting");
+    expect(answerLabel(row("A", { response: "answered", reason: "Ertaga tugataman" }), t)).toBe(
+      "answered — Ertaga tugataman",
+    );
   });
 });

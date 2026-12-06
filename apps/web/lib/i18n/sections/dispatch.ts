@@ -2,6 +2,7 @@
 const uz = {
   task: "Telegram topshiriq",
   meeting: "Yig‘ilish xabari",
+  question: "So‘rov (javob kutilmoqda)",
   /** {names} is a comma-separated list of people. */
   to: "Kimga: {names}",
   statuses: {
@@ -25,12 +26,15 @@ const uz = {
   attending: "keladi",
   declined: "kela olmaydi",
   accepted: "qabul qildi",
+  answered: "javob berdi",
   waiting: "javob bermagan",
   notDelivered: "yetkazilmadi",
   /** {attending} {declined} {waiting} are counts. */
   meetingCounts: "Keladi: {attending} · Kela olmaydi: {declined} · Javob bermagan: {waiting}",
   /** {accepted} {waiting} are counts. */
   taskCounts: "Qabul qildi: {accepted} · Javob bermagan: {waiting}",
+  /** {answered} {waiting} are counts. */
+  questionCounts: "Javob berdi: {answered} · Javob bermagan: {waiting}",
   refresh: "Yangilash",
   report: "Hisobotni Telegram’ga",
   reportSent: "Hisobot Telegram’ga yuborildi (matn, ovoz, Word).",
@@ -39,6 +43,7 @@ const uz = {
 const en: typeof uz = {
   task: "Telegram task",
   meeting: "Meeting notice",
+  question: "Question (awaiting answers)",
   to: "To: {names}",
   statuses: {
     draft: "draft — not sent yet",
@@ -59,10 +64,12 @@ const en: typeof uz = {
   attending: "coming",
   declined: "can’t come",
   accepted: "accepted",
+  answered: "answered",
   waiting: "no answer",
   notDelivered: "not delivered",
   meetingCounts: "Coming: {attending} · Can’t come: {declined} · No answer: {waiting}",
   taskCounts: "Accepted: {accepted} · No answer: {waiting}",
+  questionCounts: "Answered: {answered} · No answer: {waiting}",
   refresh: "Refresh",
   report: "Report to Telegram",
   reportSent: "The report was sent to Telegram (text, voice, Word).",
@@ -71,6 +78,7 @@ const en: typeof uz = {
 const ru: typeof uz = {
   task: "Поручение в Telegram",
   meeting: "Уведомление о совещании",
+  question: "Запрос (ждём ответы)",
   to: "Кому: {names}",
   statuses: {
     draft: "черновик — ещё не отправлено",
@@ -91,10 +99,12 @@ const ru: typeof uz = {
   attending: "придёт",
   declined: "не сможет",
   accepted: "принял",
+  answered: "ответил",
   waiting: "нет ответа",
   notDelivered: "не доставлено",
   meetingCounts: "Придут: {attending} · Не смогут: {declined} · Нет ответа: {waiting}",
   taskCounts: "Приняли: {accepted} · Нет ответа: {waiting}",
+  questionCounts: "Ответили: {answered} · Нет ответа: {waiting}",
   refresh: "Обновить",
   report: "Отчёт в Telegram",
   reportSent: "Отчёт отправлен в Telegram (текст, голос, Word).",

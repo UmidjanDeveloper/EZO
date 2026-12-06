@@ -45,13 +45,25 @@ from ezo_api.security.audit import audit
 logger = logging.getLogger(__name__)
 
 VOICE_LABEL = "🔊 EZO yordamchisi ovozi (sun'iy)"
-SIGNATURE = "— EZO, hokim yordamchisi"
 ASK_REASON = "Iltimos, sababini yozib qoldiring."
+ASK_ANSWER = "Iltimos, javobingizni shu yerga yozib yuboring."
 REASON_WINDOW = timedelta(days=3)
 MAX_RECIPIENTS = 150
 DIRECTORY_LIMIT = 400
 DOCX_MIME = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-_CALLBACK = re.compile(r"^/cb d:([0-9a-f]{32}):([yna])$")
+_CALLBACK = re.compile(r"^/cb d:([0-9a-f]{32}):([ynar])$")
+KIND_NAMES = {"task": "Topshiriq", "meeting": "Yig'ilish", "question": "So'rov"}
+
+
+def sender() -> str:
+    """On whose behalf the staff are written to ("Xatirchi tumani hokimi")."""
+    from ezo_api.settings import get_settings
+
+    return get_settings().dispatch_sender.strip() or "Hokim"
+
+
+def signature() -> str:
+    return f"— {sender()} nomidan, EZO yordamchisi orqali yuborildi"
 
 
 class DispatchError(Exception):
@@ -259,7 +271,7 @@ async def create_draft(
     when_text: str,
     recipients: list[TelegramRecipient],
 ) -> Dispatch:
-    if kind not in ("task", "meeting"):
+    if kind not in KIND_NAMES:
         raise DispatchError("bad_kind", "Unknown dispatch kind.", 422)
     if not text.strip() or not recipients:
         raise DispatchError("empty", "A dispatch needs a message and at least one person.", 422)
@@ -330,34 +342,43 @@ async def latest_sent(
 
 
 def message_text(dispatch: Dispatch) -> str:
+    title = f": {dispatch.title}" if dispatch.title else ""
+    who = sender()
     if dispatch.kind == "meeting":
-        lines = ["📅 Yig'ilish haqida xabar"]
-        if dispatch.title:
-            lines[0] += f": {dispatch.title}"
-        lines += ["", dispatch.text]
+        lines = [f"📅 {who}ning yig'ilish haqidagi xabari{title}", "", dispatch.text]
         if dispatch.when_text:
             lines.append(f"🕒 Vaqti: {dispatch.when_text}")
         lines += ["", "Iltimos, qatnashishingizni quyidagi tugma orqali bildiring."]
+    elif dispatch.kind == "question":
+        lines = [f"❓ {who}ning so'rovi{title}", "", dispatch.text]
+        if dispatch.when_text:
+            lines.append(f"⏰ Javob muddati: {dispatch.when_text}")
+        lines += ["", "Iltimos, «✍️ Javob yozish» tugmasini bosib, javobingizni yuboring."]
     else:
-        heading = "📌 Topshiriq" + (f": {dispatch.title}" if dispatch.title else "")
-        lines = [heading, "", dispatch.text]
+        lines = [f"📌 {who}ning topshirig'i{title}", "", dispatch.text]
         if dispatch.when_text:
             lines.append(f"⏰ Muddat: {dispatch.when_text}")
-    lines += ["", SIGNATURE]
+        lines += ["", "Iltimos, topshiriqni qabul qilganingizni tugma orqali bildiring."]
+    lines += ["", signature()]
     return "\n".join(lines)
 
 
 def voice_text(dispatch: Dispatch) -> str:
+    """Spoken once for everyone: who is writing, the message, then what to do."""
     when = dispatch.when_text
+    spoken = f"Assalomu alaykum. Sizga {sender()} nomidan murojaat. {dispatch.text}"
     if dispatch.kind == "meeting":
-        spoken = f"Assalomu alaykum. Yig'ilish haqida xabar. {dispatch.text}"
         if when:
-            spoken += f" Vaqti: {when}."
+            spoken += f" Yig'ilish vaqti: {when}."
         spoken += " Iltimos, qatnashishingizni tugma orqali bildiring."
+    elif dispatch.kind == "question":
+        if when:
+            spoken += f" Javob muddati: {when}."
+        spoken += " Iltimos, javobingizni yozma ravishda yuboring."
     else:
-        spoken = f"Assalomu alaykum. Topshiriq. {dispatch.text}"
         if when:
             spoken += f" Muddat: {when}."
+        spoken += " Iltimos, topshiriqni qabul qilganingizni tugma orqali bildiring."
     return spoken[:1500]
 
 
@@ -365,6 +386,8 @@ def _buttons(dispatch: Dispatch, delivery: DispatchDelivery) -> Buttons:
     key = f"d:{delivery.id.hex}:"
     if dispatch.kind == "meeting":
         return [[("✅ Qatnashaman", key + "y"), ("❌ Kela olmayman", key + "n")]]
+    if dispatch.kind == "question":
+        return [[("✍️ Javob yozish", key + "r")]]
     return [[("✅ Qabul qildim", key + "a")]]
 
 
@@ -531,11 +554,15 @@ async def _button(
     elif code == "n":
         delivery.response, delivery.awaiting_reason = "declined", True
         reply = ASK_REASON
+    elif code == "r":
+        # The answer itself arrives as the person's next message (see _reason).
+        delivery.awaiting_reason = True
+        reply = ASK_ANSWER
     else:
         delivery.response, delivery.awaiting_reason = "accepted", False
         reply = "✅ Rahmat! Topshiriqni qabul qilganingiz qayd etildi."
     delivery.responded_at = now
-    message.processed_at, message.outcome = now, f"dispatch_{delivery.response}"
+    message.processed_at, message.outcome = now, f"dispatch_{delivery.response or 'answering'}"
     audit(
         db, dispatch.user_id, "dispatch.answer", "dispatch_delivery", delivery.id,
         {"dispatch_id": str(dispatch.id), "label": delivery.label, "response": delivery.response},
@@ -555,24 +582,38 @@ async def _reason(
     message: TelegramInboxMessage,
     delivery: DispatchDelivery,
 ) -> None:
-    """The decline reason: stored on the delivery (the owner's Audit & Note) and passed on."""
+    """A decline reason or the answer to a question: stored on the delivery (the owner's
+    Audit & Note) and passed on to the owner's report chats."""
     dispatch = await db.get(Dispatch, delivery.dispatch_id)
     delivery.reason = message.text.strip()[:1000]
     delivery.awaiting_reason = False
-    message.processed_at, message.outcome = utcnow(), "dispatch_reason"
+    answer = dispatch is not None and dispatch.kind == "question"
+    if answer:
+        delivery.response = "answered"
+    message.processed_at, message.outcome = (
+        utcnow(),
+        "dispatch_answer" if answer else "dispatch_reason",
+    )
     if dispatch is None:
         await db.flush()
         return
+    action = "dispatch.answer_text" if answer else "dispatch.decline_reason"
     audit(
-        db, dispatch.user_id, "dispatch.decline_reason", "dispatch_delivery", delivery.id,
+        db, dispatch.user_id, action, "dispatch_delivery", delivery.id,
         {"dispatch_id": str(dispatch.id), "label": delivery.label},
     )  # fmt: skip
     await db.flush()
-    await _reply(client, delivery.chat_id, "Rahmat, sababingiz qayd etildi va hokimga yetkaziladi.")
-    about = f"«{dispatch.title or dispatch.text[:80]}»" + (
-        f" ({dispatch.when_text})" if dispatch.when_text else ""
-    )
-    note = f"❌ {delivery.label} {about} ga kela olmaydi.\nSababi: {delivery.reason}"
+    about = _about(dispatch)
+    if answer:
+        await _reply(
+            client, delivery.chat_id, "Rahmat, javobingiz qayd etildi va hokimga yetkaziladi."
+        )
+        note = f"💬 {delivery.label} {about} so'roviga javob berdi:\n{delivery.reason}"
+    else:
+        await _reply(
+            client, delivery.chat_id, "Rahmat, sababingiz qayd etildi va hokimga yetkaziladi."
+        )
+        note = f"❌ {delivery.label} {about} ga kela olmaydi.\nSababi: {delivery.reason}"
     for chat in await _report_chats(db, dispatch.user_id):
         if chat.chat_id and chat.chat_id != delivery.chat_id:
             await _reply(client, chat.chat_id, note)
@@ -587,6 +628,7 @@ class Summary:
     attending: list[str]
     declined: list[tuple[str, str]]
     accepted: list[str]
+    answered: list[tuple[str, str]]
     waiting: list[str]
     failed: list[tuple[str, str]]
 
@@ -598,6 +640,7 @@ def summarize(rows: list[DispatchDelivery]) -> Summary:
         attending=[d.label for d in sent if d.response == "attending"],
         declined=[(d.label, d.reason or "") for d in sent if d.response == "declined"],
         accepted=[d.label for d in sent if d.response == "accepted"],
+        answered=[(d.label, d.reason or "") for d in sent if d.response == "answered"],
         waiting=[d.label for d in sent if d.response is None],
         failed=[(d.label, d.error) for d in rows if d.status != "sent"],
     )
@@ -614,6 +657,9 @@ def report_text(dispatch: Dispatch, s: Summary) -> str:
         lines.append(f"✅ Keladi ({len(s.attending)}): " + (", ".join(s.attending) or "—"))
         lines.append(f"❌ Kela olmaydi ({len(s.declined)}):")
         lines += [f"  • {n} — {r or 'sabab yozilmagan'}" for n, r in s.declined] or ["  —"]
+    elif dispatch.kind == "question":
+        lines.append(f"💬 Javob berdi ({len(s.answered)}):")
+        lines += [f"  • {n} — {r}" for n, r in s.answered] or ["  —"]
     else:
         lines.append(f"✅ Qabul qildi ({len(s.accepted)}): " + (", ".join(s.accepted) or "—"))
     lines.append(f"⏳ Javob bermagan ({len(s.waiting)}): " + (", ".join(s.waiting) or "—"))
@@ -629,6 +675,9 @@ def spoken_report(dispatch: Dispatch, s: Summary) -> str:
         if s.declined:
             reasons = "; ".join(f"{n}: {r or 'sabab yozilmagan'}" for n, r in s.declined)
             parts.append(f"{len(s.declined)} kishi kela olmaydi. {reasons}.")
+    elif dispatch.kind == "question":
+        parts.append(f"{len(s.answered)} kishi javob berdi.")
+        parts += [f"{n}: {r}." for n, r in s.answered]
     else:
         parts.append(f"{len(s.accepted)} kishi topshiriqni qabul qildi.")
     if s.waiting:
@@ -642,6 +691,7 @@ _RESPONSE_UZ = {
     "attending": "Keladi",
     "declined": "Kela olmaydi",
     "accepted": "Qabul qildi",
+    "answered": "Javob berdi",
 }
 
 
@@ -651,7 +701,7 @@ def report_docx(dispatch: Dispatch, rows: list[DispatchDelivery]) -> bytes:
     s = summarize(rows)
     doc = Document()
     doc.add_heading("Hisobot: " + (dispatch.title or "Telegram xabari"), level=1)
-    kind = "Yig'ilish" if dispatch.kind == "meeting" else "Topshiriq"
+    kind = KIND_NAMES.get(dispatch.kind, "Topshiriq")
     doc.add_paragraph(f"{kind}: {dispatch.text}")
     if dispatch.when_text:
         doc.add_paragraph(f"Vaqti: {dispatch.when_text}")
@@ -662,6 +712,11 @@ def report_docx(dispatch: Dispatch, rows: list[DispatchDelivery]) -> bytes:
         summary.add_run(
             f"Keladi: {len(s.attending)}   Kela olmaydi: {len(s.declined)}   "
             f"Javob bermagan: {len(s.waiting)}   Yetkazilmadi: {len(s.failed)}"
+        ).bold = True
+    elif dispatch.kind == "question":
+        summary.add_run(
+            f"Javob berdi: {len(s.answered)}   Javob bermagan: {len(s.waiting)}   "
+            f"Yetkazilmadi: {len(s.failed)}"
         ).bold = True
     else:
         summary.add_run(
@@ -763,6 +818,7 @@ def dispatch_out(dispatch: Dispatch, rows: list[DispatchDelivery]) -> dict[str, 
             "attending": len(s.attending),
             "declined": len(s.declined),
             "accepted": len(s.accepted),
+            "answered": len(s.answered),
             "waiting": len(s.waiting),
             "failed": len(s.failed),
         },

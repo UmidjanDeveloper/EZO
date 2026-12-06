@@ -82,6 +82,10 @@ class Settings(BaseSettings):
         default=None, alias="EZO_JARVIS_WORK_SIGNING_KEY"
     )
     telegram_bot_token: SecretStr | None = Field(default=None, alias="EZO_TELEGRAM_BOT_TOKEN")
+    dispatch_sender: str = Field(
+        default="Xatirchi tumani hokimi", max_length=120, alias="EZO_DISPATCH_SENDER"
+    )
+    """On whose behalf Telegram messages to staff are written ("Xatirchi tumani hokimi")."""
     telegram_webhook_secret: SecretStr | None = Field(
         default=None, alias="EZO_TELEGRAM_WEBHOOK_SECRET"
     )

@@ -12,7 +12,7 @@ _NOT_PEOPLE = (
     "bugunga|keyinga|oxiriga|telegramga|o'zbekchaga|inglizchaga|ruschaga|tiliga|hisobotga"
 )
 # Spoken requests often come as the verbal noun ("xabar yuborish") or "-sin"/"-ishingiz".
-_ASK = r"(ib\s+qo'y\w*|ib\s+ber\w*|ingiz|ing|gin|ish(ingiz|ing)?|sin|sangiz)?"
+_ASK = r"(i?b\s+qo'y\w*|i?b\s+ber\w*|ingiz|ing|gin|ish(ingiz|ing)?|sin|sangiz|ngiz|ng)?"
 _TELL = (
     rf"(ayt{_ASK}|yetkaz{_ASK}|eslat{_ASK}|"
     rf"xabar\s+(ber|yubor|qil|jo'nat){_ASK})\b"
@@ -29,6 +29,16 @@ BROADCAST = re.compile(
 PERSON_SEND = re.compile(
     rf"\b(?!(?:{_NOT_PEOPLE})\b)[a-z'ʻ’]{{3,}}(ga|ka|qa|larga)\s+"
     rf"(yubor|jo'nat|yoz){_ASK}\b"
+)
+# "Umiddan so'ra, nimaga qimagan", "Madamga so'rab qo'y": a question to a person.
+_NOT_SOURCES = "mendan|sendan|bizdan|sizdan|kimdan|undan|bundan|shundan|internetdan|telegramdan"
+PERSON_ASK = re.compile(
+    rf"\b(?!(?:{_NOT_PEOPLE}|{_NOT_SOURCES})\b)[a-z'ʻ’]{{3,}}(ga|ka|qa|larga|dan|lardan)\s+"
+    rf"(\S+\s+){{0,10}}?(so'ra|surishtir|aniqla){_ASK}\b"
+)
+# "Umid nimaga topshiriqni qimagan, so'ra": why + ask, the person named without a case ending.
+WHY_ASK = re.compile(
+    rf"\b(nimaga|nega|nima\s+uchun|nima\s+sababdan)\b.*\b(so'ra|surishtir){_ASK}\b"
 )
 TELEGRAM_SEND = re.compile(
     r"\btelegram(\s+bot\w*)?(\s+orqali|dan|ga)?\s+(\S+\s+){0,12}?(yoz|yubor|jo'nat)\w*"
@@ -71,7 +81,7 @@ def wants_dispatch(text: str) -> bool:
     norm = normalize(text)
     if FILES.search(norm):
         return False
-    if PERSON.search(norm):
+    if PERSON.search(norm) or PERSON_ASK.search(norm) or WHY_ASK.search(norm):
         return True
     # Bare "send/write to X" is a dispatch unless a letter or minutes are being sent.
     if PERSON_SEND.search(norm) and not LETTERS.search(norm):
