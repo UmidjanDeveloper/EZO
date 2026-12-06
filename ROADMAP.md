@@ -269,6 +269,17 @@ business) → Phases 8–13 · J single-user beta · K SaaS (deferred until the 
 ### Phase 11 — Browser Agent
 - Approved web actions (navigate, fill forms, download); approval before submitting,
   publishing, paying or changing accounts
+- **Started (2026-12-06, experimental):** Chrome side panel (`apps/chrome-extension`):
+  EZO proposes a short plan; only click / type / scroll on elements that were read; each
+  step needs its own click (pay / send / delete / submit need a second confirmation); the
+  effect is verified and reported as verified / not verified / unknown. Page text is
+  data, never a command. No navigation or automatic form submission yet.
+
+### Controlled self-improvement (2026-12-06, experimental)
+- The owner records a routing failure (`/api/admin/governance/improvements/failure-cases`);
+  `scripts/self_improve.py` runs a patch on a new worktree/branch, with the failure as a
+  regression case, isolated tests (empty environment, no network) and a deterministic
+  before/after gate; a DRAFT pull request only on request. Never merges or deploys.
 
 ### Phase 12 — Video / Motion
 - StoryProject → scenes → visuals → narration → timeline → render → video artifact

@@ -141,7 +141,15 @@ FEATURES: tuple[Feature, ...] = (
         "tested against fakes, not yet against the live services from the build sandbox",
     ),
     Feature("data_analyst", "Data analyst agent and dashboards", "Phase 10", "planned"),
-    Feature("browser_agent", "Approved browser actions", "Phase 11", "planned"),
+    Feature(
+        "browser_agent",
+        "Approved browser actions",
+        "Phase 11",
+        "experimental",
+        "Chrome side panel: click / type / scroll one approved step at a time on the tab the "
+        "user invoked EZO on, each result checked; no navigation, no automatic submit; tested "
+        "on scripted pages in Chromium, not yet on real sites",
+    ),
     Feature("video", "Video / motion studio", "Phase 12", "planned"),
     Feature(
         "ruflo",

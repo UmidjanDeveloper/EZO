@@ -347,6 +347,7 @@ def main(argv: list[str] | None = None) -> int:
     out.mkdir(parents=True, exist_ok=True)
     prefix, isolation = _network_prefix()
     _git("worktree", "add", "-q", "-b", branch, str(worktree), args.base)
+    ready = False
     try:
         # 1. the failure becomes a permanent regression case (script-owned, not the patch's)
         failures_path = worktree / FAILURES_FILE
@@ -410,6 +411,7 @@ def main(argv: list[str] | None = None) -> int:
 
         if not decision.ready:
             return 1
+        ready = True
         _git("add", "-A", cwd=worktree)
         _git(
             "-c",
@@ -456,6 +458,8 @@ def main(argv: list[str] | None = None) -> int:
     finally:
         if not args.keep:
             _git("worktree", "remove", "--force", str(worktree), check=False)
+            if not ready:  # a refused or rejected run leaves no branch behind
+                _git("branch", "-D", branch, check=False)
 
 
 if __name__ == "__main__":
