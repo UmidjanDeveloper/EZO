@@ -32,7 +32,13 @@ from ezo_api.db.models import (
     TelegramRecipient,
 )
 from ezo_api.district.service import match_projects
-from ezo_api.jarvis.telegram import TelegramClient, TelegramError, get_updates, send_text
+from ezo_api.jarvis.telegram import (
+    IncomingText,
+    TelegramClient,
+    TelegramError,
+    get_updates,
+    send_text,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -63,29 +69,34 @@ def parse_report(text: str) -> Report | None:
     return Report(value=value, absolute=bool(_SET.search(norm)), words=" ".join(words.split()))
 
 
+async def store(db: AsyncSession, item: IncomingText) -> bool:
+    """Keep one private message or button press (once per update id). True if new."""
+    if not item.chat_id or not item.text.strip():
+        return False
+    exists = await db.scalar(
+        select(TelegramInboxMessage.id).where(TelegramInboxMessage.update_id == item.update_id)
+    )
+    if exists:
+        return False
+    db.add(
+        TelegramInboxMessage(
+            update_id=item.update_id,
+            chat_id=item.chat_id,
+            sender_name=item.name,
+            text=item.text,
+            received_at=datetime.fromtimestamp(item.date, UTC) if item.date else utcnow(),
+        )
+    )
+    return True
+
+
 async def fetch(db: AsyncSession, client: TelegramClient) -> int:
     """Store new private messages; confirm everything read to Telegram. Returns the count."""
     last = await db.scalar(select(func.max(TelegramInboxMessage.update_id)))
     updates = await get_updates(client, last + 1 if last is not None else None)
     stored = 0
     for item in updates:
-        if not item.chat_id or not item.text.strip():
-            continue
-        exists = await db.scalar(
-            select(TelegramInboxMessage.id).where(TelegramInboxMessage.update_id == item.update_id)
-        )
-        if exists:
-            continue
-        db.add(
-            TelegramInboxMessage(
-                update_id=item.update_id,
-                chat_id=item.chat_id,
-                sender_name=item.name,
-                text=item.text,
-                received_at=datetime.fromtimestamp(item.date, UTC) if item.date else utcnow(),
-            )
-        )
-        stored += 1
+        stored += await store(db, item)
     if updates and not stored:
         # Non-text updates only: remember how far we read so they are not fetched again.
         db.add(
@@ -161,7 +172,15 @@ async def process(db: AsyncSession, client: TelegramClient | None) -> int:
         )
     )
     handled = 0
+    from ezo_api.dispatch.service import handle as handle_dispatch
+
     for message in pending:
+        # Buttons on the owner's dispatches and the decline reason that follows one.
+        if await handle_dispatch(db, client, message):
+            if message.processed_at is None:
+                message.processed_at, message.outcome = utcnow(), "dispatch"
+            handled += 1
+            continue
         if message.text.startswith("/"):
             message.processed_at, message.outcome = utcnow(), "command"
             continue

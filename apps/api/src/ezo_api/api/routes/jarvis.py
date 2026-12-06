@@ -166,6 +166,7 @@ from ezo_api.account.http import enforce_quota  # noqa: E402
 from ezo_api.db.models import JarvisDevice, JarvisTask, JarvisTaskStep, TelegramRecipient  # noqa: E402
 from ezo_api.jarvis.device_protocol import DeviceWork, SignedDeviceResult  # noqa: E402
 from ezo_api.jarvis.service import JarvisError, JarvisService  # noqa: E402
+from ezo_api.security.audit import audit  # noqa: E402
 
 
 class PairingRequest(BaseModel):
@@ -183,6 +184,10 @@ class PairingConfirm(BaseModel):
 
 class RecipientIn(BaseModel):
     label: str = Field(min_length=2, max_length=60)
+
+
+class RecipientPatch(BaseModel):
+    receives_reports: bool
 
 
 class RecipientVerify(BaseModel):
@@ -228,6 +233,7 @@ def _recipient_out(recipient: TelegramRecipient) -> dict[str, Any]:
         "status": recipient.status,
         "telegram_name": recipient.telegram_name,
         "verified_at": _iso(recipient.verified_at),
+        "receives_reports": bool(recipient.receives_reports),
     }
 
 
@@ -376,6 +382,31 @@ async def verify_recipient(
         recipient = await service.verify_recipient(user.id, recipient_id, body.code)
     except JarvisError as exc:
         raise _jarvis_call(exc) from exc
+    await session.commit()
+    return _recipient_out(recipient)
+
+
+@router.patch("/telegram/recipients/{recipient_id}")
+async def update_recipient(
+    recipient_id: uuid.UUID, body: RecipientPatch, user: CurrentUser, session: SessionDep
+) -> dict[str, Any]:
+    """Marks the owner's own chat: dispatch reports and decline notes are sent there."""
+    recipient = await session.scalar(
+        select(TelegramRecipient).where(
+            TelegramRecipient.id == recipient_id, TelegramRecipient.user_id == user.id
+        )
+    )
+    if recipient is None:
+        raise HTTPException(404, detail={"code": "not_found", "message": "Recipient not found."})
+    if body.receives_reports and recipient.status != "verified":
+        raise HTTPException(
+            409, detail={"code": "not_linked", "message": "Link this Telegram first."}
+        )
+    recipient.receives_reports = body.receives_reports
+    audit(
+        session, user.id, "jarvis.recipient.reports", "telegram_recipient", recipient.id,
+        {"receives_reports": body.receives_reports},
+    )  # fmt: skip
     await session.commit()
     return _recipient_out(recipient)
 

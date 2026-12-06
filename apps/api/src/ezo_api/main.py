@@ -30,6 +30,7 @@ from ezo_api.api.routes import (
     conversations,
     cron,
     decisions,
+    dispatches,
     district,
     document_jobs,
     governance,
@@ -52,6 +53,7 @@ from ezo_api.api.routes import (
     student_paths,
     student_study,
     system,
+    telegram,
     translation,
     vision,
     voice,
@@ -239,6 +241,7 @@ def create_app(
             poller = (
                 asyncio.create_task(_telegram_poller(services))
                 if settings.telegram_bot_token
+                and not settings.telegram_webhook_secret
                 and settings.telegram_poll_seconds > 0
                 and settings.environment != "test"
                 and not settings.serverless
@@ -378,6 +381,8 @@ def create_app(
         schedule,
         auth,
         cron,
+        dispatches,
+        telegram,
     ):
         app.include_router(module.router)
 

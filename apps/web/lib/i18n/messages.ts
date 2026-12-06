@@ -6,6 +6,7 @@
 
 import { accounts } from "./sections/accounts";
 import { admin } from "./sections/admin";
+import { dispatch } from "./sections/dispatch";
 import { jarvisConsole } from "./sections/jarvisConsole";
 import { student } from "./sections/student";
 import { studentExtras } from "./sections/studentExtras";
@@ -14,6 +15,7 @@ const uz = {
   admin: admin.uz,
   accounts: accounts.uz,
   jarvisConsole: jarvisConsole.uz,
+  dispatch: dispatch.uz,
   student: student.uz,
   studentExtras: studentExtras.uz,
   product: {
@@ -1044,6 +1046,7 @@ const en: Messages = {
   admin: admin.en,
   accounts: accounts.en,
   jarvisConsole: jarvisConsole.en,
+  dispatch: dispatch.en,
   student: student.en,
   studentExtras: studentExtras.en,
   product: { tagline: "A personal AI that grows with you" },
@@ -2068,6 +2071,7 @@ const ru: Messages = {
   admin: admin.ru,
   accounts: accounts.ru,
   jarvisConsole: jarvisConsole.ru,
+  dispatch: dispatch.ru,
   student: student.ru,
   studentExtras: studentExtras.ru,
   product: { tagline: "Личный ИИ, который растёт вместе с вами" },

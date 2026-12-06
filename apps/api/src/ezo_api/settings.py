@@ -82,6 +82,11 @@ class Settings(BaseSettings):
         default=None, alias="EZO_JARVIS_WORK_SIGNING_KEY"
     )
     telegram_bot_token: SecretStr | None = Field(default=None, alias="EZO_TELEGRAM_BOT_TOKEN")
+    telegram_webhook_secret: SecretStr | None = Field(
+        default=None, alias="EZO_TELEGRAM_WEBHOOK_SECRET"
+    )
+    """Set = Telegram pushes updates to /api/telegram/webhook (buttons answer at once) and the
+    cron stops polling; Telegram sends it back in X-Telegram-Bot-Api-Secret-Token."""
     # District center: SMS through the owner's Eskiz.uz account, and the official data API's
     # token. Never logged, stored in the database or returned by the API.
     telegram_poll_seconds: float = Field(

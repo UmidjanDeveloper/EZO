@@ -3,6 +3,7 @@
 import { Button, Card, cn, Spinner } from "@ezo/ui";
 import { Check, Link2, Monitor, Play, RotateCcw, Send, X } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
+import { api } from "@/lib/api";
 import { useI18n } from "@/lib/i18n/context";
 import {
   jarvisCall,
@@ -198,12 +199,27 @@ function Recipients({ recipients, act }: { recipients: JarvisRecipient[]; act: A
           {t.add}
         </Button>
       </div>
+      <WebhookLine />
       <ul className="space-y-2">
         {recipients.map((r) => (
           <li key={r.id} className="text-sm">
             <span className="font-medium text-ink">{r.label}</span>{" "}
             {r.status === "verified" ? (
-              <span className="text-xs text-success">{t.linked}{r.telegram_name ? ` (${r.telegram_name})` : ""}</span>
+              <span className="inline-flex flex-wrap items-center gap-2">
+                <span className="text-xs text-success">{t.linked}{r.telegram_name ? ` (${r.telegram_name})` : ""}</span>
+                <label className="inline-flex items-center gap-1 text-xs text-ink-muted" title={t.reportsHint}>
+                  <input
+                    type="checkbox"
+                    checked={r.receives_reports}
+                    onChange={(e) =>
+                      void act(() =>
+                        jarvisCall(`/api/jarvis/telegram/recipients/${r.id}`, { method: "PATCH", body: { receives_reports: e.target.checked } }),
+                      )
+                    }
+                  />
+                  {t.reportsHere}
+                </label>
+              </span>
             ) : pending[r.id] ? (
               <span className="inline-flex flex-wrap items-center gap-2">
                 <a className="text-xs text-accent underline" href={pending[r.id]!.link} target="_blank" rel="noreferrer">
@@ -224,6 +240,45 @@ function Recipients({ recipients, act }: { recipients: JarvisRecipient[]; act: A
         ))}
       </ul>
     </Card>
+  );
+}
+
+/** Whether Telegram pushes button presses to EZO at once, and the owner's one-click switch. */
+function WebhookLine() {
+  const { m } = useI18n();
+  const t = m.jarvisConsole.recipients;
+  type Status = Awaited<ReturnType<typeof api.telegramWebhookStatus>>;
+  const [status, setStatus] = useState<Status | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const load = () =>
+    api
+      .telegramWebhookStatus()
+      .then(setStatus)
+      .catch(() => setStatus(null)); // not the owner, or no bot: show nothing
+  useEffect(() => {
+    void load();
+  }, []);
+  if (!status?.token_set) return null;
+  const on = status.mode === "webhook" && status.telegram?.set;
+  return (
+    <p className="mb-3 flex flex-wrap items-center gap-2 text-xs text-ink-muted" data-testid="telegram-webhook">
+      {on ? t.webhookOn : status.secret_set ? t.webhookOff : t.webhookNoSecret}
+      {!on && status.secret_set ? (
+        <Button
+          size="sm"
+          variant="secondary"
+          onClick={() =>
+            void api
+              .registerTelegramWebhook()
+              .then(load)
+              .catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)))
+          }
+        >
+          {t.webhookEnable}
+        </Button>
+      ) : null}
+      {error ? <span className="text-danger">{error}</span> : null}
+    </p>
   );
 }
 

@@ -59,6 +59,7 @@ import type {
   ScheduleKind,
   SkillDetail,
   SkillSummary,
+  Dispatch,
   DistrictChannels,
   DistrictMember,
   DistrictNotice,
@@ -302,6 +303,16 @@ export function createApiClient(options: ApiClientOptions) {
       request<DistrictMember>("/api/district/members", { method: "POST", ...json(body) }),
     updateDistrictMember: (id: string, body: Omit<DistrictMember, "id">) =>
       request<DistrictMember>(`/api/district/members/${id}`, { method: "PATCH", ...json(body) }),
+    telegramWebhookStatus: () =>
+      request<{ token_set: boolean; secret_set: boolean; mode: "webhook" | "polling"; telegram?: { set?: boolean; pending_updates?: number; last_error?: string; error?: string } }>(
+        "/api/telegram/webhook/status",
+      ),
+    registerTelegramWebhook: () => request<{ ok: boolean }>("/api/telegram/webhook/register", { method: "POST" }),
+    dispatch: (id: string) => request<Dispatch>(`/api/dispatches/${id}`),
+    sendDispatch: (id: string) => request<Dispatch>(`/api/dispatches/${id}/send`, { method: "POST" }),
+    cancelDispatch: (id: string) => request<Dispatch>(`/api/dispatches/${id}/cancel`, { method: "POST" }),
+    sendDispatchReport: (id: string) =>
+      request<{ summary: string }>(`/api/dispatches/${id}/report`, { method: "POST" }),
     districtNotices: () => request<DistrictNotice[]>("/api/district/notices"),
     draftDistrictNotice: (projectId: string, memberId: string, extra = "") =>
       request<DistrictNotice>("/api/district/notices", {

@@ -13,6 +13,7 @@ from ezo_api.db.models.career import CareerProfile
 from ezo_api.db.models.chancery import Appeal, GovTask, Meeting
 from ezo_api.db.models.conversation import Conversation, Message
 from ezo_api.db.models.decisions import Decision, DecisionWatch
+from ezo_api.db.models.dispatch import Dispatch, DispatchDelivery
 from ezo_api.db.models.district import (
     DistrictAssignment,
     DistrictMember,
@@ -69,6 +70,8 @@ __all__ = [
     "Conversation",
     "Decision",
     "DecisionWatch",
+    "Dispatch",
+    "DispatchDelivery",
     "DistrictAssignment",
     "DistrictMember",
     "DistrictNotice",
