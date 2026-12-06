@@ -207,3 +207,17 @@ async def test_model_finding_another_fact_does_not_discard_explicit_name(
     memories = (await client.get("/api/memories")).json()
     assert any("Umidjon" in m["content"] for m in memories)
     assert any("concise" in m["content"] for m in memories)
+
+
+async def test_model_version_of_the_same_fact_is_not_stored_twice(
+    client: AsyncClient, fake_anthropic: FakeProvider
+) -> None:
+    await client.post("/api/personal/consent", json={"consent": True, "auto_memory": True})
+    fake_anthropic.replies = [
+        "Yaxshi.",
+        '{"memories": [{"content": "Foydalanuvchi Xatirchida yashaydi.", '
+        '"category": "personal", "importance": 0.8}]}',
+    ]
+    await stream_chat(client, message="Men Xatirchida yashayman.")
+    contents = [m["content"] for m in (await client.get("/api/memories")).json()]
+    assert contents == ["Foydalanuvchi Xatirchida yashaydi."]
