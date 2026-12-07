@@ -172,6 +172,7 @@ test("voice: immersive holographic stage fills the viewport, has no camera and k
   await expect(page.getByTestId("voice-stage").getByTestId("ezo-humanoid")).toHaveAttribute("data-scene", "mountains");
   await page.getByTestId("voice-settings").locator(":scope > summary").click();
   await expect(page.getByTestId("camera-toggle")).toHaveCount(0);
+  await page.getByTestId("voice-handsfree-toggle").uncheck();
   await expect(page.getByTestId("clap-toggle")).toBeEnabled();
   await expect(page.getByTestId("voice-frame")).toHaveCount(0);
   await page.getByTestId("voice-settings").locator(":scope > summary").click();
