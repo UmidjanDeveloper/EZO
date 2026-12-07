@@ -11,8 +11,12 @@ _NOT_PEOPLE = (
     "menga|senga|kimga|bizga|sizga|o'zimga|bunga|shunga|nimaga|qachonga|qayerga|ertaga|indinga|"
     "bugunga|keyinga|oxiriga|telegramga|o'zbekchaga|inglizchaga|ruschaga|tiliga|hisobotga"
 )
-# Spoken requests often come as the verbal noun ("xabar yuborish") or "-sin"/"-ishingiz".
-_ASK = r"(i?b\s+qo'y\w*|i?b\s+ber\w*|ingiz|ing|gin|ish(ingiz|ing)?|sin|sangiz|ngiz|ng)?"
+# Spoken requests often come as the verbal noun ("xabar yuborish"), "-sin"/"-ishingiz" or the
+# passive a live voice assistant uses when it passes the order on ("yuborilsin", "aytilsin").
+_ASK = (
+    r"(i?b\s+qo'y\w*|i?b\s+ber\w*|ingiz|ing|gin|ish(ingiz|ing)?|sin|sangiz|ngiz|ng|"
+    r"il(sin|sa\s+bo'ladi|ishi\s+kerak))?"
+)
 _TELL = (
     rf"(ayt{_ASK}|yetkaz{_ASK}|eslat{_ASK}|"
     rf"xabar\s+(ber|yubor|qil|jo'nat){_ASK})\b"
@@ -74,6 +78,43 @@ CONFIRM = re.compile(
 CANCEL = re.compile(
     r"^(yo'q|yoq|bekor\s+qil\w*|bekor|yuborma\w*|to'xta\w*|kerak\s+emas|no|cancel|нет|отмена)[\s.!]*$"
 )
+
+
+# "Umidjonga xabar yuborilsin: ertaga soat 16:00 da ..." after a read-back: a send order.
+_SEND_GO = re.compile(r"^(yubor|jo'nat|yetkaz|ayt|eslat|ket)\w*$")
+# Words that carry no content of their own in such an order.
+_FILLER = frozenset(
+    "xabar xabari xabarni ha xa mayli iltimos shu shuni bu buni unga ularga endi hozir darhol "
+    "tez zudlik bilan ham haqida borligini bor telegram telegramdan orqali matn ovozli "
+    "hammaga barchaga xodimlarga sifatida tarzda deb degan".split()
+)
+_WORD = re.compile(r"[a-z'ʻ’]+|\d+")
+
+
+def _stem(word: str) -> str:
+    return word if word.isdigit() else word[:5]
+
+
+def restates(text: str, draft_words: str) -> bool:
+    """A send order that only repeats the pending draft, nothing new in it.
+
+    A live voice assistant passes the owner's "ha" on as a whole sentence ("Umidjonga xabar
+    yuborilsin: ertaga soat 16:00 da Ushun mahallasida yig'ilish"). That confirms the draft;
+    a sentence with any new name, number or word ("soat 10 da", "boshqa") does not.
+    """
+    norm = normalize(text)
+    words = _WORD.findall(norm)
+    if not words or len(words) > 40 or norm.rstrip().endswith("?"):
+        return False
+    if not any(_SEND_GO.match(w) for w in words):
+        return False
+    known = {_stem(w) for w in _WORD.findall(normalize(draft_words))}
+    for word in words:
+        if _SEND_GO.match(word) or word in _FILLER or (len(word) <= 2 and not word.isdigit()):
+            continue
+        if _stem(word) not in known:
+            return False
+    return True
 
 
 def wants_dispatch(text: str) -> bool:

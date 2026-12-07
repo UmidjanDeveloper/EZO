@@ -3,7 +3,7 @@
 import type { Dispatch } from "@ezo/shared";
 import { Button } from "@ezo/ui";
 import { CalendarClock, ClipboardList, FileText, MessageCircleQuestionMark, RefreshCw, Send, X } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
 import { useI18n } from "@/lib/i18n/context";
 
@@ -18,6 +18,9 @@ export function answerLabel(r: Dispatch["recipients"][number], t: Texts): string
   if (r.response === "answered") return t.answered + (r.reason ? ` — ${r.reason}` : "");
   return t.waiting;
 }
+
+const DRAFT_POLL_MS = 5_000;
+const DRAFT_WATCH_MS = 15 * 60_000;
 
 /** The first names, then "+N" (a group message can go to dozens of people). */
 export function names(recipients: Dispatch["recipients"], shown = 6): string {
@@ -46,6 +49,25 @@ export function DispatchCard({ dispatch: initial }: { dispatch: Dispatch }) {
     cancelled: t.statuses.cancelled,
   }[dispatch.status];
   const sent = dispatch.status === "sent" || dispatch.status === "partly_sent";
+  const isDraft = dispatch.status === "draft";
+
+  // A draft can be sent or replaced elsewhere (the owner's "ha" in Live Talk, a newer request):
+  // follow the server so a stale "Send" button does not stay on screen.
+  useEffect(() => {
+    if (!isDraft) return;
+    const until = Date.now() + DRAFT_WATCH_MS;
+    const timer = window.setInterval(() => {
+      if (Date.now() > until) return window.clearInterval(timer);
+      if (document.visibilityState !== "visible") return;
+      api
+        .dispatch(dispatch.id)
+        .then((next) => {
+          if (next.status !== "draft") setDispatch(next);
+        })
+        .catch(() => undefined);
+    }, DRAFT_POLL_MS);
+    return () => window.clearInterval(timer);
+  }, [dispatch.id, isDraft]);
   const Icon =
     dispatch.kind === "meeting" ? CalendarClock : dispatch.kind === "question" ? MessageCircleQuestionMark : ClipboardList;
 

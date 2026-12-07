@@ -115,15 +115,13 @@ def wants_chancery(text: str) -> bool:
 
 
 def _read_back(gathered: Gathered, draft: Any, who: str, missing: str) -> None:
-    extra = {
-        "meeting": " Ostida “✅ Qatnashaman / ❌ Kela olmayman” tugmalari bo'ladi.",
-        "question": " Ostida “✍️ Javob yozish” tugmasi bo'ladi; javob sizga keladi.",
-    }.get(draft.kind, "")
-    details = "".join(f" — {value}" for value in (draft.when_text, draft.place) if value)
+    what = {"meeting": "yig'ilish xabarini", "question": "so'rovni"}.get(draft.kind, "topshiriqni")
+    details = ", ".join(value for value in (draft.when_text, draft.place) if value)
+    about = f" — {details}" if details else ""
     gathered.notes.append(
-        "A Telegram DRAFT was prepared; NOTHING is sent yet. Reply with exactly this read-back "
-        f"(in the user's language): “{who} quyidagi xabar ketadi (matn va ovozli xabar): "
-        f"«{draft.text}»{details}.{extra}{missing} Yuboraymi?” "
+        "A Telegram DRAFT was prepared; NOTHING is sent yet. The card below shows the full text, "
+        "so do NOT repeat the message, its buttons or how it will be sent. Reply with exactly this "
+        f"one short question (in the user's language): “{who} {what} yuboraymi{about}?{missing}” "
         "The owner confirms by saying “ha” / “yubor” or pressing “Yuborish” on the card below."
     )
 
@@ -224,12 +222,21 @@ class ChanceryAgent(Agent):
             if draft is not None and dispatch.needs_place(draft):
                 await self._dispatch_place(ctx, gathered, draft)
                 return True
-        if tools.conversation_id and (
-            dispatch_intent.is_confirm(text) or dispatch_intent.is_cancel(text)
-        ):
+        if tools.conversation_id:
             draft = await dispatch.latest_draft(db, tools.user_id, tools.conversation_id)
-            if draft is not None:
+            if draft is not None and (
+                dispatch_intent.is_confirm(text) or dispatch_intent.is_cancel(text)
+            ):
                 await self._dispatch_decide(ctx, gathered, draft, dispatch_intent.is_confirm(text))
+                return True
+            # A live voice often turns the owner's "ha" into "Umidjonga xabar yuborilsin: ...":
+            # a send order that only repeats the pending draft confirms it.
+            if (
+                draft is not None
+                and not dispatch.needs_place(draft)
+                and dispatch_intent.restates(text, dispatch.draft_words(draft))
+            ):
+                await self._dispatch_decide(ctx, gathered, draft, True)
                 return True
         if dispatch_intent.wants_report_out(text) or dispatch_intent.wants_status(text):
             latest = await dispatch.latest_sent(db, tools.user_id)
@@ -339,6 +346,11 @@ class ChanceryAgent(Agent):
             return
         said_kind = str(data.get("kind") or "")
         kind = said_kind if said_kind in dispatch.KIND_NAMES else "task"
+        if tools.conversation_id:
+            # A new request replaces an unsent draft in the same chat (one "Yuborish" at a time).
+            old = await dispatch.latest_draft(db, tools.user_id, tools.conversation_id)
+            if old is not None:
+                await dispatch.cancel(db, old)
         draft = await dispatch.create_draft(
             db, tools.user_id, conversation_id=tools.conversation_id, kind=kind,
             title=str(data.get("title") or ""), text=message, when_text=str(data.get("when") or ""),

@@ -7,6 +7,7 @@ import pytest
 from ezo_api.dispatch.intent import (
     is_cancel,
     is_confirm,
+    restates,
     wants_dispatch,
     wants_report_out,
     wants_status,
@@ -88,6 +89,46 @@ def test_status_report_confirm_cancel() -> None:
     assert all(is_confirm(t) for t in ("Ha", "ha, yubor", "Yuboring", "Mayli"))
     assert not is_confirm("Ha, lekin matnni o'zgartir: ertaga emas, indinga")
     assert all(is_cancel(t) for t in ("Yo'q", "Bekor qil", "yuborma"))
+
+
+DRAFT = (
+    "Ertangi yig'ilish Hurmatli Umidjon, ertaga soat 16:00 da Ushun mahallasida yig'ilish "
+    "bo'lib o'tadi. Yig'ilishda ishtirok etishingizni so'raymiz. ertaga soat 16:00 da "
+    "Ushun mahallasida"
+)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        # How a live voice passes the owner's "ha" on to EZO.
+        "Umidjonga xabar yuborilsin: ertaga soat 16:00 da Ushun mahallasida yig'ilish.",
+        "Umidjonga xabar yetkazilsin",
+        "Xabarni yubor",
+        "Ha, Umidjonga yuboring",
+    ],
+)
+def test_a_send_order_that_repeats_the_draft_confirms_it(text: str) -> None:
+    assert restates(text, DRAFT)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Umidga ayt, ertaga soat 10 da yig'ilish",  # a new time
+        "Umidjonga yubor, boshqa yig'ilish ertaga",  # a new word
+        "Botirga ham yuboring",  # a new person
+        "Ertaga soat 16 da yig'ilish bormi?",  # a question, no send order
+        "Ertaga soat 16:00 da Ushun mahallasida",  # no send order
+    ],
+)
+def test_anything_new_is_not_a_confirmation(text: str) -> None:
+    assert not restates(text, DRAFT)
+
+
+def test_passive_orders_are_dispatch_requests() -> None:
+    assert wants_dispatch("Umidjonga xabar yuborilsin: ertaga soat 16 da yig'ilish")
+    assert wants_dispatch("Madamga aytilsin, hisobotni bugun topshirsin")
 
 
 def test_button_press_becomes_an_inbox_command_for_its_chat_only() -> None:

@@ -195,7 +195,7 @@ async def test_chat_chooses_people_by_role_and_group(
     [card] = events[-1][1]["message"]["metadata"]["dispatches"]
     assert [r["label"] for r in card["recipients"]] == ["Aliyev Madamin"]
     readback = fake_anthropic.requests[-1].system or ""
-    assert "Aliyev Madamin (Hokim o'rinbosari (Bandlik))ga quyidagi xabar ketadi" in readback
+    assert "Aliyev Madamin (Hokim o'rinbosari (Bandlik))ga topshiriqni yuboraymi" in readback
 
     # By group: everyone in it who is linked; who is not linked is named, not sent to.
     fake_anthropic.replies = [draft_json(groups=["hokim yordamchilari"]), "Yuboraymi?"]
@@ -203,7 +203,7 @@ async def test_chat_chooses_people_by_role_and_group(
     [card] = events[-1][1]["message"]["metadata"]["dispatches"]
     assert sorted(r["label"] for r in card["recipients"]) == ["Karimova Dilnoza", "Toshev Botir"]
     readback = fake_anthropic.requests[-1].system or ""
-    assert "«Hokim yordamchilari» guruhiga (3 kishi) quyidagi xabar ketadi" in readback
+    assert "«Hokim yordamchilari» guruhiga (3 kishi) yig'ilish xabarini yuboraymi" in readback
     assert "Telegramga ulanmagan, ularga bormaydi: Nazarov Sardor" in readback
 
     # Two people fit: EZO asks instead of guessing, and prepares nothing.

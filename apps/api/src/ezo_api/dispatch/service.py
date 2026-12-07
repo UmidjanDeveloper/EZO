@@ -319,6 +319,11 @@ def names_line(labels: Sequence[str], shown: int = 6) -> str:
     return f"{head}{more}ga"
 
 
+def draft_words(dispatch: Dispatch) -> str:
+    """Everything a draft says, to tell a repeated order ("yuborilsin: ...") from a new one."""
+    return " ".join((dispatch.title, dispatch.text, dispatch.when_text, dispatch.place))
+
+
 def needs_place(dispatch: Dispatch) -> bool:
     return dispatch.kind == "meeting" and not dispatch.place.strip()
 
