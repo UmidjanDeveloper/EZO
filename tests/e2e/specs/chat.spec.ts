@@ -11,6 +11,14 @@ test("home shows only Hamroh's humanoid face and conversation history", async ({
   }
 });
 
+test("a deleted conversation's address opens a new chat instead of an error", async ({ page }) => {
+  await page.goto("/chat/00000000-0000-4000-8000-000000000000");
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.getByText("Salom! Men Hamroh.")).toBeVisible();
+  await expect(page.getByText("Conversation not found.")).toHaveCount(0);
+  await expect(page.getByTestId("composer-input")).toBeVisible();
+});
+
 test("chat: send a message, stream a reply, persist the conversation", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByTestId("offline-banner")).toBeVisible();
