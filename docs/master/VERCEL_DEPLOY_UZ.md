@@ -86,8 +86,9 @@ qo‘shing:
 ### Topshiriq va yig‘ilish xabarlari (Telegram + ovoz)
 
 Hokim chatda yoki ovozda aytadi: «Madamga ayt, shu topshiriqni bugunoq bajarsin» yoki
-«Ertaga soat 10 da yig‘ilish haqida barchaga xabar ber». EZO xabarni o‘qib beradi va
-«Yuboraymi?» deb so‘raydi. «Ha» yoki kartadagi «Yuborish» bosilgandan keyingina har bir
+«Ertaga soat 10 da yig‘ilish haqida barchaga xabar ber». EZO faqat qisqa tasdiq so‘raydi
+(«Umidjonga yig‘ilish xabarini yuboraymi — ertaga soat 16:00, Ushun mahallasida?»); to‘liq
+matn chatdagi kartada ko‘rinadi. «Ha» yoki kartadagi «Yuborish» bosilgandan keyingina har bir
 odamga matn va ovozli xabar (🔊 EZO yordamchisi ovozi, sun’iy) ketadi. Yig‘ilish
 xabarida [✅ Qatnashaman] [❌ Kela olmayman] tugmalari bo‘ladi. «Kela olmayman» bosilsa,
 bot sababini so‘raydi; sabab bazaga yoziladi va hokimning Telegram’iga darhol yuboriladi.
@@ -123,6 +124,14 @@ Sozlash (bir marta):
    deb so‘raydi; javob («hokimiyatda», «Uyshun mahallasida», «3-maktabda») xabarga «📍 Joyi»
    bo‘lib qo‘shiladi. Joysiz yig‘ilish xabari yuborilmaydi. Xodim tugmani bossa, xabarning
    o‘zida javobi ko‘rinadi («✅ Javobingiz: qatnashaman») va bot qisqa tasdiq yozadi.
+
+   Live Talk'da ham shunday: «ha» yoki «yubor» deyilsa, jonli ovoz buni EZO'ga uzatadi va xabar
+   haqiqatan yuboriladi (jonli ovoz «Umidjonga xabar yuborilsin: …» deb qayta aytsa ham, matn
+   qoralamadagidan farq qilmasa — bu tasdiq). Yangi narsa qo‘shilsa (boshqa vaqt, boshqa odam),
+   EZO yangi qoralama tayyorlaydi va eskisini bekor qiladi. Chatdagi karta holati o‘zi yangilanadi.
+   ElevenLabs agentining o‘z ko‘rsatmasi ElevenLabs sahifasida turadi: unga ham «"Yuboraymi?"dan
+   keyingi "ha"ni ezo asbobiga aynan uzat, asbob "yuborildi" demaguncha yuborildi dema» qatorini
+   qo‘shing.
 3. Webhook'ni bir marta ro‘yxatdan o‘tkazing (egasi akkaunti bilan):
    `POST /api/telegram/webhook/register`. Holatini `GET /api/telegram/webhook/status` ko‘rsatadi.
    Webhook yoqilgach, cron Telegram'ni o‘qimaydi (Telegram ikkalasiga birdan ruxsat bermaydi).

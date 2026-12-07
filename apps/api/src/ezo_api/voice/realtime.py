@@ -105,12 +105,15 @@ UZ_VOCABULARY = [
 TOOL_DESCRIPTION = (
     "EZO tizimining o'zi: bilim bazasi, foydalanuvchi xotirasi va hujjatlari, bugungi "
     "ma'lumotlar (ob-havo, valyuta kursi, yangiliklar), qonun va qarorlar (lex.uz), tuman "
-    "ma'lumotlari, vazifalar, hisob-kitob va boshqa amallar. Fakt, raqam, bugungi ma'lumot "
-    "yoki biror amal so'ralsa chaqir. Oddiy salomlashish va suhbat uchun chaqirma."
+    "ma'lumotlari, vazifalar, hisob-kitob, xodimlarga Telegram xabar yuborish va boshqa "
+    "amallar. Fakt, raqam, bugungi ma'lumot yoki biror amal so'ralsa chaqir. EZO "
+    '"Yuboraymi?" deb so\'raganidan keyingi "ha" / "yo\'q" javobini ham shu asbob bilan '
+    "uzat. Oddiy salomlashish va suhbat uchun chaqirma."
 )
 TOOL_REQUEST_DESCRIPTION = (
     "Foydalanuvchi so'rovi: uning o'z so'zlari bilan, suhbatdagi kerakli kontekst bilan to'liq "
-    "(masalan 'Ertaga Xatirchida ob-havo qanday bo'ladi?')."
+    "(masalan 'Ertaga Xatirchida ob-havo qanday bo'ladi?'). EZO savoliga qisqa javob "
+    '("ha", "ha, yubor", "yo\'q", "Hokimiyatda") bo\'lsa, uni aynan o\'zicha yoz, kengaytirma.'
 )
 
 
@@ -204,6 +207,12 @@ def instructions(language: Language | None, about_user: Sequence[str] = ()) -> s
             "o'ylab topma. Asbob xato qaytarsa, bajarildi dema va nima bo'lganini halol ayt."
         ),
         "- Manbasiz raqam aytma.",
+        (
+            '- Telegram xabarlari: xabarni faqat EZO yuboradi. EZO "Yuboraymi?" deb so\'rasa va '
+            f'foydalanuvchi "ha" yoki "yubor" desa, "{TOOL_NAME}" asbobini aynan shu so\'z bilan '
+            '(masalan "ha, yubor") chaqir va natijani kut. Asbob natijasida "yuborildi" '
+            'bo\'lmasa, hech qachon "yuborildi" dema.'
+        ),
         (
             "- Foydalanuvchi o'zi haqida aytgan gaplarni (ismi, ishi, odatlari) EZO o'zi "
             "eslab qoladi; buning uchun asbob chaqirma."

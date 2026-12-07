@@ -212,12 +212,13 @@ async def test_meeting_draft_read_back_then_ha_sends_text_and_one_voice(
     # Everyone linked, except the owner's own report chat and people not yet linked.
     assert sorted(r["label"] for r in card["recipients"]) == ["Botir", "Madamin"]
     system = fake_anthropic.requests[-1].system or ""
+    # Only a short question: the card already shows the full text.
     assert (
-        "Barcha ulangan xodimlarga (2 kishi) quyidagi xabar ketadi (matn va ovozli xabar)" in system
+        "“Barcha ulangan xodimlarga (2 kishi) yig'ilish xabarini yuboraymi — ertaga soat 10:00, "
+        "Hokimiyatda? Telegramga ulanmagan, ularga bormaydi: Kutilmoqda.”" in system
     )
-    assert "Telegramga ulanmagan, ularga bormaydi: Kutilmoqda" in system
-    assert "«Ertaga soat 10:00 da hokimlikda yig'ilish bo'ladi.»" in system
-    assert "Yuboraymi?" in system and "NOTHING is sent yet" in system
+    assert "Ertaga soat 10:00 da hokimlikda" not in system and "tugma" not in system
+    assert "NOTHING is sent yet" in system
     assert bot.calls == [] and tts.calls == []  # a draft sends nothing and synthesizes nothing
 
     fake_anthropic.replies = ["Yuborildi."]
@@ -254,6 +255,52 @@ async def test_meeting_draft_read_back_then_ha_sends_text_and_one_voice(
     again = await api.post(f"/api/dispatches/{card['id']}/send")
     assert again.status_code == 409 and again.json()["error"]["code"] == "already_handled"
     assert len(bot.of("sendMessage")) == 2
+
+
+async def test_live_voice_order_that_repeats_the_draft_sends_it(
+    api: AsyncClient, dispatch_app: FastAPI, bot: FakeBot, fake_anthropic: FakeProvider
+) -> None:
+    """Live Talk passes "ha" on as "...ga xabar yuborilsin: <the same text>": that sends."""
+    await link_people(dispatch_app)
+    fake_anthropic.replies = [meeting_json(), "Yuboraymi?"]
+    events = await stream_chat(api, message="Ertaga soat 10 da yig'ilish haqida barchaga xabar ber")
+    conversation = events[0][1]["conversation_id"]
+    [draft] = events[-1][1]["message"]["metadata"]["dispatches"]
+
+    fake_anthropic.replies = ["Yuborildi."]
+    events = await stream_chat(
+        api,
+        message="Barchaga xabar yuborilsin: ertaga soat 10:00 da Hokimiyatda yig'ilish.",
+        conversation_id=conversation,
+    )
+    assert events[0][1]["agent"] == "chancery"
+    [card] = events[-1][1]["message"]["metadata"]["dispatches"]
+    assert card["id"] == draft["id"] and card["status"] == "sent"
+    assert len(bot.of("sendMessage")) == 2
+    assert len(fake_anthropic.requests) == 3  # no second extraction: nothing new was drafted
+
+
+async def test_a_new_request_replaces_the_unsent_draft(
+    api: AsyncClient, dispatch_app: FastAPI, bot: FakeBot, fake_anthropic: FakeProvider
+) -> None:
+    await link_people(dispatch_app)
+    fake_anthropic.replies = [meeting_json(), "Yuboraymi?"]
+    events = await stream_chat(api, message="Ertaga soat 10 da yig'ilish haqida barchaga xabar ber")
+    conversation = events[0][1]["conversation_id"]
+    [first] = events[-1][1]["message"]["metadata"]["dispatches"]
+
+    later = meeting_json(message="Ertaga soat 15:00 da hokimlikda yig'ilish bo'ladi.", when="15:00")
+    fake_anthropic.replies = [later, "Yuboraymi?"]
+    events = await stream_chat(
+        api,
+        message="Yo'q, barchaga ayt: yig'ilish ertaga soat 15 da bo'ladi",
+        conversation_id=conversation,
+    )
+    [second] = events[-1][1]["message"]["metadata"]["dispatches"]
+    assert second["id"] != first["id"] and second["status"] == "draft"
+    # The old card's "Yuborish" no longer works: one unsent draft per chat.
+    assert (await api.get(f"/api/dispatches/{first['id']}")).json()["status"] == "cancelled"
+    assert bot.of("sendMessage") == []
 
 
 async def test_buttons_reason_note_status_and_report(
@@ -333,7 +380,8 @@ async def test_cancel_unknown_person_and_no_report_chat(
     events = await stream_chat(api, message="Madamga ayt, xatlov hisobotini bugunoq topshirsin")
     [card] = events[-1][1]["message"]["metadata"]["dispatches"]
     assert [r["label"] for r in card["recipients"]] == ["Madamin"]  # "Madam" → Madamin
-    assert "Madaminga quyidagi xabar ketadi" in (fake_anthropic.requests[-1].system or "")
+    system = fake_anthropic.requests[-1].system or ""
+    assert "“Madaminga topshiriqni yuboraymi — bugun?”" in system
 
     fake_anthropic.replies = ["Bekor qilindi."]
     await stream_chat(api, message="Yo'q", conversation_id=events[0][1]["conversation_id"])
@@ -512,7 +560,7 @@ async def test_question_is_formal_and_the_written_answer_goes_to_the_hokim(
     assert "qimagan = qilmagan" in extract and "Xatirchi tumani hokimi" in extract
     [card] = events[-1][1]["message"]["metadata"]["dispatches"]
     assert card["kind"] == "question" and [r["label"] for r in card["recipients"]] == ["Botir"]
-    assert "“✍️ Javob yozish” tugmasi" in (fake_anthropic.requests[-1].system or "")
+    assert "“Botirga so'rovni yuboraymi" in (fake_anthropic.requests[-1].system or "")
 
     sent = await api.post(f"/api/dispatches/{card['id']}/send")
     assert sent.status_code == 200 and sent.json()["status"] == "sent"
@@ -576,8 +624,10 @@ async def test_meeting_without_a_place_asks_where_then_reads_back(
         card["place"] == "Uyshun mahallasida" and "📍 Joyi: Uyshun mahallasida" in card["preview"]
     )
     system = fake_anthropic.requests[-1].system or ""
-    assert "Botir, Madaminga quyidagi xabar ketadi" in system
-    assert "— ertaga soat 10:00 — Uyshun mahallasida." in system and "Yuboraymi?" in system
+    assert (
+        "“Botir, Madaminga yig'ilish xabarini yuboraymi — ertaga soat 10:00, Uyshun mahallasida?”"
+        in system
+    )
 
     fake_anthropic.replies = ["Yuborildi."]
     await stream_chat(api, message="ha", conversation_id=conversation)

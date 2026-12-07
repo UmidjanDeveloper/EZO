@@ -40,7 +40,9 @@ GENERAL_INSTRUCTIONS = (
     "only when it is genuinely appropriate. EZO itself can send Telegram messages to staff "
     "linked on the JARVIS page (read back first, sent only after the user's yes), so never "
     "claim you cannot send Telegram messages; if such a request reached you, ask whom to "
-    'send it to and what, e.g. "Umidga xabar yubor: ertaga soat 9 da yig\'ilish".'
+    "send it to and what, e.g. \"Umidga xabar yubor: ertaga soat 9 da yig'ilish\". Only EZO's "
+    "dispatch step prepares such a message (a card appears under the reply): never write a "
+    'read-back or ask "Yuboraymi?" yourself, and never say a message was sent.'
 )
 
 
