@@ -100,6 +100,17 @@ class Settings(BaseSettings):
     eskiz_email: str | None = Field(default=None, alias="EZO_ESKIZ_EMAIL")
     eskiz_password: SecretStr | None = Field(default=None, alias="EZO_ESKIZ_PASSWORD")
     eskiz_sender: str = Field(default="4546", alias="EZO_ESKIZ_SENDER")
+    ilovepdf_public_key: SecretStr | None = Field(
+        default=None,
+        validation_alias=AliasChoices("EZO_ILOVEPDF_PUBLIC_KEY", "ILOVEPDF_PUBLIC_KEY"),
+    )
+    ilovepdf_secret_key: SecretStr | None = Field(
+        default=None,
+        validation_alias=AliasChoices("EZO_ILOVEPDF_SECRET_KEY", "ILOVEPDF_SECRET_KEY"),
+    )
+    """iLovePDF API keys (developer.ilovepdf.com). With both set, PDF, Word, Excel,
+    PowerPoint and image uploads are read by iLovePDF where EZO's isolated document worker
+    is not running (Vercel). The files are sent to iLovePDF; only their text is kept."""
     district_api_token: SecretStr | None = Field(default=None, alias="EZO_DISTRICT_API_TOKEN")
     district_token_hosts: dict[str, str] = Field(
         default_factory=dict, alias="EZO_DISTRICT_TOKEN_HOSTS"

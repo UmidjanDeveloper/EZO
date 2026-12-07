@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import uuid
 from typing import Any
 
@@ -19,6 +20,12 @@ from ezo_api.db.models import (
     LearnedSource,
     OcrPage,
     Project,
+)
+from ezo_api.documents.ilovepdf import (
+    READABLE_EXTENSIONS,
+    ILovePdfClient,
+    ILovePdfError,
+    client_from_settings,
 )
 from ezo_api.documents.isolation import native_fixtures_allowed
 from ezo_api.knowledge.fetch import FetchError
@@ -55,6 +62,8 @@ _PUBLIC_META = (
     "final_url",
     "ocr",
     "refresh_observation",
+    "converted_by",
+    "source_filename",
 )
 # Counted per user and day for owner-managed accounts (the owner is unlimited).
 DOCUMENT_QUOTA = [Depends(require_quota("document_jobs_per_day"))]
@@ -154,10 +163,13 @@ async def knowledge_status(
         web_search=services.web_search.name if services.web_search else None,
         max_upload_mb=services.settings.max_upload_mb,
         allowed_extensions=sorted(
-            ALLOWED_EXTENSIONS
-            if native_fixtures_allowed()
-            else [".txt", ".md", ".markdown", ".csv"]
-            + (list(_WORKER_EXTENSIONS) if services.settings.document_worker else [])
+            set(
+                ALLOWED_EXTENSIONS
+                if native_fixtures_allowed()
+                else [".txt", ".md", ".markdown", ".csv"]
+                + (list(_WORKER_EXTENSIONS) if services.settings.document_worker else [])
+                + (sorted(READABLE_EXTENSIONS) if _remote_reader(services) is not None else [])
+            )
         ),
         documents=sum(by_status.values()),
         chunks=int(chunks or 0),
@@ -209,6 +221,11 @@ async def upload_document(
 ) -> UploadOut:
     await _check_project(session, user.id, project_id)
     filename = file.filename or "file"
+    remote = _remote_reader(services)
+    if remote is not None and filename.lower().endswith(tuple(READABLE_EXTENSIONS)):
+        return await _upload_via_ilovepdf(
+            session, user, services, response, remote, file, filename, project_id
+        )
     native = filename.lower().endswith(_WORKER_EXTENSIONS) and not native_fixtures_allowed()
     if native:
         return await _upload_to_document_worker(
@@ -249,6 +266,121 @@ async def upload_document(
         document=await _document_out(session, result.document),
         duplicate=result.duplicate,
         new_revision=result.new_revision,
+    )
+
+
+def _remote_reader(services: Any) -> ILovePdfClient | None:
+    """iLovePDF reads documents only where EZO cannot read them itself (no isolated
+    worker, no trusted fixtures): on Vercel. A local worker keeps files on the server."""
+    if native_fixtures_allowed() or services.settings.document_worker:
+        return None
+    return client_from_settings(services.settings)
+
+
+_ILOVEPDF_STATUS = {"auth": 502, "quota": 402, "rate_limited": 429, "timeout": 504}
+MAX_TEXT_BYTES = 2_000_000
+"""The safe text pipeline's limit (knowledge/ingestion/service.py)."""
+
+
+async def _upload_via_ilovepdf(
+    session: AsyncSession,
+    user: Any,
+    services: Any,
+    response: Response,
+    client: ILovePdfClient,
+    file: UploadFile,
+    filename: str,
+    project_id: uuid.UUID | None,
+) -> UploadOut:
+    """PDF/Office/image upload on a host without the document worker: iLovePDF extracts
+    the text on its servers and EZO indexes that text as a normal text document.
+
+    The original file is not stored. The same file uploaded again is found by its hash
+    and not sent to iLovePDF a second time (each conversion uses the account's credits).
+    """
+    from ezo_api.knowledge.uploads import sanitize_filename
+
+    limit = services.settings.max_upload_bytes
+    data = await file.read(limit + 1)
+    if len(data) > limit:
+        raise HTTPException(
+            413,
+            detail={
+                "code": "too_large",
+                "message": f"The file is larger than {services.settings.max_upload_mb} MB.",
+            },
+        )
+    if not data:
+        raise HTTPException(422, detail={"code": "empty", "message": "The file is empty."})
+    safe_name = sanitize_filename(filename)
+    if safe_name.lower().endswith(".pdf") and data.lstrip()[:5] != b"%PDF-":
+        raise HTTPException(
+            422, detail={"code": "wrong_type", "message": "The file is not a real PDF."}
+        )
+    source_hash = hashlib.sha256(data).hexdigest()
+    text_name = sanitize_filename(f"{safe_name}.txt")
+    previous = await session.scalar(
+        select(KnowledgeDocument).where(
+            KnowledgeDocument.user_id == user.id,
+            KnowledgeDocument.filename == text_name,
+            KnowledgeDocument.project_id.is_not_distinct_from(project_id),
+        )
+    )
+    if previous is not None and (previous.meta or {}).get("source_hash") == source_hash:
+        response.status_code = 200
+        return UploadOut(
+            document=await _document_out(session, previous), duplicate=True, new_revision=False
+        )
+    try:
+        result = await client.read_text(safe_name, data)
+    except ILovePdfError as exc:
+        raise HTTPException(
+            _ILOVEPDF_STATUS.get(exc.code, 422),
+            detail={"code": f"ilovepdf_{exc.code}", "message": exc.message},
+        ) from exc
+    text = result.text.strip()
+    if not text:
+        raise HTTPException(
+            422,
+            detail={"code": "no_text", "message": "No readable text was found in the file."},
+        )
+    encoded = text.encode("utf-8")
+    truncated = len(encoded) > MAX_TEXT_BYTES
+    if truncated:
+        encoded = encoded[:MAX_TEXT_BYTES].decode("utf-8", errors="ignore").encode("utf-8")
+    try:
+        added = await services.knowledge.add_upload(
+            session, user.id, text_name, encoded, project_id
+        )
+    except UploadRejectedError as exc:
+        raise _rejected(exc) from exc
+    document = added.document
+    document.meta = {
+        **(document.meta or {}),
+        "converted_by": "ilovepdf",
+        "source_filename": safe_name,
+        "source_hash": source_hash,
+        "ilovepdf_steps": list(result.steps),
+        **({"truncated": True} if truncated else {}),
+    }
+    audit(
+        session,
+        user.id,
+        "knowledge.upload",
+        "document",
+        document.id,
+        {"filename": safe_name, "via": "ilovepdf", "steps": list(result.steps)},
+    )
+    await session.commit()
+    if added.duplicate:
+        response.status_code = 200
+    else:
+        await services.ingestion.submit(document.id)
+        await session.refresh(document)
+    return UploadOut(
+        document=await _document_out(session, document),
+        duplicate=added.duplicate,
+        new_revision=added.new_revision,
     )
 
 
