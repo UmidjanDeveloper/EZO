@@ -1,6 +1,6 @@
 name: Devices
 
-# Builds the installable EZO apps on real operating systems and records what actually
+# Builds the installable Hamroh apps on real operating systems and records what actually
 # happened there. Nothing is published, signed with production keys or deployed.
 on:
   push:
@@ -35,12 +35,12 @@ jobs:
       - name: Install silently, as a user would
         shell: pwsh
         run: |
-          $setup = Get-ChildItem apps/desktop/release -Filter "EZO-Setup-*.exe" | Select-Object -First 1
+          $setup = Get-ChildItem apps/desktop/release -Filter "Hamroh-Setup-*.exe" | Select-Object -First 1
           if (-not $setup) { throw "installer missing" }
           "installer: $($setup.Name) $([math]::Round($setup.Length / 1MB, 1)) MB" | Tee-Object -FilePath $env:RUNNER_TEMP/install.txt
           Start-Process $setup.FullName -ArgumentList "/S" -Wait
-          $exe = Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Filter "EZO.exe" -ErrorAction SilentlyContinue | Select-Object -First 1
-          if (-not $exe) { throw "EZO.exe was not installed under %LOCALAPPDATA%\Programs" }
+          $exe = Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Filter "Hamroh.exe" -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (-not $exe) { throw "Hamroh.exe was not installed under %LOCALAPPDATA%\Programs" }
           "installed: $($exe.FullName)" | Tee-Object -FilePath $env:RUNNER_TEMP/install.txt -Append
           "EZO_EXE=$($exe.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
       - name: Real Windows self-test (Calculator, file search, dictation, volume keys, screenshot)
@@ -56,15 +56,15 @@ jobs:
         shell: pwsh
         run: |
           $dir = Split-Path $env:EZO_EXE
-          $uninstaller = Join-Path $dir "Uninstall EZO.exe"
+          $uninstaller = Join-Path $dir "Uninstall Hamroh.exe"
           if (-not (Test-Path $uninstaller)) { throw "uninstaller missing in $dir" }
           Start-Process $uninstaller -ArgumentList "/S" -Wait
           # The NSIS uninstaller copies itself to %TEMP% and finishes from there.
           $gone = $false
           foreach ($i in 1..30) { if (-not (Test-Path $env:EZO_EXE)) { $gone = $true; break }; Start-Sleep -Seconds 2 }
-          if (-not $gone) { throw "EZO.exe still present after uninstall" }
-          $shortcut = Join-Path ([Environment]::GetFolderPath("Desktop")) "EZO.lnk"
-          "uninstalled: EZO.exe removed; desktop shortcut present after uninstall: $(Test-Path $shortcut)" | Tee-Object -FilePath $env:RUNNER_TEMP/install.txt -Append
+          if (-not $gone) { throw "Hamroh.exe still present after uninstall" }
+          $shortcut = Join-Path ([Environment]::GetFolderPath("Desktop")) "Hamroh.lnk"
+          "uninstalled: Hamroh.exe removed; desktop shortcut present after uninstall: $(Test-Path $shortcut)" | Tee-Object -FilePath $env:RUNNER_TEMP/install.txt -Append
           if (Test-Path $shortcut) { throw "desktop shortcut left behind" }
       - name: Keep the evidence
         if: always()
@@ -72,7 +72,7 @@ jobs:
         with:
           name: ezo-windows
           path: |
-            apps/desktop/release/EZO-Setup-*.exe
+            apps/desktop/release/Hamroh-Setup-*.exe
             ${{ runner.temp }}/selftest.json
             ${{ runner.temp }}/install.txt
             ${{ runner.temp }}/install.txt
@@ -115,13 +115,13 @@ jobs:
           "$aapt2" dump badging "$apk" | grep -E "^package|sdkVersion|uses-permission|application-label" | tee "$RUNNER_TEMP/apk-badging.txt"
           sha256sum "$apk" | tee -a "$RUNNER_TEMP/apk-badging.txt"
           version=$(node -p "require('./apps/mobile/package.json').version")
-          cp "$apk" "$RUNNER_TEMP/EZO-$version-debug.apk"
-          cp "$apk" "$RUNNER_TEMP/EZO-debug.apk" # kept for the emulator step below
+          cp "$apk" "$RUNNER_TEMP/Hamroh-$version-debug.apk"
+          cp "$apk" "$RUNNER_TEMP/Hamroh-debug.apk" # kept for the emulator step below
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: ezo-android
           path: |
-            ${{ runner.temp }}/EZO-*-debug.apk
+            ${{ runner.temp }}/Hamroh-*-debug.apk
             ${{ runner.temp }}/apk-badging.txt
           retention-days: 14
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
@@ -129,7 +129,7 @@ jobs:
           version: "0.11.32"
       - name: Install the Playwright Android driver
         run: pnpm install --frozen-lockfile --filter @ezo/e2e...
-      - name: Start a real EZO API (token mode, offline AI, SQLite)
+      - name: Start a real Hamroh API (token mode, offline AI, SQLite)
         working-directory: apps/api
         env:
           DATABASE_URL: sqlite:///${{ runner.temp }}/emulator.db
@@ -204,7 +204,7 @@ jobs:
       - name: Install the APK built by the previous job
         run: |
           export PATH="$ANDROID_HOME/platform-tools:$PATH"
-          adb install -r "$RUNNER_TEMP/EZO-debug.apk"
+          adb install -r "$RUNNER_TEMP/Hamroh-debug.apk"
           adb shell pm list packages | grep uz.ezo.mobile
       - name: Drive the real app (connect, shared conversation, send from phone)
         env:

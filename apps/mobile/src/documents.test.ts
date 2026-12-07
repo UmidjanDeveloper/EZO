@@ -19,7 +19,7 @@ describe("documentPrompt", () => {
     expect(result.ok && result.truncated).toBe(true);
   });
 
-  it("never parses PDF and DOCX on the phone (EZO Student's isolated worker does)", () => {
+  it("never parses PDF and DOCX on the phone (Hamroh Student's isolated worker does)", () => {
     for (const name of ["shartnoma.pdf", "xat.docx"]) {
       const result = documentPrompt(name, b64("x"));
       expect(result.ok).toBe(false);
@@ -33,7 +33,7 @@ describe("documentPrompt", () => {
 });
 
 describe("Student documents on the phone", () => {
-  it("routes PDF/DOCX/EPUB and scans to EZO Student, text files stay on the phone", async () => {
+  it("routes PDF/DOCX/EPUB and scans to Hamroh Student, text files stay on the phone", async () => {
     const { isStudentDocument, documentPrompt } = await import("./documents");
     for (const name of ["a.pdf", "b.DOCX", "c.epub", "scan.jpg", "photo.jpeg", "page.png"]) expect(isStudentDocument(name)).toBe(true);
     for (const name of ["notes.txt", "data.csv", "app.exe", "x.xlsx"]) expect(isStudentDocument(name)).toBe(false);

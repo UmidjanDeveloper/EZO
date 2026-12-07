@@ -2,8 +2,8 @@
   "name": "@ezo/desktop",
   "version": "0.1.0",
   "private": true,
-  "description": "EZO \u2014 Windows desktop companion (floating pill, voice, permitted local actions).",
-  "author": "EZO",
+  "description": "Hamroh \u2014 Windows desktop companion (floating pill, voice, permitted local actions).",
+  "author": "Hamroh",
   "main": "dist/main.js",
   "scripts": {
     "build": "node scripts/build.mjs",
