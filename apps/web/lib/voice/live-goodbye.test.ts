@@ -88,11 +88,18 @@ describe("live conversation goodbye", () => {
     expect(ev.onEnd).toHaveBeenCalledWith("goodbye", null, undefined);
   });
 
-  it("stays open on a plain 'yo'q' or 'rahmat'", async () => {
+  it("closes on plain thanks that EZO answers with a goodbye (Cyrillic transcript too)", async () => {
+    const { ev, context } = await connected();
+    exchange(context, "Рахмат.", "Arzimaydi. Kuningiz xayrli o'tsin!");
+    context.events.onPhase("listening");
+    expect(ev.onEnd).toHaveBeenCalledWith("goodbye", null, undefined);
+  });
+
+  it("stays open on a plain 'yo'q', or thanks that EZO answers with a question", async () => {
     const { ev, context } = await connected();
     exchange(context, "Yo'q", "Xo'p.");
     context.events.onPhase("listening");
-    exchange(context, "Katta rahmat", "Arzimaydi!");
+    exchange(context, "Katta rahmat", "Arzimaydi! Yana nima yordam beray?");
     context.events.onPhase("listening");
     await vi.advanceTimersByTimeAsync(9_000);
     expect(ev.onEnd).not.toHaveBeenCalled();
