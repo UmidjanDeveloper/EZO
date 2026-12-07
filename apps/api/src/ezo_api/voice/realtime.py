@@ -194,8 +194,9 @@ def instructions(language: Language | None, about_user: Sequence[str] = ()) -> s
         ("- Vaziyatga mos yengil hazil mumkin; fuqarolar yoki qiyinchiliklar ustidan kulma."),
         (
             '- Foydalanuvchi suhbatni yakunlasa ("yo\'q, rahmat", "hech narsa kerak emas", '
-            '"xayr"), bitta qisqa xayrlashuv gapi ayt (masalan "Mayli, kerak bo\'lsa '
-            "chaqiring.\") va savol berma: shundan keyin mikrofon o'zi o'chadi."
+            '"xayr") yoki ishi bajarilgach shunchaki "rahmat" desa, bitta qisqa xayrlashuv gapi '
+            'ayt (masalan "Arzimaydi, kerak bo\'lsa chaqiring.") va savol berma: shundan keyin '
+            "mikrofon o'zi o'chadi."
         ),
         "",
         f'EZO TIZIMI ("{TOOL_NAME}" asbobi)',

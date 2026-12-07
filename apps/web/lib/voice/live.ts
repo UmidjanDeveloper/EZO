@@ -17,7 +17,9 @@
  * narsa kerak emas", "xayr"): EZO says goodbye, then the microphone goes off.
  */
 
-import { GOODBYE_GRACE_MS, isFarewell } from "./farewell";
+import { closesConversation, GOODBYE_GRACE_MS, isFarewell } from "./farewell";
+import { voiceVolume } from "./engine";
+import { startThinkingChime } from "./thinking-chime";
 import { watchSpeakerAudio } from "./speaker-audio";
 import { LiveQueue } from "./live-queue";
 import type { LanguageCode, RealtimeProvider } from "@ezo/shared";
@@ -143,6 +145,7 @@ export function startLiveConversation(options: {
   let closing = false;
   let farewell = "";
   let goodbyeTimer: ReturnType<typeof setTimeout> | undefined;
+  const chimes = new Set<() => void>();
   const audio = typeof AudioContext !== "undefined" ? new AudioContext({ latencyHint: "interactive" }) : null;
   void audio?.resume().catch(() => undefined); // inside the tap: allowed to start
   const releaseAudioSession = holdAudioSession();
@@ -155,6 +158,8 @@ export function startLiveConversation(options: {
     clearInterval(idleTimer);
     clearTimeout(connectTimer);
     clearTimeout(goodbyeTimer);
+    chimes.forEach((stop) => stop());
+    chimes.clear();
     speakerAudio?.stop(); speakerAudio = null;
     session?.stop();
     session = null;
@@ -207,7 +212,7 @@ export function startLiveConversation(options: {
     turnUsedTool = false;
     // A closing that did not ask EZO to do anything ("yo'q" to "Yuboraymi?" goes through the
     // tool and keeps the session open).
-    if (!ended && heard && !usedTool && isFarewell(heard)) {
+    if (!ended && heard && !usedTool && closesConversation(heard, said)) {
       closing = true;
       farewell = heard;
       clearTimeout(goodbyeTimer);
@@ -234,6 +239,14 @@ export function startLiveConversation(options: {
   };
 
   const tool = (sessionToken: string, name: string, args: Record<string, unknown>, signal: AbortSignal) => {
+    // "Ting-ting" while EZO works, so the wait does not sound like a dropped call.
+    const stopChime = startThinkingChime(audio, voiceVolume);
+    chimes.add(stopChime);
+    const quiet = () => {
+      stopChime();
+      chimes.delete(stopChime);
+    };
+    signal.addEventListener("abort", quiet, { once: true });
     return queueWork.run(async () => {
       const identity = await identify();
       if (identity !== null && identity !== "recognized") return "Ovoz hali tanilmadi. Shaxsiy xotira va amallarni ishlatma. Yana bir necha soniya tabiiy gapirishini so‘ra.";
@@ -250,7 +263,7 @@ export function startLiveConversation(options: {
         events.onPersistenceError?.(message);
         return `EZO javob bera olmadi: ${message}. Bajarildi dema; foydalanuvchiga qisqa ayt.`;
       }
-    });
+    }).finally(quiet);
   };
 
   const tryNext = (index: number) => {
