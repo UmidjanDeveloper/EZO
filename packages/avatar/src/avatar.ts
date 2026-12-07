@@ -17,7 +17,17 @@ import { frameCamera, project, type Framing } from "./math";
 import { MASK_FRAGMENT, MASK_VERTEX, MOUNTAIN_FRAGMENT, MOUNTAIN_VERTEX, POINT_FRAGMENT, POINT_VERTEX } from "./shaders";
 import { easeLook, lookFor, TRANSIENT_STATES, type AvatarState, type Look } from "./states";
 
+export interface PortraitFrame {
+  face: FaceAmounts;
+  look: Look;
+  yaw: number;
+  pitch: number;
+  time: number;
+}
+
 export interface AvatarOptions {
+  /** Use the host's portrait renderer with the same voice, gaze and power controls. */
+  renderPortrait?: (frame: PortraitFrame) => void;
   framing?: Framing;
   style?: "expressive" | "holographic";
   /** "auto" picks "low" for small views and dense phone screens. */
@@ -111,7 +121,12 @@ export class EzoAvatar {
   /** "webgl", "2d" (still fallback) or "none". */
   readonly renderer: "webgl" | "2d" | "none";
 
-  private figure: Figure;
+  private particleFigure?: Figure;
+  private get figure(): Figure {
+    if (!this.particleFigure) throw new Error("Particle renderer is not initialized");
+    return this.particleFigure;
+  }
+  private readonly renderPortrait?: AvatarOptions["renderPortrait"];
   private glState: GlState | null = null;
   private state: AvatarState = "idle";
   private look: Look = lookFor("idle");
@@ -152,7 +167,7 @@ export class EzoAvatar {
     this.stopLoop();
   };
   private readonly onRestored = () => {
-    this.glState = this.initGl();
+    if (!this.renderPortrait) this.glState = this.initGl();
     this.syncRunning();
   };
 
@@ -171,16 +186,17 @@ export class EzoAvatar {
     const quality = options.quality && options.quality !== "auto" ? options.quality : small || dense || narrowMountainScene ? "low" : "high";
     this.lowPower = options.power === "low" || (options.power !== "high" && EzoAvatar.prefersLowPower());
     const started = typeof performance !== "undefined" ? performance.now() : 0;
-    this.figure = buildFigure({ quality, terrain: options.terrain ?? this.framing === "bust", style: options.style, mountainScene: this.mountainScene });
+    this.renderPortrait = options.renderPortrait;
+    if (!this.renderPortrait) this.particleFigure = buildFigure({ quality, terrain: options.terrain ?? this.framing === "bust", style: options.style, mountainScene: this.mountainScene });
     const buildMs = typeof performance !== "undefined" ? performance.now() - started : 0;
 
-    this.glState = this.initGl();
-    this.renderer = this.glState ? "webgl" : canvas.getContext("2d") ? "2d" : "none";
+    if (!this.renderPortrait) this.glState = this.initGl();
+    this.renderer = this.renderPortrait || this.glState ? "webgl" : canvas.getContext("2d") ? "2d" : "none";
     canvas.dataset.ezoAvatar = this.renderer;
     // Static facts for performance checks (set once, never per frame).
     canvas.dataset.quality = quality;
     canvas.dataset.style = options.style ?? "expressive";
-    canvas.dataset.points = String(this.figure.count);
+    canvas.dataset.points = String(this.particleFigure?.count ?? 0);
     canvas.dataset.buildMs = buildMs.toFixed(1);
     canvas.dataset.power = this.lowPower ? "low" : "high";
     canvas.dataset.glow = "off";
@@ -412,7 +428,7 @@ export class EzoAvatar {
 
   private syncRunning(): void {
     const visible = typeof document === "undefined" || document.visibilityState !== "hidden";
-    if (!this.destroyed && !this.reduced && this.glState && visible && this.active) this.startLoop();
+    if (!this.destroyed && !this.reduced && (this.glState || this.renderPortrait) && visible && this.active) this.startLoop();
     else {
       this.stopLoop();
       this.redrawIfStill();
@@ -498,7 +514,7 @@ export class EzoAvatar {
 
   private redrawIfStill(): void {
     if (this.running || this.destroyed) return;
-    if (this.reduced || !this.glState) {
+    if (this.reduced || (!this.glState && !this.renderPortrait)) {
       this.time = STILL_TIME;
       this.level = this.state === "speaking" ? 0.5 : 0;
       const look = lookFor(this.state);
@@ -537,6 +553,10 @@ export class EzoAvatar {
   private draw(): void {
     if (this.destroyed) return;
     this.frames += 1;
+    if (this.renderPortrait) {
+      this.renderPortrait({ face: this.face, look: this.look, ...this.motion(), time: this.time });
+      return;
+    }
     const { width, height, cssHeight, dpr } = this.resize();
     const camera = frameCamera(this.framing, width / height, this.mountainScene);
     if (!this.glState) {

@@ -689,7 +689,7 @@ export function VoiceStage({
       <div className="absolute inset-0" data-testid="voice-scene"
         onPointerMove={(event) => { const r = event.currentTarget.getBoundingClientRect(); avatar?.setGaze({ yaw: (event.clientX-r.left)/r.width*2-1, pitch: (1-(event.clientY-r.top)/r.height*2)*0.6 }); }}
         onPointerLeave={() => avatar?.setGaze(null)}>
-        <EzoHumanoid state={visible} framing="bust" style="holographic" mountainScene label={status} onAvatar={setAvatar} className="absolute inset-0" />
+        <EzoHumanoid state={visible} framing="bust" showAgents activeAgent={session.streaming && session.messages.at(-1)?.role === "assistant" ? session.messages.at(-1)?.agent ?? undefined : undefined} label={status} onAvatar={setAvatar} className="absolute inset-0" />
         <button type="button" onClick={toggle} className="absolute inset-0 z-10 focus-visible:outline-2 focus-visible:outline-sky-300" aria-label={status} />
       </div>
       <div className="pointer-events-none absolute inset-x-0 bottom-24 z-10 flex max-h-[30dvh] flex-col items-center gap-2 overflow-y-auto bg-gradient-to-t from-[#030814]/80 to-transparent px-6 py-3 text-center" data-testid="voice-controls">

@@ -32,3 +32,8 @@ equaliser follows a measured voice level instead of a timed animation.
 
 APEX-UI itself credits two MIT components from 21st.dev (a shader background and an
 overview lamp panel); neither is used by EZO.
+
+The web neural portrait uses the Face Cap rig and facial blendshapes by Bannaflak,
+from the [three.js face example](https://threejs.org/examples/webgl_morphtargets_face.html).
+The web asset omits the demonstration animation and replaces the original materials.
+[Face Cap](https://www.bannaflak.com/face-cap/).

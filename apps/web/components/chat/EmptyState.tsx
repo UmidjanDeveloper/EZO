@@ -12,7 +12,6 @@ export function EmptyState({ onPick }: { onPick: (text: string) => void }) {
         <EzoHumanoid
           state="idle"
           framing="bust"
-          style="holographic"
           className="relative h-[min(340px,28vh)] w-[min(560px,88vw)] sm:h-[min(360px,40vh)] [mask-image:linear-gradient(to_bottom,black_75%,transparent)]"
         />
       </motion.div>
