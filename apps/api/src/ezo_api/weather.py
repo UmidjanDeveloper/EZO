@@ -102,7 +102,7 @@ _ALIASES = re.compile(
 
 # Capitalised words that are not places ("Salom Hamroh, Bugun ...").
 _NOT_PLACES = frozenset(
-    "ezo salom assalomu bugun ertaga indinga hozir menga bizga qanday qanaqa nima necha "
+    "ezo hamroh salom assalomu bugun ertaga indinga hozir menga bizga qanday qanaqa nima necha "
     "iltimos ayt aytib hafta haftalik ob-havo obi havo what weather today tomorrow is will "
     "the please hello hi погода сегодня завтра какая какой скажи привет здравствуйте "
     "dushanba seshanba chorshanba payshanba juma shanba yakshanba "

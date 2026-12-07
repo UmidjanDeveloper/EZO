@@ -10,7 +10,7 @@ def test_phrase_set_covers_the_three_languages_with_short_distinct_phrases() -> 
 
 
 def test_normalisation_ignores_case_punctuation_and_apostrophe_variants() -> None:
-    assert normalize("Salom, Hamroh!") == "salom ezo"
+    assert normalize("Salom, Hamroh!") == "salom hamroh"
     assert normalize("qo’y") == normalize("qo'y") == normalize("qoʻy")
     assert normalize("  Hello,   world.  ") == "hello world"
 
