@@ -219,6 +219,15 @@ EZO_TOOL_PROFILES: dict[str, dict[str, Any]] = {
             "file reader",
         ],
     },
+    "layout_pdf": {
+        "title": "Original-Layout PDF",
+        "category": "document",
+        "description": (
+            "Returns the PDF made from an uploaded Office file or image at upload, keeping the "
+            "original layout (an Excel sheet stays a grid)."
+        ),
+        "keywords": ["pdf", "excel to pdf", "word to pdf", "original layout", "convert"],
+    },
     "create_document": {
         "title": "Word Document Creator",
         "category": "document",
