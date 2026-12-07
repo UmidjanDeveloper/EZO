@@ -432,6 +432,8 @@ export interface RealtimeTurnResult {
   /** The exchange was written into the chat (not already saved by the `ezo` tool). */
   saved: boolean;
   memories_saved: number;
+  /** A Telegram order ("Umiddan so'ra, ...") the live model answered itself: pass it to EZO now. */
+  pass_to_tool?: boolean;
 }
 
 export interface VoiceTranscript {

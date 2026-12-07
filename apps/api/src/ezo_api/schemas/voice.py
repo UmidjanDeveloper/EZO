@@ -111,6 +111,9 @@ class RealtimeTurnOut(BaseModel):
     conversation_id: uuid.UUID | None = None
     saved: bool = False
     memories_saved: int = 0
+    pass_to_tool: bool = False
+    """The user gave a Telegram order ("Umiddan so'ra, ...") that the live model answered
+    itself instead of passing it to the `ezo` tool: the browser passes it on now."""
 
 
 class RealtimeSpeakIn(BaseModel):

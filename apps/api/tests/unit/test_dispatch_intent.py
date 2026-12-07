@@ -49,6 +49,21 @@ from ezo_api.jarvis.telegram import parse_update
         "Bandlik bo'yicha o'rinbosarimga ayt, ertagacha hisobot bersin",
         "70 ta hokim yordamchilariga ertaga majlis bo'lishini ayt",
         "Hamma mahalla raislariga ertaga soat 9 da yig'ilish borligini yetkaz",
+        # Every way to say "pass it on to X": spellings, other verbs, the accusative.
+        "Umiddan so'ra, nimaga bandlik bo'yicha ishlar yaxshi ketmayapti?",
+        "Umidga yetqaz, hisobot kerak",
+        "Umidga etkaz, ertaga kelsin",
+        "Umidga bildir, yig'ilish bor",
+        "Umidjonga tayinla, hisobot tayyorlasin",
+        "Umidga topshir, ertagacha tayyorlasin",
+        "Umidga buyur, ertaga kelsin",
+        "Madaminga tushuntir, ertaga kechikmasin",
+        "Umidga uqtir, ertaga keladi",
+        "Umidni chaqir",
+        "Madaminni ogohlantir, hisobot kechikmasin",
+        # A Cyrillic live-voice transcript.
+        "Умиддан сўра, нега ишлар суст кетяпти?",
+        "Умидга айт, эртага келсин",
     ],
 )
 def test_dispatch_requests(text: str) -> None:
@@ -75,6 +90,9 @@ def test_dispatch_requests(text: str) -> None:
         "Yig'ilish bayonnomasini vazirlikka yuborish uchun tayyorla",
         "Kimga xabar yuborish mumkin?",
         "Hisobotni Umidga faylda yubor",  # a file: JARVIS
+        "Buni chaqir",
+        "Meni ertaga ogohlantir",
+        "Менга айт, бугун нима кун?",
     ],
 )
 def test_not_dispatch_requests(text: str) -> None:

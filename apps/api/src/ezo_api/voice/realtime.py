@@ -106,14 +106,18 @@ TOOL_DESCRIPTION = (
     "EZO tizimining o'zi: bilim bazasi, foydalanuvchi xotirasi va hujjatlari, bugungi "
     "ma'lumotlar (ob-havo, valyuta kursi, yangiliklar), qonun va qarorlar (lex.uz), tuman "
     "ma'lumotlari, vazifalar, hisob-kitob, xodimlarga Telegram xabar yuborish va boshqa "
-    "amallar. Fakt, raqam, bugungi ma'lumot yoki biror amal so'ralsa chaqir. EZO "
+    "amallar. Fakt, raqam, bugungi ma'lumot yoki biror amal so'ralsa chaqir. Kimdandir "
+    "so'rash yoki kimgadir aytish/yetkazish buyrug'i (\"Umiddan so'ra, ...\", \"Madaminga "
+    "ayt, ...\") ham shu asbob bilan bajariladi: EZO Telegram'da so'raydi. EZO "
     '"Yuboraymi?" deb so\'raganidan keyingi "ha" / "yo\'q" javobini ham shu asbob bilan '
     "uzat. Oddiy salomlashish va suhbat uchun chaqirma."
 )
 TOOL_REQUEST_DESCRIPTION = (
     "Foydalanuvchi so'rovi: uning o'z so'zlari bilan, suhbatdagi kerakli kontekst bilan to'liq "
     "(masalan 'Ertaga Xatirchida ob-havo qanday bo'ladi?'). EZO savoliga qisqa javob "
-    '("ha", "ha, yubor", "yo\'q", "Hokimiyatda") bo\'lsa, uni aynan o\'zicha yoz, kengaytirma.'
+    '("ha", "ha, yubor", "yo\'q", "Hokimiyatda") bo\'lsa, uni aynan o\'zicha yoz, kengaytirma. '
+    "Kimdandir so'rash yoki kimgadir aytish buyrug'ini so'zma-so'z yoz (masalan \"Umiddan "
+    "so'ra, nega bandlik bo'yicha ishlar sust ketyapti?\"), boshqa so'rovga aylantirma."
 )
 
 
@@ -132,7 +136,9 @@ def about_user_lines(about_user: Sequence[str]) -> list[str]:
         *(f"- {fact}" for fact in facts[:MAX_ABOUT_USER]),
         (
             "- Bularni tabiiy ishlat: ismini bilsang ismi bilan murojaat qil, ishi va "
-            "odatlariga mos javob ber. Xotirada yo'q narsani bilaman dema."
+            "odatlariga mos javob ber. Xotirada yo'q narsani bilaman dema. Foydalanuvchi "
+            'biror ismni boshqa odam sifatida tilga olsa ("...dan so\'ra", "...ga ayt"), '
+            "u foydalanuvchining o'zi emas."
         ),
     ]
 
@@ -213,6 +219,13 @@ def instructions(language: Language | None, about_user: Sequence[str] = ()) -> s
             "o'ylab topma. Asbob xato qaytarsa, bajarildi dema va nima bo'lganini halol ayt."
         ),
         "- Manbasiz raqam aytma.",
+        (
+            "- Kimdandir so'rash yoki kimgadir aytish buyrug'i (\"Umiddan so'ra, nega ishlar "
+            'sust?", "Madaminga ayt, ertaga kelsin", "hammaga xabar ber") — bu Telegram xabari. '
+            "Savolni hech qachon foydalanuvchining o'ziga berma va o'zing javob berma: darhol "
+            f"\"{TOOL_NAME}\" asbobini buyruqning so'zma-so'z matni bilan chaqir. Tilga olingan "
+            "odam ismi foydalanuvchining ismiga o'xshasa ham, u boshqa odam (xodim) deb hisobla."
+        ),
         (
             '- Telegram xabarlari: xabarni faqat EZO yuboradi. EZO "Yuboraymi?" deb so\'rasa va '
             f'foydalanuvchi "ha" yoki "yubor" desa, "{TOOL_NAME}" asbobini aynan shu so\'z bilan '

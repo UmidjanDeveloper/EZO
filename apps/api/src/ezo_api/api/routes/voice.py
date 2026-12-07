@@ -20,6 +20,7 @@ from ezo_api.core.ezo_core import make_title
 from ezo_api.core.language import DEFAULT_LANGUAGE, Language, as_language, detect_language
 from ezo_api.db.base import utcnow
 from ezo_api.db.models import Conversation, Memory, Message, User
+from ezo_api.dispatch import intent as dispatch_intent
 from ezo_api.memory.consent import memory_policy
 from ezo_api.memory.model_extraction import extract_with_model
 from ezo_api.memory.service import MemoryService
@@ -444,8 +445,13 @@ async def realtime_turn(
                 404, detail={"code": "conversation_not_found", "message": "Not found."}
             )
 
+    # "Umiddan so'ra, nega ishlar sust?" is a Telegram order, never a question for the user
+    # himself. When the live model answered it on its own, that wrong exchange is not kept
+    # and the browser sends the user's words to the `ezo` tool instead.
+    pass_to_tool = bool(heard) and not body.tool_used and dispatch_intent.wants_dispatch(heard)
+
     saved = False
-    if heard and said and not body.tool_used:
+    if heard and said and not body.tool_used and not pass_to_tool:
         if conversation is None:
             conversation = Conversation(user_id=current.id, title=make_title(heard))
             session.add(conversation)
@@ -479,6 +485,7 @@ async def realtime_turn(
     policy = memory_policy(current.preferences)
     if (
         heard
+        and not pass_to_tool
         and policy.capture
         and services.settings.deployment_profile != "free-beta"
         and body.speaker_status not in ("unknown", "uncertain")
@@ -497,6 +504,7 @@ async def realtime_turn(
         conversation_id=conversation.id if conversation else None,
         saved=saved,
         memories_saved=created,
+        pass_to_tool=pass_to_tool,
     )
 
 
