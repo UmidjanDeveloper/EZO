@@ -1,6 +1,5 @@
 import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
-import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
 
 function orient(joint,pitch,yaw,roll) {
@@ -10,7 +9,7 @@ const material=(color,metalness=.55,roughness=.35)=>new T.MeshStandardMaterial({
 export async function createPortrait(canvas, signal) {
   const response=await fetch('/humanoid/rig.glb',{signal});
   if(!response.ok) throw new Error('Humanoid model unavailable');
-  const model=await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(await response.arrayBuffer(), '');
+  const model=await new GLTFLoader().parseAsync(await response.arrayBuffer(), '');
   signal.throwIfAborted();
   const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:true,powerPreference:'low-power'});
   const resize = () => {
