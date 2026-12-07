@@ -17,10 +17,11 @@ _ASK = (
     r"(i?b\s+qo'y\w*|i?b\s+ber\w*|ingiz|ing|gin|ish(ingiz|ing)?|sin|sangiz|ngiz|ng|"
     r"il(sin|sa\s+bo'ladi|ishi\s+kerak))?"
 )
-# "Umidga ayt / yetkaz (yetqaz, etkaz) / eslat / bildir / tayinla / topshir / buyur /
-# tushuntir / uqtir / xabar ber": an order to pass something on to that person.
+# "Umidga ayt / yetkaz (yetqaz, etkaz) / eslat / bildir / buyur / tushuntir / uqtir /
+# xabar ber": an order to pass something on to that person. ("Aliyevga topshirilsin" and
+# "tayinlansin" assign an appeal or a letter: the chancery register, not a message.)
 _TELL = (
-    rf"(ayt{_ASK}|y?et[kq][ai]z{_ASK}|eslat{_ASK}|bildir{_ASK}|tayinla{_ASK}|topshir{_ASK}|"
+    rf"(ayt{_ASK}|y?et[kq][ai]z{_ASK}|eslat{_ASK}|bildir{_ASK}|"
     rf"buyur{_ASK}|tushuntir{_ASK}|uqtir{_ASK}|"
     rf"xabar\s+(ber|yubor|qil|jo'nat){_ASK})\b"
 )
@@ -43,13 +44,14 @@ PERSON_ASK = re.compile(
     rf"\b(?!(?:{_NOT_PEOPLE}|{_NOT_SOURCES})\b)[a-z'ʻ’]{{3,}}(ga|ka|qa|larga|dan|lardan)\s+"
     rf"(\S+\s+){{0,10}}?(so'ra|surishtir|aniqla){_ASK}\b"
 )
-# "Umidni chaqir", "Madaminni ogohlantir": the person in the accusative.
+# "Umidni chaqir": one person in the accusative. ("Orqada qolganlarni ogohlantir" warns
+# a group through the District Center, which has its own flow.)
 _NOT_PEOPLE_ACC = (
     "buni|shuni|uni|nimani|kimni|meni|seni|bizni|sizni|o'zimni|o'zingni|hammasini|barchasini"
 )
 PERSON_CALL = re.compile(
-    rf"\b(?!(?:{_NOT_PEOPLE_ACC})\b)[a-z'ʻ’]{{3,}}(ni|larni)\s+(\S+\s+){{0,6}}?"
-    rf"(chaqir|ogohlantir|xabardor\s+qil){_ASK}\b"
+    rf"\b(?!(?:{_NOT_PEOPLE_ACC})\b)(?![a-z'ʻ’]*(?:gan|lar)ni\b)[a-z'ʻ’]{{3,}}ni\s+"
+    rf"(\S+\s+){{0,6}}?(chaqir|xabardor\s+qil){_ASK}\b"
 )
 # "Umid nimaga topshiriqni qimagan, so'ra": why + ask, the person named without a case ending.
 WHY_ASK = re.compile(

@@ -54,13 +54,10 @@ from ezo_api.jarvis.telegram import parse_update
         "Umidga yetqaz, hisobot kerak",
         "Umidga etkaz, ertaga kelsin",
         "Umidga bildir, yig'ilish bor",
-        "Umidjonga tayinla, hisobot tayyorlasin",
-        "Umidga topshir, ertagacha tayyorlasin",
         "Umidga buyur, ertaga kelsin",
         "Madaminga tushuntir, ertaga kechikmasin",
         "Umidga uqtir, ertaga keladi",
         "Umidni chaqir",
-        "Madaminni ogohlantir, hisobot kechikmasin",
         # A Cyrillic live-voice transcript.
         "Умиддан сўра, нега ишлар суст кетяпти?",
         "Умидга айт, эртага келсин",
@@ -92,6 +89,9 @@ def test_dispatch_requests(text: str) -> None:
         "Hisobotni Umidga faylda yubor",  # a file: JARVIS
         "Buni chaqir",
         "Meni ertaga ogohlantir",
+        "Xatlov bo'yicha orqada qolganlarni ogohlantir",  # District Center warnings
+        "Yangi murojaat: Karimov Aziz, ko'cha chirog'i yonmayapti, Aliyevga topshirilsin",
+        "Kelmaganlarni chaqir",
         "Менга айт, бугун нима кун?",
     ],
 )
