@@ -103,8 +103,17 @@ class ReadDocumentTool(Tool[ReadDocumentArgs]):
             "truncated": len(text) > args.max_chars,
             "text": text[: args.max_chars],
         }
+        meta = document.meta or {}
+        if meta.get("source_filename"):
+            # Read elsewhere (iLovePDF): the user's file name and how its text was obtained.
+            data["source_filename"] = meta["source_filename"]
+            data["converted_by"] = meta.get("converted_by")
         filename = (document.filename or "").lower()
-        if filename.endswith(SPREADSHEET_EXTENSIONS) and document.storage_key:
+        if (
+            filename.endswith(SPREADSHEET_EXTENSIONS)
+            and document.storage_key
+            and native_execution_allowed()  # parsing the stored file needs the sandbox
+        ):
             try:
                 raw = await ctx.services.storage.get(document.storage_key)
                 sheets = await asyncio.to_thread(read_sheets, raw, filename)
