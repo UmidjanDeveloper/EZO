@@ -184,7 +184,12 @@ async def test_live_small_talk_is_kept_in_the_chat_and_remembered(live) -> None:
             "conversation_id": conversation,
         },
     )
-    assert second.json() == {"conversation_id": conversation, "saved": False, "memories_saved": 0}
+    assert second.json() == {
+        "conversation_id": conversation,
+        "saved": False,
+        "memories_saved": 0,
+        "pass_to_tool": False,
+    }
     messages = (await client.get(f"/api/conversations/{conversation}/messages")).json()
     assert [(m["role"], m["metadata"]["channel"]) for m in messages] == [
         ("user", "voice"),
@@ -197,6 +202,44 @@ async def test_live_small_talk_is_kept_in_the_chat_and_remembered(live) -> None:
     assert any("Shoniyoz" in m["content"] for m in memories)
     setup = (await client.post("/api/voice/realtime/gemini", json={})).json()["setup"]
     assert "Shoniyoz" in setup["systemInstruction"]["parts"][0]["text"]
+
+
+async def test_a_telegram_order_the_live_model_answered_itself_is_passed_on(live) -> None:  # type: ignore[no-untyped-def]
+    """ "Umiddan so'ra, ..." is never a question for the user: the wrong exchange (the
+    model asking the user himself) is not kept, and the browser is told to pass it on."""
+    _, client, _ = live
+    token = (await client.post("/api/voice/realtime/gemini", json={})).json()["token"]
+    order = "Umiddan so'ra, nimaga bandlik bo'yicha ishlar yaxshi ketmayapti?"
+    reply = await client.post(
+        "/api/voice/realtime/turn",
+        json={
+            "token": token,
+            "heard": order,
+            "said": "Umidjon, nima deb o'ylaysiz, ishlar nega sust ketyapti?",
+            "language": "uz",
+        },
+    )
+    assert reply.status_code == 200, reply.text
+    body = reply.json()
+    assert body["pass_to_tool"] is True and body["saved"] is False
+    assert body["memories_saved"] == 0
+
+    # When the model did call the tool, nothing more is needed.
+    used = await client.post(
+        "/api/voice/realtime/turn",
+        json={"token": token, "heard": order, "said": "Yuboraymi?", "tool_used": True},
+    )
+    assert used.json()["pass_to_tool"] is False
+
+
+def test_live_instructions_send_ask_and_tell_orders_to_the_tool() -> None:
+    from ezo_api.voice.realtime import TOOL_DESCRIPTION, TOOL_REQUEST_DESCRIPTION, instructions
+
+    text = instructions("uz", ["Ismi Umidjon"])
+    assert "Savolni hech qachon foydalanuvchining o'ziga berma" in text
+    assert "foydalanuvchining o'zi emas" in text
+    assert "Umiddan so'ra" in TOOL_DESCRIPTION
+    assert "so'zma-so'z" in TOOL_REQUEST_DESCRIPTION
 
 
 async def test_live_turn_reports_need_a_session_and_respect_consent(live) -> None:  # type: ignore[no-untyped-def]

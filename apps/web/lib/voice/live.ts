@@ -63,6 +63,18 @@ function holdAudioSession(): () => void {
   };
 }
 
+/** The server's tool for EZO itself (apps/api voice/realtime.py TOOL_NAME). */
+export const PASS_ON_TOOL = "ezo";
+
+/** What the live model hears after EZO handled an order it had skipped: read it, add nothing. */
+export function passOnPrompt(output: string): string {
+  return (
+    "[EZO tizimi javobi — foydalanuvchining oxirgi buyrug'i EZO'ga uzatildi. Asbobni qayta " +
+    "chaqirma. Quyidagini foydalanuvchiga o'z tilida qisqa ayt, o'zingdan hech narsa qo'shma; " +
+    `oldingi gapingni takrorlama.] ${output.slice(0, 4_000)}`
+  );
+}
+
 const STARTERS: Record<RealtimeProvider, (context: ProviderContext) => ProviderSession> = {
   elevenlabs: startElevenLabsLive,
   gemini: startGeminiLive,
@@ -234,11 +246,38 @@ export function startLiveConversation(options: {
           speaker_status: identity,
         });
       })
-      .then((result) => follow(result.conversation_id))
+      .then((result) => {
+        follow(result.conversation_id);
+        if (result.pass_to_tool) passOn(sessionToken, heard);
+      })
       .catch((error) => events.onPersistenceError?.(error instanceof Error ? error.message : String(error)));
   };
 
-  const tool = (sessionToken: string, name: string, args: Record<string, unknown>, signal: AbortSignal) => {
+  // "Umiddan so'ra, nega ishlar sust?" is a Telegram order. When the live model answered it
+  // itself (or asked the user instead), EZO gets the user's own words now and the model
+  // reads EZO's answer (usually "Umidjonga so'rovni yuboraymi?") back to the user.
+  const passOn = (sessionToken: string, heard: string) => {
+    if (ended || sessionToken !== token) return;
+    closing = false;
+    clearTimeout(goodbyeTimer);
+    const controller = new AbortController();
+    void runTool(sessionToken, PASS_ON_TOOL, { request: heard }, controller.signal, false).then((output) => {
+      if (ended || sessionToken !== token) return;
+      sayText?.(passOnPrompt(output));
+    });
+  };
+
+  const tool = (sessionToken: string, name: string, args: Record<string, unknown>, signal: AbortSignal) =>
+    runTool(sessionToken, name, args, signal, true);
+
+  /** `mark`: the call belongs to the current turn (the model called the tool itself). */
+  const runTool = (
+    sessionToken: string,
+    name: string,
+    args: Record<string, unknown>,
+    signal: AbortSignal,
+    mark: boolean,
+  ) => {
     // "Ting-ting" while EZO works, so the wait does not sound like a dropped call.
     const stopChime = startThinkingChime(audio, voiceVolume);
     chimes.add(stopChime);
@@ -255,7 +294,7 @@ export function startLiveConversation(options: {
           { token: sessionToken, name, arguments: args, conversation_id: conversationId, language: options.language },
           signal,
         );
-        if (result.ok) turnUsedTool = true;
+        if (result.ok && mark) turnUsedTool = true;
         follow(result.conversation_id);
         return result.output;
       } catch (error) {
