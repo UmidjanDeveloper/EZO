@@ -1,4 +1,4 @@
-"""Catalog of EZO agents, their roadmap phase and maturity.
+"""Catalog of Hamroh agents, their roadmap phase and maturity.
 
 Agents that are not implemented yet are listed as ``planned`` with the roadmap
 phase that will deliver them (ROADMAP.md). EzoCore never pretends an
@@ -62,7 +62,7 @@ AGENTS: dict[Intent, AgentSpec] = {
             {"uz": "Dasturchi agent", "en": "Developer Agent", "ru": "Агент-разработчик"},
             "Builds websites, programs and bots as downloadable projects (ZIP, one-file "
             "website with preview) and changes them on request; explains and debugs code. "
-            "Generated code is not run by EZO.",
+            "Generated code is not run by Hamroh.",
             maturity="alpha",
             phase="Phase 9",
             context_mode="technical",
@@ -114,7 +114,7 @@ AGENTS: dict[Intent, AgentSpec] = {
             Intent.BUSINESS,
             {"uz": "Biznes agenti", "en": "Business Agent", "ru": "Бизнес-агент"},
             "Idea evaluation, market and competitor research (web, cited), pricing, unit "
-            "economics computed by EZO, SWOT and a business plan; every number labelled as a "
+            "economics computed by Hamroh, SWOT and a business plan; every number labelled as a "
             "sourced fact, a computation, an estimate or an assumption.",
             maturity="alpha",
             phase="Phase 13",
@@ -137,7 +137,7 @@ AGENTS: dict[Intent, AgentSpec] = {
             {"uz": "Ma’lumot tahlilchisi", "en": "Data Analyst", "ru": "Аналитик данных"},
             "Analyses an Excel/CSV table: statistics, trends over time, a cautious linear "
             "forecast, unusual values, group totals and correlations — every number computed "
-            "by EZO — and returns an Excel file with charts.",
+            "by Hamroh — and returns an Excel file with charts.",
             maturity="alpha",
             phase="Phase 10 — Data Analyst",
             context_mode="technical",
@@ -159,7 +159,7 @@ AGENTS: dict[Intent, AgentSpec] = {
             "schedule",
             Intent.SCHEDULE,
             {"uz": "Jadval", "en": "Schedule", "ru": "Расписание"},
-            "Runs EZO's recurring jobs in the background — weekly/monthly office report, "
+            "Runs Hamroh's recurring jobs in the background — weekly/monthly office report, "
             "deadline reminders, district project sync, LEX.UZ re-check — and keeps the results.",
             maturity="alpha",
             phase="Phase 5 — Durable tasks, jobs and worker",

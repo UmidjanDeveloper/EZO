@@ -3,7 +3,7 @@
 Security: the binary comes from server configuration (`EZO_TESSERACT_CMD`, resolved
 with `shutil.which`), never from user input. It is run with a fixed argument list (no
 shell), image bytes on stdin, a minimal environment, a timeout and an output limit.
-Language identifiers are checked against the packs Tesseract reports as installed; EZO
+Language identifiers are checked against the packs Tesseract reports as installed; Hamroh
 never invents one.
 
 Per page: orientation/script detection (`--psm 0 -l osd`) → turn the page upright when
@@ -47,7 +47,7 @@ KNOWN_LANGUAGES: dict[str, str] = {
     "rus": "Russian",
     "eng": "English",
 }
-"""Language packs EZO uses by default. Other installed packs may be configured too."""
+"""Language packs Hamroh uses by default. Other installed packs may be configured too."""
 LATIN = ("uzb", "eng")
 CYRILLIC = ("uzb_cyrl", "rus")
 _LANG_ID = re.compile(r"^[a-z]{3}(?:_[a-z]{3,4})?$")

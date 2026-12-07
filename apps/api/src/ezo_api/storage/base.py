@@ -1,6 +1,6 @@
 """StorageProvider interface.
 
-The rest of EZO only knows *storage keys* (like ``uploads/<user>/<hash>.pdf``),
+The rest of Hamroh only knows *storage keys* (like ``uploads/<user>/<hash>.pdf``),
 never filesystem paths, so the backend can move to S3-compatible storage
 without touching callers.
 """

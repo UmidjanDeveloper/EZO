@@ -33,8 +33,8 @@ const loop = (duration: number, extra: Transition = {}): Transition => ({
 });
 
 /**
- * EZO's face: a calm, futuristic robot whose eyes, mouth and core light
- * react to what EZO is doing (idle, listening, thinking, speaking).
+ * Hamroh's face: a calm, futuristic robot whose eyes, mouth and core light
+ * react to what Hamroh is doing (idle, listening, thinking, speaking).
  */
 export function EzoRobot({ size = 240, state = "idle", className, showHalo = true, color, label }: EzoRobotProps) {
   const reduce = useReducedMotion() ?? false;

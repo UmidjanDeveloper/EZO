@@ -1,12 +1,12 @@
 import type { MetadataRoute } from "next";
 
-/** Makes EZO installable: "Add to Home Screen" on iPhone, "Install" in Chrome/Edge. */
+/** Makes Hamroh installable: "Add to Home Screen" on iPhone, "Install" in Chrome/Edge. */
 export default function manifest(): MetadataRoute.Manifest {
   return {
     id: "/",
-    name: "EZO",
-    short_name: "EZO",
-    description: "EZO — Sen bilan o‘sadigan shaxsiy sun’iy intellekt.",
+    name: "Hamroh",
+    short_name: "Hamroh",
+    description: "Hamroh — Sen bilan o‘sadigan shaxsiy sun’iy intellekt.",
     lang: "uz",
     start_url: "/",
     scope: "/",

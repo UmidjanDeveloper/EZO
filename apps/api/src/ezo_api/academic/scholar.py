@@ -2,7 +2,7 @@
 of research works with real metadata (authors, year, venue, DOI, citation counts).
 
 Requests go through `SafeFetcher.fetch_json` (SSRF protection, size limit, JSON only).
-Results are used as they come: EZO never adds a work, an author or a DOI that OpenAlex
+Results are used as they come: Hamroh never adds a work, an author or a DOI that OpenAlex
 did not return. Disable with EZO_SCHOLAR_PROVIDER=none.
 """
 

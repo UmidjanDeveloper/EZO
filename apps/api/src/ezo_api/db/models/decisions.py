@@ -1,5 +1,5 @@
 """Yangi qarorlar: new acts (LEX.UZ feed) and pasted meeting minutes (e.g. a President's
-meeting) checked for the owner, with the assignments EZO found in them.
+meeting) checked for the owner, with the assignments Hamroh found in them.
 
 An assignment becomes a tracked Devonxona task only when the owner converts it.
 """
@@ -86,6 +86,6 @@ class Decision(UUIDPrimaryKey, Timestamps, Base):
     assignments: Mapped[list[dict[str, Any]]] = mapped_column(
         JSONType, default=list, nullable=False
     )
-    """[{"title", "responsible", "due_on", "for_us", "task_id"}] as EZO read them."""
+    """[{"title", "responsible", "due_on", "for_us", "task_id"}] as Hamroh read them."""
     analysed_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
     notified_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)

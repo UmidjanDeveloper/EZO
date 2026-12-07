@@ -1,7 +1,7 @@
-"""Files EZO generates (chat and REST share these renderers) open in a real Office suite.
+"""Files Hamroh generates (chat and REST share these renderers) open in a real Office suite.
 
 Each artifact is opened by LibreOffice (headless) and rendered to PDF; the rendered pages
-must contain the content EZO put in. This is viewer evidence, not just "bytes exist".
+must contain the content Hamroh put in. This is viewer evidence, not just "bytes exist".
 """
 
 from __future__ import annotations

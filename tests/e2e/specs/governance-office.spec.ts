@@ -52,7 +52,7 @@ test("governance: super admin accesses health, agent routing, proposals, and aud
         agents: [
           {
             key: "student",
-            names: { uz: "EZO Student" },
+            names: { uz: "Hamroh Student" },
             description: "Manba asosida o'rganish",
             available: true,
             maturity: "v1",
@@ -91,7 +91,7 @@ test("governance: super admin accesses health, agent routing, proposals, and aud
   await page.goto("/admin");
   await expect(page.getByText("Super Admin Autentifikatsiya Qilingan")).toBeVisible();
   await expect(page.getByText(/Ro[‘']yxatdan o[‘']tgan Agentlar katalogi/)).toBeVisible();
-  await expect(page.getByText("EZO Student")).toBeVisible();
+  await expect(page.getByText("Hamroh Student")).toBeVisible();
   await expect(page.getByText("Upgrade Student durable parser to isolated worker pool v2")).toBeVisible();
 });
 
@@ -126,9 +126,9 @@ test("governance: super admin creates an account and sees its token exactly once
     route.request().method() === "POST"
       ? route.fulfill({
           status: 201,
-          json: { token: "ezo_u_shown-once-secret", id: "t1", label: "EZO", expires_at: "2027-01-22T00:00:00", last_used_at: null, revoked: false },
+          json: { token: "ezo_u_shown-once-secret", id: "t1", label: "Hamroh", expires_at: "2027-01-22T00:00:00", last_used_at: null, revoked: false },
         })
-      : route.fulfill({ json: [{ id: "t1", label: "EZO", expires_at: "2027-01-22T00:00:00", last_used_at: null, revoked: false }] })
+      : route.fulfill({ json: [{ id: "t1", label: "Hamroh", expires_at: "2027-01-22T00:00:00", last_used_at: null, revoked: false }] })
   );
 
   await page.goto("/admin");
@@ -152,7 +152,7 @@ test("office: presentation maker and document workspace", async ({ page }) => {
   await page.goto("/presentations");
   await expect(page.getByRole("heading", { level: 1, name: /Taqdimotlar/ })).toBeVisible();
   await expect(page.getByLabel("Taqdimot mavzusi")).toBeVisible();
-  // Offline (no AI provider): the plan is EZO's fixed template and says so.
+  // Offline (no AI provider): the plan is Hamroh's fixed template and says so.
   await page.getByLabel("Taqdimot mavzusi").fill("Raqamli ta'lim");
   await page.getByLabel("Batafsil mazmun yoki maqsad").fill("Maktablarda raqamli ta'limni joriy etish");
   await page.getByRole("button", { name: "Reja tuzish" }).click();

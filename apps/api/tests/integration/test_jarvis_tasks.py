@@ -41,7 +41,7 @@ CURRENT = b"Oktyabr\nIshsizlik darajasi: 11%\nInflyatsiya: 10.1%\n"
 
 
 class FakeTelegram:
-    """Speaks the Bot API wire format; records what EZO sent."""
+    """Speaks the Bot API wire format; records what Hamroh sent."""
 
     def __init__(self) -> None:
         self.sent: list[dict[str, Any]] = []

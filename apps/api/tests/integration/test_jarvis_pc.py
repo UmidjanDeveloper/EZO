@@ -13,7 +13,7 @@ from tests.integration.test_jarvis_tasks import pair, start, telegram  # noqa: F
 
 
 class Device(FilesOnlyDevice):
-    """A computer whose EZO app declares the computer actions."""
+    """A computer whose Hamroh app declares the computer actions."""
 
     def pairing_body(self, name: str = "Owner PC") -> dict[str, Any]:
         body = super().pairing_body(name)

@@ -107,7 +107,7 @@ async def test_translation_creates_a_new_artifact_and_keeps_the_original(
     doc = (await client.get(f"/api/knowledge/documents/{document['id']}")).json()
     assert doc["size_bytes"] == len(ORIGINAL.encode()) and doc["status"] == document["status"]
 
-    # A follow-up edit of EZO's own Word document is done in place (paragraph by paragraph)
+    # A follow-up edit of Hamroh's own Word document is done in place (paragraph by paragraph)
     # and becomes version 2 of the same artifact.
     fake_anthropic.replies = [
         "[[2]] The monthly rent amounts to 4,500,000 soums.\n"
@@ -158,7 +158,7 @@ async def test_spreadsheet_analysis_uses_computed_facts(
     # Analysis requests go to the data analyst (computed statistics + Excel with charts).
     assert events[0][1]["agent"] == "data_analyst"
     system = fake_anthropic.requests[-1].system or ""
-    assert "Analysis computed by EZO" in system
+    assert "Analysis computed by Hamroh" in system
     assert "sum 450" in system and "mean 150" in system
 
 
@@ -208,7 +208,7 @@ async def test_conversion_works_offline(database_url: str) -> None:
             detail = (await client.get(f"/api/artifacts/{artifact['id']}")).json()
             assert detail["current_version"]["filename"] == "shartnoma.pdf"
             assert detail["current_version"]["generation_metadata"]["action"] == "convert"
-            # Writing needs a model: offline EZO makes the template (placeholders only).
+            # Writing needs a model: offline Hamroh makes the template (placeholders only).
             offline = await stream_chat(client, message="Hokimga rasmiy ariza yozib ber")
             [template] = created(offline)
             meta = (await client.get(f"/api/artifacts/{template['id']}")).json()["current_version"][

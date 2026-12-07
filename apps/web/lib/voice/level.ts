@@ -1,6 +1,6 @@
 /**
- * Live voice level (0..1) for EZO's humanoid: the microphone while listening,
- * EZO's own voice while speaking. A tiny publish/subscribe channel so the voice
+ * Live voice level (0..1) for Hamroh's humanoid: the microphone while listening,
+ * Hamroh's own voice while speaking. A tiny publish/subscribe channel so the voice
  * engine and the avatar stay independent.
  */
 type Listener = (level: number) => void;

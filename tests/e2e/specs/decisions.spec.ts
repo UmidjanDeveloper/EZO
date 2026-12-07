@@ -16,7 +16,7 @@ test("yangi qarorlar: set the district, paste meeting minutes, see them kept wit
     .fill("Tuman hokimlari bir oy ichida yo‘llarni taʼmirlash rejasini tayyorlasin va hisobot bersin.");
   await page.getByTestId("decisions-paste-add").click();
 
-  // The test server has no AI provider: the text is kept and EZO says why it was not read.
+  // The test server has no AI provider: the text is kept and Hamroh says why it was not read.
   const row = page.getByTestId("decision-row").filter({ hasText: "Prezident videoselektori" });
   await expect(row).toBeVisible();
   await expect(row).toContainText("Qo‘lda qo‘shilgan");

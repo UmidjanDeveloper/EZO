@@ -1,9 +1,9 @@
 import { expect, test } from "@playwright/test";
 
-test("home shows only EZO's humanoid face and conversation history", async ({ page }) => {
+test("home shows only Hamroh's humanoid face and conversation history", async ({ page }) => {
   await page.goto("/");
   await expect(page.locator("main").getByTestId("ezo-humanoid")).toBeVisible();
-  await expect(page.getByText("Salom! Men EZO.")).toBeVisible();
+  await expect(page.getByText("Salom! Men Hamroh.")).toBeVisible();
   await expect(page.getByTestId("new-chat")).toBeVisible();
   // No agent or module menus.
   for (const hidden of ["Taqdimot agenti", "Studiya", "Tadqiqot", "Vazifalar"]) {
@@ -38,7 +38,7 @@ test("chat: send a message, stream a reply, persist the conversation", async ({ 
   // "New chat" starts fresh.
   await page.getByTestId("new-chat").click();
   await expect(page.getByTestId("message-user")).toHaveCount(0);
-  await expect(page.getByText("Salom! Men EZO.")).toBeVisible();
+  await expect(page.getByText("Salom! Men Hamroh.")).toBeVisible();
 });
 
 test("routing happens behind the scenes and is visible in the debug trace", async ({ page }) => {

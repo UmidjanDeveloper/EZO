@@ -77,7 +77,7 @@ async def test_chat_schedules_lists_and_stops(
     events = await stream_chat(client, message="Har dushanba soat 9 da haftalik hisobot tayyorla")
     assert events[0][1]["agent"] == "schedule"
     system = fake_anthropic.requests[-1].system or ""
-    assert "EZO scheduled «Haftalik hisobot» — har dushanba 09:00" in system
+    assert "Hamroh scheduled «Haftalik hisobot» — har dushanba 09:00" in system
     [job] = (await client.get("/api/schedule")).json()["jobs"]
     assert job["kind"] == "weekly_report" and job["enabled"] is True
     # Saying it again does not make a second job.
@@ -90,7 +90,7 @@ async def test_chat_schedules_lists_and_stops(
     )
 
     await stream_chat(client, message="Haftalik hisobot jadvalini to'xtat")
-    assert "EZO stopped: «Haftalik hisobot»" in (fake_anthropic.requests[-1].system or "")
+    assert "Hamroh stopped: «Haftalik hisobot»" in (fake_anthropic.requests[-1].system or "")
     [job] = (await client.get("/api/schedule")).json()["jobs"]
     assert job["enabled"] is False
 
@@ -104,7 +104,7 @@ async def test_due_jobs_run_once_with_a_lease_and_move_on(
         job = await schedule.create_job(
             session, user_id, kind="deadline_digest", timezone=TZ, at_time="08:00"
         )
-        job.next_run_at = utcnow() - timedelta(days=3)  # EZO was off for three days
+        job.next_run_at = utcnow() - timedelta(days=3)  # Hamroh was off for three days
         await session.commit()
         job_id = job.id
     # A second runner holding a live lease blocks this one.

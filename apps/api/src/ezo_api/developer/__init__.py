@@ -1,1 +1,1 @@
-"""EZO Developer Agent: builds software projects as downloadable files."""
+"""Hamroh Developer Agent: builds software projects as downloadable files."""

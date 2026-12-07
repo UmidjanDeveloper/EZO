@@ -1,9 +1,9 @@
-"""EZO Office actions inside DocumentAgent: which files a request is about, and the
+"""Hamroh Office actions inside DocumentAgent: which files a request is about, and the
 deterministic PDF operations.
 
 Which files?
 1. the files attached to this message, in the user's order;
-2. otherwise, for a follow-up ("endi sahifa raqamlarini qo'y"), EZO's latest PDF in
+2. otherwise, for a follow-up ("endi sahifa raqamlarini qo'y"), Hamroh's latest PDF in
    this conversation;
 3. otherwise the newest uploads of the right type ("shu 4 ta PDF" → the 4 newest,
    oldest first).
@@ -44,7 +44,7 @@ _FOLLOW_UP = re.compile(
 _STEPS = TypeAdapter(list[PdfStep])
 
 PLANNER_SYSTEM = (
-    "You turn a user's request about PDF files into operations for EZO's local PDF engine.\n"
+    "You turn a user's request about PDF files into operations for Hamroh's local PDF engine.\n"
     'Reply with ONLY one JSON object: {"steps": [step, ...]} - or {"steps": []} when the '
     "request is not a PDF page/file operation (for example a question about the content, a "
     "translation, or a format conversion).\n"

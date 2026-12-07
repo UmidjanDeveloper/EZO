@@ -54,7 +54,7 @@ test.afterAll(async () => {
 test("extension: loads with scoped permissions, no content scripts, no worker, no granted host access", async () => {
   const page = await context.newPage();
   await page.goto(`chrome-extension://${extensionId}/popup.html`);
-  await expect(page.getByRole("heading", { level: 1 })).toContainText("EZO OS");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("Hamroh OS");
 
   const runtime = await page.evaluate(async () => {
     const manifest = chrome.runtime.getManifest() as unknown as Record<string, unknown>;
@@ -124,7 +124,7 @@ test("extension: summary/explanation read nothing without a granted tab and send
   await expect(page.locator("#formPreview")).toContainText("o'qib bo'lmadi");
   await expect(page.locator("#askFillBtn")).toBeHidden();
   await expect(page.locator("#applyFillBtn")).toBeHidden();
-  // Only loopback EZO servers can be configured.
+  // Only loopback Hamroh servers can be configured.
   await page.fill("#apiBase", "https://evil.example");
   await page.click("#saveServer");
   await expect(page.locator("#answer")).toContainText("localhost");

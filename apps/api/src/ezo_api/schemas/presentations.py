@@ -43,7 +43,7 @@ class PresentationOutlineOut(BaseModel):
     slide_count: int
     slides: list[SlideOutlineItem]
     source: Literal["model", "template"] = "template"
-    """"model": planned by the configured AI model for this topic; "template": EZO's fixed
+    """"model": planned by the configured AI model for this topic; "template": Hamroh's fixed
     placeholder structure (no AI provider, or the model's plan was invalid)."""
     notice: str = ""
     deck: dict[str, Any] | None = None

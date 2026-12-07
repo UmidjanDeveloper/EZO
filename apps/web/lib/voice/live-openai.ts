@@ -2,7 +2,7 @@
  * OpenAI Realtime over WebRTC. The microphone track goes straight to OpenAI; its voice
  * comes back as a remote audio track. Turn-taking is the server's semantic VAD with
  * `interrupt_response`: when the user starts speaking, OpenAI cancels the answer and
- * clears the audio still queued (`output_audio_buffer.cleared`), so EZO stops at once.
+ * clears the audio still queued (`output_audio_buffer.cleared`), so Hamroh stops at once.
  */
 
 import { api } from "../api";
@@ -136,7 +136,7 @@ export function startOpenAILive(context: ProviderContext): ProviderSession {
     }
     switch (event.type) {
       case "input_audio_buffer.speech_started":
-        // Barge-in: the server cancels EZO's answer; the screen follows at once.
+        // Barge-in: the server cancels Hamroh's answer; the screen follows at once.
         turn += 1;
         toolAbort?.abort();
         speaking = false;

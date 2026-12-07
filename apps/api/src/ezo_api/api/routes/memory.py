@@ -1,4 +1,4 @@
-"""Memory endpoints: the user can inspect, add, edit and delete what EZO remembers."""
+"""Memory endpoints: the user can inspect, add, edit and delete what Hamroh remembers."""
 
 from __future__ import annotations
 

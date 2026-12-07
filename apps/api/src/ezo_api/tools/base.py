@@ -33,7 +33,7 @@ class ToolContext:
     allow_dangerous: bool = False
     """Only set after an explicit user confirmation (approval-gated tools, ROADMAP Phase 9)."""
     on_activity: Callable[[str], None] | None = None
-    """Told what EZO is visibly doing (e.g. "searching") when a tool starts."""
+    """Told what Hamroh is visibly doing (e.g. "searching") when a tool starts."""
 
 
 @dataclass(slots=True)

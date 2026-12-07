@@ -1,4 +1,4 @@
-"""Computer actions EZO may ask a paired computer to do — each one only after the owner
+"""Computer actions Hamroh may ask a paired computer to do — each one only after the owner
 approves that exact action.
 
 The list is fixed: open an allowed app, list an allowed folder, open a file in an allowed

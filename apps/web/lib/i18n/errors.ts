@@ -2,7 +2,7 @@ import type { LanguageCode } from "@ezo/shared";
 
 /** API error codes in the user's language. English keeps the server's own (English) text. */
 const UZ: Record<string, string> = {
-  network_error: "EZO serveriga ulanib bo‘lmadi. U ishlayaptimi?",
+  network_error: "Hamroh serveriga ulanib bo‘lmadi. U ishlayaptimi?",
   unauthorized: "Kirish talab qilinadi. Qaytadan kiring.",
   forbidden: "Bu amalga ruxsatingiz yo‘q.",
   not_found: "Topilmadi (o‘chirilgan bo‘lishi mumkin).",
@@ -11,7 +11,7 @@ const UZ: Record<string, string> = {
   internal: "Serverda kutilmagan xato yuz berdi. Qayta urinib ko‘ring.",
   too_large: "Fayl yoki yozuv juda katta.",
   too_long: "Matn juda uzun.",
-  busy: "EZO hozir band. Birozdan keyin qayta urinib ko‘ring.",
+  busy: "Hamroh hozir band. Birozdan keyin qayta urinib ko‘ring.",
   rate_limited: "Juda ko‘p so‘rov yuborildi. Birozdan keyin qayta urinib ko‘ring.",
   quota_exceeded: "Bugungi limit tugadi. Ertaga qayta urinib ko‘ring.",
   exists: "Bunday yozuv allaqachon bor.",
@@ -62,9 +62,9 @@ const UZ: Record<string, string> = {
   wrong_code: "Kod noto‘g‘ri.",
   code_expired: "Kodning muddati tugagan. Yangisini oling.",
   not_paired: "Kompyuter ulanmagan (JARVIS → «Bu kompyuterni ulash»).",
-  device_cannot: "Ulangan kompyuterdagi EZO ilovasi bu amalni bilmaydi — ilovani yangilang.",
+  device_cannot: "Ulangan kompyuterdagi Hamroh ilovasi bu amalni bilmaydi — ilovani yangilang.",
   no_recipient: "Qabul qiluvchi topilmadi.",
-  recipient_not_linked: "Bu odam EZO botiga hali /start yozmagan.",
+  recipient_not_linked: "Bu odam Hamroh botiga hali /start yozmagan.",
   telegram_unavailable: "Telegram bot ulanmagan yoki javob bermadi.",
   unsupported_format: "Bu fayl formati qo‘llab-quvvatlanmaydi.",
   too_many_pages: "Sahifalar soni juda ko‘p.",
@@ -86,7 +86,7 @@ const UZ: Record<string, string> = {
 };
 
 const RU: Record<string, string> = {
-  network_error: "Не удаётся подключиться к серверу EZO. Он запущен?",
+  network_error: "Не удаётся подключиться к серверу Hamroh. Он запущен?",
   unauthorized: "Требуется вход. Войдите снова.",
   forbidden: "У вас нет прав на это действие.",
   not_found: "Не найдено (возможно, удалено).",
@@ -95,7 +95,7 @@ const RU: Record<string, string> = {
   internal: "На сервере произошла непредвиденная ошибка. Попробуйте ещё раз.",
   too_large: "Файл или запись слишком большие.",
   too_long: "Текст слишком длинный.",
-  busy: "EZO сейчас занят. Попробуйте чуть позже.",
+  busy: "Hamroh сейчас занят. Попробуйте чуть позже.",
   rate_limited: "Слишком много запросов. Попробуйте чуть позже.",
   quota_exceeded: "Дневной лимит исчерпан. Попробуйте завтра.",
   exists: "Такая запись уже есть.",
@@ -146,9 +146,9 @@ const RU: Record<string, string> = {
   wrong_code: "Неверный код.",
   code_expired: "Срок действия кода истёк. Получите новый.",
   not_paired: "Компьютер не подключён (JARVIS → «Подключить этот компьютер»).",
-  device_cannot: "Приложение EZO на компьютере не умеет это действие — обновите его.",
+  device_cannot: "Приложение Hamroh на компьютере не умеет это действие — обновите его.",
   no_recipient: "Получатель не найден.",
-  recipient_not_linked: "Этот человек ещё не написал /start боту EZO.",
+  recipient_not_linked: "Этот человек ещё не написал /start боту Hamroh.",
   telegram_unavailable: "Telegram-бот не подключён или не ответил.",
   unsupported_format: "Этот формат файла не поддерживается.",
   too_many_pages: "Слишком много страниц.",

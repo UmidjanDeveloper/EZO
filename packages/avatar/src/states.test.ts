@@ -4,7 +4,7 @@ import { frameCamera, project } from "./math";
 import { AVATAR_STATES, easeLook, lookFor, toAvatarState, TRANSIENT_STATES } from "./states";
 
 describe("states", () => {
-  it("maps every EZO activity to a look", () => {
+  it("maps every Hamroh activity to a look", () => {
     expect(toAvatarState("searching")).toBe("working"); // real tool activity, not just thinking
     expect(toAvatarState("thinking")).toBe("thinking");
     expect(toAvatarState("transcribing")).toBe("recognizing");
@@ -91,13 +91,13 @@ describe("avatar without a browser", () => {
       removeEventListener: () => undefined,
       setAttribute: (name: string, value: string) => calls.push({ name, value }),
     } as unknown as HTMLCanvasElement;
-    const labels = { offline: "EZO oflayn" } as Record<string, string>;
-    const avatar = new EzoAvatar(canvas, { reducedMotion: true, describe: (s) => labels[s] ?? `EZO ${s}` });
+    const labels = { offline: "Hamroh oflayn" } as Record<string, string>;
+    const avatar = new EzoAvatar(canvas, { reducedMotion: true, describe: (s) => labels[s] ?? `Hamroh ${s}` });
     expect(avatar.renderer).toBe("none");
     expect(calls).toContainEqual({ name: "role", value: "img" });
     avatar.setState("offline");
     expect(canvas.dataset.state).toBe("offline");
-    expect(calls.at(-1)).toEqual({ name: "aria-label", value: "EZO oflayn" });
+    expect(calls.at(-1)).toEqual({ name: "aria-label", value: "Hamroh oflayn" });
     avatar.setGaze({ yaw: 5, pitch: Number.NaN }); // clamped, never throws
     avatar.setGaze(null);
     avatar.destroy();

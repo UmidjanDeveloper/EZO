@@ -68,7 +68,7 @@ test("a11y: the voice stage with the humanoid is operable by keyboard and named 
   await expect(page.getByTestId("voice-stage")).toBeVisible();
   const face = page.getByTestId("voice-stage").getByTestId("ezo-humanoid");
   await expect(face).toHaveAttribute("role", "img");
-  await expect(face).toHaveAttribute("aria-label", /^EZO — \S/);
+  await expect(face).toHaveAttribute("aria-label", /^Hamroh — \S/);
   await expect(face.locator("canvas")).toHaveAttribute("aria-hidden", "true");
   await scan(page);
   // The talk control and the mode tabs work without a pointer.

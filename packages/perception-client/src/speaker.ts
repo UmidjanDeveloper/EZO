@@ -15,7 +15,7 @@ export interface SpeakerOptions {
 }
 
 /**
- * Plays EZO's spoken acknowledgement ("Eshitaman seni." / "I'm listening." / "Я тебя слушаю.")
+ * Plays Hamroh's spoken acknowledgement ("Eshitaman seni." / "I'm listening." / "Я тебя слушаю.")
  * through the app's real TTS endpoint and a real <audio> element, measuring the playback
  * level for the figure. Clips are cached per voice setting + language after the first
  * synthesis so later claps answer instantly; no provider means "unavailable", never a

@@ -1,4 +1,4 @@
-"""The data adapters as EZO tools: each adapter is a registered tool with the same name, so a
+"""The data adapters as Hamroh tools: each adapter is a registered tool with the same name, so a
 call is validated, timed out and recorded (ToolCall row) like every other tool."""
 
 from __future__ import annotations
@@ -163,7 +163,7 @@ def live_note(topic: str, result: ApiResult, note: str = "") -> str:
     if not result.ok:
         if result.error_code in ("POLICY_DISABLED", "AUTH_REQUIRED"):
             return (
-                f"LIVE DATA for «{topic}» is not switched on in this EZO installation "
+                f"LIVE DATA for «{topic}» is not switched on in this Hamroh installation "
                 f"({result.error_message}). Do not present any figure as current or live data; "
                 "if the user needs current figures, say this source is not available yet."
             )

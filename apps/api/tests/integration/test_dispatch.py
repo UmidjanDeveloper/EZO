@@ -239,7 +239,8 @@ async def test_meeting_draft_read_back_then_ha_sends_text_and_one_voice(
             "📅 Xatirchi tumani hokimining yig'ilish haqidagi xabari: Ertangi yig'ilish"
         )
         assert (
-            "— Xatirchi tumani hokimi nomidan, EZO yordamchisi orqali yuborildi" in message["text"]
+            "— Xatirchi tumani hokimi nomidan, Hamroh yordamchisi orqali yuborildi"
+            in message["text"]
         )
         assert "🕒 Vaqti: ertaga soat 10:00" in message["text"]
         keyboard = json.loads(message["reply_markup"])["inline_keyboard"][0]
@@ -248,7 +249,7 @@ async def test_meeting_draft_read_back_then_ha_sends_text_and_one_voice(
     voices = bot.of("sendVoice")
     assert len(voices) == 2 and len(tts.calls) == 1  # synthesized once
     assert voices[0]["voice"] == "<file ezo.mp3>" and voices[1]["voice"] == "VOICE-1"
-    assert all(v["caption"] == "🔊 EZO yordamchisi ovozi (sun'iy)" for v in voices)
+    assert all(v["caption"] == "🔊 Hamroh yordamchisi ovozi (sun'iy)" for v in voices)
     assert "delivered to 2 of 2" in (fake_anthropic.requests[-1].system or "")
 
     # The card's button cannot send it a second time.
@@ -331,7 +332,7 @@ async def test_buttons_reason_note_status_and_report(
     assert edited["text"].endswith(
         "📍 Joyi: Hokimiyatda\n\nIltimos, qatnashishingizni quyidagi "
         "tugma orqali bildiring.\n\n— Xatirchi tumani hokimi nomidan, "
-        "EZO yordamchisi orqali yuborildi\n\n✅ Javobingiz: qatnashaman"
+        "Hamroh yordamchisi orqali yuborildi\n\n✅ Javobingiz: qatnashaman"
     )
     assert json.loads(edited["reply_markup"]) == {"inline_keyboard": []}
     assert "Qatnashishingiz qayd etildi" in bot.of("sendMessage", MADAMIN)[-1]["text"]
@@ -482,7 +483,7 @@ async def test_webhook_absent_without_secret_and_cron_skips_polling_in_webhook_m
 async def test_webhook_works_when_the_api_requires_a_token(
     database_url: str, providers: dict[str, ModelProvider], bot: FakeBot
 ) -> None:
-    """Production runs in token mode; Telegram cannot send EZO's API token, only its secret."""
+    """Production runs in token mode; Telegram cannot send Hamroh's API token, only its secret."""
     settings = make_settings(
         database_url, EZO_AUTH_MODE="token", EZO_API_TOKEN="o" * 40,
         EZO_TELEGRAM_BOT_TOKEN="123:test", EZO_TELEGRAM_WEBHOOK_SECRET=SECRET,

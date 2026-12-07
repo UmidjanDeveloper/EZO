@@ -1,4 +1,4 @@
-"""Education materials EZO prepares, and reading a request.
+"""Education materials Hamroh prepares, and reading a request.
 
 Kinds: a lesson package (plan with timing, lecture notes, exercises, quiz, homework,
 rubric, slides), a quiz / practice questions, a syllabus, an assessment rubric and a
@@ -21,7 +21,7 @@ class Kind:
     names: dict[str, str]
     pattern: re.Pattern[str]
     outputs: tuple[str, ...]
-    """docx, xlsx, pptx — what EZO produces for this kind."""
+    """docx, xlsx, pptx — what Hamroh produces for this kind."""
 
 
 KINDS: tuple[Kind, ...] = (

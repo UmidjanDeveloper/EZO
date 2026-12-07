@@ -291,7 +291,7 @@ async def _notify(db: AsyncSession, services: Any, job: ScheduledJob, text: str)
         services.settings.telegram_bot_token.get_secret_value()
     )
     try:
-        await send_text(client, recipient.chat_id, f"EZO — {job.title}\n\n{text}")
+        await send_text(client, recipient.chat_id, f"Hamroh — {job.title}\n\n{text}")
     except TelegramError as exc:
         logger.warning("Scheduled job %s: Telegram delivery failed: %s", job.id, exc.message)
         return False
@@ -338,7 +338,7 @@ async def run_job(services: Any, job_id: uuid.UUID, *, manual: bool = False) -> 
 
 
 async def tick(services: Any) -> int:
-    """Run every job that is due now. Missed times while EZO was off run once, not N times."""
+    """Run every job that is due now. Missed times while Hamroh was off run once, not N times."""
     async with services.db.sessionmaker() as db:
         due = await claim_due(db, utcnow())
     for job_id in due:

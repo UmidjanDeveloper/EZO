@@ -152,7 +152,7 @@ async def test_rejected_key_is_reported_as_such_and_not_retried(database_url: st
     search = FakeWebSearch(error="The Gemini key (GEMINI_API_KEY) was rejected.", kind="auth")
     _, run = await _run(_app(database_url, provider, search), "Navoiy viloyati hokimi kim?")
     system = provider.requests[-1].system or ""
-    assert "rejected EZO's key" in system and "not the same as 'nothing exists online'" in system
+    assert "rejected Hamroh's key" in system and "not the same as 'nothing exists online'" in system
     assert len(search.queries) == 1  # the same answer for every query: stop asking
     failed = [c for c in run["tool_calls"] if c["tool"] == "web_search"]
     assert failed[0]["ok"] is False

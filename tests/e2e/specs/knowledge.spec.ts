@@ -1,11 +1,11 @@
 import { expect, test } from "@playwright/test";
 
-const NOTE = Buffer.from("EZO loyihasining ichki kod nomi Samarqand-7. Uni Aziz boshqaradi.");
+const NOTE = Buffer.from("Hamroh loyihasining ichki kod nomi Samarqand-7. Uni Aziz boshqaradi.");
 
 test("knowledge: upload a file, see it read, open details, delete it", async ({ page }) => {
   page.on("dialog", (dialog) => void dialog.accept());
   await page.goto("/knowledge");
-  // Offline e2e has no embedding key: EZO says honestly that only keyword search works.
+  // Offline e2e has no embedding key: Hamroh says honestly that only keyword search works.
   await expect(page.getByTestId("semantic-off")).toBeVisible();
 
   await page.getByTestId("knowledge-file-input").setInputFiles({ name: "loyiha.txt", mimeType: "text/plain", buffer: NOTE });

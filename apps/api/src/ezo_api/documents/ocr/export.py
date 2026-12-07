@@ -9,7 +9,7 @@
   Tesseract, so the PDF looks exactly like the scan but can be searched and copied.
 
 Pages where nothing could be read get a visible placeholder ("[page 3: no text could be
-read]") in the Word files; EZO never fills in text.
+read]") in the Word files; Hamroh never fills in text.
 """
 
 from __future__ import annotations

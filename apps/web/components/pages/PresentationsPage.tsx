@@ -42,7 +42,7 @@ interface PresentationOutline {
   language: string;
   slide_count: number;
   slides: SlideOutline[];
-  /** "model": planned by the configured AI for this topic; "template": EZO's fixed structure. */
+  /** "model": planned by the configured AI for this topic; "template": Hamroh's fixed structure. */
   source?: "model" | "template";
   notice?: string;
   /** The validated model deck; built as-is (charts, tables) when present. */

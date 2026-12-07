@@ -1,10 +1,10 @@
 """Voice interpretation: speech → transcript → translation → speech, one turn at a time.
 
-This is *turn-based* interpretation: a speaker finishes, EZO transcribes, translates and
+This is *turn-based* interpretation: a speaker finishes, Hamroh transcribes, translates and
 (optionally) reads the translation aloud. It is not simultaneous interpretation; the
 `StreamingInterpreter` interface below is where low-latency streaming with interruption
-will plug in once EZO has a realtime voice provider (roadmap: realtime voice).
-Audio is processed in memory only, like the rest of EZO's voice features.
+will plug in once Hamroh has a realtime voice provider (roadmap: realtime voice).
+Audio is processed in memory only, like the rest of Hamroh's voice features.
 """
 
 from __future__ import annotations

@@ -1,6 +1,6 @@
 """Safe image handling.
 
-Images from providers and uploads are untrusted bytes. Before EZO stores or shows
+Images from providers and uploads are untrusted bytes. Before Hamroh stores or shows
 one, Pillow must open it as a real raster image of reasonable size; it is then
 re-encoded, which drops metadata (EXIF, location) and anything appended to the file.
 """

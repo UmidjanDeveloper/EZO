@@ -27,7 +27,7 @@ ISOLATED_TOOLS = frozenset(
         "sheet_ops",
         "office_pdf",
         # create_document / create_spreadsheet / create_presentation are NOT here: they
-        # build new files from model text with EZO's own Python renderers (no OCR/Office
+        # build new files from model text with Hamroh's own Python renderers (no OCR/Office
         # binaries, no untrusted input parsing), exactly like the REST Office routes that
         # already run in production (audit F19). Presentation images from other artifacts
         # are dropped outside a verified workload (see CreatePresentationTool).

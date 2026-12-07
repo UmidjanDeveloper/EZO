@@ -34,7 +34,7 @@ it("stays silent for a quick request", () => {
   expect(tones).toEqual([]);
 });
 
-it("ting-tings while EZO works and stops at once when it is done", () => {
+it("ting-tings while Hamroh works and stops at once when it is done", () => {
   const { audio, tones } = fakeAudio();
   const stop = startThinkingChime(audio);
   vi.advanceTimersByTime(CHIME_DELAY_MS + CHIME_EVERY_MS * 2 + 10);

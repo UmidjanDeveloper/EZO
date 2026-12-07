@@ -1,12 +1,12 @@
 """Image provider interfaces.
 
-EZO never depends on one image vendor. A provider implements generation
+Hamroh never depends on one image vendor. A provider implements generation
 (`ImageProvider`) and/or editing (`ImageEditProvider`); `VisualService` tries
 them in the configured order. Exact model IDs come from settings, never from code
 that calls a provider.
 
 Every image a provider returns is untrusted bytes: it is re-encoded by
-`visual.images.normalize_image` before EZO stores or shows it.
+`visual.images.normalize_image` before Hamroh stores or shows it.
 """
 
 from __future__ import annotations

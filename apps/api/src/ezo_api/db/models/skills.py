@@ -1,4 +1,4 @@
-"""Skills: small tools EZO writes for its owner, run only after the owner approved the exact
+"""Skills: small tools Hamroh writes for its owner, run only after the owner approved the exact
 code, and only inside a locked container (no network, read-only, small limits).
 
 A `Skill` holds its current code and the hash the owner approved. Changing the code clears

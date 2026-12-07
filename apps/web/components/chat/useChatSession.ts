@@ -67,7 +67,7 @@ export function useChatSession({ conversationId: initialId, projectId }: Options
 
   const signal = useCallback((event: EzoEvent) => setPresence((current) => nextEzoState(current, event)), []);
 
-  // "Done" and "error" stay visible for a moment, then EZO returns to idle.
+  // "Done" and "error" stay visible for a moment, then Hamroh returns to idle.
   useEffect(() => {
     const delay = SETTLE_AFTER_MS[presence];
     if (delay === undefined) return;

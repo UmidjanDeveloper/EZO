@@ -1,4 +1,4 @@
-"""EZO Office PDF operations through chat: attachments, page identity, artifacts with
+"""Hamroh Office PDF operations through chat: attachments, page identity, artifacts with
 provenance, offline operation and honest refusals."""
 
 from __future__ import annotations

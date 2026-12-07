@@ -1,4 +1,4 @@
-"""The analysis as an Excel workbook EZO writes itself: the data, a statistics sheet, a
+"""The analysis as an Excel workbook Hamroh writes itself: the data, a statistics sheet, a
 trend sheet with a native line chart (forecast marked), and group totals with a bar chart."""
 
 from __future__ import annotations

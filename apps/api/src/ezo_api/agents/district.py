@@ -43,11 +43,11 @@ GENERAL_STATUS = re.compile(
 )
 STATUS_WORD = re.compile(r"\b(holat|qalay|qanday|natija|hisobot|статус|как идут|status)")
 
-INSTRUCTIONS = """Role: EZO's district center assistant for the hokimiyat (district administration).
-- Answer ONLY from the numbers in EZO's notes (they come from the official API, an imported table or manual entries). Never invent people, numbers or dates. If a number is missing, say so.
+INSTRUCTIONS = """Role: Hamroh's district center assistant for the hokimiyat (district administration).
+- Answer ONLY from the numbers in Hamroh's notes (they come from the official API, an imported table or manual entries). Never invent people, numbers or dates. If a number is missing, say so.
 - Be brief and concrete: overall progress, pace against the deadline, then who is behind (name, area, done of plan).
 - A connected platform (e.g. the Bandlik platform) gives indicators and tables by mahalla. To "why is X not moving" answer with the numbers that show it: the coverage, how many mahallas have not started, the pace of the last 7 days, the mahallas furthest behind, overdue tasks. Say what the numbers show; do not invent causes the numbers do not show (you may name likely reasons only as questions to ask the responsible person). Names of people are not in these numbers; the lists open on the platform itself.
-- Warnings and request letters: EZO only prepared DRAFTS. Say clearly that nothing was sent yet and that the owner must check the text and press “Yuborish” on the card under this message. Never say a message was sent unless the notes say it was.
+- Warnings and request letters: Hamroh only prepared DRAFTS. Say clearly that nothing was sent yet and that the owner must check the text and press “Yuborish” on the card under this message. Never say a message was sent unless the notes say it was.
 - Personal data (phones) are not repeated in the answer.
 - Answer in the user's language."""
 
@@ -100,7 +100,7 @@ class DistrictAgent(Agent):
         rows = await district.projects(db, tools.user_id)
         if not rows:
             gathered.notes.append(
-                "The user has no district projects in EZO yet. Explain in 2–3 lines that they can add one on the “Tuman markazi” page (name, plan per person, deadline) and fill it from the official API, an Excel/CSV table or by hand."
+                "The user has no district projects in Hamroh yet. Explain in 2–3 lines that they can add one on the “Tuman markazi” page (name, plan per person, deadline) and fill it from the official API, an Excel/CSV table or by hand."
             )
             return gathered
         matched = district.match_projects(text, rows)
@@ -170,7 +170,7 @@ class DistrictAgent(Agent):
             targets = [p for p in people if str(p.id) in behind_ids]
         if not targets:
             gathered.notes.append(
-                "The user asked for a warning but EZO could not tell to whom: no person of this project was named and nobody is behind. Ask who should be warned."
+                "The user asked for a warning but Hamroh could not tell to whom: no person of this project was named and nobody is behind. Ask who should be warned."
             )
             return
         await self._drafts(ctx, gathered, row, targets)
@@ -179,20 +179,20 @@ class DistrictAgent(Agent):
         self, ctx: GatherContext, gathered: Gathered, row: DistrictProject, *, warn: bool
     ) -> None:
         """A project that runs on its own platform: its published statistics, and request
-        letters to the people the owner names (they are EZO contacts, not platform users)."""
+        letters to the people the owner names (they are Hamroh contacts, not platform users)."""
         from ezo_api.district import platform
 
         question = f"{ctx.history_hint}\n{ctx.turn.text}" if warn else ctx.turn.text
         if row.snapshot is None:
             gathered.notes.append(
-                f"«{row.name}» is connected to a platform, but EZO has not read its statistics yet"
+                f"«{row.name}» is connected to a platform, but Hamroh has not read its statistics yet"
                 + (f" (the last read FAILED: {row.last_sync_error})" if row.last_sync_error else "")
                 + ". Say so; the owner can press “Yangilash” on the Tuman markazi page."
             )
         else:
             read = f"{row.last_sync_at:%Y-%m-%d %H:%M} UTC" if row.last_sync_at else "unknown"
             gathered.notes.append(
-                f"Project «{row.name}» runs on a connected platform. EZO read its statistics at {read}.\n"
+                f"Project «{row.name}» runs on a connected platform. Hamroh read its statistics at {read}.\n"
                 + platform.describe(
                     row.snapshot,
                     question,
@@ -213,7 +213,7 @@ class DistrictAgent(Agent):
         targets = district.match_people(ctx.turn.text, people)
         if not targets:
             gathered.notes.append(
-                "The user asked to send a request letter but EZO could not tell to whom: nobody "
+                "The user asked to send a request letter but Hamroh could not tell to whom: nobody "
                 "named in the message is among the contacts on the Tuman markazi page. Ask who "
                 "should get it, or tell them to add the person (name, phone or Telegram) there."
             )
@@ -254,7 +254,7 @@ class DistrictAgent(Agent):
         )
         no_channel = [d.recipient_name for d in drafts if not d.channels]
         note = (
-            f"EZO prepared {len(drafts)} warning DRAFT(S) (NOT sent): "
+            f"Hamroh prepared {len(drafts)} warning DRAFT(S) (NOT sent): "
             + "; ".join(
                 f"{d.recipient_name} via {', '.join(d.channels) or 'no channel yet'}"
                 for d in drafts

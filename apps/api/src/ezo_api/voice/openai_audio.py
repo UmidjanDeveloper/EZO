@@ -4,8 +4,8 @@ Used for two providers:
 
 - **OpenAI** (`OPENAI_API_KEY`): `gpt-4o-mini-transcribe` / `gpt-4o-mini-tts` by default.
 - **VoiceStudio** (`VOICESTUDIO_URL`): a separately run, optional service that offers an
-  OpenAI-compatible `/v1/audio/*` API. EZO only talks to it over HTTP; no VoiceStudio code
-  is part of EZO (see docs/OPEN_SOURCE_AUDIT.md).
+  OpenAI-compatible `/v1/audio/*` API. Hamroh only talks to it over HTTP; no VoiceStudio code
+  is part of Hamroh (see docs/OPEN_SOURCE_AUDIT.md).
 """
 
 from __future__ import annotations

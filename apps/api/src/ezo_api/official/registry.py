@@ -1,4 +1,4 @@
-"""All official sources EZO knows, in the order they are planned.
+"""All official sources Hamroh knows, in the order they are planned.
 
 Only LEX.UZ has a connector (proof of concept). The others are listed with an
 honest "unverified" access review: no endpoint is invented for them, and they
@@ -19,7 +19,7 @@ from ezo_api.official.base import (
 )
 from ezo_api.official.lexuz import LexUzConnector
 
-_NOT_REVIEWED = "Not verified yet (host unreachable from EZO's build environment)."
+_NOT_REVIEWED = "Not verified yet (host unreachable from Hamroh's build environment)."
 
 
 def _planned(key: str, name: str, base_url: str, hosts: set[str], notes: str) -> SourcePolicy:
@@ -91,7 +91,7 @@ def get_connector(key: str, enabled: list[str]) -> OfficialSourceConnector:
         if key in PLANNED:
             raise UnsupportedSourceError(
                 f"{PLANNED[key].name} is not available yet: its access method has not been "
-                "verified, so EZO has no connector for it."
+                "verified, so Hamroh has no connector for it."
             )
         raise UnsupportedSourceError(f"Unknown official source: {key}.")
     if key not in enabled:

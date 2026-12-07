@@ -1,10 +1,10 @@
 /**
- * The figure's geometry: every glowing point of EZO's head, shoulders and the
+ * The figure's geometry: every glowing point of Hamroh's head, shoulders and the
  * landscape behind them, built once on the CPU. Animation happens in the
  * vertex shader, so this module is pure and unit-tested.
  *
  * Units: the head is about 1.3 tall, y points up, z towards the viewer.
- * Original EZO design (procedural contour lines + particles), see
+ * Original Hamroh design (procedural contour lines + particles), see
  * docs/devices/HUMANOID.md.
  */
 import { clamp, createRandom, gaussian, smoothstep } from "./random";
@@ -15,7 +15,7 @@ export const KIND = {
   outline: 2, // the bright silhouette edge
   halo: 3, // spray of particles around the head
   vein: 4, // warm lines rising through the neck
-  core: 5, // soft glow sprites in the face: EZO's "voice"
+  core: 5, // soft glow sprites in the face: Hamroh's "voice"
   terrain: 6, // particle mountains behind the figure
   emblem: 7, // the small light on the chest
   eye: 8, // eye outline, iris and pupil (extra = local eye coordinates)
@@ -189,7 +189,7 @@ export function faceRelief(x: number, y: number): number {
   return nose + brow + eyes + lips + chin;
 }
 
-/** How strongly a point of the face carries EZO's warm "voice" light (0..1). */
+/** How strongly a point of the face carries Hamroh's warm "voice" light (0..1). */
 export function faceWarmth(x: number, y: number, facing: number): number {
   return Math.exp(-((x / 0.3) ** 2 + ((y - 0.47) / 0.28) ** 2)) * smoothstep(0, 0.5, facing);
 }

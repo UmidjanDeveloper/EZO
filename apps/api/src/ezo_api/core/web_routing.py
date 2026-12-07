@@ -10,7 +10,7 @@ names its reason, and the same text always gets the same route. Kinds:
 - "time_dependent": the answer changes over time: office holders, latest versions,
   today's events, figures ("Hozir O'zbekiston prezidenti kim?", "Bugun dunyoda nima bo'ldi?").
 - "web_search": the user explicitly asks to search the internet.
-- "data_api": one of EZO's public data APIs answers it (weather, exchange rates, ...).
+- "data_api": one of Hamroh's public data APIs answers it (weather, exchange rates, ...).
 - "library": the conversation is scoped to a knowledge library: its files only, nothing
   private goes to a web search provider.
 - "file_op": an operation on files the user attached (or a recognised PDF operation).

@@ -1,4 +1,4 @@
-"""Questions answered from the public data APIs: EZO picks the source, the numbers reach the
+"""Questions answered from the public data APIs: Hamroh picks the source, the numbers reach the
 model with source, date and units, the call is recorded, and ordinary chat sends nothing."""
 
 from __future__ import annotations

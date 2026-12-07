@@ -1,5 +1,5 @@
 /**
- * The face: what EZO's eyes, lids, brows and mouth do, as pure functions of time, state and
+ * The face: what Hamroh's eyes, lids, brows and mouth do, as pure functions of time, state and
  * the live voice level. The geometry lives in figure.ts (addFeatures), the deformation in
  * the vertex shader; this module decides the amounts, so it is unit-tested without a GPU.
  */
@@ -73,7 +73,7 @@ export function smileFor(look: Look): number {
   return clamp1(0.8 * look.success + 0.15 * look.speak - 0.6 * look.error - 0.4 * look.offline);
 }
 
-/** Lids drift half shut when EZO is offline; wide open while listening. */
+/** Lids drift half shut when Hamroh is offline; wide open while listening. */
 export function droopFor(look: Look): number {
   return clamp1(0.55 * look.offline - 0.15 * look.listen);
 }

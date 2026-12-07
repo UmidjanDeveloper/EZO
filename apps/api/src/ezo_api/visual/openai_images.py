@@ -20,7 +20,7 @@ _REFUSAL_CODES = frozenset({"moderation_blocked", "content_policy_violation", "s
 
 
 def size_for(aspect: str) -> str:
-    """The closest size GPT image models accept; EZO crops to the exact ratio afterwards."""
+    """The closest size GPT image models accept; Hamroh crops to the exact ratio afterwards."""
     value = aspect_value(aspect)
     if value >= 1.2:
         return "1536x1024"

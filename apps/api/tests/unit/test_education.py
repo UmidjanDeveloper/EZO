@@ -1,4 +1,4 @@
-"""Education materials without a model: recognising requests, EZO's checks (answer key,
+"""Education materials without a model: recognising requests, Hamroh's checks (answer key,
 timing, weights, points) and rendering to Word Markdown, Excel sheets and slides."""
 
 from __future__ import annotations
@@ -71,7 +71,7 @@ def test_quiz_checks_and_answer_key() -> None:
     assert "**1. Fotosintez qayerda boradi?**" in markdown and "- A) Xloroplast" in markdown
     key_section = markdown.split("## Javoblar kaliti (o'qituvchi uchun)")[1]
     assert "| 1 | A | Xlorofill xloroplastda joylashgan. |" in key_section
-    spec = parse_markdown(markdown)  # renders through EZO's document pipeline
+    spec = parse_markdown(markdown)  # renders through Hamroh's document pipeline
     assert spec.title == "Fotosintez"
     [sheet] = to_sheets(BY_KEY["quiz"], material, report, "uz")
     assert sheet["columns"][:3] == ["№", "Savol", "A"]

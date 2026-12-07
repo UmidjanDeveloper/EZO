@@ -2,7 +2,7 @@
 
 "Shuni Wordga aylantir" + a file, then "Yubordimku, mana tepada turibdi" (or "shu faylni
 qisqacha aytib ber"): the follow-up has no attachment of its own, but it is about the file
-the user attached just before. Without this, EZO answers "I don't see a file".
+the user attached just before. Without this, Hamroh answers "I don't see a file".
 """
 
 from __future__ import annotations

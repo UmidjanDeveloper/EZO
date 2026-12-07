@@ -1,6 +1,6 @@
 /** Texts of the student surface. Uzbek is the reference; en and ru must have every key. */
 const uz = {
-  title: "EZO Student",
+  title: "Hamroh Student",
   subtitle: "Manbani o‘qing, dalil bilan o‘rganing.",
   limits: "PDF, EPUB, DOCX: 5 MiB gacha. Alohida xavfsiz worker talab qilinadi.",
   ocrNeedsWorker: "Skanerlangan PDF uchun OCR alohida ajratilgan hujjat workeri orqali bajariladi.",
@@ -124,7 +124,7 @@ const uz = {
 export type Section = typeof uz;
 
 const en: Section = {
-  title: "EZO Student",
+  title: "Hamroh Student",
   subtitle: "Read the source, learn with evidence.",
   limits: "PDF, EPUB, DOCX: up to 5 MiB. A separate secure worker is required.",
   ocrNeedsWorker: "OCR for scanned PDFs runs through the isolated document worker.",
@@ -247,7 +247,7 @@ const en: Section = {
 };
 
 const ru: Section = {
-  title: "EZO Student",
+  title: "Hamroh Student",
   subtitle: "Читайте источник, учитесь с опорой на доказательства.",
   limits: "PDF, EPUB, DOCX: до 5 МиБ. Требуется отдельный защищённый воркер.",
   ocrNeedsWorker: "OCR для сканированных PDF выполняется через изолированный воркер документов.",

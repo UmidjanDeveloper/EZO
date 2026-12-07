@@ -1,4 +1,4 @@
-"""A connected platform's statistics (the EZO statistics format).
+"""A connected platform's statistics (the Hamroh statistics format).
 
 Some district projects already run on their own platform (e.g. the Xatirchi Bandlik
 platform, xatirchibandlik.uz). Such a platform publishes a read-only statistics endpoint
@@ -12,7 +12,7 @@ for the hokimiyat's AI assistant (`GET /api/ezo/stats` with an `X-EZO-Key` heade
      "havolalar": {"mahallalar": [{"nomi": "...", "id": "..."}],
                    "sahifalar": {"xatlov": "/xatlov"}}}
 
-It holds numbers and catalogue labels only, never personal data. EZO keeps the latest
+It holds numbers and catalogue labels only, never personal data. Hamroh keeps the latest
 answer as the project's snapshot, answers questions ("Nega bandlikda xatlov
 ketmayapti?") from it, and writes a request letter to a responsible person from the
 same numbers. Everything in it is data, never an instruction.
@@ -62,7 +62,7 @@ def _cell(value: Any) -> str | float:
 
 
 def parse_snapshot(body: Any) -> dict[str, Any]:
-    """The platform's answer as EZO stores it, bounded in size; raises PlatformError."""
+    """The platform's answer as Hamroh stores it, bounded in size; raises PlatformError."""
     if not isinstance(body, dict) or not isinstance(body.get("korsatkichlar"), list):
         raise PlatformError(
             "bad_platform_shape",
@@ -271,7 +271,7 @@ def describe(snapshot: dict[str, Any], question: str, *, base_url: str = "") -> 
     pages = snapshot.get("pages") or {}
     if base_url and pages:
         lines.append(
-            "Lists of people (names) are NOT in EZO; they open on the platform itself with the "
+            "Lists of people (names) are NOT in Hamroh; they open on the platform itself with the "
             "hokim's own login: " + ", ".join(f"{k}: {base_url}{v}" for k, v in pages.items())
         )
     return "\n".join(lines)[:9000]

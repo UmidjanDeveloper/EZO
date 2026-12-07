@@ -1,5 +1,5 @@
 """OCR end to end with the real Tesseract engine: scanned uploads become searchable with
-page provenance, chat reads attached images, and without an engine EZO says so."""
+page provenance, chat reads attached images, and without an engine Hamroh says so."""
 
 from __future__ import annotations
 

@@ -9,7 +9,7 @@ The model writes every file between markers::
 Markers are used instead of JSON because code is full of quotes and backslashes that models
 often escape wrongly. Every path is checked (relative, no "..", no hidden or binary files, a
 known text extension) and the size of each file and of the whole project is capped. Nothing in
-a project is executed by EZO.
+a project is executed by Hamroh.
 """
 
 from __future__ import annotations

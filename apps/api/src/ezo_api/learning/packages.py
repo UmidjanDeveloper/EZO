@@ -26,7 +26,7 @@ def _json(data: bytes) -> Any:
 
 
 def _facts(title: str, rows: list[tuple[str, Any]]) -> bytes:
-    """A small Markdown page with the package's facts (written by EZO from metadata)."""
+    """A small Markdown page with the package's facts (written by Hamroh from metadata)."""
     lines = [f"# {title}", ""]
     for label, value in rows:
         if value in (None, "", [], {}):

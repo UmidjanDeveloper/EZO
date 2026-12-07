@@ -1,6 +1,6 @@
 """iLovePDF client against a fake iLovePDF (httpx.MockTransport).
 
-These are fixture tests of EZO's side of the protocol, NOT evidence that the live
+These are fixture tests of Hamroh's side of the protocol, NOT evidence that the live
 iLovePDF API accepts these calls; that needs the owner's keys (POST /api/status/documents/test).
 """
 

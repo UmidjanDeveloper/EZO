@@ -2,7 +2,7 @@
 
 Constraints honoured (Telegram Bot API):
 - a bot can only message a chat that started it, so every recipient is linked by the
-  person sending ``/start <one-time code>`` to EZO's bot; EZO stores that chat id;
+  person sending ``/start <one-time code>`` to Hamroh's bot; Hamroh stores that chat id;
 - a delivery is only recorded as delivered when Telegram answers ``ok: true`` with a
   ``message_id`` for exactly that chat. Anything else is a failure with its reason.
 

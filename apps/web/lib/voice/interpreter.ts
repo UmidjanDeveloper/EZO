@@ -1,7 +1,7 @@
 import type { LanguageCode } from "@ezo/shared";
 
 /**
- * Spoken interpreter mode: "EZO, menga tarjimon bo'lib ber" turns the voice stage into an
+ * Spoken interpreter mode: "Hamroh, menga tarjimon bo'lib ber" turns the voice stage into an
  * interpreter between two people. Pure helpers only (the stage does the listening/speaking).
  */
 export type LanguagePair = readonly [LanguageCode, LanguageCode];
