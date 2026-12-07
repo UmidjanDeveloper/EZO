@@ -233,7 +233,7 @@ async function ask(text: string, channel: "text" | "voice", heard: Lang | null =
   }
 }
 
-// --- voice stage: EZO's humanoid, full screen ------------------------------------------------
+// --- voice stage: Hamroh's humanoid, full screen ------------------------------------------------
 
 let avatar: EzoAvatar | null = null;
 let frame: VoiceFrame | null = null;
@@ -396,7 +396,7 @@ function closeStage(): void {
   $("voiceStage").hidden = true;
 }
 
-/** Plays EZO's reply in the reply's language; resolves when it has finished. */
+/** Plays Hamroh's reply in the reply's language; resolves when it has finished. */
 async function speak(run: Api, text: string, language: Lang | null): Promise<void> {
   if (!prefs.speakReplies) return;
   try {
@@ -464,7 +464,7 @@ async function finishListening(): Promise<void> {
 
 async function toggleStageMic(): Promise<void> {
   if (recorder.active) return finishListening();
-  // Pressing while EZO speaks, thinks or recognises interrupts it and listens again.
+  // Pressing while Hamroh speaks, thinks or recognises interrupts it and listens again.
   if (voiceBusy) {
     turn?.abort();
     player?.pause();
@@ -521,7 +521,7 @@ async function summarizeDocument(): Promise<void> {
   }
 }
 
-/** PDF/DOCX/EPUB/scans: upload to EZO Student, follow the real job, then a cited summary. */
+/** PDF/DOCX/EPUB/scans: upload to Hamroh Student, follow the real job, then a cited summary. */
 async function readWithStudent(name: string, base64: string | undefined): Promise<void> {
   const run = client();
   if (!run) return setStatus(t.status.connectFirst, "error");
@@ -766,7 +766,7 @@ async function scheduleReminder(): Promise<void> {
   const permission = await LocalNotifications.requestPermissions();
   if (permission.display !== "granted") return setStatus(t.more.reminderDenied, "error");
   await LocalNotifications.schedule({
-    notifications: [{ id: Math.floor(Date.now() / 1000) % 2_000_000_000, title: "EZO", body: text, schedule: { at: when, allowWhileIdle: true } }],
+    notifications: [{ id: Math.floor(Date.now() / 1000) % 2_000_000_000, title: "Hamroh", body: text, schedule: { at: when, allowWhileIdle: true } }],
   });
   $<HTMLInputElement>("reminderText").value = "";
   setStatus(format(t.more.reminderSet, { when: when.toLocaleString(prefs.language === "uz" ? "uz-UZ" : prefs.language) }));
@@ -793,7 +793,7 @@ async function saveSettings(): Promise<void> {
   try {
     const me = await api!.me();
     await refreshStatus();
-    setStatus(format(t.status.connectedTo, { name: me.display_name ?? me.email ?? "EZO" }));
+    setStatus(format(t.status.connectedTo, { name: me.display_name ?? me.email ?? "Hamroh" }));
     showTab("chat");
   } catch (error) {
     await refreshStatus();
@@ -961,7 +961,7 @@ void start();
 /** One key per line; nothing but numbers and words. */
 function diagnosticsReport(): string {
   const report: Record<string, unknown> = {
-    app: "EZO Android",
+    app: "Hamroh Android",
     version: __EZO_VERSION__,
     sha: __EZO_BUILD_SHA__,
     at: new Date().toISOString(),

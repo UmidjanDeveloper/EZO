@@ -110,7 +110,7 @@ let clapSettings = { listening: false, startsListening: false };
 let expanded = false;
 let visible = true;
 
-// EZO's humanoid face follows the microphone while listening and its own voice while speaking.
+// Hamroh's humanoid face follows the microphone while listening and its own voice while speaking.
 // One figure at a time: the small head in the pill, or the bust on the expanded stage.
 let face: EzoAvatar | null = null;
 let frame: VoiceFrame | null = null;

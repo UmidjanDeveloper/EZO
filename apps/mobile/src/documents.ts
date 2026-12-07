@@ -1,5 +1,5 @@
-// TXT/MD/CSV picked on the phone are read ON the phone; only their text is sent to EZO.
-// PDF/DOCX/EPUB and scans (PNG/JPEG) go to EZO Student: the server stores the bytes and
+// TXT/MD/CSV picked on the phone are read ON the phone; only their text is sent to Hamroh.
+// PDF/DOCX/EPUB and scans (PNG/JPEG) go to Hamroh Student: the server stores the bytes and
 // its isolated document worker reads them (never the API process, never the phone).
 
 export const MAX_DOCUMENT_CHARS = 12_000;
@@ -16,7 +16,7 @@ export function decodeBase64Utf8(base64: string): string {
 const STUDENT_TYPES = /\.(pdf|docx|epub|png|jpe?g)$/i;
 export const MAX_STUDENT_BYTES = 5 * 1024 * 1024;
 
-/** Files EZO Student reads in its isolated worker (scans and photos with OCR). */
+/** Files Hamroh Student reads in its isolated worker (scans and photos with OCR). */
 export function isStudentDocument(name: string): boolean {
   return STUDENT_TYPES.test(name);
 }
@@ -50,7 +50,7 @@ const UZ_JOB_WORDS: JobWords = {
   completed: "Hujjat o‘qildi. Qisqacha mazmun tayyorlanmoqda…",
   failed: "Hujjatni o‘qib bo‘lmadi: {error}",
   cancelled: "O‘qish bekor qilindi.",
-  stillQueued: "Hujjat navbatda turibdi: EZO’ning izolyatsiyalangan hujjat ishchisi hozir ishlamayapti. Tayyor bo‘lganda Fayllar bo‘limida ko‘rinadi.",
+  stillQueued: "Hujjat navbatda turibdi: Hamrohning izolyatsiyalangan hujjat ishchisi hozir ishlamayapti. Tayyor bo‘lganda Fayllar bo‘limida ko‘rinadi.",
   running: "Hujjat o‘qilmoqda…",
   queued: "Hujjat navbatda…",
 };

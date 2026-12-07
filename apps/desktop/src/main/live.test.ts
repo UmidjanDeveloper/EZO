@@ -1,5 +1,5 @@
 /**
- * Opt-in check against a REAL running EZO API (set EZO_LIVE_API=http://host:port and,
+ * Opt-in check against a REAL running Hamroh API (set EZO_LIVE_API=http://host:port and,
  * in token mode, EZO_LIVE_TOKEN). It drives the desktop client and the mobile client
  * against the same server: a conversation started on the desktop must be listed and
  * continued by the phone. Without EZO_LIVE_API it is skipped; it needs no AI keys.
@@ -11,11 +11,11 @@ import { createEzoClient, EzoApiError } from "./api";
 const url = process.env.EZO_LIVE_API;
 const token = process.env.EZO_LIVE_TOKEN ?? null;
 
-describe.skipIf(!url)("live EZO API (desktop + mobile clients)", () => {
+describe.skipIf(!url)("live Hamroh API (desktop + mobile clients)", () => {
   it("a desktop conversation is visible on the phone and can be continued there", async () => {
     const desktop = createEzoClient(url!, token);
     const phone = createApi(url!, token);
-    const first = await desktop.chat("Salom EZO, bu desktopdan birinchi xabar.", null);
+    const first = await desktop.chat("Salom Hamroh, bu desktopdan birinchi xabar.", null);
     expect(first.text.length).toBeGreaterThan(0);
 
     const listed = await phone.conversations();
@@ -26,7 +26,7 @@ describe.skipIf(!url)("live EZO API (desktop + mobile clients)", () => {
 
     const messages = await phone.messages(first.conversationId);
     expect(messages.map((m) => m.content)).toEqual(
-      expect.arrayContaining(["Salom EZO, bu desktopdan birinchi xabar.", "Telefondan davom etyapman."]),
+      expect.arrayContaining(["Salom Hamroh, bu desktopdan birinchi xabar.", "Telefondan davom etyapman."]),
     );
   });
 

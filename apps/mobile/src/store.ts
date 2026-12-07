@@ -11,7 +11,7 @@ export interface Prefs {
   conversationId: string | null;
   projectId: string | null;
   speakReplies: boolean;
-  /** "auto": speak Uzbek, English or Russian and EZO answers in the same language. */
+  /** "auto": speak Uzbek, English or Russian and Hamroh answers in the same language. */
   voiceLanguage: "auto" | "uz" | "en" | "ru";
   /** Language of the app's own words. */
   language: "uz" | "en" | "ru";
@@ -19,7 +19,7 @@ export interface Prefs {
   onboarded: boolean;
   /** Economy drawing (30 fps); "auto" follows the device's memory/data-saver signals. */
   lowPower: "auto" | "on";
-  /** EZO's voice volume 0..1. */
+  /** Hamroh's voice volume 0..1. */
   voiceVolume: number;
   /** Clap listening consent (separate from the voice microphone); off until the owner presses Listen. */
   clapListening: "off" | "on";
