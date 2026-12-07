@@ -100,7 +100,7 @@ from ezo_api.providers.types import ChatMessage
 from ezo_api.storage.base import StorageError
 from ezo_api.tools.base import ToolContext
 from ezo_api.tools.convert_tools import DOCX_MIME, XLSX_MIME
-from ezo_api.tools.document_tools import MAX_READ_CHARS, file_stem
+from ezo_api.tools.document_tools import MAX_READ_CHARS
 from ezo_api.translation import glossary
 from ezo_api.translation.languages import DOMAIN_RULES, NAMES, base
 from ezo_api.writing.catalog import DocType, wants_writing
@@ -303,6 +303,18 @@ def requested_formats(norm: str, primary: Format | None) -> tuple[Format, ...]:
         if first != second and _AND_GAP.match(norm[end:start]) and primary in (first, second):
             return (first, second)
     return (primary,)
+
+
+def without_extension(title: str, original: str | None) -> str:
+    """The document's title without the uploaded file's extension ("Navoiy_viloyati.xlsx"
+    → "Navoiy_viloyati"; "Shartnoma" stays as it is)."""
+    suffixes = [".txt"]
+    if original and "." in original:
+        suffixes.append("." + original.rsplit(".", 1)[1])
+    for suffix in suffixes:
+        if title.lower().endswith(suffix.lower()) and len(title) > len(suffix):
+            title = title[: -len(suffix)]
+    return title.strip() or title
 
 
 def classify_request(text: str, *, attached: bool = False) -> DocumentRequest:
@@ -612,7 +624,7 @@ class DocumentAgent(Agent):
         original = self._original_name(source)
         # "Navoiy viloyati.xlsx" → "Navoiy viloyati": the result is a Word/PDF file, and a
         # card titled "….xlsx" reads as if the Excel file came back.
-        title = file_stem(original, source.title) if original else source.title
+        title = without_extension(source.title, original)
         shown = original or source.title
         for fmt in formats:
             if fmt == "pdf" and (
