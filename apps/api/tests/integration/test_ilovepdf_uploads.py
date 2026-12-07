@@ -139,3 +139,118 @@ async def test_owner_diagnostics_never_show_keys_and_the_test_is_separate(
     assert probe == {"configured": True, "status": "ok", "message": "", "remaining_files": 241}
     assert fake.tools == ["extract"] and fake.processed == []  # started, nothing processed
     assert LONG_TEXT not in str(probe)
+
+
+# --- files attached in chat (Vercel: no isolated worker) ----------------------------------
+
+SHEET_TEXT = "Buxoro viloyati\nTuman\nAholi\nG'ijduvon\n120500\nVobkent\n98300\n"
+SHEET_TABLE = (
+    "# Buxoro viloyati\n\n| Tuman | Aholi |\n|---|---|\n| G'ijduvon | 120500 |\n| Vobkent | 98300 |"
+)
+
+
+async def _sheet(vercel: AsyncClient, fake: FakeILovePdf) -> dict:
+    fake.outputs["extract"] = SHEET_TEXT.encode()
+    response = await vercel.post(
+        "/api/knowledge/documents",
+        files={"file": ("Buxoro viloyati.xlsx", b"PK\x03\x04sheet", "x")},
+    )
+    assert response.status_code == 201, response.text
+    return response.json()["document"]
+
+
+async def _word_tables(vercel: AsyncClient, artifact: dict) -> list[list[str]]:
+    from io import BytesIO
+
+    from docx import Document
+
+    data = (await vercel.get(f"/api/artifacts/{artifact['id']}/versions/1/download")).content
+    return [[c.text for c in row.cells] for t in Document(BytesIO(data)).tables for row in t.rows]
+
+
+async def test_an_attached_excel_becomes_word_with_its_table_rebuilt(
+    vercel: AsyncClient, fake: FakeILovePdf, fake_anthropic
+) -> None:
+    from tests.integration.helpers import stream_chat
+    from tests.integration.test_document_agent import created
+
+    document = await _sheet(vercel, fake)
+    fake_anthropic.replies = [SHEET_TABLE]
+    events = await stream_chat(
+        vercel, message="shuni menga wordga aylantirib ber", attachments=[document["id"]]
+    )
+    [artifact] = created(events)
+    assert await _word_tables(vercel, artifact) == [
+        ["Tuman", "Aholi"],
+        ["G'ijduvon", "120500"],
+        ["Vobkent", "98300"],
+    ]
+    # The chip under the user's message shows the name they uploaded, not "….xlsx.txt".
+    conversation = events[-1][1]["message"]["conversation_id"]
+    messages = (await vercel.get(f"/api/conversations/{conversation}/messages")).json()
+    user = next(m for m in messages if m["role"] == "user")
+    assert user["metadata"]["attachment_names"] == ["Buxoro viloyati.xlsx"]
+
+
+async def test_a_rebuild_that_changes_a_number_is_not_used(
+    vercel: AsyncClient, fake: FakeILovePdf, fake_anthropic
+) -> None:
+    from tests.integration.helpers import stream_chat
+    from tests.integration.test_document_agent import created
+
+    document = await _sheet(vercel, fake)
+    fake_anthropic.replies = [SHEET_TABLE.replace("98300", "98 300") + "\n| Jami | 218800 |"]
+    events = await stream_chat(
+        vercel, message="Excel faylni Word qilib ber", attachments=[document["id"]]
+    )
+    [artifact] = created(events)
+    assert await _word_tables(vercel, artifact) == []  # the extracted text as it is
+    data = (await vercel.get(f"/api/artifacts/{artifact['id']}/versions/1/download")).content
+    assert b"word/document.xml" in data
+
+
+async def test_i_already_sent_it_reruns_the_request_on_that_file(
+    vercel: AsyncClient, fake: FakeILovePdf, fake_anthropic
+) -> None:
+    """The screenshot: a file + "convert it", then "yubordimku, tepada turibdi"."""
+    from tests.integration.helpers import stream_chat
+    from tests.integration.test_document_agent import created
+
+    document = await _sheet(vercel, fake)
+    fake_anthropic.replies = [SHEET_TABLE]
+    first = await stream_chat(
+        vercel, message="shuni menga wordga aylantirib ber", attachments=[document["id"]]
+    )
+    conversation = first[-1][1]["message"]["conversation_id"]
+    fake_anthropic.replies = [SHEET_TABLE]
+    again = await stream_chat(
+        vercel, message="yubordimku mana tepada turibdi", conversation_id=conversation
+    )
+    [artifact] = created(again)
+    assert artifact["type"] == "document"
+    messages = (await vercel.get(f"/api/conversations/{conversation}/messages")).json()
+    follow_up = [m for m in messages if m["role"] == "user"][-1]
+    assert follow_up["content"] == "yubordimku mana tepada turibdi"
+    assert follow_up["metadata"]["reused_attachments"] == [document["id"]]
+    assert "attachment_names" not in follow_up["metadata"]  # not shown as its own file
+
+
+async def test_a_new_question_about_the_file_reads_it_without_reattaching(
+    vercel: AsyncClient, fake: FakeILovePdf, fake_anthropic
+) -> None:
+    from tests.integration.helpers import stream_chat
+
+    document = await _sheet(vercel, fake)
+    fake_anthropic.replies = [SHEET_TABLE]
+    first = await stream_chat(
+        vercel, message="shuni menga wordga aylantirib ber", attachments=[document["id"]]
+    )
+    conversation = first[-1][1]["message"]["conversation_id"]
+    fake_anthropic.requests.clear()
+    await stream_chat(
+        vercel, message="Shu fayldagi Vobkent aholisi qancha?", conversation_id=conversation
+    )
+    prompt = "\n".join(
+        m.content for r in fake_anthropic.requests for m in r.messages if isinstance(m.content, str)
+    ) + "".join(r.system or "" for r in fake_anthropic.requests)
+    assert "98300" in prompt  # the file's text reached the model

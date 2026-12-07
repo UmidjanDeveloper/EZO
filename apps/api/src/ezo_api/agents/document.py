@@ -78,6 +78,12 @@ from ezo_api.documents.compare import compare_texts
 from ezo_api.documents.longdoc import TooLongError, outline
 from ezo_api.documents.pdf import engine as pdf_engine
 from ezo_api.documents.pdf.engine import PdfError
+from ezo_api.documents.table_rebuild import (
+    REBUILD_SYSTEM,
+    clean,
+    faithful,
+    is_table_source,
+)
 from ezo_api.education.catalog import Kind, wants_education
 from ezo_api.knowledge.retrieval.keyword import has_searchable_documents
 from ezo_api.knowledge.retrieval.sources import SourceRef, number_sources
@@ -212,6 +218,31 @@ NO_FILE_NOTE = (
     "The request refers to a file, but no matching uploaded file was found. Nothing was "
     "created. Ask the user to upload the file (paperclip button) or to name it."
 )
+
+
+def unreadable_note(document: Any) -> str:
+    """The user DID attach this file; say why it could not be used (never "upload it")."""
+    meta = document.meta or {}
+    name = meta.get("source_filename") or document.filename or document.title
+    state = {
+        "pending": "is still being read",
+        "processing": "is still being read",
+        "failed": "could not be read",
+    }.get(document.status, "could not be opened")
+    reason = f" ({document.error})" if document.error else ""
+    return (
+        f"The user attached “{name}” to the conversation, but it {state}{reason}. Do NOT say "
+        "you cannot see a file and do NOT ask them to upload it again: say the file arrived, "
+        "what went wrong, and (if it is still being read) to ask again in a moment."
+    )
+
+
+def no_file(ctx: GatherContext, gathered: Gathered) -> None:
+    """No usable file: "upload it" only when nothing was attached (else the reason is noted)."""
+    if not ctx.turn.attachments:
+        gathered.notes.append(NO_FILE_NOTE)
+
+
 OFFLINE_NOTE = (
     "No AI provider is connected, so EZO cannot write or rewrite documents now (format "
     "conversion and comparison still work). Nothing else was created."
@@ -395,6 +426,8 @@ class DocumentAgent(Agent):
             read = await self._read(gathered, tools, ref, limit)
             if read is not None:
                 found.append(read)
+            elif ref.matched_by == "attached":
+                gathered.notes.append(unreadable_note(ref.document))
         if len(found) < count:
             own = await self._artifact_text(tools)
             if own is not None:
@@ -541,25 +574,43 @@ class DocumentAgent(Agent):
     ) -> None:
         sources = await self._sources_for(ctx, gathered, 1, MAX_READ_CHARS)
         if not sources:
-            gathered.notes.append(NO_FILE_NOTE)
+            no_file(ctx, gathered)
             return
         source = sources[0]
         fmt = request.target_format or "docx"
         if fmt == "pdf" and await self._office_pdf(ctx, gathered, source):
             return
+        markdown, rebuilt = source.text, None
+        original = self._original_name(source)
+        read_remotely = (
+            source.document is not None
+            and (source.document.document.meta or {}).get("converted_by") == "ilovepdf"
+        )
+        if fmt != "txt" and read_remotely and is_table_source(original):
+            rebuilt = await self._rebuild_tables(ctx, gathered, source, original or "")
+            if rebuilt:
+                markdown = rebuilt
         info = await self._save_document(
             ctx,
             gathered,
             title=source.title,
-            markdown=source.text,
+            markdown=markdown,
             fmt=fmt,
-            metadata={"action": "convert", **self._origin(source)},
+            metadata={
+                "action": "convert",
+                **self._origin(source),
+                **({"tables_rebuilt": True} if rebuilt else {}),
+            },
             change_summary=f"Converted to {fmt.upper()}",
         )
         if info:
             layout_note = (
-                " The text content was converted; the original file's page layout, images and "
-                "fonts are not carried over."
+                " The tables were rebuilt from the file's text; every number was checked "
+                "against the original. Colours, merged cells, formulas and fonts are not "
+                "carried over."
+                if rebuilt
+                else " The text content was converted; the original file's page layout, images "
+                "and fonts are not carried over."
                 if source.document
                 else ""
             )
@@ -567,6 +618,54 @@ class DocumentAgent(Agent):
                 f"Converted “{source.title}” to {fmt.upper()} ({info['words']} words; also available "
                 f"as {', '.join(f.upper() for f in info['formats'][1:])}).{layout_note}"
             )
+
+    @staticmethod
+    def _original_name(source: SourceText) -> str | None:
+        """The name of the file the user uploaded (a file iLovePDF read is stored as text)."""
+        if source.document is None:
+            return None
+        document = source.document.document
+        return (document.meta or {}).get("source_filename") or document.filename
+
+    async def _rebuild_tables(
+        self, ctx: GatherContext, gathered: Gathered, source: SourceText, original: str
+    ) -> str | None:
+        """Markdown tables rebuilt from a spreadsheet's extracted text, or None (no model,
+        too long, or the rebuild changed the numbers)."""
+        text = await self._full_text(ctx, source)
+        if ctx.tools.services.router.is_offline or not text.strip() or len(text) > SOURCE_CHARS:
+            return None
+        kind = (
+            "a slide deck"
+            if original.lower().endswith((".pptx", ".ppt", ".odp"))
+            else "a spreadsheet"
+        )
+        if ctx.tools.on_activity is not None:
+            ctx.tools.on_activity("creating")
+        try:
+            completion = await complete(
+                ctx.tools.services.router,
+                "chat",
+                system=REBUILD_SYSTEM.replace("{kind}", kind),
+                messages=[ChatMessage("user", f"File “{original}”, extracted text:\n\n{text}")],
+                max_output_tokens=min(32_000, int(len(text) / 1.5) + 2_000),
+                language=ctx.turn.language,
+            )
+        except (AllProvidersFailedError, StreamInterruptedError) as exc:
+            logger.warning("Table rebuild failed: %s", exc)
+            return None
+        markdown = clean(completion.text)
+        ok = faithful(text, markdown)
+        gathered.tool_calls.append(
+            completion.trace("rebuild_tables", "numbers checked" if ok else "numbers changed")
+        )
+        if not ok:
+            gathered.notes.append(
+                "Rebuilding the tables changed some numbers, so the Word file keeps the file's "
+                "extracted text as it is (one value per line). Say so briefly."
+            )
+            return None
+        return markdown
 
     async def _office_pdf(self, ctx: GatherContext, gathered: Gathered, source: SourceText) -> bool:
         """Word/Excel → PDF with its layout (LibreOffice). False: use the text conversion."""
@@ -670,12 +769,12 @@ class DocumentAgent(Agent):
     ) -> None:
         sources = await self._sources_for(ctx, gathered, 1, ANSWER_CHARS)
         if not sources:
-            gathered.notes.append(NO_FILE_NOTE)
+            no_file(ctx, gathered)
             return
         source = sources[0]
         ref = source.document
         if ref is None:
-            gathered.notes.append(NO_FILE_NOTE)
+            no_file(ctx, gathered)
             return
         gathered.sources = [document_source(ref.document, source.text, ANSWER_CHARS)]
         if not source.table_summary:
@@ -761,7 +860,7 @@ class DocumentAgent(Agent):
     ) -> None:
         sources = await self._sources_for(ctx, gathered, 1, MAX_READ_CHARS)
         if not sources:
-            gathered.notes.append(NO_FILE_NOTE)
+            no_file(ctx, gathered)
             return
         source = sources[0]
         full = await self._full_text(ctx, source)
@@ -1160,9 +1259,12 @@ class DocumentAgent(Agent):
                     "the answer was not found in the file — do not guess."
                 )
                 return
+            if attached:
+                gathered.notes.append(unreadable_note(refs[0].document))
+                return
         gathered.sources = await self._knowledge(ctx, gathered)
         if not gathered.sources and refers_to_a_file(ctx.turn.text):
-            gathered.notes.append(NO_FILE_NOTE)
+            no_file(ctx, gathered)
 
     @staticmethod
     def _origin(source: SourceText) -> dict[str, Any]:

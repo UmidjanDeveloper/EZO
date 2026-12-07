@@ -17,7 +17,7 @@ import logging
 import re
 import uuid
 from collections.abc import AsyncIterator, Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime
 from typing import TYPE_CHECKING, Any, Literal
 from zoneinfo import ZoneInfo
@@ -37,6 +37,7 @@ from ezo_api.agents.registry import AgentRegistry, AgentSelection
 from ezo_api.agents.student_adapter import STUDENT_SPEC, StudentAdapterAgent, wants_student
 from ezo_api.apis.router import live_needs
 from ezo_api.core import messages
+from ezo_api.core.attachment_follow_up import reuse_recent_attachments
 from ezo_api.core.grounding import freshness, needs_grounding, place_context
 from ezo_api.core.intent import Intent, IntentResult, classify_intent
 from ezo_api.core.language import (
@@ -154,6 +155,9 @@ class PreparedTurn:
     speech_seconds: float | None = None
     attachments: tuple[uuid.UUID, ...] = ()
     library: KnowledgeLibrary | None = None
+    task_text: str | None = None
+    """The request the agent carries out, when it is not the message itself: "Yubordimku,
+    tepada turibdi" re-runs the earlier request on the file attached to it."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -225,12 +229,18 @@ async def _owned_attachments(
         return (), []
     rows = (
         await session.execute(
-            select(KnowledgeDocument.id, KnowledgeDocument.filename, KnowledgeDocument.title).where(
-                KnowledgeDocument.id.in_(ids), KnowledgeDocument.user_id == user_id
-            )
+            select(
+                KnowledgeDocument.id,
+                KnowledgeDocument.filename,
+                KnowledgeDocument.title,
+                KnowledgeDocument.meta,
+            ).where(KnowledgeDocument.id.in_(ids), KnowledgeDocument.user_id == user_id)
         )
     ).all()
-    names = {row.id: row.filename or row.title for row in rows}
+    # A file read by iLovePDF is stored as "<name>.txt": show the name the user uploaded.
+    names = {
+        row.id: (row.meta or {}).get("source_filename") or row.filename or row.title for row in rows
+    }
     if any(i not in names for i in ids):
         raise TurnError(404, "attachment_not_found", "An attached file was not found.")
     return ids, [names[i] for i in ids]
@@ -465,6 +475,23 @@ class EzoCore:
     async def prepare(self, session: AsyncSession, user: User, turn: TurnInput) -> PreparedTurn:
         tracer = Tracer()
         conversation, project, library, created = await self._load_conversation(session, user, turn)
+        said = turn.text
+        task_text: str | None = None
+        reused: tuple[uuid.UUID, ...] = ()
+        if not turn.attachments and turn.forced_agent is None and not created:
+            # "Yubordimku, tepada turibdi", "shu faylni qisqacha aytib ber": about the file
+            # attached a moment ago in this conversation.
+            found = await reuse_recent_attachments(session, conversation.id, turn.text)
+            if found is not None and not await _wants_dispatch(
+                session, user.id, conversation.id, turn.text, created
+            ):
+                try:
+                    reused, _ = await _owned_attachments(session, user.id, found.attachments)
+                except TurnError:
+                    reused = ()  # the file was deleted since
+                if reused:
+                    task_text = found.task_text
+                    turn = replace(turn, attachments=reused, text=task_text or turn.text)
 
         preferences = user.preferences or {}
         fixed = preferences.get("response_language")
@@ -688,20 +715,24 @@ class EzoCore:
             )
 
         attachments, attachment_names = await _owned_attachments(session, user.id, turn.attachments)
+        if reused:
+            # Not shown as this message's own files; remembered for the next follow-up.
+            files: dict[str, Any] = {"reused_attachments": [str(a) for a in attachments]} | (
+                {"task_text": task_text} if task_text else {}
+            )
+        elif attachments:
+            files = {
+                "attachments": [str(a) for a in attachments],
+                "attachment_names": attachment_names,
+            }
+        else:
+            files = {}
         user_message = Message(
             conversation_id=conversation.id,
             role="user",
-            content=turn.text,
+            content=said,
             language=language,
-            meta={"channel": turn.channel}
-            | (
-                {
-                    "attachments": [str(a) for a in attachments],
-                    "attachment_names": attachment_names,
-                }
-                if attachments
-                else {}
-            ),
+            meta={"channel": turn.channel} | files,
         )
         run = AgentRun(
             user_id=user.id,
@@ -736,6 +767,7 @@ class EzoCore:
             speech_seconds=turn.speech_seconds,
             attachments=attachments,
             library=library,
+            task_text=task_text,
         )
 
     async def _load_conversation(
@@ -971,7 +1003,7 @@ class EzoCore:
             gathered = await selection.agent.gather(
                 GatherContext(
                     turn=AgentTurn(
-                        text=prepared.user_message.content,
+                        text=prepared.task_text or prepared.user_message.content,
                         language=prepared.language,
                         intent=prepared.intent,
                         requested=selection.requested,
@@ -1003,7 +1035,7 @@ class EzoCore:
             selection = prepared.selection
             plan = selection.agent.plan(
                 AgentTurn(
-                    text=prepared.user_message.content,
+                    text=prepared.task_text or prepared.user_message.content,
                     language=prepared.language,
                     intent=prepared.intent,
                     requested=selection.requested,

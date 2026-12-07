@@ -1,9 +1,8 @@
 "use client";
 
-import type { KnowledgeLibrary } from "@ezo/shared";
 import { Badge, cn, Spinner } from "@ezo/ui";
 import Link from "next/link";
-import { AudioLines, BookOpen, ChevronDown, FolderKanban, KeyRound, MessageSquare, WifiOff, X } from "lucide-react";
+import { AudioLines, BookOpen, FolderKanban, KeyRound, MessageSquare, WifiOff } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "@/lib/api";
 import { useApp } from "@/lib/app-state";
@@ -46,7 +45,6 @@ export function ChatView({ conversationId, projectId }: ChatViewProps) {
     project,
     libraryId,
     libraryName,
-    selectLibrary,
     clearLibrary,
     messages,
     loading,
@@ -56,37 +54,6 @@ export function ChatView({ conversationId, projectId }: ChatViewProps) {
     send,
     stop,
   } = session;
-
-  const [libraries, setLibraries] = useState<KnowledgeLibrary[]>([]);
-  const [libraryMenuOpen, setLibraryMenuOpen] = useState(false);
-  const libraryMenuRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    let active = true;
-    api
-      .knowledgeLibraries()
-      .then((data) => {
-        if (active) setLibraries(data);
-      })
-      .catch(() => {
-        if (active) setLibraries([]);
-      });
-    return () => {
-      active = false;
-    };
-  }, []);
-
-  useEffect(() => {
-    function handleClickOutside(event: MouseEvent) {
-      if (libraryMenuRef.current && !libraryMenuRef.current.contains(event.target as Node)) {
-        setLibraryMenuOpen(false);
-      }
-    }
-    if (libraryMenuOpen) {
-      document.addEventListener("mousedown", handleClickOutside);
-      return () => document.removeEventListener("mousedown", handleClickOutside);
-    }
-  }, [libraryMenuOpen]);
 
   const attachments = useAttachments(project?.id ?? projectId);
   const [mode, setModeState] = useState<Mode>("text");
@@ -156,99 +123,6 @@ export function ChatView({ conversationId, projectId }: ChatViewProps) {
             <FolderKanban size={12} /> {project.name}
           </Badge>
         ) : null}
-
-        {/* Knowledge Library Scope Selector */}
-        <div ref={libraryMenuRef} className="relative">
-          <button
-            type="button"
-            onClick={() => setLibraryMenuOpen((prev) => !prev)}
-            data-testid="library-selector-button"
-            className={cn(
-              "flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors",
-              libraryId
-                ? "border-accent/40 bg-accent/10 text-accent hover:bg-accent/15"
-                : "border-line bg-surface text-ink-muted hover:border-line-strong hover:text-ink",
-            )}
-            title={libraryName ? f(m.chat.scopedToLibrary, { name: libraryName }) : m.chat.selectLibrary}
-          >
-            <BookOpen size={13} className={libraryId ? "text-accent" : "text-ink-faint"} />
-            <span className="max-w-[110px] truncate sm:max-w-[160px]">
-              {libraryName || m.chat.selectLibrary}
-            </span>
-            {libraryId ? (
-              <span
-                role="button"
-                tabIndex={0}
-                aria-label={m.chat.clearLibrary}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  void clearLibrary();
-                }}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" || e.key === " ") {
-                    e.stopPropagation();
-                    void clearLibrary();
-                  }
-                }}
-                className="ml-0.5 rounded-full p-0.5 hover:bg-accent/20"
-                data-testid="clear-library-button"
-              >
-                <X size={11} />
-              </span>
-            ) : (
-              <ChevronDown size={12} className="opacity-60" />
-            )}
-          </button>
-
-          {libraryMenuOpen ? (
-            <div
-              className="absolute right-0 top-full z-30 mt-1 w-64 rounded-xl border border-line bg-surface p-1 shadow-float"
-              data-testid="library-selector-menu"
-            >
-              <div className="px-2 py-1.5 text-[11px] font-medium uppercase tracking-wider text-ink-faint">
-                {m.chat.selectLibrary}
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  void clearLibrary();
-                  setLibraryMenuOpen(false);
-                }}
-                data-testid="library-option-global"
-                className={cn(
-                  "flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-left text-xs transition-colors",
-                  !libraryId
-                    ? "bg-surface-2 font-medium text-ink"
-                    : "text-ink-muted hover:bg-surface-2 hover:text-ink",
-                )}
-              >
-                <span>{m.chat.allLibraries}</span>
-                {!libraryId ? <span className="text-accent text-[11px]">✓</span> : null}
-              </button>
-
-              {libraries.map((lib) => (
-                <button
-                  key={lib.id}
-                  type="button"
-                  onClick={() => {
-                    void selectLibrary(lib.id, lib.name);
-                    setLibraryMenuOpen(false);
-                  }}
-                  data-testid={`library-option-${lib.id}`}
-                  className={cn(
-                    "flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-left text-xs transition-colors",
-                    libraryId === lib.id
-                      ? "bg-accent/10 font-medium text-accent"
-                      : "text-ink-muted hover:bg-surface-2 hover:text-ink",
-                  )}
-                >
-                  <span className="truncate">{lib.name}</span>
-                  {libraryId === lib.id ? <span className="text-accent text-[11px]">✓</span> : null}
-                </button>
-              ))}
-            </div>
-          ) : null}
-        </div>
 
         <div className="flex rounded-full border border-line bg-surface p-0.5" role="tablist" aria-label="EZO">
           {(
