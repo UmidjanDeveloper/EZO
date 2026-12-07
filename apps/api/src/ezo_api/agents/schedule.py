@@ -2,7 +2,7 @@
 """ScheduleAgent (Jadval): "Har dushanba soat 9 da haftalik hisobot tayyorla",
 "Har kuni 8:30 da muddatlarni eslat", "Jadvalimni ko'rsat", "Haftalik hisobotni to'xtat".
 
-The words are read without a model (`schedule.requests`). A job runs in EZO's background
+The words are read without a model (`schedule.requests`). A job runs in Hamroh's background
 scheduler and keeps working after restarts; its results are on the Jadval page and, when the
 owner asks, in their own linked Telegram chat. A job never messages other people.
 """
@@ -23,8 +23,8 @@ from ezo_api.schedule.requests import kind_of, parse, wants_list, wants_stop
 SELF_LABELS = ("men", "o'zim", "ozim", "me", "myself", "owner", "я", "мен", "ўзим")
 
 INSTRUCTIONS = (
-    "Role: EZO's scheduler (Jadval). Say briefly what EZO scheduled, listed or stopped, using "
-    "only EZO's notes (job names, times, next run). A scheduled job never messages other "
+    "Role: Hamroh's scheduler (Jadval). Say briefly what Hamroh scheduled, listed or stopped, using "
+    "only Hamroh's notes (job names, times, next run). A scheduled job never messages other "
     "people. Answer in the user's language."
 )
 
@@ -53,7 +53,9 @@ class ScheduleAgent(Agent):
                 job.enabled = False
             await tools.session.flush()
             gathered.notes.append(
-                "EZO stopped: " + "; ".join(f"«{j.title}» ({schedule.when(j)})" for j in hit) + "."
+                "Hamroh stopped: "
+                + "; ".join(f"«{j.title}» ({schedule.when(j)})" for j in hit)
+                + "."
                 if hit
                 else "No matching active scheduled job was found; nothing was stopped."
             )
@@ -106,7 +108,7 @@ class ScheduleAgent(Agent):
         )
         local = job.next_run_at.astimezone(ZoneInfo(settings.timezone))
         gathered.notes.append(
-            f"EZO scheduled «{job.title}» — {schedule.when(job)} ({settings.timezone}). "
+            f"Hamroh scheduled «{job.title}» — {schedule.when(job)} ({settings.timezone}). "
             f"Next run: {local:%d.%m.%Y %H:%M}. It runs in the background even after a restart; "
             "results are on the «Jadval» page." + telegram_note
         )

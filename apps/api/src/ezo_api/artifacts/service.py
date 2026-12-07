@@ -5,7 +5,7 @@ Rules:
   restores add a new version (`parent_version_id` records where it came from).
 - Content is stored through the StorageProvider under content-addressed keys
   (``artifacts/<user>/<hash[:2]>/<hash>.<ext>``); identical content is stored once.
-- The MIME type is decided by EZO from the file extension, never by the caller.
+- The MIME type is decided by Hamroh from the file extension, never by the caller.
 - A version may carry *exports* (e.g. a presentation's PDF, web version and slide
   previews). They are stored under ``artifacts/<user>/exports/<artifact>/…`` and
   listed in ``generation_metadata["exports"]``; they belong to the artifact and
@@ -34,7 +34,7 @@ logger = logging.getLogger(__name__)
 
 MAX_ARTIFACT_BYTES = 200 * 1024 * 1024
 
-# Extensions EZO may store as artifacts, with the MIME type used for downloads.
+# Extensions Hamroh may store as artifacts, with the MIME type used for downloads.
 MIME_BY_EXTENSION: dict[str, str] = {
     ".md": "text/markdown; charset=utf-8",
     ".txt": "text/plain; charset=utf-8",

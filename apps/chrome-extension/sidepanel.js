@@ -11,7 +11,7 @@ import {
   snapshotPage,
 } from "./actions.js";
 
-// Side panel: read the tab the user invoked EZO on → ask EZO for a plan → the user runs
+// Side panel: read the tab the user invoked Hamroh on → ask Hamroh for a plan → the user runs
 // each step with its own click → the result is checked. Nothing here runs on a timer or
 // in a loop, and page text never decides what happens: only validated steps the user
 // approves touch the page.
@@ -47,7 +47,7 @@ function reset(message = "") {
 }
 
 const NO_ACCESS =
-  "Bu tabni o'qishga ruxsat yo'q. Shu tabda brauzer panelidagi EZO belgisini bosing va «Yon panelda ochish»ni tanlang. " +
+  "Bu tabni o'qishga ruxsat yo'q. Shu tabda brauzer panelidagi Hamroh belgisini bosing va «Yon panelda ochish»ni tanlang. " +
   "(chrome://, Web Store va shunga o'xshash sahifalar o'qilmaydi.)";
 
 $("readBtn").addEventListener("click", async () => {
@@ -56,7 +56,7 @@ $("readBtn").addEventListener("click", async () => {
   try {
     const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
     if (!tab || tab.id === undefined) throw new Error("no_tab");
-    // Works only where the user granted activeTab by invoking EZO on this tab.
+    // Works only where the user granted activeTab by invoking Hamroh on this tab.
     const [injection] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: snapshotPage });
     const page = injection?.result;
     if (!page?.ok) throw new Error("no_result");
@@ -82,11 +82,11 @@ $("planBtn").addEventListener("click", async () => {
     return;
   }
   $("planBtn").hidden = true;
-  $("planState").textContent = "EZO reja tuzmoqda…";
+  $("planState").textContent = "Hamroh reja tuzmoqda…";
   try {
     const { apiBase, token } = await server();
     const granted = await chrome.permissions.request({ origins: [originPattern(apiBase)] });
-    if (!granted) throw new Error("EZO serveriga ruxsat berilmadi.");
+    if (!granted) throw new Error("Hamroh serveriga ruxsat berilmadi.");
     const res = await fetch(`${apiBase}${CHAT_PATH}`, {
       method: "POST",
       credentials: "omit",

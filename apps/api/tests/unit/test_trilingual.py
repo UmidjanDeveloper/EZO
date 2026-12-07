@@ -1,4 +1,4 @@
-"""EZO speaks three languages: detection, transcript language, and TTS steering."""
+"""Hamroh speaks three languages: detection, transcript language, and TTS steering."""
 
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ from tests.unit.test_voice import WEBM, FakeAudioClient
 
 # Short, spoken-style turns: the hard cases for a voice assistant.
 SPOKEN = [
-    ("Salom EZO", "uz"),
+    ("Salom Hamroh", "uz"),
     ("Qalaysan?", "uz"),
     ("Ertaga ob-havo qanaqa bo'ladi?", "uz"),
     ("Kalkulyatorni och", "uz"),
@@ -49,7 +49,7 @@ def test_detects_short_spoken_turns(text: str, expected: str) -> None:
 
 
 def test_no_evidence_falls_back_to_the_hint() -> None:
-    assert detect_language("EZO 2026", "ru") == "ru"
+    assert detect_language("Hamroh 2026", "ru") == "ru"
     assert detect_language("...", "en") == "en"
     # Ambiguous Cyrillic leans Russian unless the hint says Uzbek.
     assert detect_language("Тошкент", "en") == "ru"

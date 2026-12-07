@@ -1,7 +1,7 @@
 """District center: the projects a district runs (xatlov, bandlik, …), the people
 responsible for them, their progress and the warnings sent to them.
 
-Everything belongs to one EZO account (the hokimiyat's owner account). Progress comes from
+Everything belongs to one Hamroh account (the hokimiyat's owner account). Progress comes from
 an official API, an Excel/CSV import or manual entry, and every value keeps its source.
 A `DistrictNotice` is a warning to one person; it is sent only after a person with the
 right to approve pressed "Send", and each channel's real delivery result is stored.
@@ -127,7 +127,7 @@ class DistrictProgress(UUIDPrimaryKey, Base):
 
 
 class DistrictNotice(UUIDPrimaryKey, Timestamps, Base):
-    """A warning to one person. Drafts change nothing outside EZO."""
+    """A warning to one person. Drafts change nothing outside Hamroh."""
 
     __tablename__ = "district_notices"
     __table_args__ = (

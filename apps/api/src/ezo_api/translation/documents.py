@@ -88,7 +88,7 @@ def bilingual_docx(
         setattr(section, side, Cm(1.5))
     document.core_properties.title = title[:255]
     document.core_properties.comments = (
-        "Bilingual translation prepared with EZO. Review before use."
+        "Bilingual translation prepared with Hamroh. Review before use."
     )
     heading = document.add_paragraph()
     heading.add_run(title).bold = True

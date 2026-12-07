@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-test("EZO presence: the humanoid face greets on the home screen", async ({ page }) => {
+test("Hamroh presence: the humanoid face greets on the home screen", async ({ page }) => {
   await page.goto("/");
   const face = page.locator("main").getByTestId("ezo-humanoid");
   await expect(face).toHaveAttribute("data-state", "idle");
@@ -8,7 +8,7 @@ test("EZO presence: the humanoid face greets on the home screen", async ({ page 
   await expect(page.getByTestId("ezo-status")).toHaveCount(0); // nothing to report while idle
 });
 
-test("EZO presence: header status shows the reply finishing, then settles to idle", async ({ page }) => {
+test("Hamroh presence: header status shows the reply finishing, then settles to idle", async ({ page }) => {
   await page.goto("/");
   await page.getByTestId("composer-input").fill("Salom!");
   await page.keyboard.press("Enter");
@@ -20,7 +20,7 @@ test("EZO presence: header status shows the reply finishing, then settles to idl
   await expect(status).toHaveCount(0, { timeout: 5_000 }); // back to idle
 });
 
-test("EZO presence: voice stage shows the humanoid, idle", async ({ page }) => {
+test("Hamroh presence: voice stage shows the humanoid, idle", async ({ page }) => {
   await page.goto("/");
   await page.getByTestId("mode-voice").click();
   const face = page.getByTestId("voice-stage").getByTestId("ezo-humanoid");

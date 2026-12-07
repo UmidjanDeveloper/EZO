@@ -17,7 +17,7 @@ Wikipedia) and moves on when one fails OR finds nothing, with one bounded rewrit
 query when every provider came back empty. What happened to each attempt is returned
 with the results (`SearchReport`) for that request only: there is no shared "last error".
 
-Every failure carries a `kind` so EZO can tell "not configured", "key rejected",
+Every failure carries a `kind` so Hamroh can tell "not configured", "key rejected",
 "quota used up", "network down", "timed out", "unreadable answer", "blocked",
 "unsupported query" and "provider error" apart. "No results" is not an exception: a
 provider returns an empty list and the chain records `no_results` for it.
@@ -162,7 +162,7 @@ class TavilySearch(WebSearchProvider):
         if response.status_code == 429:
             # A rate limit (requests per minute), not a used-up plan: wait as told.
             raise WebSearchError(
-                "Tavily asked EZO to slow down (429).", kind, _retry_after(response) or 60.0
+                "Tavily asked Hamroh to slow down (429).", kind, _retry_after(response) or 60.0
             )
         if kind == "quota":
             raise WebSearchError("The Tavily search quota is used up.", kind)
@@ -446,7 +446,7 @@ class WikipediaSearch(WebSearchProvider):
 
     Wikipedia is an encyclopedia: fine for history, geography and administrative facts,
     not for today's news or current figures (the research agent's freshness checks still
-    apply). Requests carry EZO's contact (EZO_API_CONTACT) when the owner set one.
+    apply). Requests carry Hamroh's contact (EZO_API_CONTACT) when the owner set one.
     """
 
     name = "wikipedia"
@@ -486,7 +486,7 @@ class WikipediaSearch(WebSearchProvider):
         except httpx.HTTPError as exc:
             raise _transport_error(exc, "Wikipedia search") from exc
         if response.status_code == 429:
-            raise WebSearchError("Wikipedia asked EZO to slow down (429).", "quota")
+            raise WebSearchError("Wikipedia asked Hamroh to slow down (429).", "quota")
         if response.status_code >= 400:
             raise WebSearchError(f"Wikipedia search failed with status {response.status_code}.")
         try:

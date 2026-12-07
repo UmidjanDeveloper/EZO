@@ -59,9 +59,9 @@ def test_markdown_sections() -> None:
 
 def test_html_main_content() -> None:
     html = (
-        "<html><head><title>EZO yangiliklari</title></head><body><nav>Menu Home About</nav>"
-        "<article><h1>EZO yangiliklari</h1><p>"
-        + "EZO yangi bilim bazasini ishga tushirdi va endi fayllarni o‘qiy oladi. " * 10
+        "<html><head><title>Hamroh yangiliklari</title></head><body><nav>Menu Home About</nav>"
+        "<article><h1>Hamroh yangiliklari</h1><p>"
+        + "Hamroh yangi bilim bazasini ishga tushirdi va endi fayllarni o‘qiy oladi. " * 10
         + "</p></article><footer>Copyright</footer></body></html>"
     ).encode()
     parsed = parse("html", html, "page")

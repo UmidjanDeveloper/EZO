@@ -2,11 +2,11 @@
 remove empty rows, totals and group-by summaries.
 
 Requests are understood in Uzbek, Russian and English by finding the sheet's real
-column names in the text, so EZO never acts on a column that does not exist. All
-numbers in the result are computed by EZO and written as values; the reply says so.
+column names in the text, so Hamroh never acts on a column that does not exist. All
+numbers in the result are computed by Hamroh and written as values; the reply says so.
 
 Formulas: workbooks are read with the results Excel saved (`data_only`). Formula
-cells whose result was never saved are reported, never "calculated" by EZO. Macros
+cells whose result was never saved are reported, never "calculated" by Hamroh. Macros
 are never executed (openpyxl does not run them; .xlsm files are not accepted).
 """
 
@@ -277,7 +277,7 @@ def run_steps(sheet: Sheet, steps: list[SheetStep]) -> OpsResult:
                 if label is not None:
                     total_row[label] = "Jami / Total"
                 current.rows.append(total_row)
-                report.append("Added a total row (computed by EZO): " + "; ".join(parts) + ".")
+                report.append("Added a total row (computed by Hamroh): " + "; ".join(parts) + ".")
         elif step.op == "group":
             by = _index(current, step.column)
             targets = step.columns or [
@@ -305,7 +305,7 @@ def run_steps(sheet: Sheet, steps: list[SheetStep]) -> OpsResult:
             report.append(
                 f"Grouped {sum(len(m) for m in groups.values())} row(s) by {step.column} into "
                 f"{len(groups)} group(s); {step.agg} of {', '.join(targets) or 'rows'} "
-                "(computed by EZO)."
+                "(computed by Hamroh)."
             )
     return OpsResult(current, report, warnings)
 

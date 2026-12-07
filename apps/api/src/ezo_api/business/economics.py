@@ -1,5 +1,5 @@
 # ruff: noqa: E501
-"""Unit economics EZO computes itself from the owner's own numbers (never guessed)."""
+"""Unit economics Hamroh computes itself from the owner's own numbers (never guessed)."""
 
 from __future__ import annotations
 

@@ -45,7 +45,7 @@ async function connected() {
   return { ev, context };
 }
 
-/** One spoken exchange: the user's words, EZO speaking its answer, then listening again. */
+/** One spoken exchange: the user's words, Hamroh speaking its answer, then listening again. */
 function exchange(context: ProviderContext, heard: string, said: string) {
   context.events.onHeard(heard);
   context.events.onPhase("speaking");
@@ -71,7 +71,7 @@ afterEach(() => {
 });
 
 describe("live conversation goodbye", () => {
-  it("ends itself after EZO says goodbye to 'Yo'q, rahmat'", async () => {
+  it("ends itself after Hamroh says goodbye to 'Yo'q, rahmat'", async () => {
     const { ev, context } = await connected();
     exchange(context, "Yo'q, rahmat, hech narsa kerak emas", "Mayli, kerak bo'lsa chaqiring.");
     expect(ev.onEnd).not.toHaveBeenCalled(); // still speaking the goodbye
@@ -88,14 +88,14 @@ describe("live conversation goodbye", () => {
     expect(ev.onEnd).toHaveBeenCalledWith("goodbye", null, undefined);
   });
 
-  it("closes on plain thanks that EZO answers with a goodbye (Cyrillic transcript too)", async () => {
+  it("closes on plain thanks that Hamroh answers with a goodbye (Cyrillic transcript too)", async () => {
     const { ev, context } = await connected();
     exchange(context, "Рахмат.", "Arzimaydi. Kuningiz xayrli o'tsin!");
     context.events.onPhase("listening");
     expect(ev.onEnd).toHaveBeenCalledWith("goodbye", null, undefined);
   });
 
-  it("stays open on a plain 'yo'q', or thanks that EZO answers with a question", async () => {
+  it("stays open on a plain 'yo'q', or thanks that Hamroh answers with a question", async () => {
     const { ev, context } = await connected();
     exchange(context, "Yo'q", "Xo'p.");
     context.events.onPhase("listening");

@@ -113,7 +113,7 @@ async def test_delivery_is_recorded_only_with_telegrams_message_id() -> None:
             },
         )
 
-    receipt = await _client(handler).send_document("555", b"%PDF-1.7 x", "a.pdf", "EZO")
+    receipt = await _client(handler).send_document("555", b"%PDF-1.7 x", "a.pdf", "Hamroh")
     assert receipt.message_id == 77 and receipt.chat_id == "555"
     assert seen[0].url.path == f"/bot{TOKEN}/sendDocument"
 

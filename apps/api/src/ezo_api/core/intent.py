@@ -25,11 +25,11 @@ class Intent(StrEnum):
     BUSINESS = "business"
     VISUAL = "visual"
     SKILL = "skill"
-    """EZO writing a small tool for itself (draft → owner approval → locked container)."""
+    """Hamroh writing a small tool for itself (draft → owner approval → locked container)."""
     DATA = "data"
     """Data analyst: statistics, trends, outliers and charts for an attached Excel/CSV."""
     SCHEDULE = "schedule"
-    """Jadval: EZO's recurring jobs ("har dushanba soat 9 da haftalik hisobot")."""
+    """Jadval: Hamroh's recurring jobs ("har dushanba soat 9 da haftalik hisobot")."""
     COMPUTER = "computer"
     """An action on the owner's paired computer (chosen by EzoCore's override when the words
     name one of the fixed computer actions)."""

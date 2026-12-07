@@ -1,6 +1,6 @@
 """Devonxona (the hokimiyat's office): citizens' appeals, meetings and the tasks they give.
 
-Rows belong to one EZO account. Deadlines are dates (the district's calendar); "overdue" is
+Rows belong to one Hamroh account. Deadlines are dates (the district's calendar); "overdue" is
 computed, never stored, so it is always true to today's date.
 """
 

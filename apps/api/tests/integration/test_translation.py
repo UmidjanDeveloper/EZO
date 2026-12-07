@@ -121,7 +121,7 @@ async def test_russian_word_file_into_uzbek_cyrillic_with_bilingual_export(
     )
     [artifact] = created(events)
     editor = fake_anthropic.requests[0].system or ""
-    assert "into Uzbek (Latin script)" in editor  # the model writes Latin; EZO converts
+    assert "into Uzbek (Latin script)" in editor  # the model writes Latin; Hamroh converts
     assert "Source language: Russian" in editor and "“хокимият” → “hokimlik”" in editor
     version, data = await download(client, artifact)
     word = Document(io.BytesIO(data))
@@ -167,7 +167,7 @@ async def test_script_conversion_works_without_a_model(database_url: str) -> Non
             [artifact] = created(events)
             version, data = await download(client, artifact)
             assert data.decode() == "Ўзбекистон Республикаси Президентининг қарори"
-            assert version["generation_metadata"]["engine"].startswith("EZO transliteration")
+            assert version["generation_metadata"]["engine"].startswith("Hamroh transliteration")
 
             word = Document()
             word.add_paragraph().add_run("Toshkent shahar hokimligi").bold = True

@@ -270,7 +270,7 @@ async def export_memories(session: SessionDep, user: CurrentUser) -> MemoryExpor
 
     now_iso = utcnow().strftime("%Y-%m-%d %H:%M:%S UTC")
     lines: list[str] = [
-        f"# EZO OS — Shaxsiy Xotira Eksporti ({user.display_name})",
+        f"# Hamroh OS — Shaxsiy Xotira Eksporti ({user.display_name})",
         f"**Sana:** {now_iso}",
         f"**Foydalanuvchi ID:** `{user.id}`",
         f"**Jami xotiralar:** {len(rows)}",
@@ -290,7 +290,7 @@ async def export_memories(session: SessionDep, user: CurrentUser) -> MemoryExpor
     lines.append("")
     lines.append("---")
     lines.append(
-        "*EZO OS Maxfiylik kafolati: Ushbu ma'lumotlar faqat sizning hisobingizga tegishli.*"
+        "*Hamroh OS Maxfiylik kafolati: Ushbu ma'lumotlar faqat sizning hisobingizga tegishli.*"
     )
     md_text = "\n".join(lines)
 

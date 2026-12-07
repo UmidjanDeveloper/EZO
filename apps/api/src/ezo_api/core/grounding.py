@@ -1,4 +1,4 @@
-"""What a question needs before EZO may answer it: sources, fresh sources, a place.
+"""What a question needs before Hamroh may answer it: sources, fresh sources, a place.
 
 Rule-based and transparent, like `core.intent`:
 
@@ -10,7 +10,7 @@ Rule-based and transparent, like `core.intent`:
   source counts, not only last week's news), "stable" (history, geography) or None.
 - `place_context`: a known place of Navoiy region with its official name, region and
   Russian/English names for searching. "Xatirchi" alone usually means Xatirchi district of
-  Navoiy region; EZO says that it assumed this.
+  Navoiy region; Hamroh says that it assumed this.
 """
 
 from __future__ import annotations
@@ -64,7 +64,7 @@ class PlaceContext:
     search_names: tuple[str, ...]
     """Names to search with, in Uzbek, Russian and English."""
     assumption: str
-    """The short sentence EZO says when the question only gave the bare name."""
+    """The short sentence Hamroh says when the question only gave the bare name."""
 
 
 @dataclass(frozen=True, slots=True)

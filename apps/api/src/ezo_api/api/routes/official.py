@@ -274,7 +274,7 @@ async def verify_document(
 
 @router.get("/collections", dependencies=[Depends(rate_limit("default"))])
 async def list_collections(session: SessionDep, user: CurrentUser) -> list[dict[str, Any]]:
-    """Ready-made sets of acts (numbers checked on LEX.UZ) and which of them EZO has read."""
+    """Ready-made sets of acts (numbers checked on LEX.UZ) and which of them Hamroh has read."""
     from ezo_api.official.collections import COLLECTIONS
 
     read = set(

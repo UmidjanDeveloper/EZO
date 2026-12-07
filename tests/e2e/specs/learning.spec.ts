@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-// Knowledge OS: EZO learns a local fixture documentation site (served by Playwright on
+// Knowledge OS: Hamroh learns a local fixture documentation site (served by Playwright on
 // 127.0.0.1:8200) without an AI key: reading and keyword indexing need no model.
 test("knowledge OS: learn a documentation site, see its status, pages and flags, then delete it", async ({
   page,

@@ -174,7 +174,7 @@ def test_build_voice_service_order_and_configuration() -> None:
 
 
 async def test_voicestudio_wire_format_with_real_sdk() -> None:
-    """The exact HTTP requests EZO sends to an OpenAI-compatible voice server (VoiceStudio)."""
+    """The exact HTTP requests Hamroh sends to an OpenAI-compatible voice server (VoiceStudio)."""
     import json
 
     import httpx2

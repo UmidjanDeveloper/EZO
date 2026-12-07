@@ -3,7 +3,7 @@ import { otherSide, parseInterpreterCommand, speakerSide } from "./interpreter";
 
 describe("spoken interpreter command", () => {
   it("starts on the owner's Uzbek phrase, Uzbek ⇄ English by default", () => {
-    expect(parseInterpreterCommand("EZO, menga tarjimon bo‘lib ber", "uz")).toEqual({ kind: "start", pair: ["uz", "en"] });
+    expect(parseInterpreterCommand("Hamroh, menga tarjimon bo‘lib ber", "uz")).toEqual({ kind: "start", pair: ["uz", "en"] });
     expect(parseInterpreterCommand("Ezo menga tarjimon bo'lib ber")).toEqual({ kind: "start", pair: ["uz", "en"] });
   });
 

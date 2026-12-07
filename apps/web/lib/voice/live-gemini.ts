@@ -1,12 +1,12 @@
 /**
- * Gemini Live over a WebSocket (single-use token from EZO's API; the key stays there).
+ * Gemini Live over a WebSocket (single-use token from Hamroh's API; the key stays there).
  *
  *   microphone → AudioWorklet (16 kHz PCM, 50 ms frames) → Gemini
  *   Gemini's voice (24 kHz PCM) → scheduled AudioBuffers → speaker
  *
- * Interrupting EZO: while EZO speaks the microphone is not streamed (its own voice must
+ * Interrupting Hamroh: while Hamroh speaks the microphone is not streamed (its own voice must
  * not come back as "the user"); a loud, sustained voice on the microphone counts as the
- * user talking over it. Then EZO's audio stops at once, the last ~0.4 s of the user's
+ * user talking over it. Then Hamroh's audio stops at once, the last ~0.4 s of the user's
  * words are sent, streaming resumes and Gemini's own `interrupted` ends its answer.
  * Audio of the cut-off answer that is still on its way is dropped.
  */
@@ -28,10 +28,10 @@ import {
 } from "./gemini-protocol";
 import { classifyStartError, type ProviderContext, type ProviderSession } from "./live-core";
 
-/** Loudness (RMS) and number of 50 ms frames in a row that count as the user talking over EZO. */
+/** Loudness (RMS) and number of 50 ms frames in a row that count as the user talking over Hamroh. */
 export const BARGE_IN_RMS = 0.06;
 export const BARGE_IN_FRAMES = 4;
-/** After EZO stops, the room echo dies down for this long before the microphone streams again. */
+/** After Hamroh stops, the room echo dies down for this long before the microphone streams again. */
 const ECHO_TAIL_MS = 350;
 const RING_FRAMES = 8;
 const MAX_SOCKET_BUFFER = 256_000;
@@ -117,7 +117,7 @@ export function startGeminiLive(context: ProviderContext): ProviderSession {
     context.fail(failure, detail, retryable && !connected);
   };
 
-  /** The user talks over EZO (or typed): stop the voice and listen. */
+  /** The user talks over Hamroh (or typed): stop the voice and listen. */
   const interrupt = () => {
     hybrid?.cancel();
     toolAbort?.abort();
@@ -260,7 +260,7 @@ export function startGeminiLive(context: ProviderContext): ProviderSession {
       streamAudio(samples);
       return;
     }
-    // Half duplex while EZO speaks: only a sustained loud voice is the user cutting in.
+    // Half duplex while Hamroh speaks: only a sustained loud voice is the user cutting in.
     ring.push(samples);
     if (ring.length > RING_FRAMES) ring.shift();
     loudFrames = rms > BARGE_IN_RMS ? loudFrames + 1 : 0;

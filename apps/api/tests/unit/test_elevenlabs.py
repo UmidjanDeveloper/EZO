@@ -234,7 +234,7 @@ async def test_scribe_v3_expects_ezo_languages_with_uzbek_first() -> None:
 
     provider = adapter(handle, stt_model="scribe_v3")
     auto = await provider.transcribe(b"RIFFaudio", "audio/wav", "speech", None)
-    assert auto.language == "uz"  # Scribe's "uzb" comes back as EZO's "uz"
+    assert auto.language == "uz"  # Scribe's "uzb" comes back as Hamroh's "uz"
     russian = await provider.transcribe(b"RIFFaudio", "audio/wav", "speech", "ru")
     assert russian.text == "Salom"
 

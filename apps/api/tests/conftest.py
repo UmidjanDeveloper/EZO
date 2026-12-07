@@ -80,7 +80,9 @@ def make_settings(database_url: str, **overrides: object) -> Settings:
 
 @pytest.fixture
 def fake_anthropic() -> FakeProvider:
-    return FakeProvider(name="anthropic", reply="Salom! Men EZO, sizga qanday yordam bera olaman?")
+    return FakeProvider(
+        name="anthropic", reply="Salom! Men Hamroh, sizga qanday yordam bera olaman?"
+    )
 
 
 @pytest.fixture

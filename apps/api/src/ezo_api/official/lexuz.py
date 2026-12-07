@@ -66,7 +66,7 @@ REVIEW = AccessReview(
     official_api="None found (web search 2026-10-18). Uses public document pages only.",
     robots_txt=(
         "Checked 2026-11-19: https://lex.uz/robots.txt redirects to the site's 404 page, so "
-        "there are no robots rules. EZO still reads and obeys robots.txt on every run."
+        "there are no robots rules. Hamroh still reads and obeys robots.txt on every run."
     ),
     terms_of_use=(
         "The owner reviewed the terms and enabled the connector on 2026-11-19. Official "
@@ -74,7 +74,7 @@ REVIEW = AccessReview(
     ),
     formats="HTML document pages (Uzbek: /docs/<id>, Russian: /ru/docs/<id>).",
     rate_limits=(
-        "None published that could be found. EZO waits at least 5 s between requests, "
+        "None published that could be found. Hamroh waits at least 5 s between requests, "
         "honours Crawl-delay and HTTP 429 Retry-After, and caps requests per run."
     ),
     legal_basis=(
@@ -225,7 +225,9 @@ class LexUzConnector(OfficialSourceConnector):
         if not info.number:
             warnings.append("No document number found in the page title.")
         if status is None:
-            warnings.append("The page states no status; EZO does not assume the act is in force.")
+            warnings.append(
+                "The page states no status; Hamroh does not assume the act is in force."
+            )
         title = info.title or raw_title or f"LEX.UZ {ref.source_doc_id}"
         return ParsedLegalDocument(
             source_doc_id=ref.source_doc_id,

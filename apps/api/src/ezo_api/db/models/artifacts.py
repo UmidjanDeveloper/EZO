@@ -1,4 +1,4 @@
-"""Things EZO creates: artifacts with immutable versions, and story projects.
+"""Things Hamroh creates: artifacts with immutable versions, and story projects.
 
 An `Artifact` is a document, presentation, image, video… that the user can come
 back to. Its content lives in `ArtifactVersion` rows; a version is never changed

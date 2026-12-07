@@ -22,21 +22,21 @@ Language = str  # "uz" | "en" | "ru"
 # Short, everyday, phonetically varied phrases: numbers, names, apostrophe words, a question.
 TEST_PHRASES: dict[Language, tuple[str, ...]] = {
     "uz": (
-        "Salom EZO, bugun ob-havo qanday?",
+        "Salom Hamroh, bugun ob-havo qanday?",
         "Ertaga soat o'nda uchrashuvni eslatib qo'y.",
         "Downloads papkasidagi oxirgi faylni och.",
         "Bu hujjatdagi foiz ko'rsatkichlarini hisobla.",
         "Rahmat, hozircha shu yetarli.",
     ),
     "en": (
-        "Hello EZO, what is the weather today?",
+        "Hello Hamroh, what is the weather today?",
         "Remind me about the meeting at ten tomorrow.",
         "Open the latest file in the Downloads folder.",
         "Calculate the percentages in this document.",
         "Thank you, that is enough for now.",
     ),
     "ru": (
-        "Привет EZO, какая сегодня погода?",
+        "Привет Hamroh, какая сегодня погода?",
         "Напомни о встрече завтра в десять.",
         "Открой последний файл в папке Загрузки.",
         "Посчитай проценты в этом документе.",

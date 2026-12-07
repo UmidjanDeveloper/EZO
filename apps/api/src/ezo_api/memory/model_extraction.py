@@ -33,7 +33,7 @@ _ABOUT_ME = re.compile(
     r"foydalanuvchi\w*|the user|пользовател\w*)\b"
 )
 
-SYSTEM = """You keep the long-term memory of EZO, a personal assistant.
+SYSTEM = """You keep the long-term memory of Hamroh, a personal assistant.
 From the user's message, list only lasting facts about the USER themself that will help in
 later conversations: their name, job title, workplace, duties, projects, the people they work
 with (role and name only), how they want answers written, their habits, character, goals and

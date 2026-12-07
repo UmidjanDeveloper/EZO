@@ -1,4 +1,4 @@
-"""Chat actions for EZO Office conversions that need no model:
+"""Chat actions for Hamroh Office conversions that need no model:
 
 - a scan or photo → editable Word, layout Word or searchable PDF (OCR);
 - tables in a Word file, PDF or scan → Excel;
@@ -244,7 +244,7 @@ async def run_sheet_action(ctx: GatherContext, gathered: Gathered) -> bool:
         "\n".join(
             [
                 f"Spreadsheet “{document.title}” processed locally (no AI model; every number "
-                "below was computed by EZO — use these exact values):",
+                "below was computed by Hamroh — use these exact values):",
                 *[f"- {line}" for line in out.get("report", [])],
                 *[f"- WARNING: {w}" for w in out.get("warnings", [])],
                 f"Result: {out.get('rows')} rows; columns {out.get('columns')}; first rows "
@@ -263,7 +263,7 @@ def _step_dict(step: Any) -> dict[str, Any]:
 
 async def _sheet_from_extracted(ctx: GatherContext, gathered: Gathered, document: Any) -> bool:
     """Sort/filter/total a workbook from its extracted rows (CSV text, or the XLSX text the
-    isolated worker produced); EZO writes the new XLSX itself."""
+    isolated worker produced); Hamroh writes the new XLSX itself."""
     import hashlib
 
     from ezo_api.analytics.table import TableError, load_tables
@@ -311,8 +311,8 @@ async def _sheet_from_extracted(ctx: GatherContext, gathered: Gathered, document
     gathered.notes.append(
         "\n".join(
             [
-                f"Spreadsheet “{document.title}” processed by EZO (every number computed "
-                "by EZO — use these exact values):",
+                f"Spreadsheet “{document.title}” processed by Hamroh (every number computed "
+                "by Hamroh — use these exact values):",
                 *[f"- {line}" for line in result.report],
                 *[f"- WARNING: {w}" for w in result.warnings],
                 f"Result: {len(result.sheet.rows)} rows; first rows {result.sheet.rows[:5]}.",

@@ -109,7 +109,7 @@ async def run_handwriting_action(ctx: GatherContext, gathered: Gathered) -> bool
         gathered.artifacts.append(result.data["artifact"])
     unclear = body.count("[?]")
     gathered.notes.append(
-        "EZO read the handwriting with the AI provider's vision model (machine reading — the "
+        "Hamroh read the handwriting with the AI provider's vision model (machine reading — the "
         f"owner should check it; {unclear} word(s) marked [?] were unclear). Show the "
         "transcription below exactly, then mention the editable Word file:\n\n" + body[:6000]
     )

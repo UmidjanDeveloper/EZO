@@ -10,7 +10,7 @@ Workflow (each step is a logged tool call):
     → optional revision comparison ("eski va yangi tahrirni solishtir")
     → answer with numbered citations (EzoCore verifies the citation numbers)
 
-Without synchronized official documents EZO says so and gives general orientation only.
+Without synchronized official documents Hamroh says so and gives general orientation only.
 Laws are never "remembered" from model weights as facts.
 """
 
@@ -72,7 +72,7 @@ LEGAL_INSTRUCTIONS = (
     "Role: legal research assistant for Uzbekistan. Answer ONLY from the numbered official "
     "sources below.\n"
     "- For every act you rely on give: official title, number, adoption date, status, the "
-    "article/section, the date EZO last retrieved it, and the official URL — exactly as the "
+    "article/section, the date Hamroh last retrieved it, and the official URL — exactly as the "
     "source header states; cite with [n].\n"
     "- Status: repeat the status line exactly. If it is 'not confirmed', say the status could "
     "not be confirmed and NEVER say the act is currently in force.\n"
@@ -83,11 +83,11 @@ LEGAL_INSTRUCTIONS = (
     "authoritative text."
 )
 NO_SOURCES_NOTE = (
-    "No synchronized official legal documents are available in this EZO installation, so no "
+    "No synchronized official legal documents are available in this Hamroh installation, so no "
     "official text was consulted. Say this plainly. Give only general orientation; do NOT state "
     "document numbers, dates, article contents or whether an act is in force unless you are "
     "certain, and tell the user to verify on https://lex.uz. The owner can enable LEX.UZ "
-    "(EZO_OFFICIAL_SOURCES=lexuz in .env, after reviewing its terms); then EZO reads the core "
+    "(EZO_OFFICIAL_SOURCES=lexuz in .env, after reviewing its terms); then Hamroh reads the core "
     "acts (“hokimiyat uchun asosiy qonunlarni o‘rgan”) and any act a question names."
 )
 NO_MATCH_NOTE = (
@@ -153,7 +153,8 @@ class LegalResearchAgent(Agent):
             elif state == "changed":
                 changed = True
                 checked.append(
-                    f"{label}: the official text changed; EZO saved the new revision and uses it."
+                    f"{label}: the official text changed; Hamroh saved the new revision and "
+                    "uses it."
                 )
             elif state == "disabled":
                 checked.append(
@@ -209,16 +210,17 @@ class LegalResearchAgent(Agent):
         minutes = max(1, round(len(collection.items) * 15 / 60))
         titles = "; ".join(i.title for i in collection.items)
         gathered.notes.append(
-            f"EZO STARTED reading {len(collection.items)} core acts from LEX.UZ in the background "
+            f"Hamroh STARTED reading {len(collection.items)} core acts from LEX.UZ in the "
+            "background "
             f"(about {minutes} minutes at LEX.UZ's polite pace; nothing is finished yet): "
-            f"{titles}. Tell the user the list in their language, that EZO reads each act's "
+            f"{titles}. Tell the user the list in their language, that Hamroh reads each act's "
             "full official text and its status from LEX.UZ, and that they can ask questions "
             "about these acts once it is done. Any other act is fetched when a question names "
             "it (e.g. “Oila kodeksi bo‘yicha …”)."
         )
 
     async def _fetch_named_act(self, ctx: GatherContext, gathered: Gathered) -> None:
-        """The question names an act EZO has not read yet: find it on LEX.UZ and read it now
+        """The question names an act Hamroh has not read yet: find it on LEX.UZ and read it now
         (one act per question; about 15–30 s)."""
         tools = ctx.tools
         services = tools.services
@@ -242,7 +244,7 @@ class LegalResearchAgent(Agent):
                 {"tool": "lexuz_find", "ok": False, "summary": "", "error": exc.message}
             )
             gathered.notes.append(
-                f"EZO tried to find the act on LEX.UZ but could not ({exc.message}). Say so."
+                f"Hamroh tried to find the act on LEX.UZ but could not ({exc.message}). Say so."
             )
             return
         if hit is None:
@@ -250,7 +252,7 @@ class LegalResearchAgent(Agent):
                 {"tool": "lexuz_find", "ok": True, "summary": "no match", "error": None}
             )
             gathered.notes.append(
-                "EZO searched LEX.UZ for the act the user named and found no matching act. "
+                "Hamroh searched LEX.UZ for the act the user named and found no matching act. "
                 "Say so and ask for its exact title or LEX.UZ number."
             )
             return
@@ -278,7 +280,7 @@ class LegalResearchAgent(Agent):
             )
             if ok:
                 gathered.notes.append(
-                    f"EZO just read «{hit.title}» (LEX.UZ {hit.source_doc_id}) from LEX.UZ for "
+                    f"Hamroh just read «{hit.title}» (LEX.UZ {hit.source_doc_id}) from LEX.UZ for "
                     "this question; mention that in one short line."
                 )
 
@@ -293,14 +295,15 @@ class LegalResearchAgent(Agent):
         if len(history) < 2:
             return (
                 f"Only one revision of {legal.document_number or legal.title} has been retrieved "
-                "by EZO, so no earlier text is available to compare. Say so."
+                "by Hamroh, so no earlier text is available to compare. Say so."
             )
         (old, old_text), (new, new_text) = history[-2], history[-1]
         comparison = compare_texts(old_text, new_text)
         return (
-            f"Revision comparison of {legal.document_number or legal.title} (EZO-retrieved texts: "
+            f"Revision comparison of {legal.document_number or legal.title} "
+            "(Hamroh-retrieved texts: "
             f"revision {old.revision_number} retrieved {old.retrieved_at:%Y-%m-%d} vs revision "
-            f"{new.revision_number} retrieved {new.retrieved_at:%Y-%m-%d}; these are EZO's "
+            f"{new.revision_number} retrieved {new.retrieved_at:%Y-%m-%d}; these are Hamroh's "
             "retrieval dates, not official amendment dates):\n" + comparison.to_markdown(limit=15)
         )
 

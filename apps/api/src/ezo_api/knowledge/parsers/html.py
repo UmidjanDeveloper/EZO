@@ -6,7 +6,7 @@ import json
 import warnings
 
 # trafilatura >= 2.4 imports urllib3's optional SOCKS support at import time. Without PySocks
-# (EZO does not use SOCKS proxies) urllib3 warns on stderr, which would break the document
+# (Hamroh does not use SOCKS proxies) urllib3 warns on stderr, which would break the document
 # executor child's stderr contract (only its fixed JSON error code may appear there).
 with warnings.catch_warnings():
     warnings.filterwarnings("ignore", message="SOCKS support in urllib3", category=Warning)

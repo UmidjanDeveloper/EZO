@@ -4,7 +4,7 @@
 - a page that could not be opened is not tried again in the next round;
 - a country-wide figure is never the district's answer, and the answer says what was not
   found;
-- publication date, the date a figure refers to and EZO's read time stay separate.
+- publication date, the date a figure refers to and Hamroh's read time stay separate.
 """
 
 from __future__ import annotations
@@ -147,7 +147,7 @@ async def test_publication_figure_and_read_dates_are_separate(database_url: str)
     system = provider.requests[-1].system or ""
     assert "published 2025-03-04" in system
     assert "refers to 2025" in system
-    assert "read by EZO" in system
+    assert "read by Hamroh" in system
 
 
 async def test_forum_posts_are_labelled_opinion(database_url: str) -> None:

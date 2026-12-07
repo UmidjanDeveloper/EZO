@@ -2,7 +2,7 @@
 
 import type { ChatChannel, LanguageCode, Message, Project } from "@ezo/shared";
 import { ApiError } from "@ezo/shared";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "@/lib/api";
 import { useApp } from "@/lib/app-state";
@@ -42,6 +42,7 @@ interface Options {
 export function useChatSession({ conversationId: initialId, projectId }: Options) {
   const { refreshConversations, refreshStatus } = useApp();
   const pathname = usePathname();
+  const router = useRouter();
 
   const [conversationId, setConversationId] = useState<string | undefined>(initialId);
   const [title, setTitle] = useState("");
@@ -67,7 +68,7 @@ export function useChatSession({ conversationId: initialId, projectId }: Options
 
   const signal = useCallback((event: EzoEvent) => setPresence((current) => nextEzoState(current, event)), []);
 
-  // "Done" and "error" stay visible for a moment, then EZO returns to idle.
+  // "Done" and "error" stay visible for a moment, then Hamroh returns to idle.
   useEffect(() => {
     const delay = SETTLE_AFTER_MS[presence];
     if (delay === undefined) return;
@@ -98,12 +99,22 @@ export function useChatSession({ conversationId: initialId, projectId }: Options
           setLibraryName(null);
         }
       })
-      .catch((error: unknown) => !cancelled && setLoadError(errorOf(error)))
+      .catch((error: unknown) => {
+        if (cancelled) return;
+        if (error instanceof ApiError && error.status === 404) {
+          // Deleted (maybe on another device) or not this account's: open a new chat
+          // instead of a dead page whose text and voice both fail.
+          void refreshConversations();
+          router.replace("/");
+          return;
+        }
+        setLoadError(errorOf(error));
+      })
       .finally(() => !cancelled && setLoading(false));
     return () => {
       cancelled = true;
     };
-  }, [initialId]);
+  }, [initialId, refreshConversations, router]);
 
   // A chat started inside a project.
   useEffect(() => {

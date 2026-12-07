@@ -60,7 +60,7 @@ class Agent(ABC):
 
 @dataclass(slots=True)
 class GatherContext:
-    """What an agent can use to collect information before EZO answers."""
+    """What an agent can use to collect information before Hamroh answers."""
 
     turn: AgentTurn
     tools: ToolContext

@@ -47,7 +47,7 @@ class AccessRestrictedError(OfficialSourceError):
 
 
 class RobotsUnavailableError(OfficialSourceError):
-    """robots.txt could not be read (5xx, network): EZO does not fetch (fail closed)."""
+    """robots.txt could not be read (5xx, network): Hamroh does not fetch (fail closed)."""
 
     code = "robots_unavailable"
 
@@ -156,6 +156,6 @@ class OfficialSourceConnector(ABC):
     def changed_since(self) -> None:
         """Discovering new or changed documents needs a verified change feed or API."""
         raise UnsupportedSourceError(
-            f"{self.policy.name} has no verified change feed; EZO re-checks the documents "
+            f"{self.policy.name} has no verified change feed; Hamroh re-checks the documents "
             "you track instead."
         )

@@ -9,7 +9,7 @@ from ezo_api.orchestration.native import NativeOrchestrationProvider
 from ezo_api.settings import Settings
 
 FALLBACK_NOTICE = (
-    "Advanced orchestration provider unavailable; continuing with EZO's native workflow."
+    "Advanced orchestration provider unavailable; continuing with Hamroh's native workflow."
 )
 
 

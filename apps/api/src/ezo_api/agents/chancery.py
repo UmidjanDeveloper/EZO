@@ -64,8 +64,8 @@ _REPORT = re.compile(
 )
 _MONTH = re.compile(r"(oylik|monthly|месячн)")
 
-INSTRUCTIONS = """Role: EZO's devonxona (office) assistant for the hokimiyat.
-- Report ONLY what EZO's notes say was registered, changed or found: numbers, dates, people and states are facts from the database. Never invent appeals, tasks, deadlines or people.
+INSTRUCTIONS = """Role: Hamroh's devonxona (office) assistant for the hokimiyat.
+- Report ONLY what Hamroh's notes say was registered, changed or found: numbers, dates, people and states are facts from the database. Never invent appeals, tasks, deadlines or people.
 - Warnings are DRAFTS until the owner presses “Yuborish” on the card; never say a message was sent unless the notes say so.
 - Telegram messages (tasks, meeting notices) are DRAFTS until the owner says "ha"/"yubor" or presses “Yuborish”; when the notes give a read-back, say it exactly as given and ask "Yuboraymi?".
 - Be brief and businesslike; list overdue items first.
@@ -81,7 +81,7 @@ Reply with ONLY one JSON object:
 {{"title": str, "held_on": "YYYY-MM-DD" or null, "chair": str, "attendees": [str], "agenda": [str], "discussion": [str], "decisions": [str], "tasks": [{{"title": str, "assignee": str, "due_on": "YYYY-MM-DD" or null}}]}}
 Rules: use ONLY what the notes say (no invented names, numbers or dates); turn relative deadlines ("juma kuni", "bir hafta ichida") into dates from today; write in the notes' language; every instruction to someone is a task."""
 
-EXTRACT_DISPATCH = """The owner (a district hokim) asks EZO to send a Telegram message to people. Today is {today}.
+EXTRACT_DISPATCH = """The owner (a district hokim) asks Hamroh to send a Telegram message to people. Today is {today}.
 The owner speaks fast, in dialect, under pressure ("Umiddan so'ra nimaga qimagan", "ayt davay tez tez", "qimadiz", "opkesin", "bo'votti"). Understand the meaning: qimagan = qilmagan, qimadiz = qilmadingiz, davay / tez tez = zudlik bilan, nimaga = nima sababdan, so'ra = so'rang / aniqlang, opkel = olib kel.
 The message goes out on behalf of: {sender}.
 The owner's contacts (number. name — position [groups]):
@@ -172,7 +172,7 @@ class ChanceryAgent(Agent):
         services = ctx.tools.services
         if services.router.is_offline:
             gathered.notes.append(
-                "No AI provider is connected, so EZO cannot read this request now. Say so briefly."
+                "No AI provider is connected, so Hamroh cannot read this request now. Say so briefly."
             )
             return None
         try:
@@ -202,7 +202,7 @@ class ChanceryAgent(Agent):
         )
         if data is None:
             gathered.notes.append(
-                "EZO could not read the request into fields, so nothing was saved. Ask the user to state it more clearly."
+                "Hamroh could not read the request into fields, so nothing was saved. Ask the user to state it more clearly."
             )
         return data
 
@@ -278,11 +278,11 @@ class ChanceryAgent(Agent):
                 )
             )
             gathered.notes.append(
-                "Nothing was prepared: nobody on the owner's contact list is linked to EZO's Telegram bot yet"
+                "Nothing was prepared: nobody on the owner's contact list is linked to Hamroh's Telegram bot yet"
                 + (f" ({len(contacts)} contact(s) imported, none linked)" if contacts else "")
                 + ". Explain briefly: on the JARVIS page, import the staff list (Excel: F.I.Sh., Lavozim, Guruh, Telefon), "
                 "copy the invite link and send it to them; each person opens it and presses “📱 Raqamimni yuborish” — "
-                "Telegram confirms their own number and EZO links them by the list." + bot
+                "Telegram confirms their own number and Hamroh links them by the list." + bot
             )
             return
         data = await self._json(
@@ -450,7 +450,7 @@ class ChanceryAgent(Agent):
                 else f" The voice message did NOT go ({draft.voice_error or 'failed'}); the text did."
             )
             + (
-                " EZO will note who comes and who cannot (with reasons); the owner can ask “kim keladi?”."
+                " Hamroh will note who comes and who cannot (with reasons); the owner can ask “kim keladi?”."
                 if draft.kind == "meeting"
                 else (
                     " Each written answer is forwarded to the owner's Telegram; the owner can ask "
@@ -585,7 +585,7 @@ class ChanceryAgent(Agent):
             return
         if tools.services.router.is_offline:
             gathered.notes.append(
-                "No AI provider is connected, so EZO cannot draft the letter now. Say so."
+                "No AI provider is connected, so Hamroh cannot draft the letter now. Say so."
             )
             return
         facts = (
@@ -624,7 +624,7 @@ class ChanceryAgent(Agent):
             if appeal.status == "new":
                 appeal.status = "in_progress"
             gathered.notes.append(
-                f"EZO drafted the reply letter to {appeal.number} on the letterhead (Word card under the message). It is a DRAFT: the user checks it, signs and sends it, then says “{appeal.number} ga javob berildi”."
+                f"Hamroh drafted the reply letter to {appeal.number} on the letterhead (Word card under the message). It is a DRAFT: the user checks it, signs and sends it, then says “{appeal.number} ga javob berildi”."
             )
 
     async def _minutes(self, ctx: GatherContext, gathered: Gathered, on: date) -> None:
@@ -683,7 +683,7 @@ class ChanceryAgent(Agent):
             meeting.minutes_artifact_id = uuid.UUID(result.data["artifact"]["id"])
         unknown = [t.number for t in created if t.assignee_name and t.assignee_member_id is None]
         gathered.notes.append(
-            f"EZO made the minutes of “{meeting.title}” ({meeting.held_on:%d.%m.%Y}) as a Word file on the letterhead and put {len(created)} task(s) into the register:\n- "
+            f"Hamroh made the minutes of “{meeting.title}” ({meeting.held_on:%d.%m.%Y}) as a Word file on the letterhead and put {len(created)} task(s) into the register:\n- "
             + "\n- ".join(office.describe_task(t, on) for t in created)
             + (
                 "\nThese handlers are not among the district's known people, so reminders cannot reach them yet: "
@@ -740,7 +740,7 @@ class ChanceryAgent(Agent):
             {"tool": "draft_reminders", "ok": True, "summary": f"{drafted} draft(s)", "error": None}
         )
         gathered.notes.append(
-            f"EZO prepared {drafted} reminder DRAFT(S) for overdue appeals and tasks (NOT sent; the owner presses “Yuborish” on each card)."
+            f"Hamroh prepared {drafted} reminder DRAFT(S) for overdue appeals and tasks (NOT sent; the owner presses “Yuborish” on each card)."
             + (
                 f" These handlers are not among the district's known people, so no draft was made: {', '.join(unreachable)}."
                 if unreachable
@@ -772,7 +772,7 @@ class ChanceryAgent(Agent):
         if result.ok:
             gathered.artifacts.append(result.data["artifact"])
         gathered.notes.append(
-            f"EZO made the {'monthly' if monthly else 'weekly'} report ({start:%d.%m.%Y}–{on:%d.%m.%Y}) as a Word file from the database: "
+            f"Hamroh made the {'monthly' if monthly else 'weekly'} report ({start:%d.%m.%Y}–{on:%d.%m.%Y}) as a Word file from the database: "
             + ", ".join(f"{k.replace('_', ' ')}: {v}" for k, v in stats.items())
             + (
                 ". District projects: "

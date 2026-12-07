@@ -1,7 +1,7 @@
 """Running one approved skill in a locked, throw-away container.
 
 Only the skill worker uses this (it is the only process with the Docker socket; the API never
-has it). Each run is a fresh container from the pinned EZO image:
+has it). Each run is a fresh container from the pinned Hamroh image:
 
     --network none --read-only --tmpfs /tmp (16 MB, noexec) --memory 256m (no swap)
     --pids-limit 32 --cpus 1 --cap-drop ALL --security-opt no-new-privileges

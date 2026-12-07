@@ -24,7 +24,7 @@ interface EzoHumanoidProps {
   label?: string;
   /** The voice frame: ring, equaliser following the real level, and the state word. */
   frame?: boolean;
-  /** EZO turns its head towards the pointer (mouse or touch) over the figure. */
+  /** Hamroh turns its head towards the pointer (mouse or touch) over the figure. */
   followPointer?: boolean;
   /** Receives the pointer gaze instead of the figure (an AttentionDriver with a camera). */
   onPointerGaze?: (gaze: Gaze | null, source: "pointer" | "touch") => void;
@@ -33,7 +33,7 @@ interface EzoHumanoidProps {
 }
 
 /**
- * EZO's humanoid face: a WebGL particle figure (packages/avatar) that listens,
+ * Hamroh's humanoid face: a WebGL particle figure (packages/avatar) that listens,
  * thinks and speaks, following the live voice level. Always drawn on its own
  * night backdrop; without WebGL the classic EzoPresence orb is shown instead.
  */
@@ -109,11 +109,11 @@ export function EzoHumanoid({ state, framing = "bust", style = "expressive", mou
       data-style={style}
       data-scene={mountainScene ? "mountains" : undefined}
       role="img"
-      aria-label={`EZO — ${label ?? labels[toAvatarState(state)]}`}
+      aria-label={`Hamroh — ${label ?? labels[toAvatarState(state)]}`}
       onPointerMove={onPointer}
       onPointerLeave={onLeave}
     >
-      {/* One accessible image: the wrapper names EZO and the state; the canvas stays decorative. */}
+      {/* One accessible image: the wrapper names Hamroh and the state; the canvas stays decorative. */}
       <canvas ref={canvasRef} className="absolute inset-0 h-full w-full" aria-hidden="true" />
       {frame ? <div ref={frameRef} className="pointer-events-none absolute inset-0" data-testid="voice-frame" /> : null}
     </div>

@@ -1,4 +1,4 @@
-"""Asking EZO about the weather: the live numbers (MET Norway first, Open-Meteo as fallback)
+"""Asking Hamroh about the weather: the live numbers (MET Norway first, Open-Meteo as fallback)
 reach the model, the answer cites them, and a failed or switched-off source is said plainly
 instead of guessed."""
 
@@ -65,7 +65,7 @@ async def test_weather_question_gets_live_numbers_for_the_default_place(
 async def test_a_bare_place_after_a_weather_question_reads_that_place(
     api: AsyncClient, fake: FakeApis, fake_anthropic: FakeProvider
 ) -> None:
-    """EZO asked "which place?" and the user answered only "Samarqand"."""
+    """Hamroh asked "which place?" and the user answered only "Samarqand"."""
     fake_anthropic.reply = "Qaysi shahar ob-havosini bilmoqchisiz?"
     first = await stream_chat(api, message="Ob havo haqida malumot bera olasanmi?")
     conversation_id = first[0][1]["conversation_id"]

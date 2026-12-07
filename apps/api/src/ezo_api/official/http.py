@@ -3,7 +3,7 @@
 On top of SafeFetcher (SSRF protection, size and type limits):
 - only the connector's allow-listed hosts;
 - robots.txt is obeyed; 404/410 means "no rules", but 401/403 means access is
-  refused and 5xx/network errors mean EZO does not know the rules, so it does not
+  refused and 5xx/network errors mean Hamroh does not know the rules, so it does not
   fetch (fail closed, RFC 9309 §2.3.1.4);
 - at least `min_interval` seconds between two requests to the same source and a
   request budget per run;
@@ -86,12 +86,12 @@ class OfficialHttpClient:
         except FetchError as exc:
             if exc.status in _REFUSED:
                 raise AccessRestrictedError(
-                    f"{self.policy.name} refused access (HTTP {exc.status}). EZO does not "
+                    f"{self.policy.name} refused access (HTTP {exc.status}). Hamroh does not "
                     "work around access restrictions."
                 ) from exc
             if exc.status == 429:
                 raise RateLimitedError(
-                    f"{self.policy.name} asked EZO to slow down (HTTP 429).", exc.retry_after
+                    f"{self.policy.name} asked Hamroh to slow down (HTTP 429).", exc.retry_after
                 ) from exc
             if exc.status in (404, 410):
                 raise
@@ -108,14 +108,14 @@ class OfficialHttpClient:
             parser = None
             if exc.status not in (404, 410):
                 raise RobotsUnavailableError(
-                    f"robots.txt of {parts.hostname} could not be read; EZO does not fetch "
+                    f"robots.txt of {parts.hostname} could not be read; Hamroh does not fetch "
                     "without knowing the site's rules."
                 ) from exc
         except AccessRestrictedError:
             raise
         except TemporaryFetchError as exc:
             raise RobotsUnavailableError(
-                f"robots.txt of {parts.hostname} could not be read ({exc.message}); EZO does "
+                f"robots.txt of {parts.hostname} could not be read ({exc.message}); Hamroh does "
                 "not fetch without knowing the site's rules."
             ) from exc
         else:

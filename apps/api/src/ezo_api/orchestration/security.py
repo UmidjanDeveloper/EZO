@@ -118,7 +118,7 @@ def ruflo_env(home: str, extra: Mapping[str, str] | None = None) -> dict[str, st
     """Environment for the Ruflo MCP process: minimal, hardened, with an isolated HOME.
 
     Ruflo writes to ``~/.claude``, ``~/.claude-flow`` and ``~/.ruflo``; a per-mission HOME keeps
-    that away from the real user profile. No EZO secret is included.
+    that away from the real user profile. No Hamroh secret is included.
     """
     return child_env({**RUFLO_HARDENING_ENV, "HOME": home, **(extra or {})})
 

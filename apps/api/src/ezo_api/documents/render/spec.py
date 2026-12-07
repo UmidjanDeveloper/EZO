@@ -178,7 +178,7 @@ class SlideSpec(BaseModel):
     edges: list[tuple[str, str]] = Field(default_factory=list)
     image_prompt: str = ""
     image_artifact_id: str = ""
-    """Set by EZO (never by the model): the generated image artifact used on this slide."""
+    """Set by Hamroh (never by the model): the generated image artifact used on this slide."""
     visual_direction: str = ""
     speaker_notes: str = ""
     sources: list[int] = Field(default_factory=list)

@@ -10,7 +10,7 @@ test.beforeEach(async ({ page }) => {
 
 
 /**
- * Server voice (e.g. VoiceStudio or OpenAI behind EZO's /api/voice): the microphone is a
+ * Server voice (e.g. VoiceStudio or OpenAI behind Hamroh's /api/voice): the microphone is a
  * synthetic tone that "speaks" briefly and then goes quiet; the voice API is mocked.
  */
 
@@ -115,7 +115,7 @@ async function fakeMicrophoneAndBrowserSpeech(page: Page) {
 
 test("server voice: record, transcribe, answer, speak; tap to interrupt", async ({ page }) => {
   await fakeMicrophoneAndBrowserSpeech(page);
-  const transcripts = ["Salom EZO, qalaysan?", ""];
+  const transcripts = ["Salom Hamroh, qalaysan?", ""];
   let uploads = 0;
   let speakRequests = 0;
   await page.route("**/api/voice/transcribe", async (route) => {
@@ -137,7 +137,7 @@ test("server voice: record, transcribe, answer, speak; tap to interrupt", async 
   const chatRequest = page.waitForRequest((request) => request.url().includes("/api/chat/stream"));
   await page.getByTestId("voice-toggle").click();
   await expect(page.getByTestId("voice-status")).toHaveText("Tinglayapman…");
-  await expect(page.getByTestId("voice-heard")).toContainText("Salom EZO, qalaysan?", { timeout: 15_000 });
+  await expect(page.getByTestId("voice-heard")).toContainText("Salom Hamroh, qalaysan?", { timeout: 15_000 });
   // Listening → recognizing (the recording ended; the server is turning it into words: an
   // honest in-between state) → thinking, in that order, on the figure and the words.
   const seen = await sequence(page);
@@ -164,7 +164,7 @@ test("server voice: record, transcribe, answer, speak; tap to interrupt", async 
   await page.getByTestId("voice-settings").locator(":scope > summary").click();
   expect(await page.evaluate(() => localStorage.getItem("ezo-voice-volume"))).toBe("0.4");
 
-  // Barge-in: tap the robot while EZO speaks → it stops and listens.
+  // Barge-in: tap the robot while Hamroh speaks → it stops and listens.
   await stage.getByRole("button", { name: "Gapiryapman… (bo‘lish uchun bosing)" }).click();
   await expect(page.getByTestId("voice-status")).toHaveText("Tinglayapman…");
   await expect(page.getByTestId("voice-status")).toHaveText("Gaplashish uchun robotga bosing", { timeout: 10_000 });
@@ -191,7 +191,7 @@ test("server voice failure falls back to the browser for listening and speaking"
 
   await expect(page.getByRole("status").filter({ hasText: "Server ovozi hozir ishlamayapti" })).toBeVisible({ timeout: 10_000 });
   await expect(page.getByTestId("voice-stage")).toHaveAttribute("data-engine", "browser");
-  // After answering, EZO listens again (hands-free) and clears the heard line, so check the
+  // After answering, Hamroh listens again (hands-free) and clears the heard line, so check the
   // lasting record: the browser-heard sentence became the conversation, and the reply caption
   // returns once that second listen ends in silence.
   await expect(page.getByRole("link", { name: "Salom, brauzer orqali gapiryapman" })).toBeVisible();
@@ -201,7 +201,7 @@ test("server voice failure falls back to the browser for listening and speaking"
     .toBeGreaterThan(0); // the reply was read by the browser voice after the server voice failed
 });
 
-test("auto language: EZO hears Russian and answers with a Russian voice", async ({ page }) => {
+test("auto language: Hamroh hears Russian and answers with a Russian voice", async ({ page }) => {
   await fakeMicrophoneAndBrowserSpeech(page);
   const transcribeFields: string[] = [];
   const spokenLanguages: (string | null)[] = [];

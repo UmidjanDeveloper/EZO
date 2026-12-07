@@ -36,7 +36,7 @@ describe("face", () => {
     expect(mouthFor(0, lookFor("speaking"))).toBe(0);
     expect(mouthFor(0.6, lookFor("speaking"))).toBeGreaterThan(0.5);
     expect(mouthFor(0.6, lookFor("speaking"))).toBeLessThanOrEqual(1);
-    expect(mouthFor(0.9, lookFor("listening"))).toBe(0); // the microphone level never opens EZO's mouth
+    expect(mouthFor(0.9, lookFor("listening"))).toBe(0); // the microphone level never opens Hamroh's mouth
   });
 
   it("brows, lids and corners tell the states apart", () => {

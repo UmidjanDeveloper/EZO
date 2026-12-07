@@ -1,5 +1,5 @@
 /**
- * Types for the EZO HTTP API.
+ * Types for the Hamroh HTTP API.
  * Keep in sync with apps/api/src/ezo_api/schemas/api.py.
  */
 
@@ -69,7 +69,7 @@ export interface MessageMetadata {
   /** Sources the answer actually cites, verified by the API (never invented). */
   citations?: SourceCitation[];
   sources_considered?: number;
-  /** Files EZO created (or the user saved) in this turn. */
+  /** Files Hamroh created (or the user saved) in this turn. */
   artifacts?: ArtifactRef[];
   /** District warning drafts made in this turn (sent only after the owner approves). */
   district_notices?: DistrictNotice[];
@@ -342,7 +342,7 @@ export interface ChatErrorEvent {
   attempts: ProviderAttempt[];
 }
 
-/** What EZO is visibly doing before it answers: "searching", "reading", "working", … */
+/** What Hamroh is visibly doing before it answers: "searching", "reading", "working", … */
 export interface ChatActivityEvent {
   stage: string;
 }
@@ -361,7 +361,7 @@ export interface ChatRequestBody {
   library_id?: string | null;
   clear_library?: boolean;
   agent?: string | null;
-  /** "voice" asks EZO for short, spoken-style replies. */
+  /** "voice" asks Hamroh for short, spoken-style replies. */
   channel?: ChatChannel;
   /** Measured speaking time of a voice message, in seconds (Language Coach). */
   speech_seconds?: number | null;
@@ -432,7 +432,7 @@ export interface RealtimeTurnResult {
   /** The exchange was written into the chat (not already saved by the `ezo` tool). */
   saved: boolean;
   memories_saved: number;
-  /** A Telegram order ("Umiddan so'ra, ...") the live model answered itself: pass it to EZO now. */
+  /** A Telegram order ("Umiddan so'ra, ...") the live model answered itself: pass it to Hamroh now. */
   pass_to_tool?: boolean;
 }
 
@@ -600,7 +600,7 @@ export interface OrganizationFile {
   excerpt: string | null;
 }
 
-/** A document type EZO can write (Professional Writing catalog). */
+/** A document type Hamroh can write (Professional Writing catalog). */
 export interface WritingDocumentType {
   key: string;
   names: Record<string, string>;
@@ -623,7 +623,7 @@ export interface TranslateRequest {
   organization_id?: string | null;
 }
 
-/** EZO's checks of a translation against its source (warnings, nothing is changed). */
+/** Hamroh's checks of a translation against its source (warnings, nothing is changed). */
 export interface TranslationQuality {
   ok: boolean;
   paragraphs: number;
@@ -707,7 +707,7 @@ export interface CareerProfile {
   certificates?: { name: string; issuer?: string; year?: string }[];
 }
 
-/** Knowledge OS (K1): named libraries of sources EZO has read. Read-only: nothing from a
+/** Knowledge OS (K1): named libraries of sources Hamroh has read. Read-only: nothing from a
  * source is executed or installed. */
 export interface KnowledgeLibrary {
   id: string;
@@ -1056,7 +1056,7 @@ export interface GovMeeting {
   minutes_artifact_id: string | null;
 }
 
-// Skills (Ko'nikmalar): small tools EZO wrote for itself, run only after the owner approved
+// Skills (Ko'nikmalar): small tools Hamroh wrote for itself, run only after the owner approved
 // the exact code (its SHA-256), in a locked container.
 export interface SkillChecks {
   ok?: boolean;
@@ -1092,7 +1092,7 @@ export interface SkillDetail extends SkillSummary {
   runs: SkillRunInfo[];
 }
 
-// Jadval: EZO's recurring jobs (never message other people).
+// Jadval: Hamroh's recurring jobs (never message other people).
 export interface DecisionAssignment {
   title: string;
   responsible: string;

@@ -71,7 +71,7 @@ async def test_project_memories_stay_in_their_project(
     client: AsyncClient, fake_anthropic: FakeProvider
 ) -> None:
     await client.post("/api/personal/consent", json={"consent": True, "auto_memory": True})
-    project = (await client.post("/api/projects", json={"name": "EZO website"})).json()
+    project = (await client.post("/api/projects", json={"name": "Hamroh website"})).json()
     await stream_chat(
         client, message="We decided to use a dark blue color palette.", project_id=project["id"]
     )

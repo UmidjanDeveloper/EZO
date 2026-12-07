@@ -206,7 +206,7 @@ async def test_chat_chooses_people_by_role_and_group(
     assert "«Hokim yordamchilari» guruhiga (3 kishi) yig'ilish xabarini yuboraymi" in readback
     assert "Telegramga ulanmagan, ularga bormaydi: Nazarov Sardor" in readback
 
-    # Two people fit: EZO asks instead of guessing, and prepares nothing.
+    # Two people fit: Hamroh asks instead of guessing, and prepares nothing.
     fake_anthropic.replies = [
         draft_json(unclear=[{"said": "Madaminga", "options": [1, 2]}]),
         "Qaysi Madamin?",

@@ -47,8 +47,8 @@ async def test_build_a_website_then_change_it(
     assert "Build this: Menga kafe uchun website tuzib ber" in build_request.messages[0].content
     assert "<<<FILE relative/path.ext>>>" in (build_request.system or "")
     system = fake_anthropic.requests[-1].system or ""
-    assert "EZO built the project “Oqtepa Kafe sayti”: 4 files" in system
-    assert "EZO did NOT run or test the code" in system
+    assert "Hamroh built the project “Oqtepa Kafe sayti”: 4 files" in system
+    assert "Hamroh did NOT run or test the code" in system
 
     [artifact] = events[-1][1]["message"]["metadata"]["artifacts"]
     assert artifact["type"] == "code" and artifact["version"] == 1
@@ -88,7 +88,7 @@ async def test_a_reply_without_files_is_reported_not_faked(
     assert events[0][1]["agent"] == "developer"
     message = events[-1][1]["message"]
     assert not message["metadata"].get("artifacts")
-    # EZO's fixed notice, not the model's "Loyiha tayyor!", says no file was made.
+    # Hamroh's fixed notice, not the model's "Loyiha tayyor!", says no file was made.
     assert "Fayl yaratilmadi" in message["content"]
 
 

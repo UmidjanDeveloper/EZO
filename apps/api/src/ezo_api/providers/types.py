@@ -1,6 +1,6 @@
 """Provider-neutral request/response types.
 
-Every model provider adapter speaks these types, so the rest of EZO never
+Every model provider adapter speaks these types, so the rest of Hamroh never
 depends on a specific vendor SDK.
 """
 

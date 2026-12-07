@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 
 // Hands-free calling, driven by Chromium's FAKE microphone file with clap-like bursts
 // (playwright.config.ts, project "clap"). A SIMULATION: it proves that a clap on the chat
-// page opens the voice stage, EZO answers "Labbay" through the TTS route and then listens,
+// page opens the voice stage, Hamroh answers "Labbay" through the TTS route and then listens,
 // without any button press. Only the owner can prove a real clap or snap in a real room.
 
 const SILENT_WAV = (() => {
@@ -26,7 +26,7 @@ const SILENT_WAV = (() => {
 
 test.setTimeout(120_000);
 
-test("hands-free (simulated microphone file): a clap on the chat page opens the stage, EZO says «Labbay» and listens", async ({ page }) => {
+test("hands-free (simulated microphone file): a clap on the chat page opens the stage, Hamroh says «Labbay» and listens", async ({ page }) => {
   const spoken: string[] = [];
   await page.addInitScript(() => localStorage.setItem("ezo-voice-greeting", "off"));
   await page.route("**/api/voice/status", (route) =>
@@ -40,7 +40,7 @@ test("hands-free (simulated microphone file): a clap on the chat page opens the 
   // No press: the fake microphone's claps are heard on the chat page.
   await expect(page.getByTestId("voice-stage")).toBeVisible({ timeout: 45_000 });
   await expect.poll(() => spoken, { timeout: 15_000 }).toContain("Labbay, eshitaman.");
-  // After the answer EZO listens (browser recognition here: no server recogniser).
+  // After the answer Hamroh listens (browser recognition here: no server recogniser).
   await expect(page.getByTestId("voice-status")).not.toHaveText("Gaplashish uchun robotga bosing", { timeout: 15_000 });
 });
 

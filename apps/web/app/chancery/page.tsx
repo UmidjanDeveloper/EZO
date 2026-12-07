@@ -1,7 +1,7 @@
 import { ChanceryPage } from "@/components/chancery/ChanceryPage";
 
 export const metadata = {
-  title: "Devonxona — EZO",
+  title: "Devonxona — Hamroh",
   description: "Citizens' appeals, meetings and tasks of the hokimiyat.",
 };
 

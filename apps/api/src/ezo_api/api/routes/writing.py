@@ -1,4 +1,4 @@
-"""Professional writing: the document types EZO drafts, and organization profiles."""
+"""Professional writing: the document types Hamroh drafts, and organization profiles."""
 
 from __future__ import annotations
 

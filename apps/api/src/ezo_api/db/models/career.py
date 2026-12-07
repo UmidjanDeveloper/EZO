@@ -1,6 +1,6 @@
 """Career profile: the facts a CV and application letters are built from.
 
-Entered by the user only. EZO never adds an employer, a date, a degree, a skill or an
+Entered by the user only. Hamroh never adds an employer, a date, a degree, a skill or an
 achievement that is not here (or in the user's message). One profile per user.
 """
 

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { contentSecurityPolicy, STATIC_SECURITY_HEADERS } from "./security-headers";
 
 describe("content security policy", () => {
-  it("allows only nonce scripts and the EZO API, and forbids framing", () => {
+  it("allows only nonce scripts and the Hamroh API, and forbids framing", () => {
     const csp = contentSecurityPolicy("abc", "https://api.ezo.example");
     expect(csp).toContain("script-src 'self' 'nonce-abc' 'strict-dynamic' blob:"); // blob: for the clap AudioWorklet
     expect(csp).not.toContain("unsafe-eval");
