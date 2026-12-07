@@ -171,6 +171,7 @@ async def test_follow_up_edit_creates_a_new_version(
         "title": "Raqamli xizmatlar",
         "type": "presentation",
         "version": 2,
+        "filename": "Raqamli xizmatlar.pptx",
     }
     detail = (await client.get(f"/api/artifacts/{artifact_id}")).json()
     assert [v["version_number"] for v in detail["versions"]] == [2, 1]
