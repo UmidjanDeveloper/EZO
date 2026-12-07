@@ -25,8 +25,14 @@ const flush = async () => {
   for (let i = 0; i < 5; i++) await Promise.resolve();
 };
 
-function events(): LiveEvents & { onEnd: ReturnType<typeof vi.fn> } {
-  return { onPhase: vi.fn(), onLevel: vi.fn(), onHeard: vi.fn(), onReply: vi.fn(), onEnd: vi.fn() };
+function events() {
+  return {
+    onPhase: vi.fn(),
+    onLevel: vi.fn(),
+    onHeard: vi.fn(),
+    onReply: vi.fn(),
+    onEnd: vi.fn<LiveEvents["onEnd"]>(),
+  } satisfies LiveEvents;
 }
 
 async function connected() {
