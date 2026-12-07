@@ -14,7 +14,7 @@ import { blinkCurve, BLINK_LENGTH, browFor, CLOSED_FACE, droopFor, eyeTarget, mo
 import { buildFigure, EYE, type Figure } from "./figure";
 import { followLevel, syntheticSpeech } from "./level";
 import { frameCamera, project, type Framing } from "./math";
-import { MASK_FRAGMENT, MASK_VERTEX, POINT_FRAGMENT, POINT_VERTEX } from "./shaders";
+import { MASK_FRAGMENT, MASK_VERTEX, MOUNTAIN_FRAGMENT, MOUNTAIN_VERTEX, POINT_FRAGMENT, POINT_VERTEX } from "./shaders";
 import { easeLook, lookFor, TRANSIENT_STATES, type AvatarState, type Look } from "./states";
 
 export interface AvatarOptions {
@@ -24,6 +24,8 @@ export interface AvatarOptions {
   quality?: "high" | "low" | "auto";
   /** Mountains behind the figure. Defaults to true for "bust", false for "head". */
   terrain?: boolean;
+  /** Opt in to the detailed mountain landscape and holographic entrance. */
+  mountainScene?: boolean;
   /** Overrides the prefers-reduced-motion media query. */
   reducedMotion?: boolean;
   /** Accessible name per state, in the app's language; applied to the canvas as aria-label. */
@@ -45,7 +47,7 @@ export interface Gaze {
 const GAZE_HOLD_SECONDS = 1.5;
 
 const UNIFORMS = [
-  "uVP", "uTime", "uLevel", "uEnergy", "uWarmth", "uListen", "uThink", "uSpeak", "uError", "uWork", "uSuccess", "uOffline", "uYaw", "uPitch", "uPx", "uGlowPx", "uRef", "uGlow", "uLine",
+  "uVP", "uTerrainWidth", "uAssembly", "uTime", "uLevel", "uEnergy", "uWarmth", "uListen", "uThink", "uSpeak", "uError", "uWork", "uSuccess", "uOffline", "uYaw", "uPitch", "uPx", "uGlowPx", "uRef", "uGlow", "uLine",
   "uBlink", "uDroop", "uEyeX", "uEyeY", "uBrow", "uMouth", "uSmile",
 ] as const;
 const LOW_POWER_FRAME_MS = 1000 / 30;
@@ -59,6 +61,15 @@ interface GlState {
   gl: WebGLRenderingContext;
   points: WebGLProgram;
   mask: WebGLProgram;
+  mountain: {
+    program: WebGLProgram;
+    buffer: WebGLBuffer;
+    position: number;
+    slope: number;
+    camera: WebGLUniformLocation | null;
+    width: WebGLUniformLocation | null;
+    assembly: WebGLUniformLocation | null;
+  } | null;
   uniforms: Record<UniformName, WebGLUniformLocation | null>;
   maskVP: WebGLUniformLocation | null;
   maskYaw: WebGLUniformLocation | null;
@@ -117,7 +128,9 @@ export class EzoAvatar {
   private lowPower = false;
   private active = true;
   private readonly describe: ((state: AvatarState) => string) | null;
+  private readonly mountainScene: boolean;
   private time = 0;
+  private assemblyStarted = -Infinity;
   private last = 0;
   private frame = 0;
   private frames = 0;
@@ -145,18 +158,20 @@ export class EzoAvatar {
 
   constructor(canvas: HTMLCanvasElement, options: AvatarOptions = {}) {
     this.canvas = canvas;
+    this.mountainScene = options.mountainScene ?? false;
     this.framing = options.framing ?? "bust";
     const media = typeof window !== "undefined" && typeof window.matchMedia === "function" ? window.matchMedia("(prefers-reduced-motion: reduce)") : null;
     this.reduced = options.reducedMotion ?? media?.matches ?? false;
     this.describe = options.describe ?? null;
     const rect = canvas.getBoundingClientRect();
     // A canvas not laid out yet (e.g. inside a dialog that opens after this runs) measures 0x0: unknown, not small.
+    const narrowMountainScene = this.mountainScene && rect.width > 0 && rect.width <= 640;
     const small = rect.width > 0 && rect.height > 0 && Math.max(rect.width, rect.height) < 260;
     const dense = typeof window !== "undefined" && (window.devicePixelRatio ?? 1) > 2.5;
-    const quality = options.quality && options.quality !== "auto" ? options.quality : small || dense ? "low" : "high";
+    const quality = options.quality && options.quality !== "auto" ? options.quality : small || dense || narrowMountainScene ? "low" : "high";
     this.lowPower = options.power === "low" || (options.power !== "high" && EzoAvatar.prefersLowPower());
     const started = typeof performance !== "undefined" ? performance.now() : 0;
-    this.figure = buildFigure({ quality, terrain: options.terrain ?? this.framing === "bust", style: options.style });
+    this.figure = buildFigure({ quality, terrain: options.terrain ?? this.framing === "bust", style: options.style, mountainScene: this.mountainScene });
     const buildMs = typeof performance !== "undefined" ? performance.now() - started : 0;
 
     this.glState = this.initGl();
@@ -255,6 +270,11 @@ export class EzoAvatar {
     }
   }
 
+  /** Assemble the hologram over the next few seconds. Reduced motion uses its final pose. */
+  replayAssembly(): void {
+    if (!this.reduced && this.glState) this.assemblyStarted = this.time;
+  }
+
   /** The state as last set (transient states return to "idle" by themselves). */
   getState(): AvatarState {
     return this.state;
@@ -308,6 +328,7 @@ export class EzoAvatar {
       glState.buffers.forEach((buffer) => gl.deleteBuffer(buffer));
       gl.deleteProgram(glState.points);
       gl.deleteProgram(glState.mask);
+      if (glState.mountain) gl.deleteProgram(glState.mountain.program);
     }
     this.glState = null;
   }
@@ -324,7 +345,8 @@ export class EzoAvatar {
     }
     if (!gl) return null;
     try {
-      const points = compile(gl, POINT_VERTEX, POINT_FRAGMENT);
+      const points = compile(gl, this.mountainScene ? "#define MOUNTAIN_SCENE\n" + POINT_VERTEX : POINT_VERTEX,
+        this.mountainScene ? "#define MOUNTAIN_SCENE\n" + POINT_FRAGMENT : POINT_FRAGMENT);
       const mask = compile(gl, MASK_VERTEX, MASK_FRAGMENT);
       const upload = (data: Float32Array) => {
         const buffer = gl.createBuffer();
@@ -346,11 +368,26 @@ export class EzoAvatar {
           buffers.push(buffer);
         }
       }
+      let mountain: GlState["mountain"] = null;
+      if (this.figure.mountainFaces.length > 0) {
+        const program = compile(gl, MOUNTAIN_VERTEX, MOUNTAIN_FRAGMENT);
+        const buffer = upload(this.figure.mountainFaces);
+        buffers.push(buffer);
+        mountain = {
+          program, buffer,
+          position: gl.getAttribLocation(program, "aPos"),
+          slope: gl.getAttribLocation(program, "aSlope"),
+          camera: gl.getUniformLocation(program, "uVP"),
+          width: gl.getUniformLocation(program, "uTerrainWidth"),
+          assembly: gl.getUniformLocation(program, "uAssembly"),
+        };
+      }
       const uniforms = Object.fromEntries(UNIFORMS.map((name) => [name, gl.getUniformLocation(points, name)])) as GlState["uniforms"];
       return {
         gl,
         points,
         mask,
+        mountain,
         uniforms,
         maskVP: gl.getUniformLocation(mask, "uVP"),
         maskYaw: gl.getUniformLocation(mask, "uYaw"),
@@ -501,12 +538,12 @@ export class EzoAvatar {
     if (this.destroyed) return;
     this.frames += 1;
     const { width, height, cssHeight, dpr } = this.resize();
-    const camera = frameCamera(this.framing, width / height);
+    const camera = frameCamera(this.framing, width / height, this.mountainScene);
     if (!this.glState) {
       this.drawStill(camera.viewProjection, width, height);
       return;
     }
-    const { gl, points, mask, uniforms: u, buffers, attributes, silhouetteVertices } = this.glState;
+    const { gl, points, mask, mountain, uniforms: u, buffers, attributes, silhouetteVertices } = this.glState;
     const { yaw, pitch } = this.motion();
     gl.viewport(0, 0, width, height);
     gl.clearColor(0, 0, 0, 0);
@@ -529,15 +566,37 @@ export class EzoAvatar {
     gl.drawArrays(gl.TRIANGLES, 0, silhouetteVertices);
     gl.disableVertexAttribArray(attributes.xy);
 
-    // 2. Glowing points, added together.
-    gl.useProgram(points);
+    const terrainWidth = this.mountainScene ? Math.min(1, Math.max(0.30, width / height * 0.76)) : 1;
+    const assembly = Math.min(1, (this.time - this.assemblyStarted) / 3.1);
+    // 2. Rock faces are alpha-blended behind the avatar mask and under the glowing particles.
+
     gl.colorMask(true, true, true, true);
     gl.depthMask(false);
     gl.enable(gl.BLEND);
+    if (mountain) {
+      gl.useProgram(mountain.program);
+      gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+      gl.uniformMatrix4fv(mountain.camera, false, camera.viewProjection);
+      gl.uniform1f(mountain.width, terrainWidth);
+      gl.uniform1f(mountain.assembly, assembly);
+      gl.bindBuffer(gl.ARRAY_BUFFER, mountain.buffer);
+      gl.enableVertexAttribArray(mountain.position);
+      gl.enableVertexAttribArray(mountain.slope);
+      gl.vertexAttribPointer(mountain.position, 3, gl.FLOAT, false, 20, 0);
+      gl.vertexAttribPointer(mountain.slope, 2, gl.FLOAT, false, 20, 12);
+      gl.drawArrays(gl.TRIANGLES, 0, this.figure.mountainFaces.length / 5);
+      gl.disableVertexAttribArray(mountain.position);
+      gl.disableVertexAttribArray(mountain.slope);
+    }
+
+    // 3. Glowing points, added together.
+    gl.useProgram(points);
     gl.blendFunc(gl.ONE, gl.ONE);
     const look = this.look;
     gl.uniformMatrix4fv(u.uVP, false, camera.viewProjection);
+    gl.uniform1f(u.uTerrainWidth, terrainWidth);
     gl.uniform1f(u.uTime, this.time);
+    gl.uniform1f(u.uAssembly, assembly);
     gl.uniform1f(u.uLevel, this.level);
     gl.uniform1f(u.uEnergy, look.energy);
     gl.uniform1f(u.uWarmth, look.warmth);
