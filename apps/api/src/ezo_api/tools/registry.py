@@ -34,7 +34,9 @@ ISOLATED_TOOLS = frozenset(
         "create_graphic",
         "edit_image",
         "generate_image",
-        "read_document",
+        # read_document is NOT here: it returns text already extracted and stored at upload
+        # (by the isolated worker or iLovePDF). It parses a stored spreadsheet for its
+        # column summary only inside a verified workload (see ReadDocumentTool).
         "verify_official_document",
     }
 )
