@@ -5,6 +5,7 @@ Fixture tests against a fake iLovePDF, not live provider evidence.
 
 from __future__ import annotations
 
+import uuid
 from collections.abc import AsyncIterator, Iterator
 
 import httpx
@@ -254,3 +255,168 @@ async def test_a_new_question_about_the_file_reads_it_without_reattaching(
         m.content for r in fake_anthropic.requests for m in r.messages if isinstance(m.content, str)
     ) + "".join(r.system or "" for r in fake_anthropic.requests)
     assert "98300" in prompt  # the file's text reached the model
+
+
+# --- results of a conversion: names, formats and the layout PDF ---------------------------
+
+LAYOUT_PDF = b"%PDF-1.7\n% the sheet as iLovePDF laid it out\n%%EOF"
+
+
+async def test_word_and_pdf_give_two_files_named_without_xlsx(
+    vercel: AsyncClient, fake: FakeILovePdf, fake_anthropic
+) -> None:
+    """The screenshot: "shuni word va pdf qilib ber" on Navoiy_viloyati.xlsx returned one card
+    titled "….xlsx", which looked like the Excel file came back."""
+    from tests.integration.helpers import stream_chat
+    from tests.integration.test_document_agent import created
+
+    fake.outputs["officepdf"] = fake.outputs["pdfocr"] = LAYOUT_PDF  # (short text → OCR too)
+    document = await _sheet(vercel, fake)
+    detail = (await vercel.get(f"/api/knowledge/documents/{document['id']}")).json()
+    assert detail["metadata"]["layout_pdf_size"] == len(LAYOUT_PDF)
+
+    fake_anthropic.replies = [SHEET_TABLE]
+    events = await stream_chat(
+        vercel, message="shuni word va pdf qilib ber", attachments=[document["id"]]
+    )
+    word, pdf = created(events)
+    assert word["title"] == pdf["title"] == "Buxoro viloyati"
+    assert word["filename"].endswith(".docx") and pdf["filename"].endswith(".pdf")
+    assert await _word_tables(vercel, word) == [
+        ["Tuman", "Aholi"],
+        ["G'ijduvon", "120500"],
+        ["Vobkent", "98300"],
+    ]
+    # The PDF is the one iLovePDF made from the sheet itself (its grid), not re-typeset text.
+    data = (await vercel.get(f"/api/artifacts/{pdf['id']}/versions/1/download")).content
+    assert data == LAYOUT_PDF
+    assert fake.tools.count("officepdf") == 1  # nothing converted again
+
+
+async def test_an_upload_from_before_the_layout_pdf_is_converted_again(
+    vercel: AsyncClient, fake: FakeILovePdf, fake_anthropic
+) -> None:
+    from sqlalchemy import select
+
+    from ezo_api.db.models import KnowledgeDocument
+
+    document = await _sheet(vercel, fake)
+    services = vercel._transport.app.state.services  # type: ignore[attr-defined]
+
+    async def stored_key() -> str | None:
+        async with services.db.sessionmaker() as session:
+            row = await session.scalar(
+                select(KnowledgeDocument).where(KnowledgeDocument.id == uuid.UUID(document["id"]))
+            )
+            assert row is not None
+            return (row.meta or {}).get("layout_pdf_key")
+
+    key = await stored_key()
+    assert key
+    async with services.db.sessionmaker() as session:
+        row = await session.get(KnowledgeDocument, uuid.UUID(document["id"]))
+        assert row is not None
+        row.meta = {k: v for k, v in row.meta.items() if not k.startswith("layout_pdf")}
+        await session.commit()
+    await services.storage.delete(key)
+
+    again = await vercel.post(
+        "/api/knowledge/documents",
+        files={"file": ("Buxoro viloyati.xlsx", b"PK\x03\x04sheet", "x")},
+    )
+    assert again.status_code == 200, again.text
+    assert fake.tools.count("officepdf") == 2
+    stored = await stored_key()
+    assert stored and stored != key
+
+    # A third upload of the same file is a duplicate again (no credits used).
+    third = await vercel.post(
+        "/api/knowledge/documents",
+        files={"file": ("Buxoro viloyati.xlsx", b"PK\x03\x04sheet", "x")},
+    )
+    assert third.json()["duplicate"] is True and fake.tools.count("officepdf") == 2
+
+    # Deleting the document deletes its PDF too.
+    assert await services.storage.get(stored)
+    assert (await vercel.delete(f"/api/knowledge/documents/{document['id']}")).status_code == 204
+    with pytest.raises(Exception):  # noqa: B017 - any "not found" from the storage
+        await services.storage.get(stored)
+
+
+async def test_a_long_sheet_is_rebuilt_in_parts(
+    vercel: AsyncClient, fake: FakeILovePdf, fake_anthropic, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Navoiy: 38,000 characters asked for at once came back shortened. Each part is
+    rebuilt and checked on its own; a part whose numbers changed stays as text."""
+    from tests.integration.helpers import stream_chat
+    from tests.integration.test_document_agent import created
+
+    rows = [(f"Mahalla {n}", str(500_000 + n * 7)) for n in range(1_200)]
+    text = "Navoiy viloyati\nMahalla\nAholi\n" + "".join(f"{a}\n{b}\n" for a, b in rows)
+    fake.outputs["extract"] = text.encode()
+    response = await vercel.post(
+        "/api/knowledge/documents",
+        files={"file": ("Navoiy_viloyati.xlsx", b"PK\x03\x04navoiy", "x")},
+    )
+    document = response.json()["document"]
+
+    original = fake_anthropic.stream_chat
+    rebuilt_parts: list[int] = []
+
+    async def table_from_prompt(request):  # type: ignore[no-untyped-def]
+        system = request.system or ""
+        if "restore the layout" not in system:
+            async for event in original(request):
+                yield event
+            return
+        prompt = request.messages[-1].content
+        part = prompt.rsplit(":\n\n", 1)[1]
+        lines = [line for line in part.splitlines() if line.strip()]
+        table = ["| Mahalla | Aholi |", "|---|---|"]
+        rest: list[str] = []
+        index = 0
+        while index < len(lines):
+            if index + 1 < len(lines) and lines[index + 1].isdigit():
+                table.append(f"| {lines[index]} | {lines[index + 1]} |")
+                index += 2
+            else:
+                rest.append(f"- {lines[index]}")
+                index += 1
+        number = int(system.split("This is part ")[1].split(" ")[0])
+        rebuilt_parts.append(number)
+        reply = "\n".join([*rest, "", *table])
+        if number == 2:
+            reply = reply.replace("|", "| 9999999 |", 1)  # an invented number: this part is refused
+        async for event in original_reply(request, reply):
+            yield event
+
+    async def original_reply(request, reply):  # type: ignore[no-untyped-def]
+        fake_anthropic.replies.insert(0, reply)
+        async for event in original(request):
+            yield event
+
+    monkeypatch.setattr(fake_anthropic, "stream_chat", table_from_prompt)
+    events = await stream_chat(
+        vercel, message="Excel faylni Word qilib ber", attachments=[document["id"]]
+    )
+    [word] = created(events)
+    assert word["title"] == "Navoiy_viloyati"
+    assert sorted(rebuilt_parts) == list(range(1, len(rebuilt_parts) + 1))
+    assert len(rebuilt_parts) >= 3
+
+    from io import BytesIO
+
+    from docx import Document
+
+    data = (await vercel.get(f"/api/artifacts/{word['id']}/versions/1/download")).content
+    docx = Document(BytesIO(data))
+    cells = {c.text for t in docx.tables for row in t.rows for c in row.cells}
+    body = "\n".join(p.text for p in docx.paragraphs)
+    # Every value is in the Word file: in a table, or (part 2) as the extracted text.
+    assert all(b in cells or b in body for _a, b in rows)
+    assert sum(1 for _a, b in rows if b in cells) > len(rows) // 2
+    assert "9999999" not in cells
+    prompt = "".join(str(m.content) for r in fake_anthropic.requests for m in r.messages) + "".join(
+        r.system or "" for r in fake_anthropic.requests
+    )
+    assert "parts of the file could not be rebuilt" in prompt

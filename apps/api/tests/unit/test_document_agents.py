@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from ezo_api.agents.document import classify_request, parse_written
+from ezo_api.agents.document import classify_request, parse_written, without_extension
 from ezo_api.agents.llm import extract_json, sources_block
 from ezo_api.agents.presentation import add_sources_slide, parse_deck, requested_slides, wants_edit
 from ezo_api.documents.render.build import check_deck
@@ -34,6 +34,23 @@ def test_classify_request(text: str, action: str, detail: str | None) -> None:
         assert request.target_format == detail
     if action == "transform":
         assert request.transform == detail
+
+
+@pytest.mark.parametrize(
+    ("text", "formats"),
+    [
+        ("shuni word va pdf qilib ber", ("docx", "pdf")),
+        ("Wordga va PDFga aylantir", ("docx", "pdf")),
+        ("Convert it to PDF and DOCX", ("pdf", "docx")),
+        ("shuni pdf, word ko'rinishida ber", ("pdf", "docx")),
+        ("PDF faylni Wordga aylantir", ("docx",)),  # PDF is the source, not a target
+        ("Shu faylni PDF ga aylantir", ("pdf",)),
+    ],
+)
+def test_several_target_formats(text: str, formats: tuple[str, ...]) -> None:
+    request = classify_request(text, attached=True)
+    assert request.action == "convert"
+    assert request.target_formats == formats
 
 
 def test_translation_target_language() -> None:
@@ -118,3 +135,10 @@ def test_check_deck_finds_layout_errors_without_mutating() -> None:
     report = check_deck(deck)
     assert [i.code for i in report.errors] == ["chart_missing"]
     assert deck.slides[0].layout == "chart"
+
+
+def test_a_result_is_titled_without_the_source_extension() -> None:
+    assert without_extension("Navoiy_viloyati.xlsx", "Navoiy_viloyati.xlsx") == "Navoiy_viloyati"
+    assert without_extension("Hisobot.xlsx.txt", "Hisobot.xlsx") == "Hisobot"
+    assert without_extension("Shartnoma", "shartnoma.md") == "Shartnoma"
+    assert without_extension("v1.2 reja", None) == "v1.2 reja"

@@ -460,6 +460,8 @@ export interface ArtifactRef {
   title: string;
   type: ArtifactType | string;
   version: number;
+  /** The main file's name ("Navoiy viloyati.docx"), so the card can show its format. */
+  filename?: string | null;
 }
 
 /** One immutable version of an artifact. */

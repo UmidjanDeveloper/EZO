@@ -54,6 +54,7 @@ def artifact_entry(result: VersionResult) -> dict[str, Any]:
         "title": result.artifact.title,
         "type": result.artifact.artifact_type,
         "version": result.version.version_number,
+        "filename": result.version.filename,
     }
 
 
@@ -124,6 +125,80 @@ class ReadDocumentTool(Tool[ReadDocumentArgs]):
             " (spreadsheet summarised)" if "table_summary" in data else ""
         )
         return ToolResult(ok=True, summary=summary, data=data)
+
+
+# --- layout_pdf ------------------------------------------------------------------------------
+
+
+class LayoutPdfArgs(BaseModel):
+    document_id: uuid.UUID
+    title: str = Field(min_length=1, max_length=300)
+
+
+class LayoutPdfTool(Tool[LayoutPdfArgs]):
+    """The PDF iLovePDF made from an uploaded Office file or image, as a new artifact.
+
+    iLovePDF converted the user's file to PDF on its servers at upload (to read its text);
+    that PDF keeps the original's own layout (an Excel sheet stays a grid). Nothing is
+    parsed or rendered here: the stored bytes are only copied into an artifact.
+    """
+
+    name: ClassVar[str] = "layout_pdf"
+    activity: ClassVar[str] = "creating"
+    description: ClassVar[str] = (
+        "Return the PDF made from an uploaded Office file or image with its original layout."
+    )
+    args_model: ClassVar[type[BaseModel]] = LayoutPdfArgs
+
+    async def run(self, args: LayoutPdfArgs, ctx: ToolContext) -> ToolResult:
+        document = await ctx.session.get(KnowledgeDocument, args.document_id)
+        if (
+            document is None
+            or document.user_id != ctx.user_id
+            or (document.project_id is not None and document.project_id != ctx.project_scope)
+        ):
+            return ToolResult(ok=False, summary="", error="Document not found.")
+        meta = document.meta or {}
+        key = meta.get("layout_pdf_key")
+        if not key:
+            return ToolResult(ok=False, summary="", error="No PDF was kept for this file.")
+        try:
+            data = await ctx.services.storage.get(str(key))
+        except StorageError as exc:
+            return ToolResult(ok=False, summary="", error=f"The PDF could not be loaded ({exc}).")
+        if not data.startswith(b"%PDF-"):
+            return ToolResult(ok=False, summary="", error="The stored file is not a PDF.")
+        stem = file_stem(args.title, "document")
+        try:
+            result = await ctx.services.artifacts.create(
+                ctx.session,
+                ctx.user_id,
+                title=args.title,
+                artifact_type="document",
+                filename=f"{stem}.pdf",
+                data=data,
+                project_id=ctx.project_scope,
+                conversation_id=ctx.conversation_id,
+                created_by_agent="document",
+                generation_metadata={
+                    "action": "convert",
+                    "format": "pdf",
+                    "converted_by": "ilovepdf",
+                    "derived_from": {
+                        "kind": "knowledge_document",
+                        "id": str(document.id),
+                        "title": meta.get("source_filename") or document.title,
+                    },
+                },
+                change_summary="Converted to PDF",
+            )
+        except ArtifactError as exc:
+            return ToolResult(ok=False, summary="", error=exc.message)
+        return ToolResult(
+            ok=True,
+            summary=f"{result.artifact.title} (pdf, {len(data)} bytes)",
+            data={"artifact": artifact_entry(result), "size": len(data)},
+        )
 
 
 # --- create_document -------------------------------------------------------------------------
