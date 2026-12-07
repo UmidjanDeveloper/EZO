@@ -19,6 +19,7 @@ Format generation lives in ``ezo_api.documents`` and runs through logged tools.
 from __future__ import annotations
 
 import asyncio
+import itertools
 import logging
 import re
 from dataclasses import dataclass, replace
@@ -79,10 +80,15 @@ from ezo_api.documents.longdoc import TooLongError, outline
 from ezo_api.documents.pdf import engine as pdf_engine
 from ezo_api.documents.pdf.engine import PdfError
 from ezo_api.documents.table_rebuild import (
+    MAX_CHARS as REBUILD_MAX_CHARS,
+)
+from ezo_api.documents.table_rebuild import (
+    PART_NOTE,
     REBUILD_SYSTEM,
     clean,
     faithful,
     is_table_source,
+    split_parts,
 )
 from ezo_api.education.catalog import Kind, wants_education
 from ezo_api.knowledge.retrieval.keyword import has_searchable_documents
@@ -94,7 +100,7 @@ from ezo_api.providers.types import ChatMessage
 from ezo_api.storage.base import StorageError
 from ezo_api.tools.base import ToolContext
 from ezo_api.tools.convert_tools import DOCX_MIME, XLSX_MIME
-from ezo_api.tools.document_tools import MAX_READ_CHARS
+from ezo_api.tools.document_tools import MAX_READ_CHARS, file_stem
 from ezo_api.translation import glossary
 from ezo_api.translation.languages import DOMAIN_RULES, NAMES, base
 from ezo_api.writing.catalog import DocType, wants_writing
@@ -256,6 +262,8 @@ class DocumentRequest:
     target_format: Format | None
     target_language: str | None
     wants_file: bool
+    target_formats: tuple[Format, ...] = ()
+    """Every format asked for: "Word va PDF qilib ber" → ("docx", "pdf")."""
 
 
 _TARGET_AFTER = re.compile(r"^\w*\s*(ga|ka|qa|qil|ko'rinish|formatda|holida|sifatida|fayl qil)")
@@ -280,7 +288,25 @@ def requested_format(norm: str) -> Format | None:
     return mentions[-1][2]
 
 
-def classify_request(text: str) -> DocumentRequest:
+_AND_GAP = re.compile(r"^\w{0,4}\s*(,|/|&|\+|\bva\b|\bhamda\b|\bham\b|\band\b|\bи\b)\s*$")
+
+
+def requested_formats(norm: str, primary: Format | None) -> tuple[Format, ...]:
+    """The formats asked for together ("word va pdf", "PDF and DOCX"), else just `primary`."""
+    if primary is None:
+        return ()
+    mentions: list[tuple[int, int, Format]] = []
+    for fmt, pattern in _FORMATS:
+        mentions += [(m.start(), m.end(), fmt) for m in pattern.finditer(norm)]
+    mentions.sort()
+    for (_s1, end, first), (start, _e2, second) in itertools.pairwise(mentions):
+        if first != second and _AND_GAP.match(norm[end:start]) and primary in (first, second):
+            return (first, second)
+    return (primary,)
+
+
+def classify_request(text: str, *, attached: bool = False) -> DocumentRequest:
+    """`attached`: the message carries files, so "shuni Word va PDF qilib ber" is about them."""
     norm = normalize(text)
     fmt = requested_format(norm)
     target_language = next(
@@ -292,7 +318,10 @@ def classify_request(text: str) -> DocumentRequest:
     if _COMPARE.search(norm):
         action = "compare"
     elif (
-        (_CONVERT.search(norm) or (_FORMAT_AS.search(norm) and refers_to_a_file(text)))
+        (
+            _CONVERT.search(norm)
+            or (_FORMAT_AS.search(norm) and (attached or refers_to_a_file(text)))
+        )
         and fmt is not None
         and transform is None
     ):
@@ -307,7 +336,9 @@ def classify_request(text: str) -> DocumentRequest:
         action = "create"
     else:
         action = "answer"
-    return DocumentRequest(action, transform, fmt, target_language, wants_file)
+    return DocumentRequest(
+        action, transform, fmt, target_language, wants_file, requested_formats(norm, fmt)
+    )
 
 
 def parse_written(raw: str, fallback_title: str) -> tuple[str, str, str]:
@@ -347,7 +378,7 @@ class DocumentAgent(Agent):
     spec = AGENTS[Intent.DOCUMENT]
 
     def plan(self, turn: AgentTurn) -> AgentPlan:
-        request = classify_request(turn.text)
+        request = classify_request(turn.text, attached=bool(turn.attachments))
         return AgentPlan(
             route=self.spec.route,
             context_mode=self.spec.context_mode,
@@ -449,7 +480,7 @@ class DocumentAgent(Agent):
 
     async def gather(self, ctx: GatherContext) -> Gathered:
         gathered = Gathered()
-        request = classify_request(ctx.turn.text)
+        request = classify_request(ctx.turn.text, attached=bool(ctx.turn.attachments))
         if (
             ctx.turn.attachments
             and request.target_format is not None
@@ -577,11 +608,55 @@ class DocumentAgent(Agent):
             no_file(ctx, gathered)
             return
         source = sources[0]
-        fmt = request.target_format or "docx"
-        if fmt == "pdf" and await self._office_pdf(ctx, gathered, source):
-            return
-        markdown, rebuilt = source.text, None
+        formats = request.target_formats or (request.target_format or "docx",)
         original = self._original_name(source)
+        # "Navoiy viloyati.xlsx" → "Navoiy viloyati": the result is a Word/PDF file, and a
+        # card titled "….xlsx" reads as if the Excel file came back.
+        title = file_stem(original, source.title) if original else source.title
+        shown = original or source.title
+        for fmt in formats:
+            if fmt == "pdf" and (
+                await self._layout_pdf(ctx, gathered, source, title, shown)
+                or await self._office_pdf(ctx, gathered, source)
+            ):
+                continue
+            await self._convert_text(ctx, gathered, source, fmt, title, shown, original)
+
+    async def _layout_pdf(
+        self, ctx: GatherContext, gathered: Gathered, source: SourceText, title: str, shown: str
+    ) -> bool:
+        """The PDF iLovePDF made from the uploaded Office file/image (its own layout)."""
+        if source.document is None:
+            return False
+        document = source.document.document
+        if not (document.meta or {}).get("layout_pdf_key"):
+            return False
+        result = await call_tool(
+            gathered,
+            ctx.tools,
+            "layout_pdf",
+            {"document_id": str(document.id), "title": title},
+        )
+        if not result.ok:
+            return False
+        gathered.artifacts.append(result.data["artifact"])
+        gathered.notes.append(
+            f"Converted “{shown}” to PDF with its original layout (the PDF iLovePDF made from "
+            "the file itself: the same pages, tables and fonts)."
+        )
+        return True
+
+    async def _convert_text(
+        self,
+        ctx: GatherContext,
+        gathered: Gathered,
+        source: SourceText,
+        fmt: Format,
+        title: str,
+        shown: str,
+        original: str | None,
+    ) -> None:
+        markdown, rebuilt = source.text, None
         read_remotely = (
             source.document is not None
             and (source.document.document.meta or {}).get("converted_by") == "ilovepdf"
@@ -593,7 +668,7 @@ class DocumentAgent(Agent):
         info = await self._save_document(
             ctx,
             gathered,
-            title=source.title,
+            title=title,
             markdown=markdown,
             fmt=fmt,
             metadata={
@@ -615,7 +690,7 @@ class DocumentAgent(Agent):
                 else ""
             )
             gathered.notes.append(
-                f"Converted “{source.title}” to {fmt.upper()} ({info['words']} words; also available "
+                f"Converted “{shown}” to {fmt.upper()} ({info['words']} words; also available "
                 f"as {', '.join(f.upper() for f in info['formats'][1:])}).{layout_note}"
             )
 
@@ -631,9 +706,14 @@ class DocumentAgent(Agent):
         self, ctx: GatherContext, gathered: Gathered, source: SourceText, original: str
     ) -> str | None:
         """Markdown tables rebuilt from a spreadsheet's extracted text, or None (no model,
-        too long, or the rebuild changed the numbers)."""
+        too long, or the rebuild changed the numbers). A long sheet is rebuilt in parts;
+        a part whose numbers changed keeps its extracted text as it is."""
         text = await self._full_text(ctx, source)
-        if ctx.tools.services.router.is_offline or not text.strip() or len(text) > SOURCE_CHARS:
+        if (
+            ctx.tools.services.router.is_offline
+            or not text.strip()
+            or len(text) > REBUILD_MAX_CHARS
+        ):
             return None
         kind = (
             "a slide deck"
@@ -642,30 +722,61 @@ class DocumentAgent(Agent):
         )
         if ctx.tools.on_activity is not None:
             ctx.tools.on_activity("creating")
-        try:
-            completion = await complete(
-                ctx.tools.services.router,
-                "chat",
-                system=REBUILD_SYSTEM.replace("{kind}", kind),
-                messages=[ChatMessage("user", f"File “{original}”, extracted text:\n\n{text}")],
-                max_output_tokens=min(32_000, int(len(text) / 1.5) + 2_000),
-                language=ctx.turn.language,
+        parts = split_parts(text)
+        head = parts[0][:1_500] if len(parts) > 1 else ""
+        limit = asyncio.Semaphore(4)
+
+        async def rebuild(n: int, part: str) -> str | None:
+            system = REBUILD_SYSTEM.replace("{kind}", kind)
+            context = ""
+            if len(parts) > 1:
+                system += PART_NOTE.replace("{n}", str(n + 1)).replace("{total}", str(len(parts)))
+                if n > 0:
+                    context = head
+            prompt = f"File “{original}”"
+            if context:
+                prompt += f". Start of the file (only for column names):\n\n{context}\n\n---\n"
+            prompt += f", extracted text{' of this part' if len(parts) > 1 else ''}:\n\n{part}"
+            async with limit:
+                try:
+                    completion = await complete(
+                        ctx.tools.services.router,
+                        "chat",
+                        system=system,
+                        messages=[ChatMessage("user", prompt)],
+                        max_output_tokens=min(32_000, int(len(part) / 1.5) + 2_000),
+                        language=ctx.turn.language,
+                    )
+                except (AllProvidersFailedError, StreamInterruptedError) as exc:
+                    logger.warning("Table rebuild failed: %s", exc)
+                    return None
+            markdown = clean(completion.text)
+            ok = faithful(part, markdown, context)
+            label = f"part {n + 1}/{len(parts)}: " if len(parts) > 1 else ""
+            gathered.tool_calls.append(
+                completion.trace(
+                    "rebuild_tables", label + ("numbers checked" if ok else "numbers changed")
+                )
             )
-        except (AllProvidersFailedError, StreamInterruptedError) as exc:
-            logger.warning("Table rebuild failed: %s", exc)
-            return None
-        markdown = clean(completion.text)
-        ok = faithful(text, markdown)
-        gathered.tool_calls.append(
-            completion.trace("rebuild_tables", "numbers checked" if ok else "numbers changed")
-        )
-        if not ok:
+            return markdown if ok else None
+
+        results = await asyncio.gather(*(rebuild(n, part) for n, part in enumerate(parts)))
+        if not any(results):
             gathered.notes.append(
                 "Rebuilding the tables changed some numbers, so the Word file keeps the file's "
                 "extracted text as it is (one value per line). Say so briefly."
             )
             return None
-        return markdown
+        if not all(results):
+            gathered.notes.append(
+                f"{sum(1 for r in results if not r)} of {len(parts)} parts of the file could "
+                "not be rebuilt as tables without changing numbers; those parts keep the "
+                "extracted text as it is (one value per line). Say so briefly."
+            )
+        return "\n\n".join(
+            rebuilt if rebuilt else part.strip()
+            for rebuilt, part in zip(results, parts, strict=True)
+        )
 
     async def _office_pdf(self, ctx: GatherContext, gathered: Gathered, source: SourceText) -> bool:
         """Word/Excel → PDF with its layout (LibreOffice). False: use the text conversion."""

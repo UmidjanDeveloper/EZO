@@ -45,6 +45,7 @@ from ezo_api.tools.document_tools import (
     CreateDocumentTool,
     CreatePresentationTool,
     CreateSpreadsheetTool,
+    LayoutPdfTool,
     ReadDocumentTool,
 )
 from ezo_api.tools.ocr_tools import OcrTool
@@ -199,6 +200,7 @@ def build_services(
                 WebSearchTool(),
                 WebFetchTool(),
                 ReadDocumentTool(),
+                LayoutPdfTool(),
                 CreateDocumentTool(),
                 CreateSpreadsheetTool(),
                 CreatePresentationTool(),

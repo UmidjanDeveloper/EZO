@@ -36,6 +36,23 @@ def test_classify_request(text: str, action: str, detail: str | None) -> None:
         assert request.transform == detail
 
 
+@pytest.mark.parametrize(
+    ("text", "formats"),
+    [
+        ("shuni word va pdf qilib ber", ("docx", "pdf")),
+        ("Wordga va PDFga aylantir", ("docx", "pdf")),
+        ("Convert it to PDF and DOCX", ("pdf", "docx")),
+        ("shuni pdf, word ko'rinishida ber", ("pdf", "docx")),
+        ("PDF faylni Wordga aylantir", ("docx",)),  # PDF is the source, not a target
+        ("Shu faylni PDF ga aylantir", ("pdf",)),
+    ],
+)
+def test_several_target_formats(text: str, formats: tuple[str, ...]) -> None:
+    request = classify_request(text, attached=True)
+    assert request.action == "convert"
+    assert request.target_formats == formats
+
+
 def test_translation_target_language() -> None:
     assert classify_request("Hujjatni rus tiliga tarjima qil").target_language == "ru"
     assert classify_request("Translate this file into Uzbek").target_language == "uz"

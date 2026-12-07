@@ -65,6 +65,9 @@ class ReadResult:
     steps: tuple[str, ...]
     """iLovePDF tools used, in order (each one used file credits)."""
     remaining_files: int | None
+    pdf: bytes | None = None
+    """For an Office file or image: the PDF iLovePDF made from it (its own layout, pages
+    and tables; searchable text for images). None for an uploaded PDF."""
 
 
 def _b64(data: bytes) -> str:
@@ -210,7 +213,12 @@ class ILovePdfClient:
             steps.append("extract")
             if len(ocr_text.strip()) > len(text.strip()):
                 text = ocr_text
-        return ReadResult(text=text, steps=tuple(steps), remaining_files=self.remaining_files)
+        return ReadResult(
+            text=text,
+            steps=tuple(steps),
+            remaining_files=self.remaining_files,
+            pdf=pdf if kind != "pdf" else None,
+        )
 
     async def _ocr(self, filename: str, pdf: bytes, steps: list[str]) -> bytes:
         result = await self.run("pdfocr", filename, pdf, {"ocr_languages": OCR_LANGUAGES})

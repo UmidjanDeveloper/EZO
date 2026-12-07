@@ -104,3 +104,5 @@ class ArtifactRef(BaseModel):
     title: str
     type: str
     version: int
+    filename: str | None = None
+    """The main file's name, so the card can show its format (DOCX, PDF, …)."""

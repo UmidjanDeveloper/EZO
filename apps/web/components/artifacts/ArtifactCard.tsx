@@ -14,6 +14,7 @@ export function ArtifactCard({ artifact }: { artifact: ArtifactRef }) {
   const { m, f } = useI18n();
   const [busy, setBusy] = useState(false);
   const typeLabel = m.artifacts.types[artifact.type as keyof typeof m.artifacts.types] ?? artifact.type;
+  const format = fileFormat(artifact.filename);
 
   async function download() {
     setBusy(true);
@@ -39,6 +40,7 @@ export function ArtifactCard({ artifact }: { artifact: ArtifactRef }) {
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm font-medium">{artifact.title}</span>
           <span className="block text-xs text-ink-faint">
+            {format ? `${format} · ` : ""}
             {typeLabel} · {f(m.artifacts.version, { n: artifact.version })}
           </span>
         </span>
@@ -63,6 +65,14 @@ export function ArtifactCard({ artifact }: { artifact: ArtifactRef }) {
       </div>
     </div>
   );
+}
+
+/** "Navoiy viloyati.docx" → "DOCX": a Word and a PDF result of one file look alike otherwise. */
+export function fileFormat(filename?: string | null): string | null {
+  const dot = filename ? filename.lastIndexOf(".") : -1;
+  if (!filename || dot <= 0 || dot === filename.length - 1) return null;
+  const ext = filename.slice(dot + 1).toUpperCase();
+  return ext.length <= 5 ? ext : null;
 }
 
 /** The preview of a generated image or the first page of a PDF result, shown right in

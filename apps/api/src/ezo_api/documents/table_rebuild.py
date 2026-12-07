@@ -16,6 +16,12 @@ from collections import Counter
 TABLE_SOURCE_EXTENSIONS = (".xlsx", ".xls", ".ods", ".csv", ".pptx", ".ppt", ".odp")
 MIN_KEPT = 0.97
 """Share of the extracted text's numbers the rebuild must keep."""
+PART_CHARS = 9_000
+"""A long sheet is rebuilt in parts of about this size: asked for all of it at once, a
+model shortens its answer and drops rows (a 38,000-character sheet came back with a tenth
+of its numbers)."""
+MAX_CHARS = 100_000
+"""Longer extracted text is converted as it is."""
 
 _NUMBER = re.compile(r"\d+(?:[.,]\d+)*")
 
@@ -30,7 +36,14 @@ REBUILD_SYSTEM = (
     "value. Keep every value once. If you cannot tell how values form rows, write them "
     "as a '-' bullet list in their original order instead of guessing. Do not number "
     "rows or list items yourself.\n"
+    "Write out EVERY row in full, however long the text is: never shorten, summarise or "
+    "write '...'.\n"
     "Reply with the Markdown only, no comments and no code fences."
+)
+PART_NOTE = (
+    "\nThis is part {n} of {total} of the file's text. Rebuild only this part. If it "
+    "continues a table from an earlier part, start the table again with the same column "
+    "names (the start of the file is given for them)."
 )
 
 
@@ -42,10 +55,29 @@ def numbers(text: str) -> Counter[str]:
     return Counter(_NUMBER.findall(text))
 
 
-def faithful(source: str, rebuilt: str) -> bool:
-    """No number that is not in the source; (almost) every source number kept."""
+def split_parts(text: str, size: int = PART_CHARS) -> list[str]:
+    """`text` cut at line ends into parts of about `size` characters (numbers stay whole)."""
+    parts: list[str] = []
+    current: list[str] = []
+    length = 0
+    for line in text.splitlines(keepends=True):
+        if current and length + len(line) > size:
+            parts.append("".join(current))
+            current, length = [], 0
+        current.append(line)
+        length += len(line)
+    if current:
+        parts.append("".join(current))
+    return parts
+
+
+def faithful(source: str, rebuilt: str, context: str = "") -> bool:
+    """No number that is not in the source; (almost) every source number kept.
+
+    `context` is text the model was shown only for column names (the start of the file):
+    its numbers may appear in a header without counting as invented."""
     found, wanted = numbers(rebuilt), numbers(source)
-    if found - wanted:
+    if found - (wanted | numbers(context)):
         return False
     total = sum(wanted.values())
     if total == 0:

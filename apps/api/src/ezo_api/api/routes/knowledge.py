@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import logging
 import uuid
 from typing import Any
 
@@ -26,6 +27,7 @@ from ezo_api.documents.ilovepdf import (
     ILovePdfClient,
     ILovePdfError,
     client_from_settings,
+    kind_of,
 )
 from ezo_api.documents.isolation import native_fixtures_allowed
 from ezo_api.knowledge.fetch import FetchError
@@ -43,12 +45,16 @@ from ezo_api.schemas.knowledge import (
     UrlIn,
 )
 from ezo_api.security.audit import audit
+from ezo_api.storage.base import StorageError
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(
     prefix="/api/knowledge", tags=["knowledge"], dependencies=[Depends(rate_limit("default"))]
 )
 
 _PUBLIC_META = (
+    "layout_pdf_size",  # the PDF kept from an Office file/image (its key stays internal)
     "category",
     "pages",
     "sheets",
@@ -326,7 +332,13 @@ async def _upload_via_ilovepdf(
             KnowledgeDocument.project_id.is_not_distinct_from(project_id),
         )
     )
-    if previous is not None and (previous.meta or {}).get("source_hash") == source_hash:
+    wants_layout = kind_of("." + safe_name.rpartition(".")[2]) in ("office", "image")
+    old_meta = (previous.meta or {}) if previous is not None else {}
+    if (
+        previous is not None
+        and old_meta.get("source_hash") == source_hash
+        and (old_meta.get("layout_pdf_key") or not wants_layout)
+    ):
         response.status_code = 200
         return UploadOut(
             document=await _document_out(session, previous), duplicate=True, new_revision=False
@@ -355,8 +367,26 @@ async def _upload_via_ilovepdf(
     except UploadRejectedError as exc:
         raise _rejected(exc) from exc
     document = added.document
+    layout: dict[str, Any] = {}
+    if result.pdf:
+        # The PDF iLovePDF made from the Office file/image: "PDF qilib ber" returns it as
+        # it is (the original's layout), instead of a PDF re-typeset from the text.
+        key = f"ilovepdf/{user.id}/{uuid.uuid4().hex}.pdf"
+        try:
+            await services.storage.put(key, result.pdf)
+            layout = {"layout_pdf_key": key, "layout_pdf_size": len(result.pdf)}
+        except StorageError:  # the text is what matters; "PDF qilib ber" re-typesets it
+            logger.warning("Could not keep the iLovePDF PDF")
+        stale = old_meta.get("layout_pdf_key")
+        if stale and layout:
+            try:
+                await services.storage.delete(stale)
+            except StorageError:  # a leftover file is harmless
+                logger.warning("Could not delete the previous iLovePDF PDF")
+    kept = {k: v for k, v in (document.meta or {}).items() if not k.startswith("layout_pdf")}
     document.meta = {
-        **(document.meta or {}),
+        **kept,
+        **layout,
         "converted_by": "ilovepdf",
         "source_filename": safe_name,
         "source_hash": source_hash,

@@ -720,6 +720,9 @@ class KnowledgeService:
         )
         if document.storage_key:
             keys.add(document.storage_key)
+        layout_pdf = (document.meta or {}).get("layout_pdf_key")
+        if layout_pdf:  # the PDF iLovePDF made from the uploaded Office file/image
+            keys.add(str(layout_pdf))
         await self._clear_index(session, document)
         document.current_revision_id = None
         await session.flush()
