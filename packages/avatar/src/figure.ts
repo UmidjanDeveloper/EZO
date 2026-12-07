@@ -588,8 +588,10 @@ function addMountainRange(b: Builder, step: number, fill: number, seed: number):
   for (let layer = 2; layer >= 0; layer--) {
     const z = -1.4 - layer * 1.02;
     const reach = 6.4 + layer * 1.3;
-    const dx = step * (fill === 3 ? 1.32 : 2.2) * (1 + layer * 0.23);
-    const bands = fill === 3 ? 8 : 4;
+    // Desktop density keeps the whole voice-stage figure under the 50,000-point budget
+    // (tests/e2e/specs/avatar-performance.spec.ts); the rock faces carry the detail.
+    const dx = step * (fill === 3 ? 1.9 : 2.2) * (1 + layer * 0.23);
+    const bands = fill === 3 ? 6 : 4;
     const crest = (x: number) => {
       const side = smoothstep(0.48, 1.82, Math.abs(x));
       const peak = (center: number, width: number) =>
@@ -643,7 +645,7 @@ function addMountainRange(b: Builder, step: number, fill: number, seed: number):
         const brightness = band === 0 ? 0.94 - layer * 0.07
           : seam ? 0.72 - layer * 0.07 : (0.13 + grain * 0.46) * (1 - depth * 0.55);
         b.push("terrain", x, y, z + depth * 0.34, brightness, gold);
-        if ((band === 0 || seam) && r() < (fill === 3 ? 0.75 : 0.35)) {
+        if ((band === 0 || seam) && r() < (fill === 3 ? 0.6 : 0.35)) {
           b.push(
             "terrain", x + (r() - 0.5) * dx * 2, y - r() * 0.065,
             z - 0.018, 0.17 + r() * 0.29, gold * r(),

@@ -100,3 +100,11 @@ it("joins neighbouring points of one contour into short filaments, never across 
   for (const kind of [KIND.head, KIND.body, KIND.outline, KIND.vein, KIND.terrain]) expect(kinds.has(kind)).toBe(true);
   expect(kinds.has(KIND.halo)).toBe(false); // the spray stays loose particles
 });
+
+it("the Live Talk mountain scene stays within the voice-stage point budgets", () => {
+  // Same limits as tests/e2e/specs/avatar-performance.spec.ts (desktop high, phone low).
+  const high = buildFigure({ quality: "high", terrain: true, style: "holographic", mountainScene: true });
+  const low = buildFigure({ quality: "low", terrain: true, style: "holographic", mountainScene: true });
+  expect(high.count).toBeLessThanOrEqual(50_000);
+  expect(low.count).toBeLessThanOrEqual(20_000);
+});
