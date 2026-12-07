@@ -12,6 +12,8 @@ from ezo_api import __version__
 from ezo_api.api.deps import CurrentUser, ServicesDep, SessionDep, rate_limit
 from ezo_api.api.serializers import user_out
 from ezo_api.db.models import AgentRun, User
+from ezo_api.documents.ilovepdf import ILovePdfError, client_from_settings
+from ezo_api.documents.isolation import native_fixtures_allowed
 from ezo_api.knowledge.retrieval.rerank import describe_reranker
 from ezo_api.maturity import FEATURES
 from ezo_api.memory.consent import apply_consent_change
@@ -246,6 +248,64 @@ async def test_web_search(
         )
     await session.commit()
     return {"query": WEB_SEARCH_PROBE_QUERY, "providers": rows, "configured": bool(rows)}
+
+
+DOCUMENT_READER_PROBE_PER_DAY = 10
+
+
+@router.get("/status/documents", dependencies=limited)
+async def documents_status(services: ServicesDep, user: CurrentUser) -> dict[str, object]:
+    """Who reads PDF/Office/image uploads here: EZO's isolated worker, iLovePDF, or nobody.
+    Calls nothing (free); owner only. Only whether each key is set, never its value."""
+    _require_owner(services, user, "see document reader diagnostics")
+    settings = services.settings
+    reader = (
+        "local"
+        if native_fixtures_allowed()
+        else "worker"
+        if settings.document_worker
+        else "ilovepdf"
+        if client_from_settings(settings) is not None
+        else "none"
+    )
+    return {
+        "reader": reader,
+        "keys_set": {
+            "EZO_ILOVEPDF_PUBLIC_KEY": settings.ilovepdf_public_key is not None,
+            "EZO_ILOVEPDF_SECRET_KEY": settings.ilovepdf_secret_key is not None,
+        },
+        "probe": "not run: POST /api/status/documents/test starts one iLovePDF task "
+        "(no file is uploaded or processed)",
+    }
+
+
+@router.post("/status/documents/test", dependencies=[Depends(rate_limit("chat"))])
+async def test_documents(
+    services: ServicesDep, session: SessionDep, user: CurrentUser
+) -> dict[str, object]:
+    """The owner's explicit iLovePDF key test: ONE real request that starts a task.
+
+    No file is uploaded or processed. Result: ok / auth / quota / rate_limited /
+    unavailable / timeout, and the account's remaining file credits when iLovePDF says."""
+    _require_owner(services, user, "test the document reader")
+    services.daily_limiter.check(f"ilovepdf-test:{user.id}", DOCUMENT_READER_PROBE_PER_DAY)
+    client = client_from_settings(services.settings)
+    if client is None:
+        return {"configured": False, "status": "not_configured", "message": ""}
+    remaining: int | None = None
+    try:
+        remaining = await client.check()
+        outcome, message = "ok", ""
+    except ILovePdfError as exc:
+        outcome, message = exc.code, exc.message
+    audit(session, user.id, "documents.reader_test", "ilovepdf", "ilovepdf", {"outcome": outcome})
+    await session.commit()
+    return {
+        "configured": True,
+        "status": outcome,
+        "message": message[:200],
+        "remaining_files": remaining,
+    }
 
 
 @router.get("/me", dependencies=limited)

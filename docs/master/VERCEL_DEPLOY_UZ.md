@@ -14,7 +14,8 @@ Ikkalasi alohida Vercel loyihasi bo‘ladi, ma'lumotlar bazasi va fayllar esa Su
   va yangi qarorlar kuzatuvi bajariladi.
 - Yuklanadigan fayl 4 MB gacha bo‘lishi mumkin (Vercel cheklovi).
 - PDF/DOCX/EPUB'ni o‘qiydigan alohida yopiq ishchi (Docker) va SkillForge qafasi
-  Vercel'da ishlamaydi. TXT, MD, CSV va Excel ishlaydi.
+  Vercel'da ishlamaydi. TXT, MD va CSV doim ishlaydi. PDF, Word, Excel, PowerPoint va
+  rasmlar iLovePDF kalitlari qo‘shilsa o‘qiladi (pastdagi «iLovePDF» bo‘limi).
 - Vercel **Hobby** tarifi faqat notijorat foydalanish uchun. Hokimiyat ishi uchun **Pro**
   tarifi kerak (~$20/oy). Tarifni egasi o‘zi tanlaydi.
 
@@ -135,6 +136,34 @@ Sozlash (bir marta):
 3. Webhook'ni bir marta ro‘yxatdan o‘tkazing (egasi akkaunti bilan):
    `POST /api/telegram/webhook/register`. Holatini `GET /api/telegram/webhook/status` ko‘rsatadi.
    Webhook yoqilgach, cron Telegram'ni o‘qimaydi (Telegram ikkalasiga birdan ruxsat bermaydi).
+
+## 6. iLovePDF: hujjatlarni o‘qish (ixtiyoriy)
+
+Vercel'da PDF, Word (DOC/DOCX), Excel (XLS/XLSX), PowerPoint (PPT/PPTX), ODT/ODS/ODP va
+rasmlarni (JPG, PNG, …) iLovePDF o‘qiydi. Fayl iLovePDF serverlariga yuboriladi, EZO
+faqat chiqarilgan matnni saqlaydi va qidiruvga qo‘shadi. Asl fayl saqlanmaydi.
+
+1. developer.ilovepdf.com'dagi loyihangizdan **Public key** va **Secret key**ni oling.
+2. Vercel → **ezo-api** → Settings → Environment Variables (Production) bo‘limiga qo‘shing:
+   `EZO_ILOVEPDF_PUBLIC_KEY` va `EZO_ILOVEPDF_SECRET_KEY`. Kalitlarni chatga yozmang.
+3. API'ni qayta deploy qiling (o‘zgaruvchilar faqat yangi deploy'da o‘qiladi).
+4. Tekshirish (egasi akkaunti bilan):
+   - `GET /api/status/documents` hech narsani chaqirmaydi. U faqat `reader: "ilovepdf"`
+     ekanini va kalitlar qo‘yilgan-qo‘yilmaganini ko‘rsatadi.
+   - `POST /api/status/documents/test` iLovePDF'ga bitta haqiqiy so‘rov yuboradi. U faqat
+     vazifa ochadi, fayl yuklamaydi. Javobda `ok` / `auth` / `quota` holati va qolgan fayl
+     limiti (`remaining_files`) bo‘ladi.
+
+Qanday ishlaydi:
+
+- Matnli PDF bir qadamda o‘qiladi (`extract`).
+- Word, Excel va PowerPoint avval PDF'ga aylantiriladi (`officepdf`), keyin o‘qiladi.
+- Skaner qilingan PDF va rasmlar uchun OCR (`pdfocr`) ishlatiladi. U o‘zbek (lotin va
+  kirill), rus va ingliz tillarini taniydi.
+- Har bir qadam iLovePDF hisobidagi fayl limitidan sarflanadi. Bir xil fayl o‘sha nom bilan qayta
+  yuklansa, iLovePDF'ga qayta yuborilmaydi.
+- Lokal Docker'da `documents` ishchisi yoqilgan bo‘lsa, fayllar serverda qoladi va
+  iLovePDF ishlatilmaydi.
 
 ## Eslatma: avtomatik deploy o‘chirilgan
 
