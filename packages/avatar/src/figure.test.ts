@@ -11,7 +11,7 @@ describe("buildFigure", () => {
       expect(figure.data.length).toBe(figure.count * 4);
       expect(figure.extra.length).toBe(figure.count * 2);
       for (const [kind, n] of Object.entries(figure.counts)) {
-        if (kind === "terrain" && figure === low) expect(n).toBe(0);
+        if (kind === "orbit" || kind === "pulse" || (kind === "terrain" && figure === low)) expect(n).toBe(0);
         else expect(n, kind).toBeGreaterThan(30);
       }
     }
@@ -72,14 +72,17 @@ describe("buildFigure", () => {
 });
 
 it("holographic profile keeps contour anatomy and voice light without illustrative facial features", () => {
-  const figure = buildFigure({ quality: "low", terrain: true, style: "holographic" });
+  const figure = buildFigure({ quality: "low", terrain: true, style: "holographic", mountainScene: true });
   for (const part of ["eye", "lid", "brow", "mouth"] as const) expect(figure.counts[part]).toBe(0);
-  for (const part of ["head", "body", "core", "terrain"] as const) expect(figure.counts[part]).toBeGreaterThan(0);
+  for (const part of ["head", "body", "core", "terrain", "orbit", "pulse"] as const) expect(figure.counts[part]).toBeGreaterThan(0);
   expect(figure.positions.every(Number.isFinite)).toBe(true);
+  expect(figure.count).toBeLessThan(20_000);
+  expect(figure.mountainFaces.length).toBeGreaterThan(0);
+  expect(figure.mountainFaces.length % 15).toBe(0);
 });
 
 it("joins neighbouring points of one contour into short filaments, never across kinds", () => {
-  const figure = buildFigure({ quality: "high", terrain: true, style: "holographic" });
+  const figure = buildFigure({ quality: "high", terrain: true, style: "holographic", mountainScene: true });
   const { lines, positions, data } = figure;
   expect(lines.length % 2).toBe(0);
   expect(lines.length / 2).toBeGreaterThan(figure.count / 3);

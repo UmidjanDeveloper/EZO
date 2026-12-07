@@ -30,6 +30,8 @@ attribute vec3 aPos;
 attribute vec4 aData;
 attribute vec2 aExtra;
 uniform mat4 uVP;
+uniform float uTerrainWidth;
+uniform float uAssembly;
 uniform float uTime;
 uniform float uLevel;
 uniform float uEnergy;
@@ -58,8 +60,13 @@ varying float vAlpha;
 varying float vLine;
 ${TURN}
 const vec3 KEY_DIR = vec3(-0.42, 0.55, 0.72); // soft key light from the upper left, in front
+#ifdef MOUNTAIN_SCENE
+const vec3 BLUE = vec3(0.035, 0.32, 0.70);
+const vec3 CYAN = vec3(0.10, 0.85, 1.0);
+#else
 const vec3 BLUE = vec3(0.12, 0.48, 1.0);
 const vec3 CYAN = vec3(0.45, 0.9, 1.0);
+#endif
 const vec3 WARM = vec3(1.0, 0.33, 0.05);
 const vec3 GOLD = vec3(1.0, 0.78, 0.32);
 const vec3 VIOLET = vec3(0.55, 0.5, 1.0);
@@ -98,8 +105,13 @@ void main() {
     float key = max(0.0, dot(normalize(vec3(aExtra.x, 0.25, aExtra.y)), normalize(KEY_DIR)));
     float w = clamp(face * uWarmth * (1.25 + 0.8 * uLevel), 0.0, 1.0);
     col = mix(mix(BLUE, CYAN, rim * 0.5 + scan + key * 0.25), mix(WARM, GOLD, face * face * (0.3 + 0.7 * uLevel)), w);
+#ifdef MOUNTAIN_SCENE
+    alpha = bright * (0.15 + 0.72 * rim * rim + 0.09 * key) * smoothstep(-0.55, 0.05, n.z) * smoothstep(-0.04, 0.16, aPos.y) + w * 0.64 + scan * 0.23;
+    size = 1.55 + w * 1.25;
+#else
     alpha = bright * (0.42 + 0.6 * rim * rim + 0.2 * key) * smoothstep(-0.55, 0.05, n.z) * smoothstep(-0.04, 0.16, aPos.y) + w * 0.55 + scan * 0.6;
     size = 2.1 + w;
+#endif
   } else if (kind < 1.5) {
     // Neck rings and chest arcs.
     p.y += breath;
@@ -107,14 +119,25 @@ void main() {
     float rim = 1.0 - abs(n.z);
     float key = max(0.0, dot(normalize(vec3(aExtra.x, 0.2, aExtra.y)), normalize(KEY_DIR)));
     col = mix(BLUE, CYAN, 0.25 * bright + scan + 0.2 * key);
+#ifdef MOUNTAIN_SCENE
+    alpha = bright * (0.23 + 0.88 * rim * rim + 0.1 * key) + scan * 0.5;
+    size = 1.35;
+#else
     alpha = bright * (0.5 + 0.5 * rim * rim + 0.16 * key) + scan * 0.5;
     size = 1.9;
+#endif
   } else if (kind < 2.5) {
     // Silhouette edge.
     p.y += breath * (p.y < -0.05 ? 1.0 : 0.5);
+#ifdef MOUNTAIN_SCENE
+    col = mix(CYAN, vec3(0.75, 0.97, 1.0), 0.11 + 0.28 * uEnergy);
+    alpha = bright * (0.75 + 0.25 * sin(t * 3.0 + seed * 20.0) * uEnergy) + scan * 0.4;
+    size = 3.05;
+#else
     col = mix(CYAN, vec3(0.75, 0.97, 1.0), 0.3 + 0.4 * uEnergy);
     alpha = bright * (0.75 + 0.25 * sin(t * 3.0 + seed * 20.0) * uEnergy) + scan * 0.4;
     size = 2.6;
+#endif
   } else if (kind < 3.5) {
     // Halo: drifts outwards, is drawn in while listening, swirls while thinking.
     float life = fract(t * (0.05 + 0.08 * uEnergy + seed * 0.04) + seed * 13.0);
@@ -141,13 +164,27 @@ void main() {
     p.y += cos(t * 1.1 + seed * 30.0) * 0.012 + breath * 0.5;
     col = mix(WARM, GOLD, warm * (0.4 + 0.6 * uLevel));
     alpha = bright * (0.08 + 0.08 * warm) * uWarmth * (0.75 + 0.8 * uLevel);
+#ifdef MOUNTAIN_SCENE
+    size = 14.0 + 17.0 * bright * (0.7 + 0.6 * uLevel);
+#else
     size = 10.0 + 13.0 * bright * (0.7 + 0.6 * uLevel);
+#endif
   } else if (kind < 6.5) {
     // Mountains: twinkling crests, a few warm sparks.
+#ifdef MOUNTAIN_SCENE
+    p.x *= uTerrainWidth;
+    float twinkle = 0.65 + 0.35 * sin(t * (1.0 + seed * 2.0) + seed * 60.0);
+    col = mix(mix(vec3(0.02, 0.22, 0.55), CYAN, bright * 0.92), mix(WARM, GOLD, 0.55 + seed * 0.45), warm);
+    float shimmer = sin(aPos.x * 5.2 - t * 1.35 + aPos.z * 2.8);
+    alpha = (bright * (0.36 + bright * 1.27) + warm * 0.35)
+      * (0.84 + 0.16 * twinkle + 0.09 * shimmer);
+    size = 1.55 + bright * 1.8 + warm * 0.9;
+#else
     float twinkle = 0.65 + 0.35 * sin(t * (1.0 + seed * 2.0) + seed * 60.0);
     col = mix(mix(vec3(0.1, 0.35, 0.95), CYAN, bright * 0.6), mix(WARM, GOLD, seed), warm);
     alpha = (bright * 1.7 + warm * 1.1) * twinkle * (0.8 + 0.25 * uLevel);
     size = 3.9 + warm * 1.8;
+#endif
   } else if (kind < 7.5) {
     // Chest light: beats faster and brighter while EZO works.
     p.y += breath;
@@ -194,7 +231,7 @@ void main() {
     col = mix(BLUE, CYAN, 0.6 + 0.3 * uListen);
     alpha = bright * 0.8;
     size = 2.3;
-  } else {
+  } else if (kind < 11.5) {
     // Lips: the lower lip and the jaw open with the voice; corners lift with a smile.
     float lower = aExtra.y;
     float corner = aExtra.x * aExtra.x;
@@ -205,9 +242,40 @@ void main() {
     col = mix(GOLD, vec3(1.0, 0.95, 0.85), 0.45 + 0.5 * open);
     alpha = bright * (0.7 + 0.3 * uWarmth) * (0.8 + 0.2 * uSpeak) + open * 0.3;
     size = 2.9 + open * 1.4;
+  } else if (kind < 12.5) {
+    // A scan travels through the fixed instrument arcs while EZO thinks.
+    float angle = aExtra.x * 6.2831853;
+    float sweep = pow(max(0.0, cos(angle - t * 1.3)), 12.0);
+    col = mix(CYAN, GOLD, sweep * (0.18 + 0.48 * uThink));
+    alpha = bright * (0.57 + sweep * (0.42 + 1.1 * uThink) + 0.18 * uListen);
+    size = 1.95 + sweep * 0.8;
+  } else {
+    // The chest pulse expands through the local coordinates of each ring.
+    float cycle = fract(t * (0.41 + 0.33 * uSpeak) + warm * 0.50);
+    float radius = 0.032 + cycle * (0.22 + 0.045 * uLevel);
+    p.xy += vec2(aExtra.x, aExtra.y * 0.52) * radius;
+    col = mix(CYAN, GOLD, 0.15 + 0.55 * uSpeak);
+    alpha = bright * sin(cycle * 3.1415926) * (0.52 + 0.54 * uLevel) * (1.0 - cycle);
+    size = 1.65;
   }
 
-  if (abs(kind - 6.0) > 0.5) p = turn(p);
+  bool isTerrain = abs(kind - 6.0) < 0.5;
+  bool isOrbit = abs(kind - 12.0) < 0.5;
+  if (!isTerrain && !isOrbit) p = turn(p);
+  if (uAssembly < 1.0) {
+    if (isTerrain || isOrbit) {
+      alpha *= smoothstep(0.39, 0.98, uAssembly);
+    } else {
+      float delay = 0.26 * seed + 0.1 * smoothstep(-1.6, 1.25, aPos.y);
+      float assembled = smoothstep(delay, delay + 0.63, uAssembly);
+      float angle = seed * 38.0 + (1.0 - assembled) * 3.5;
+      float radius = (0.2 + 1.25 * seed) * (1.0 - assembled);
+      vec3 origin = vec3(cos(angle) * radius, -1.33 + sin(angle) * radius * 0.42, sin(angle) * radius);
+      p = mix(origin, p, assembled);
+      alpha *= smoothstep(0.0, 0.32, assembled);
+      if (uLine > 0.5) alpha *= smoothstep(0.84, 1.0, uAssembly);
+    }
+  }
   col = mix(col, VIOLET, uThink * 0.18);
   col = mix(col, GOLD, burst + uSuccess * 0.25);
   alpha += burst * 0.8;
@@ -223,10 +291,18 @@ void main() {
   vAlpha = clamp(alpha, 0.0, 1.0);
   // Line pass: the same points joined into 1 px filaments along their contour.
   vLine = uLine;
+#ifdef MOUNTAIN_SCENE
+  if (uLine > 0.5) vAlpha = clamp(alpha * (kind > 5.5 && kind < 6.5 ? 0.48 : 0.42), 0.0, 1.0);
+#else
   if (uLine > 0.5) vAlpha = clamp(alpha * (kind > 5.5 && kind < 6.5 ? 0.26 : 0.62), 0.0, 1.0);
+#endif
   // Glow pass: a share of the points drawn again as wide, faint sprites (a cheap bloom).
   if (uGlow > 0.5) {
+#ifdef MOUNTAIN_SCENE
+    bool skip = seed > 0.2 || (kind > 4.5 && kind < 5.5) || (isTerrain && max(warm, bright) < 0.75);
+#else
     bool skip = seed > 0.2 || (kind > 4.5 && kind < 5.5) || (kind > 5.5 && kind < 6.5 && warm < 0.5);
+#endif
     if (skip) {
       gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
       gl_PointSize = 1.0;
@@ -251,7 +327,11 @@ void main() {
   vec2 c = gl_PointCoord * 2.0 - 1.0;
   float r2 = dot(c, c);
   if (r2 > 1.0) discard;
+#ifdef MOUNTAIN_SCENE
+  float a = vAlpha * (0.82 * exp(-r2 * 5.4) + 0.18 * exp(-r2 * 1.9));
+#else
   float a = vAlpha * exp(-r2 * 3.2);
+#endif
   gl_FragColor = vec4(vColor * a, a);
 }
 `;
@@ -271,5 +351,55 @@ export const MASK_FRAGMENT = /* glsl */ `
 precision mediump float;
 void main() {
   gl_FragColor = vec4(0.0);
+}
+`;
+
+
+export const MOUNTAIN_VERTEX = /* glsl */ `
+attribute vec3 aPos;
+attribute vec2 aSlope;
+uniform mat4 uVP;
+uniform float uTerrainWidth;
+varying mediump vec3 vRock;
+varying mediump vec2 vSlope;
+void main() {
+  vRock = aPos;
+  vSlope = aSlope;
+  gl_Position = uVP * vec4(aPos.x * uTerrainWidth, aPos.yz, 1.0);
+}
+`;
+
+export const MOUNTAIN_FRAGMENT = /* glsl */ `
+precision mediump float;
+uniform float uAssembly;
+varying mediump vec3 vRock;
+varying mediump vec2 vSlope;
+
+float hashRock(vec2 p) {
+  vec3 q = fract(vec3(p.xyx) * 0.1031);
+  q += dot(q, q.yzx + 33.33);
+  return fract((q.x + q.y) * q.z);
+}
+float noiseRock(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hashRock(i), hashRock(i + vec2(1.0, 0.0)), f.x),
+    mix(hashRock(i + vec2(0.0, 1.0)), hashRock(i + vec2(1.0)), f.x), f.y);
+}
+void main() {
+  vec2 rock = vec2(vRock.x * 1.2 + vRock.z * 2.4, vRock.y * 2.1);
+  float veins = noiseRock(rock * 4.2);
+  float grain = 0.58 * noiseRock(rock * 12.0) + 0.42 * noiseRock(rock * 42.0);
+  float fissure = pow(1.0 - abs(2.0 * veins - 1.0), 10.0);
+  float flecks = smoothstep(0.92, 0.99, hashRock(floor(rock * 157.0)));
+  float crest = exp(-vSlope.y * 24.0);
+  float cliff = vSlope.x * (0.29 + grain * 0.71);
+  float bottomFade = 1.0 - smoothstep(0.73, 1.0, vSlope.y);
+  vec3 color = vec3(0.018, 0.045, 0.080)
+    + vec3(0.034, 0.19, 0.28) * cliff
+    + vec3(0.038, 0.35, 0.52) * (crest * 0.48 + flecks * cliff * 0.56)
+    + vec3(0.33, 0.13, 0.016) * fissure * grain * cliff;
+  float opacity = smoothstep(0.39, 0.98, uAssembly) * bottomFade * 0.97;
+  gl_FragColor = vec4(color * opacity, opacity);
 }
 `;

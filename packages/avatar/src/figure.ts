@@ -22,6 +22,8 @@ export const KIND = {
   lid: 9, // upper eyelid line (closes with the blink)
   brow: 10, // eyebrow arcs
   mouth: 11, // lips and the jaw line below them
+  orbit: 12, // segmented instrument arcs behind the head
+  pulse: 13, // expanding rings over the sternum
 } as const;
 export type KindName = keyof typeof KIND;
 
@@ -29,6 +31,7 @@ export interface FigureOptions {
   quality: "high" | "low";
   /** Mountains behind the figure (off for small views such as the desktop pill). */
   terrain: boolean;
+  mountainScene?: boolean;
   /** Reference-style contour face, without illustrative eyes/lips. */
   style?: "expressive" | "holographic";
   seed?: number;
@@ -49,6 +52,8 @@ export interface Figure {
   counts: Record<KindName, number>;
   /** Filled silhouette (x, y pairs, triangles) used to hide what is behind the figure. */
   silhouette: Float32Array;
+  /** Interleaved x, y, z, light and slope depth for mountain surface triangles. */
+  mountainFaces: Float32Array;
   /**
    * Pairs of point indices drawn as thin 1 px segments: neighbours along the same contour,
    * ridge or vein, so the lines read as continuous filaments rather than dotted rows.
@@ -232,7 +237,7 @@ class Builder {
   positions: number[] = [];
   data: number[] = [];
   extra: number[] = [];
-  counts: Record<KindName, number> = { head: 0, body: 0, outline: 0, halo: 0, vein: 0, core: 0, terrain: 0, emblem: 0, eye: 0, lid: 0, brow: 0, mouth: 0 };
+  counts: Record<KindName, number> = { head: 0, body: 0, outline: 0, halo: 0, vein: 0, core: 0, terrain: 0, emblem: 0, eye: 0, lid: 0, brow: 0, mouth: 0, orbit: 0, pulse: 0 };
 
   constructor(readonly random: () => number) {}
 
@@ -508,6 +513,45 @@ function addFeatures(b: Builder, density: number): void {
   }
 }
 
+function addEars(b: Builder, high: boolean): void {
+  const steps = high ? 40 : 26;
+  for (const side of [-1, 1]) {
+    for (const inner of [false, true]) {
+      for (let i = 0; i <= steps; i++) {
+        const t = i / steps;
+        const y = (inner ? 0.60 : 0.66) - t * (inner ? 0.17 : 0.29);
+        const curve = Math.sin(Math.PI * t) * (1.16 - 0.32 * t);
+        const edge = headWidth(y) - 0.012 + curve * (inner ? 0.028 : 0.068);
+        b.push("outline", side * edge, y, 0.02 + curve * 0.013, inner ? 0.35 : 0.77, 0);
+      }
+    }
+  }
+}
+
+function addInstruments(b: Builder, high: boolean): void {
+  for (let ring = 0; ring < 2; ring++) {
+    const samples = high ? 280 : 185;
+    const radius = 0.85 + ring * 0.135;
+    for (let i = 0; i < samples; i++) {
+      const turn = i / samples;
+      const section = (turn * (ring ? 12 : 6)) % 1;
+      if (section > (ring ? 0.37 : 0.77)) continue;
+      const angle = turn * 2 * Math.PI;
+      b.push("orbit", Math.cos(angle) * radius, 0.64 + Math.sin(angle) * radius * 0.87,
+        -0.62, ring ? 0.32 : 0.39, ring, turn);
+    }
+  }
+  const chestZ = bodyFront(CHEST.x, CHEST.y) + 0.03;
+  for (let ring = 0; ring < 2; ring++) {
+    const samples = high ? 128 : 85;
+    for (let i = 0; i < samples; i++) {
+      const angle = i / samples * Math.PI * 2;
+      b.push("pulse", CHEST.x, CHEST.y + 0.03, chestZ, 0.65, ring,
+        Math.cos(angle), Math.sin(angle));
+    }
+  }
+}
+
 function addTerrain(b: Builder, step: number, fill: number, seed: number): void {
   const r = b.random;
   // Ridge lines at increasing distance: bright crests with dust below them. Layer -1 is a
@@ -534,6 +578,81 @@ function addTerrain(b: Builder, step: number, fill: number, seed: number): void 
       }
     }
   }
+}
+
+function addMountainRange(b: Builder, step: number, fill: number, seed: number): Float32Array {
+  const r = b.random;
+  const faces: number[] = [];
+  // Layered mountain faces. Reuse the ridged noise for both the crest and the
+  // contours below it so that the gold seams follow the rock instead of floating.
+  for (let layer = 2; layer >= 0; layer--) {
+    const z = -1.4 - layer * 1.02;
+    const reach = 6.4 + layer * 1.3;
+    const dx = step * (fill === 3 ? 1.32 : 2.2) * (1 + layer * 0.23);
+    const bands = fill === 3 ? 8 : 4;
+    const crest = (x: number) => {
+      const side = smoothstep(0.48, 1.82, Math.abs(x));
+      const peak = (center: number, width: number) =>
+        Math.max(0, 1 - Math.abs((x - center) / width));
+      const left = peak(-2.06 - layer * 0.64, 1.16);
+      const right = peak(2.18 + layer * 0.72, 1.33);
+      const foothills = Math.max(peak(-3.47 - layer, 0.97), peak(3.63 + layer, 1.23));
+      const profile = 0.84 * Math.max(left, right) + 0.35 * foothills;
+      const detail = ridges(x * 1.18 + layer * 7, layer + 1.3, seed);
+      return -1.43 + layer * 0.28 + side * (0.45 + profile + detail * 0.49);
+    };
+
+    // Triangulate the slopes behind their luminous points. Break up the surface
+    // along the gullies so a range has separate lit and shadowed rock faces.
+    const surface = (x: number, depth: number): [number, number, number] => {
+      const shift = depth * 0.36 * Math.sign(x);
+      const grain = ridges(x * 1.53, depth * 4.2 + layer * 2.8, seed + 9);
+      const folds = (ridges(x * 4.5 - depth * 2.4, layer + 5, seed) - 0.5) * depth * 0.24;
+      return [x, crest(x + shift) - depth * (1.0 + 0.39 * grain) + folds,
+        z + depth * 0.34 - 0.045];
+    };
+    const meshBands = 17;
+    const meshStep = 0.105 + layer * 0.02;
+    for (let band = 0; band < meshBands; band++) {
+      const upper = band / meshBands;
+      const lower = (band + 1) / meshBands;
+      for (let x = -reach; x < reach; x += meshStep) {
+        const a = surface(x, upper);
+        const b = surface(x + meshStep, upper);
+        const c = surface(x, lower);
+        const d = surface(x + meshStep, lower);
+        const light = (slope: number, offset: number) =>
+          (1 - layer * 0.16) * (0.32 + 0.60 * smoothstep(-0.095, 0.095, slope)
+            + offset * 0.20);
+        const l1 = light(b[1] - a[1], hash(x, band, seed));
+        const l2 = light(d[1] - c[1], hash(x + 5, band, seed));
+        faces.push(...a, l1, upper, ...b, l1, upper, ...c, l1, lower,
+          ...b, l2, upper, ...d, l2, lower, ...c, l2, lower);
+      }
+    }
+
+    for (let band = 0; band <= bands; band++) {
+      const depth = band / bands;
+      for (let x = -reach; x <= reach; x += dx) {
+        const shift = depth * 0.36 * Math.sign(x);
+        const crestX = x + shift;
+        const grain = ridges(x * 1.53, depth * 4.2 + layer * 2.8, seed + 9);
+        const y = crest(crestX) - depth * (1.0 + 0.39 * grain);
+        const seam = band === Math.round(bands * (layer % 2 ? 0.39 : 0.57));
+        const gold = seam ? 0.58 + grain * 0.42 : 0;
+        const brightness = band === 0 ? 0.94 - layer * 0.07
+          : seam ? 0.72 - layer * 0.07 : (0.13 + grain * 0.46) * (1 - depth * 0.55);
+        b.push("terrain", x, y, z + depth * 0.34, brightness, gold);
+        if ((band === 0 || seam) && r() < (fill === 3 ? 0.75 : 0.35)) {
+          b.push(
+            "terrain", x + (r() - 0.5) * dx * 2, y - r() * 0.065,
+            z - 0.018, 0.17 + r() * 0.29, gold * r(),
+          );
+        }
+      }
+    }
+  }
+  return new Float32Array(faces);
 }
 
 /** Filled figure outline (triangles), slightly inside the bright edge. */
@@ -563,7 +682,18 @@ export function buildFigure(options: FigureOptions): Figure {
   addCore(b, high ? 900 : 420);
   addEmblem(b);
   if (options.style !== "holographic") addFeatures(b, high ? 1 : 0.6);
-  if (options.terrain) addTerrain(b, high ? 0.016 : 0.028, high ? 3 : 2, seed);
+  let mountainFaces: Float32Array = new Float32Array();
+  if (options.terrain) {
+    if (options.mountainScene) {
+      if (options.style === "holographic") {
+        addEars(b, high);
+        addInstruments(b, high);
+      }
+      mountainFaces = addMountainRange(b, high ? 0.016 : 0.028, high ? 3 : 2, seed);
+    } else {
+      addTerrain(b, high ? 0.016 : 0.028, high ? 3 : 2, seed);
+    }
+  }
   const count = Object.values(b.counts).reduce((sum, n) => sum + n, 0);
   const positions = new Float32Array(b.positions);
   const data = new Float32Array(b.data);
@@ -574,6 +704,7 @@ export function buildFigure(options: FigureOptions): Figure {
     extra: new Float32Array(b.extra),
     counts: b.counts,
     silhouette: silhouette(0.02),
+    mountainFaces,
     lines: contourLines(positions, data, count),
   };
 }

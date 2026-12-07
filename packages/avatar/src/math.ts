@@ -74,14 +74,14 @@ const FOV = (40 * Math.PI) / 180;
  * Frames the figure: "bust" shows the head and shoulders (the main stage),
  * "head" fills a small view with the face (the desktop pill).
  */
-export function frameCamera(framing: Framing, aspect: number): Camera {
-  const [top, bottom, halfWidth] = framing === "head" ? [1.5, -0.25, 0.75] : [1.55, -1.75, 1.2];
+export function frameCamera(framing: Framing, aspect: number, mountainScene = false): Camera {
+  const [top, bottom, halfWidth] = framing === "head" ? [1.5, -0.25, 0.75] : mountainScene ? [1.88, -1.74, 1.36] : [1.55, -1.75, 1.2];
   const centerY = (top + bottom) / 2;
   const tan = Math.tan(FOV / 2);
   const fitHeight = (top - bottom) / 2 / tan;
   const fitWidth = halfWidth / (tan * Math.max(aspect, 0.1));
   // Narrow (phone) views may crop the shoulders a little rather than shrink the face.
-  const distance = Math.min(Math.max(fitHeight, fitWidth), fitHeight * (framing === "head" ? 1.6 : 1.12));
+  const distance = Math.min(Math.max(fitHeight, fitWidth), fitHeight * (framing === "head" ? 1.6 : mountainScene ? 1.3 : 1.12));
   const eye = [0, centerY + 0.22, distance] as const;
   const view = lookAt(eye, [0, centerY, 0]);
   return { viewProjection: multiply(perspective(FOV, aspect, 0.1, 40), view), distance };

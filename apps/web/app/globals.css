@@ -221,3 +221,7 @@ body {
     font-size: max(16px, 1em) !important;
   }
 }
+
+.ezo-mountain-scene {
+  background: radial-gradient(ellipse at 50% 75%, #07141d 0%, #020509 60%, #010203 100%);
+}
