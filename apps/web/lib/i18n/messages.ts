@@ -569,6 +569,7 @@ const uz = {
         "time-limit": "Jonli suhbat vaqti tugadi. Davom etish uchun robotga bosing.",
         idle: "Bir necha daqiqa jim turdingiz — jonli suhbatni yopdim. Gaplashish uchun robotga bosing.",
         "provider-ended": "Jonli suhbat yakunlandi. Davom etish uchun robotga bosing.",
+        goodbye: "Suhbat yakunlandi, mikrofon o‘chdi. Kerak bo‘lsa, robotga bosing.",
       },
       failed: {
         "mic-denied": "Mikrofonga ruxsat berilmagan. Brauzerda mikrofonga ruxsat bering.",
@@ -1597,6 +1598,7 @@ const en: Messages = {
         "time-limit": "The live conversation reached its time limit. Tap the robot to continue.",
         idle: "Nobody spoke for a few minutes, so I closed the live conversation. Tap the robot to talk.",
         "provider-ended": "The live conversation ended. Tap the robot to continue.",
+        goodbye: "Conversation ended, microphone off. Tap the robot when you need me.",
       },
       failed: {
         "mic-denied": "Microphone permission refused. Allow the microphone in the browser.",
@@ -2623,6 +2625,7 @@ const ru: Messages = {
         "time-limit": "Время живого разговора истекло. Нажмите на робота, чтобы продолжить.",
         idle: "Несколько минут никто не говорил — я закрыл живой разговор. Нажмите на робота, чтобы поговорить.",
         "provider-ended": "Живой разговор завершён. Нажмите на робота, чтобы продолжить.",
+        goodbye: "Разговор завершён, микрофон выключен. Нажмите на робота, когда понадоблюсь.",
       },
       failed: {
         "mic-denied": "Нет доступа к микрофону. Разрешите микрофон в браузере.",

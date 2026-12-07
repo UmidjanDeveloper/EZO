@@ -192,6 +192,11 @@ def instructions(language: Language | None, about_user: Sequence[str] = ()) -> s
         ),
         ('- Sonlar, sanalar va pulni eshitishga qulay ayt ("83,5 foiz", "o\'n ikkinchi dekabr").'),
         ("- Vaziyatga mos yengil hazil mumkin; fuqarolar yoki qiyinchiliklar ustidan kulma."),
+        (
+            '- Foydalanuvchi suhbatni yakunlasa ("yo\'q, rahmat", "hech narsa kerak emas", '
+            '"xayr"), bitta qisqa xayrlashuv gapi ayt (masalan "Mayli, kerak bo\'lsa '
+            "chaqiring.\") va savol berma: shundan keyin mikrofon o'zi o'chadi."
+        ),
         "",
         f'EZO TIZIMI ("{TOOL_NAME}" asbobi)',
         "- Salomlashish, hol-ahvol va oddiy suhbatga o'zing javob ber.",
