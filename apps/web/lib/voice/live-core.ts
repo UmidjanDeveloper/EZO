@@ -7,7 +7,7 @@ import type { LanguageCode, RealtimeProvider } from "@ezo/shared";
 import { ApiError } from "@ezo/shared";
 
 export type LivePhase = "connecting" | "listening" | "thinking" | "speaking";
-export type LiveEndReason = "stopped" | "time-limit" | "idle" | "provider-ended";
+export type LiveEndReason = "stopped" | "time-limit" | "idle" | "provider-ended" | "goodbye";
 export type LiveFailure = "mic-denied" | "no-mic" | "unsupported" | "quota" | "not-configured" | "connect-failed" | "dropped";
 
 export interface LiveEvents {

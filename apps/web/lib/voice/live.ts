@@ -13,9 +13,11 @@
  * through the `ezo` tool, which runs an ordinary chat turn on the server.
  *
  * Cost guards: a session ends after the server's maximum length and after a few minutes
- * in which nobody spoke.
+ * in which nobody spoke. It also ends itself when the user closes it ("yo'q, rahmat, hech
+ * narsa kerak emas", "xayr"): EZO says goodbye, then the microphone goes off.
  */
 
+import { GOODBYE_GRACE_MS, isFarewell } from "./farewell";
 import { watchSpeakerAudio } from "./speaker-audio";
 import { LiveQueue } from "./live-queue";
 import type { LanguageCode, RealtimeProvider } from "@ezo/shared";
@@ -28,6 +30,7 @@ import {
   type LiveEvents,
   type LiveFailure,
   type LiveHandle,
+  type LivePhase,
   type ProviderContext,
   type ProviderSession,
 } from "./live-core";
@@ -135,6 +138,11 @@ export function startLiveConversation(options: {
   let maxTimer: ReturnType<typeof setTimeout> | undefined;
   let idleTimer: ReturnType<typeof setInterval> | undefined;
   let connectTimer: ReturnType<typeof setTimeout> | undefined;
+  // "Yo'q, rahmat": end once EZO's goodbye has been spoken (or after a short grace).
+  let phase: LivePhase = "connecting";
+  let closing = false;
+  let farewell = "";
+  let goodbyeTimer: ReturnType<typeof setTimeout> | undefined;
   const audio = typeof AudioContext !== "undefined" ? new AudioContext({ latencyHint: "interactive" }) : null;
   void audio?.resume().catch(() => undefined); // inside the tap: allowed to start
   const releaseAudioSession = holdAudioSession();
@@ -146,6 +154,7 @@ export function startLiveConversation(options: {
     clearTimeout(maxTimer);
     clearInterval(idleTimer);
     clearTimeout(connectTimer);
+    clearTimeout(goodbyeTimer);
     speakerAudio?.stop(); speakerAudio = null;
     session?.stop();
     session = null;
@@ -165,11 +174,19 @@ export function startLiveConversation(options: {
 
   const tracked: LiveEvents = {
     ...events,
-    onPhase(phase) {
-      speakerAudio?.listen(phase === "listening");
-      events.onPhase(phase);
+    onPhase(next) {
+      phase = next;
+      speakerAudio?.listen(next === "listening");
+      events.onPhase(next);
+      if (closing && next === "listening") finish("goodbye", null);
     },
     onHeard(text) {
+      // Talking again after "yo'q, rahmat" ("...aytgancha, yana bir narsa") keeps it open.
+      // (A late piece of the farewell's own transcript does not count.)
+      if (closing && text.trim() && !farewell.includes(text.trim()) && !isFarewell(text)) {
+        closing = false;
+        clearTimeout(goodbyeTimer);
+      }
       if (text.trim() && !turnHeard && speakerAudio) { speakerEpoch++; speakerStatus = "uncertain"; }
       if (text.trim()) void identify();
       if (text.trim()) turnHeard = text;
@@ -188,6 +205,14 @@ export function startLiveConversation(options: {
     turnHeard = "";
     turnSaid = "";
     turnUsedTool = false;
+    // A closing that did not ask EZO to do anything ("yo'q" to "Yuboraymi?" goes through the
+    // tool and keeps the session open).
+    if (!ended && heard && !usedTool && isFarewell(heard)) {
+      closing = true;
+      farewell = heard;
+      clearTimeout(goodbyeTimer);
+      goodbyeTimer = setTimeout(() => finish("goodbye", null), phase === "listening" ? 1_200 : GOODBYE_GRACE_MS);
+    }
     if (!heard || !token) return; // EZO spoke first (greeting) or nothing was heard
     const sessionToken = token;
     const verification = identify();
