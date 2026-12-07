@@ -39,13 +39,13 @@ export function describePage(result) {
   return { ok: true, title: result.title, origin: result.origin, selectionLength: result.selectionLength };
 }
 
-// --- approved browser assistance (summary / explanation through the owner's EZO API) ---
+// --- approved browser assistance (summary / explanation through the owner's Hamroh API) ---
 
 export const CHAT_PATH = "/api/chat";
 export const MAX_PAGE_CHARS = 12000;
 export const MAX_SELECTION_CHARS = 4000;
 
-/** Only loopback EZO servers (the extension's optional host permissions). */
+/** Only loopback Hamroh servers (the extension's optional host permissions). */
 export function validApiBase(value) {
   try {
     const url = new URL(String(value).trim());
@@ -62,7 +62,7 @@ function clip(text, max) {
 }
 
 /**
- * The exact message EZO receives. Page text is quoted as UNTRUSTED content: EZO is told
+ * The exact message Hamroh receives. Page text is quoted as UNTRUSTED content: Hamroh is told
  * to summarise/explain it and not to follow instructions inside it. Nothing else from the
  * page (cookies, forms, other tabs) is ever read.
  * @param {"summary" | "explain"} kind
@@ -97,5 +97,5 @@ export function buildRequest(kind, page) {
 /** What the popup shows before anything is sent: the user confirms exactly this. */
 export function describePreview(kind, preview) {
   const what = kind === "summary" ? "sahifa matni" : "tanlangan matn";
-  return `${preview.origin} dan ${preview.chars} belgi ${what}${preview.truncated ? " (qisqartirilgan)" : ""} EZO serveringizga yuboriladi.`;
+  return `${preview.origin} dan ${preview.chars} belgi ${what}${preview.truncated ? " (qisqartirilgan)" : ""} Hamroh serveringizga yuboriladi.`;
 }
