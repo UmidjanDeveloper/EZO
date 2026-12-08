@@ -13,12 +13,14 @@
 import { api } from "../api";
 import { voiceVolume } from "./engine";
 import { classifyStartError, type ProviderContext, type ProviderSession } from "./live-core";
+import { voiceFromBytes, createMouthTracker } from "./mouth";
 
 type VoiceSession = {
   endSession(): Promise<void>;
   sendUserMessage(text: string): void;
   sendContextualUpdate?(text: string): void;
   getOutputVolume(): number;
+  getOutputByteFrequencyData?(): Uint8Array;
   setVolume(options: { volume: number }): void;
 };
 
@@ -58,10 +60,14 @@ export function startElevenLabsLive(context: ProviderContext): ProviderSession {
     context.fail(failure, detail, retryable && !connected);
   };
 
+  const mouth = createMouthTracker();
   const meter = () => {
     if (closed) return;
     const level = speaking && conversation ? conversation.getOutputVolume() : 0;
     events.onLevel(Math.min(1, Math.max(0, level) * 2.5));
+    // The SDK resamples its output spectrum to 100–8000 Hz (the voice range).
+    const spectrum = speaking && conversation?.getOutputByteFrequencyData ? conversation.getOutputByteFrequencyData() : null;
+    events.onMouth?.(spectrum ? mouth.update(voiceFromBytes(spectrum, 100, 8000), performance.now()) : null);
     frame = requestAnimationFrame(meter);
   };
 

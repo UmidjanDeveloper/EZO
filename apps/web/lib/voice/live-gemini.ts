@@ -27,6 +27,7 @@ import {
   type GeminiEvent,
 } from "./gemini-protocol";
 import { classifyStartError, type ProviderContext, type ProviderSession } from "./live-core";
+import { voiceFromSamples, createMouthTracker } from "./mouth";
 
 /** Loudness (RMS) and number of 50 ms frames in a row that count as the user talking over Hamroh. */
 export const BARGE_IN_RMS = 0.06;
@@ -160,13 +161,16 @@ export function startGeminiLive(context: ProviderContext): ProviderSession {
     };
   };
 
+  const mouth = createMouthTracker();
   const meter = () => {
     if (closed || !analyser) return;
     const samples = new Float32Array(analyser.fftSize);
     analyser.getFloatTimeDomainData(samples);
     let sum = 0;
     for (const s of samples) sum += s * s;
-    events.onLevel(speakingNow() ? Math.min(1, Math.sqrt(sum / samples.length) * 9) : 0);
+    const speakingAt = speakingNow();
+    events.onLevel(speakingAt ? Math.min(1, Math.sqrt(sum / samples.length) * 9) : 0);
+    events.onMouth?.(speakingAt ? mouth.update(voiceFromSamples(samples, analyser.context.sampleRate), performance.now()) : null);
     frame = requestAnimationFrame(meter);
   };
 

@@ -32,7 +32,7 @@ import { CALLED_REPLY, type HandsFreeTrigger } from "@/lib/voice/handsfree";
 import { useHandsFree } from "@/lib/voice/use-hands-free";
 import { liveVoiceSupported, startLiveConversation, type LiveFailure, type LiveHandle, type LivePhase } from "@/lib/voice/live";
 import { bargeInAllowed, watchForBargeIn } from "@/lib/voice/barge-in";
-import { publishVoiceLevel } from "@/lib/voice/level";
+import { publishMouthShape, publishVoiceLevel } from "@/lib/voice/level";
 import { currentSubtitle, subtitleAt } from "@/lib/voice/subtitle";
 import type { useChatSession } from "./useChatSession";
 import { VoiceMemoryControls } from "./VoiceMemoryControls";
@@ -371,6 +371,7 @@ export function VoiceStage({
             setPhase(LIVE_PHASE[next]);
           },
           onLevel: (level) => isCurrent() && publishVoiceLevel(level),
+          onMouth: (shape) => isCurrent() && publishMouthShape(shape),
           onHeard: (text) => {
             if (!isCurrent()) return;
             setHeard(text);
@@ -390,6 +391,7 @@ export function VoiceStage({
             if (!isCurrent()) return;
             liveRef.current = null;
             publishVoiceLevel(0);
+            publishMouthShape(null);
             setLivePhase(null);
             setLiveAgent(undefined);
             if (!mountedRef.current) return;

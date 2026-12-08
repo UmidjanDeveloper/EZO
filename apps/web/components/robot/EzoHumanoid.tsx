@@ -5,7 +5,8 @@ import { cn } from "@ezo/ui";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { EzoState } from "@/lib/ezo-state";
 import { useI18n } from "@/lib/i18n/context";
-import { subscribeVoiceLevel } from "@/lib/voice/level";
+import { subscribeMouthShape, subscribeVoiceLevel } from "@/lib/voice/level";
+import type { MouthShape } from "@/lib/voice/mouth";
 import { NeuralAgents, STAGE_AGENTS } from "./NeuralAgents";
 import type { Portrait } from "./future-humanoid";
 import type { Mood } from "./stage";
@@ -71,7 +72,13 @@ export function EzoHumanoid({ state, framing = "bust", showAgents = false, activ
     let surface: Portrait | undefined;
     let avatar: EzoAvatar | undefined;
     let unsubscribe: (() => void) | undefined;
+    // The lips' shape from Hamroh's voice ("a" opens, "o"/"u" round, "i"/"e" spread, "s" shows teeth).
+    let mouth: MouthShape | null = null;
+    const unsubscribeMouth = subscribeMouthShape(shape => { mouth = shape; });
     let voiceFrame: VoiceFrame | undefined;
+    const size = { width: canvas.clientWidth, height: canvas.clientHeight };
+    const sizeObserver = new ResizeObserver(() => { size.width = canvas.clientWidth; size.height = canvas.clientHeight; });
+    sizeObserver.observe(canvas);
     let targetX = 0, targetY = 0, lastTime = 0;
     // Mood weights ease in and out, so a laugh or tears never snap on or off.
     const moods = { laugh: 0, happy: 0, sad: 0, cry: 0 };
@@ -114,10 +121,14 @@ export function EzoHumanoid({ state, framing = "bust", showAgents = false, activ
             jaw: face.mouth, roundness: face.mouth * (.5 + .3 * Math.sin(time * 9)),
             blink: Math.max(face.blink, face.droop), smile: Math.max(0, face.smile, moods.happy * .85),
             sad: Math.max(0, -face.smile, moods.sad * .8), anger: look.work * .12, attention: look.listen + .4 * look.work,
-            laugh: moods.laugh, cry: moods.cry, time, agent: index, flow: Math.max(look.think, look.work) });
+            laugh: moods.laugh, cry: moods.cry, time, agent: index, flow: Math.max(look.think, look.work), mouth: mouth ?? undefined });
+          // The labels follow their brains with a transform (moved by the compositor alone): moving
+          // them by left/top re-lays out the page every frame while the camera glides.
           surface.anchors.forEach((anchor, i) => {
             const label = agentLabels.current[i];
-            if (label) { label.style.left = `${anchor.x * 100}%`; label.style.top = `${anchor.y * 100}%`; }
+            if (!label) return;
+            if (label.style.left !== "0px") { label.style.left = "0px"; label.style.top = "0px"; }
+            label.style.transform = `translate3d(${(anchor.x * size.width).toFixed(1)}px, ${(anchor.y * size.height).toFixed(1)}px, 0)`;
           });
           element.style.opacity = "1";
           poster.hidden = true;
@@ -139,7 +150,8 @@ export function EzoHumanoid({ state, framing = "bust", showAgents = false, activ
     return () => {
       abort.abort();
       canvas.removeEventListener("webglcontextlost", showPoster);
-      unsubscribe?.(); voiceFrame?.destroy(); avatar?.destroy(); surface?.dispose();
+      sizeObserver.disconnect();
+      unsubscribe?.(); unsubscribeMouth(); voiceFrame?.destroy(); avatar?.destroy(); surface?.dispose();
       avatarRef.current = null;
       onAvatarRef.current?.(null);
       setLive(false);

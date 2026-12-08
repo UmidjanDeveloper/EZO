@@ -7,6 +7,8 @@ export interface Pose {
   agent?: number;
   /** 0..1: Hamroh is gathering (thinking or working): every stream flows faster. */
   flow?: number;
+  /** The lips' shape from Hamroh's voice while it speaks (each 0..1). */
+  mouth?: { open: number; round: number; wide: number; fricative: number; closed: number };
 }
 export interface Portrait {
   vertices: number;

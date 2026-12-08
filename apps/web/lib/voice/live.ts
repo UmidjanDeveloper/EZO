@@ -180,6 +180,7 @@ export function startLiveConversation(options: {
     void audio?.close().catch(() => undefined);
     releaseAudioSession();
     events.onLevel(0);
+    events.onMouth?.(null);
     events.onEnd(reason, failure, detail);
   };
 

@@ -8,6 +8,7 @@
 import { api } from "../api";
 import { voiceVolume } from "./engine";
 import { classifyStartError, type ProviderContext, type ProviderSession } from "./live-core";
+import { voiceFromSamples, createMouthTracker } from "./mouth";
 
 type Json = Record<string, unknown>;
 // Answers that end like this are harmless races, not failures.
@@ -80,12 +81,14 @@ export function startOpenAILive(context: ProviderContext): ProviderSession {
     analyser.fftSize = 512;
     audio.createMediaStreamSource(remote).connect(analyser); // measured only, not played twice
     const samples = new Float32Array(analyser.fftSize);
+    const mouth = createMouthTracker();
     const tick = () => {
       if (closed) return;
       analyser.getFloatTimeDomainData(samples);
       let sum = 0;
       for (const s of samples) sum += s * s;
       events.onLevel(speaking ? Math.min(1, Math.sqrt(sum / samples.length) * 9) : 0);
+      events.onMouth?.(speaking ? mouth.update(voiceFromSamples(samples, audio.sampleRate), performance.now()) : null);
       frame = requestAnimationFrame(tick);
     };
     cancelAnimationFrame(frame);

@@ -9,10 +9,12 @@ framework with a desktop renderer, so it cannot run in a browser. Hamroh uses it
 instead, drawn by our own three.js stage (`apps/web/components/robot/future-humanoid.js`).
 
 **Body**
-- The Geno character from AI4AnimationPy.
-- Its legs and blank head are dropped and its arms hang.
+- The Geno character from AI4AnimationPy, whole from head to feet (legs added on
+  2026-12-08). Only its blank head is dropped, and its arms hang.
 - It is drawn as dark glass with thin luminous contour veins.
-- It dissolves into rising sparks at the waist.
+- It stands on a glowing floor disc (rings that pulse with the voice); sparks rise around
+  its feet and the soles glow where they meet the floor.
+- The face has the same dark glass colour as the body, with the same veins.
 
 **Motion**
 - Real motion capture: 9 s of an actor standing (AI4AnimationPy's Cranberry take).
@@ -20,9 +22,45 @@ instead, drawn by our own three.js stage (`apps/web/components/robot/future-huma
   with the actor's slow turning taken out, and loops it.
 - The stage multiplies these onto Geno's pose, so the figure breathes and shifts its weight
   the way a person does.
+- Each joint's motion is centred on its average over the clip, so the figure sways around its
+  upright rest pose (before this it leaned to its left). The side-to-side weight shift of the
+  hips is kept small.
+- The feet stay planted: each leg is solved by two-bone IK towards its place on the floor,
+  with the knee bending forward and the sole kept flat, while the hips sway above.
+
+**Talking hands** (2026-12-08)
+- While Hamroh speaks, its forearms come up in front of the body and gesture the way people
+  explain with their hands.
+- A jump in loudness (a stressed syllable) makes a short downward beat with the wrist.
+- Palms turn up and open outward as a phrase goes on.
+- One hand leads for a few seconds, then the other; sometimes both.
+- Silent, the arms sink back into the breathing.
+
+**Lips that follow the sounds** (2026-12-08, `apps/web/lib/voice/mouth.ts`)
+- Hamroh's own voice is analysed on every frame: an FFT of the playing audio (server voice,
+  OpenAI and Gemini live) or the ElevenLabs SDK's output spectrum.
+- From the spectrum come the first two formants, the share of hiss above 3.5 kHz and the
+  loudness against recent speech. They give the lip shape:
+  - "a": a high first formant opens the jaw;
+  - "o", "u", "o'": a low second formant rounds the lips;
+  - "i", "e": a high second formant spreads them;
+  - "s", "sh", "ch", "z": hiss shows the teeth;
+  - "m", "b", "p" and pauses: a dip in loudness closes the lips.
+- This works for any language, Uzbek included, because it follows the sound, not the text.
+- It was calibrated on synthetic vowels and on espeak-ng Uzbek speech. It is **not yet
+  checked against the providers' real voices**.
+- Where no spectrum can be measured (the browser's own speech), the jaw follows the
+  loudness as before.
+
+**Framing**
+- At rest the voice stage shows the whole figure on its floor.
+- While Hamroh speaks the camera eases in to the bust, so the face, lips and hands read
+  clearly. It stays close while the conversation goes on and eases back out after 12 s
+  of quiet.
+- The home screen (no agents) always shows the bust.
 
 **Nervous system**
-- About 1,500 glowing points run along the spine and arms, carried by the bones and seen
+- Glowing points run along the spine, arms and legs, carried by the bones and seen
   through the glass.
 - Light pulses run out from the head while Hamroh speaks.
 - They run back in while it thinks or works.
@@ -40,7 +78,8 @@ instead, drawn by our own three.js stage (`apps/web/components/robot/future-huma
 - When an agent answers, its brain grows and glows, its stream floods, and the body's veins
   and the head's brain take its colour.
 - Hamroh turns to look at it.
-- The HTML labels follow the 3D brains.
+- The HTML labels follow the 3D brains (moved with a transform, so following them never
+  re-lays out the page).
 
 **Glow**
 - A bloom pass, earned at runtime: it turns on after 40 fast frames, so software rendering
@@ -49,7 +88,8 @@ instead, drawn by our own three.js stage (`apps/web/components/robot/future-huma
 
 **Budgets**
 - Points are counted as all drawn vertices.
-- Voice stage: 27,893 points at high quality, 19,090 at low quality (phones).
+- Voice stage: 32,938 points at high quality, 19,394 at low quality (phones, with fewer
+  points in the brains, streams and dust to pay for the legs).
 - Both are within the unchanged 50,000 / 20,000 budgets.
 
 **Licence**
