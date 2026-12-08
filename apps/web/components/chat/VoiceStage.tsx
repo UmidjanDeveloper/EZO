@@ -2,7 +2,6 @@
 
 import type { LanguageCode } from "@ezo/shared";
 import { cn } from "@ezo/ui";
-import { AnimatePresence, motion } from "framer-motion";
 import { Languages, Mic, Radio, Square, X, Settings2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api } from "@/lib/api";
@@ -93,6 +92,9 @@ export function VoiceStage({
   const [greetingLine, setGreetingLine] = useState<string | null>(null);
   const [heard, setHeard] = useState("");
   const [notice, setNotice] = useState<string | null>(null);
+  // Failures the owner must see (microphone refused, no voice, a live session that failed) stay on
+  // the stage; every other line is for screen readers only, so the stage shows just the humanoid.
+  const [problem, setProblem] = useState<string | null>(null);
   // Interpreter mode: two people take turns; each turn is translated and spoken in the other language.
   const [interp, setInterp] = useState<{ pair: LanguagePair; next: LanguageCode } | null>(null);
   const interpRef = useRef(interp);
@@ -128,11 +130,11 @@ export function VoiceStage({
       if (event === "start") {
         ackRef.current = true;
         stopVoice();
-        setNotice(null);
+        setNotice(null); setProblem(null);
         setPhase("speaking");
       } else if (event === "unavailable" || event === "error") {
         // Not spoken: no provider, or the provider failed. Never a pretended playback.
-        setNotice(m.voice.clap.unavailable);
+        setProblem(m.voice.clap.unavailable);
       } else if (ackRef.current) {
         ackRef.current = false;
         setPhase("idle");
@@ -196,7 +198,7 @@ export function VoiceStage({
       interpRef.current = next;
       setInterp(next);
       setInterpLine(null);
-      setNotice(null);
+      setNotice(null); setProblem(null);
       const line = pair
         ? f(m.voice.interpreter.started, { a: m.voice.languages[pair[0]], b: m.voice.languages[pair[1]] })
         : m.voice.interpreter.stopped;
@@ -220,6 +222,7 @@ export function VoiceStage({
     const useServer = pickListener(voiceStatus, serverFailedRef.current) === "server";
     if (!useServer) setNotice((current) => (serverFailedRef.current ? current : null));
     else setNotice(null);
+    setProblem(null);
     const listenFn = useServer ? listenWithServer : listenWithBrowser;
     // The server recogniser can take any of the three languages; the browser's needs one.
     // Interpreting, the browser listens for the side whose turn it is.
@@ -257,7 +260,7 @@ export function VoiceStage({
           }
         }
         setPhase("idle");
-        if (error && error !== SERVER_FAILED) setNotice(errorNotice(error));
+        if (error && error !== SERVER_FAILED) setProblem(errorNotice(error));
       },
     });
 
@@ -283,7 +286,7 @@ export function VoiceStage({
           await speakReply(result.text, into, voiceStatus);
         } catch (error) {
           if (!mountedRef.current || currentTurn !== turnRef.current) return;
-          setNotice(f(m.voice.interpreter.failed, { detail: error instanceof Error ? error.message : String(error) }));
+          setProblem(f(m.voice.interpreter.failed, { detail: error instanceof Error ? error.message : String(error) }));
         }
         if (!mountedRef.current || currentTurn !== turnRef.current) return;
         listenRef.current();
@@ -311,7 +314,7 @@ export function VoiceStage({
         setLastHeardLanguage(replyLanguage);
         const serverSpeech = (voiceStatus?.text_to_speech.length ?? 0) > 0;
         if (!serverSpeech && !hasVoiceFor(replyLanguage)) {
-          setNotice(f(m.voice.noVoice, { language: m.voice.languages[replyLanguage] }));
+          setProblem(f(m.voice.noVoice, { language: m.voice.languages[replyLanguage] }));
         }
         setPhase("speaking");
         await speakReply(toSpeakableText(reply.content), replyLanguage, voiceStatus);
@@ -345,7 +348,7 @@ export function VoiceStage({
       stopListeningRef.current?.();
       stopVoice();
       liveRef.current?.stop();
-      setNotice(null);
+      setNotice(null); setProblem(null);
       setGreetingLine(null);
       setHeard(firstText ?? "");
       setLiveReply("");
@@ -386,7 +389,7 @@ export function VoiceStage({
               : uiLanguage === "uz" ? (status === "unknown" ? "Ovoz tanilmadi — boshqa odam bo‘lishi mumkin." : "Ovozni aniq ajrata olmadim. Yana bir necha soniya gapiring.")
               : uiLanguage === "ru" ? "Не удалось уверенно узнать голос." : "Could not confidently recognize the voice.");
           },
-          onPersistenceError: () => { if (isCurrent()) setNotice(uiLanguage === "uz" ? "Suhbatni saqlab bo‘lmadi. Ulanishni tekshiring; xotiraga yozilganini tasdiqlay olmayman." : uiLanguage === "ru" ? "Не удалось сохранить разговор. Проверьте подключение." : "Could not save the conversation. Check your connection."); },
+          onPersistenceError: () => { if (isCurrent()) setProblem(uiLanguage === "uz" ? "Suhbatni saqlab bo‘lmadi. Ulanishni tekshiring; xotiraga yozilganini tasdiqlay olmayman." : uiLanguage === "ru" ? "Не удалось сохранить разговор. Проверьте подключение." : "Could not save the conversation. Check your connection."); },
           onEnd: (reason, failure, detail) => {
             if (!isCurrent()) return;
             liveRef.current = null;
@@ -403,7 +406,7 @@ export function VoiceStage({
                 setLiveUsed(false);
                 if (engine) listenRef.current(); // carry on turn by turn
               }
-              setNotice(m.voice.live.failed[failure] + (detail ? ` (${detail})` : "")); // after listen(), which clears notices
+              setProblem(m.voice.live.failed[failure] + (detail ? ` (${detail})` : "")); // after listen(), which clears notices
             }
           },
         },
@@ -427,7 +430,7 @@ export function VoiceStage({
       }
       const turn = ++turnRef.current;
       stopVoice();
-      setNotice(null);
+      setNotice(null); setProblem(null);
       setGreetingLine(null);
       if (trigger.kind === "wake" && trigger.rest) {
         setHeard(trigger.rest);
@@ -714,25 +717,11 @@ export function VoiceStage({
         <EzoHumanoid state={visible} framing="bust" showAgents activeAgent={stageAgent} mood={stageMood} label={status} onAvatar={setAvatar} className="absolute inset-0" />
         <button type="button" onClick={toggle} className="absolute inset-0 z-10 focus-visible:outline-2 focus-visible:outline-sky-300" aria-label={status} />
       </div>
-      <div className="pointer-events-none absolute inset-x-0 bottom-24 z-10 flex max-h-[30dvh] flex-col items-center gap-2 overflow-y-auto bg-gradient-to-t from-[#030814]/80 to-transparent px-6 py-3 text-center" data-testid="voice-controls">
-        <p className="text-sm font-medium tracking-wide text-sky-100/80" aria-live="polite" data-testid="voice-status">
-          {status}
-        </p>
-
-        <AnimatePresence mode="wait">
-          {heard ? (
-            <motion.p
-              key={heard}
-              initial={{ opacity: 0, y: 4 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0 }}
-              className="max-w-xl text-center text-base text-slate-300"
-              data-testid="voice-heard"
-            >
-              “{heard}”
-            </motion.p>
-          ) : null}
-        </AnimatePresence>
+      <div className="pointer-events-none absolute inset-x-0 bottom-24 z-10 flex max-h-[30dvh] flex-col items-center gap-2 overflow-y-auto px-6 py-3 text-center" data-testid="voice-controls">
+        {/* The owner wants only the humanoid on the stage: no status line, no heard words and no
+            subtitles. They are kept for screen readers, which also announce them. */}
+        <p className="sr-only" aria-live="polite" data-testid="voice-status">{status}</p>
+        {heard ? <p className="sr-only" data-testid="voice-heard">“{heard}”</p> : null}
 
         {interp && interpLine ? (
           <div className="pointer-events-auto w-full max-w-2xl text-center" data-testid="voice-interpretation">
@@ -740,27 +729,17 @@ export function VoiceStage({
             <p className="text-lg leading-relaxed text-amber-100 [text-shadow:0_1px_8px_rgba(0,0,0,0.8)]">{interpLine.translated}</p>
           </div>
         ) : !interp && !caption && greetingLine && phase !== "listening" ? (
-          <div className="w-full max-w-2xl text-center text-lg leading-relaxed text-slate-50 [text-shadow:0_1px_8px_rgba(0,0,0,0.8)]" data-testid="voice-greeting">
-            {greetingLine}
-          </div>
+          // What Optimus says is not written on the stage (owner request: no subtitles under the
+          // humanoid); it stays readable to screen readers only.
+          <p className="sr-only" aria-live="polite" data-testid="voice-greeting">{greetingLine}</p>
         ) : !interp && subtitle.text && phase !== "listening" ? (
-          <div className="relative flex min-h-[3.5rem] w-full max-w-2xl items-center justify-center" data-testid="voice-caption">
-            <AnimatePresence mode="popLayout" initial={false}>
-              <motion.p
-                key={subtitle.key}
-                initial={{ opacity: 0, y: 6 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -6 }}
-                transition={{ duration: 0.25, ease: "easeOut" }}
-                className="line-clamp-2 rounded-lg bg-black/35 px-3 py-1 text-center text-lg font-medium leading-snug text-white [text-shadow:0_1px_6px_rgba(0,0,0,0.9)]"
-              >
-                {subtitle.text}
-              </motion.p>
-            </AnimatePresence>
-          </div>
+          <p className="sr-only" aria-live="polite" data-testid="voice-caption">{subtitle.text}</p>
         ) : null}
 
-        {notice ? <p className="max-w-md text-center text-sm text-amber-300" role="status">{notice}</p> : null}
+        {notice ? <p className="sr-only" role="status">{notice}</p> : null}
+        {problem ? (
+          <p className="max-w-md rounded-lg bg-black/45 px-3 py-1 text-center text-sm text-amber-300" role="alert" data-testid="voice-problem">{problem}</p>
+        ) : null}
       </div>
 
       <button
