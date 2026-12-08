@@ -1,4 +1,4 @@
-"""Every public data source Hamroh knows, as typed adapters (EZO_API_INTEGRATION.md §1).
+"""Every public data source Optimus knows, as typed adapters (EZO_API_INTEGRATION.md §1).
 
 Sources whose terms or endpoints are not confirmed stay off with status `needs_verification`;
 nothing is guessed for them. Coordinates in examples are Tashkent; callers pass real ones.
@@ -1236,7 +1236,7 @@ ADAPTERS: dict[str, Adapter] = {
             docs="https://lex.uz/",
             status_rule=lambda c: (
                 "enabled",
-                "Served by Hamroh's existing LEX.UZ module "
+                "Served by Optimus's existing LEX.UZ module "
                 "(legal research agent), not by this adapter.",
             ),
         ),

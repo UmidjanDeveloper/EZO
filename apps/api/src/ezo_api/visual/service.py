@@ -1,4 +1,4 @@
-"""Ordered image providers with fallback, plus Hamroh's limits for paid image calls."""
+"""Ordered image providers with fallback, plus Optimus's limits for paid image calls."""
 
 from __future__ import annotations
 

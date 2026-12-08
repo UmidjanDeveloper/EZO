@@ -1,6 +1,6 @@
 """Memory candidate extraction with importance scoring.
 
-Hamroh does not store everything. A sentence becomes a memory candidate only when
+Optimus does not store everything. A sentence becomes a memory candidate only when
 it matches a meaningful pattern (explicit "remember", a preference, a goal, a
 personal fact, a learning difficulty or a decision). Each pattern carries an
 importance and confidence score; candidates below `MIN_IMPORTANCE` are dropped,
@@ -100,7 +100,9 @@ _RULES: tuple[_Rule, ...] = (
 )
 
 _SENTENCE_SPLIT = re.compile(r"(?<=[.!?…])\s+|\n+")
-_LEADING_ADDRESS = re.compile(r"^\s*(hamroh|xamroh|хамрох|ezo|эзо)\s*[,!:.-]?\s*", re.IGNORECASE)
+_LEADING_ADDRESS = re.compile(
+    r"^\s*(optimus|оптимус|hamroh|xamroh|хамрох|ezo|эзо)\s*[,!:.-]?\s*", re.IGNORECASE
+)
 
 
 def _categorize(lowered: str) -> str:

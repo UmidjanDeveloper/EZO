@@ -1,5 +1,5 @@
 /**
- * What the voice stage shows around Hamroh: which agent's brain lights up, and the face's
+ * What the voice stage shows around Optimus: which agent's brain lights up, and the face's
  * mood for the reply it is giving. Pure functions, shared by typed chat and live talk.
  */
 

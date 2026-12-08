@@ -55,7 +55,7 @@ REPORT_PROMPT = (
     + "\n\nWrite a short report in Markdown for the question below, in the user's language: "
     "a '# ' title, then '## ' sections (summary first), each with a few sentences or "
     "bullets. Cite every fact with its source number in square brackets. Do not add a "
-    "source list (Hamroh adds it). If the sources do not answer a part, say so in a final "
+    "source list (Optimus adds it). If the sources do not answer a part, say so in a final "
     "'## Topilmadi' section."
 )
 

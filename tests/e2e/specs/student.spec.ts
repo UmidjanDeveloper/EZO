@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 
 test("student: real text ingestion, durable worker, Unicode reader and offline honesty", async ({ page }) => {
   await page.goto("/student");
-  await expect(page.getByRole("heading", { name: "Hamroh Student" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Optimus Student" })).toBeVisible();
   await expect(page.getByText("AI provayder ulanmagan.", { exact: false })).toBeVisible();
   await page.getByLabel("Yoki o‘rganish uchun matn").fill("Fotosintez quyosh energiyasini saqlaydi. Ўзбекистон 🙂");
   await page.getByRole("button", { name: "Matnni saqlash" }).click();

@@ -1,4 +1,4 @@
-"""Hamroh Office conversions that need no model: OCR → Word / searchable PDF, tables →
+"""Optimus Office conversions that need no model: OCR → Word / searchable PDF, tables →
 Excel, and spreadsheet operations. Every result is a new artifact with provenance;
 inputs are never modified."""
 
@@ -363,7 +363,7 @@ class SheetOpsTool(Tool[SheetOpsArgs]):
     timeout_seconds: ClassVar[float] = 120.0
     description: ClassVar[str] = (
         "Sort, filter, de-duplicate, clean, total or group a spreadsheet (XLSX/CSV) locally; "
-        "the result is a new XLSX with every number computed by Hamroh."
+        "the result is a new XLSX with every number computed by Optimus."
     )
     args_model: ClassVar[type[BaseModel]] = SheetOpsArgs
 
@@ -395,7 +395,7 @@ class SheetOpsTool(Tool[SheetOpsArgs]):
         if formulas["without_saved_result"]:
             warnings.append(
                 f"{formulas['without_saved_result']} formula cell(s) have no saved result (e.g. "
-                f"{', '.join(formulas['examples'])}); they were read as empty. Hamroh did not "
+                f"{', '.join(formulas['examples'])}); they were read as empty. Optimus did not "
                 "calculate them — open and save the file in Excel or LibreOffice first."
             )
         if len(sheets) > 1:
@@ -410,7 +410,7 @@ class SheetOpsTool(Tool[SheetOpsArgs]):
             "warnings": warnings,
             "formulas": formulas,
             "rows": {"before": len(sheet.rows), "after": len(result.sheet.rows)},
-            "note": "All numbers were computed by Hamroh and written as values (no formulas). "
+            "note": "All numbers were computed by Optimus and written as values (no formulas). "
             "The original formatting is not carried over.",
         }
         entry = await _store(

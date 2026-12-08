@@ -5,7 +5,7 @@ from ezo_api.documents.render.spec import DeckSpec
 SAMPLE_DECK = {
     "title": "Xatirchi tumani: raqamli xizmatlar 2026",
     "subtitle": "Hokimlik uchun loyiha taklifi",
-    "author": "Hamroh",
+    "author": "Optimus",
     "language": "uz",
     "theme": "civic",
     "slides": [

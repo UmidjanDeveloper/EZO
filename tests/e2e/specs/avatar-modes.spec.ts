@@ -97,7 +97,7 @@ test("avatar: all nine states reach the face (lids, brows, mouth, corners) and t
     faces[state] = await face(page);
   }
   expect(faces.speaking!.mouth as number).toBeGreaterThan(0.3); // the measured level opens the jaw
-  expect(faces.listening!.mouth as number).toBe(0); // the microphone never opens Hamroh's mouth
+  expect(faces.listening!.mouth as number).toBe(0); // the microphone never opens Optimus's mouth
   expect(faces.listening!.brow as number).toBeGreaterThan(0);
   expect(faces.thinking!.brow as number).toBeLessThan(0);
   expect(faces.offline!.droop as number).toBeGreaterThan(0.3);

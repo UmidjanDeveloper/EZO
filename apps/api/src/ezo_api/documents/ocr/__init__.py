@@ -2,7 +2,7 @@
 
 `TesseractOCRProvider` runs the local Tesseract engine (Apache-2.0) as a subprocess with
 a fixed argument list, no shell and a timeout. `NoOCRProvider` is used when Tesseract is
-not installed: files then keep the honest "needs OCR" status. Hamroh never fills in text
+not installed: files then keep the honest "needs OCR" status. Optimus never fills in text
 it could not read.
 """
 

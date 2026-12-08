@@ -1,4 +1,4 @@
-"""Source references: what Hamroh may cite, with full provenance."""
+"""Source references: what Optimus may cite, with full provenance."""
 
 from __future__ import annotations
 

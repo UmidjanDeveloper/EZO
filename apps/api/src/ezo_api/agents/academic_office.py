@@ -1,13 +1,13 @@
 # ruff: noqa: E501  (note texts are kept on readable lines)
 """Academic research assistance in chat (Stage D).
 
-- "Shu mavzu bo'yicha ilmiy manbalarni top, tadqiqot rejasini tuz": Hamroh searches OpenAlex
+- "Shu mavzu bo'yicha ilmiy manbalarni top, tadqiqot rejasini tuz": Optimus searches OpenAlex
   for real works (and uses attached files), the model writes the plan citing only those
-  works as [n], Hamroh checks the citations and writes the reference list itself. Without an
-  AI model Hamroh still returns the literature list (search needs no model).
+  works as [n], Optimus checks the citations and writes the reference list itself. Without an
+  AI model Optimus still returns the literature list (search needs no model).
 - "Shu adabiyotlarni APA formatiga o'tkaz: …": the model only splits the given references
   into fields; every field must appear in the user's text (otherwise it is dropped and
-  reported), and Hamroh formats them.
+  reported), and Optimus formats them.
 """
 
 from __future__ import annotations
@@ -141,7 +141,7 @@ def _markdown(
     if references:
         lines += [f"- {entry}" for entry in format_list(references, style)] + [""]
         lines.append(
-            "*Ro'yxatni Hamroh OpenAlex va sizning fayllaringiz ma'lumotlaridan tuzdi. Iqtibos keltirishdan oldin har bir manbani o'qing.*"
+            "*Ro'yxatni Optimus OpenAlex va sizning fayllaringiz ma'lumotlaridan tuzdi. Iqtibos keltirishdan oldin har bir manbani o'qing.*"
         )
     else:
         lines.append("*Manba topilmadi.*")
@@ -347,14 +347,14 @@ async def run_research_plan(ctx: GatherContext, gathered: Gathered, files: list[
             gathered.artifacts.append(workbook.data["artifact"])
     lines = [
         (
-            f"Hamroh wrote a research plan on “{topic}”"
+            f"Optimus wrote a research plan on “{topic}”"
             if plan
-            else f"Hamroh made a literature list on “{topic}”"
+            else f"Optimus made a literature list on “{topic}”"
             + (" (the plan itself needs an AI model)" if want_plan else "")
         )
         + f" with {len(works)} work(s) found in OpenAlex"
         + (f" and {len(files)} of the user's file(s)" if files else "")
-        + f"; the reference list ({STYLE_NAMES[style]}) was written by Hamroh from the works' metadata, and an Excel literature matrix was saved.",
+        + f"; the reference list ({STYLE_NAMES[style]}) was written by Optimus from the works' metadata, and an Excel literature matrix was saved.",
     ]
     if search_note:
         lines.append(search_note)
@@ -372,10 +372,10 @@ async def run_research_plan(ctx: GatherContext, gathered: Gathered, files: list[
     incomplete = sum(1 for r in references if r.missing())
     if incomplete:
         lines.append(
-            f"{incomplete} reference(s) lack some details (marked in the workbook's last column); Hamroh did not fill them in."
+            f"{incomplete} reference(s) lack some details (marked in the workbook's last column); Optimus did not fill them in."
         )
     lines.append(
-        "Tell the user to read the works before citing them; Hamroh found them by search and did not read the full texts. Academic integrity: the plan supports the student's own work, it is not finished research. Describe the files briefly; never invent links."
+        "Tell the user to read the works before citing them; Optimus found them by search and did not read the full texts. Academic integrity: the plan supports the student's own work, it is not finished research. Describe the files briefly; never invent links."
     )
     gathered.notes.append("\n".join(lines))
 
@@ -516,14 +516,14 @@ async def run_citations(
     if result.ok:
         gathered.artifacts.append(result.data["artifact"])
     lines = [
-        f"Hamroh formatted {len(references)} reference(s) in {STYLE_NAMES[style]} (rules applied by Hamroh, not by the model). Show them exactly:",
+        f"Optimus formatted {len(references)} reference(s) in {STYLE_NAMES[style]} (rules applied by Optimus, not by the model). Show them exactly:",
         *entries,
     ]
     if problems:
         lines.append("Checks: " + "; ".join(problems[:10]) + ".")
     if missing:
         lines.append(
-            "Missing details the user should add (Hamroh did not invent them): "
+            "Missing details the user should add (Optimus did not invent them): "
             + "; ".join(missing[:10])
             + "."
         )

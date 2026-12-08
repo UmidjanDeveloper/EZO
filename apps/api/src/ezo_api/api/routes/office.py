@@ -69,7 +69,7 @@ TEMPLATES: list[OfficeTemplateOut] = [
             "markdown": (
                 "# RASMIY XAT\n\n"
                 "**Kimga:** Tashkilot rahbariyatiga\n\n"
-                "**Kimdan:** Hamroh OS loyihasi jamoasi\n\n"
+                "**Kimdan:** Optimus OS loyihasi jamoasi\n\n"
                 "**Mavzu:** Hamkorlik aloqalarini o'rnatish to'g'risida\n\n"
                 "Hurmatli hamkasblar!\n\n"
                 "Mazkur xat orqali Sizning tashkilotingiz bilan axborot texnologiyalari va "

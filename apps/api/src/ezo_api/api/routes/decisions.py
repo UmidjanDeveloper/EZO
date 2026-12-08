@@ -202,7 +202,7 @@ async def add_manual(
     body: ManualIn, user: CurrentUser, session: SessionDep, services: ServicesDep
 ) -> dict[str, Any]:
     """Pasted minutes of a meeting (e.g. the President's videoselector) or any act's text;
-    Hamroh reads its assignments right away."""
+    Optimus reads its assignments right away."""
     watch = await watch_service.watch_for(session, user.id)
     decision = await watch_service.add_manual(
         session, watch, title=body.title, text=body.text, kind=body.kind
@@ -212,7 +212,7 @@ async def add_manual(
     try:
         await watch_service.analyse(services, session, decision, watch)
     except watch_service.DecisionError as exc:
-        # The text is kept; the owner can ask Hamroh to read it again later.
+        # The text is kept; the owner can ask Optimus to read it again later.
         await session.rollback()
         await session.refresh(decision)
         return {
@@ -245,7 +245,7 @@ async def analyse_decision(
             409,
             detail={
                 "code": "has_tasks",
-                "message": "Some assignments are already tasks; Hamroh keeps this reading.",
+                "message": "Some assignments are already tasks; Optimus keeps this reading.",
             },
         )
     try:

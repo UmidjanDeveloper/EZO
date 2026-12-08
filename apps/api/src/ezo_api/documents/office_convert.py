@@ -2,7 +2,7 @@
 
 Why LibreOffice: it lays out real Word and Excel files (styles, tables, headers, page
 setup, sheets) far more faithfully than re-rendering their text. It is optional: when it
-is not installed Hamroh says so and falls back to its own text-based PDF, labelled as such.
+is not installed Optimus says so and falls back to its own text-based PDF, labelled as such.
 
 Safety:
 - the binary comes from server configuration (`EZO_SOFFICE_CMD`), never from a request;
@@ -142,7 +142,7 @@ class OfficeConverter:
             raise OfficeConvertError(
                 "The file links to external content ("
                 + ", ".join(sorted(set(links))[:5])
-                + "). Hamroh does not open such files because that could fetch data from the "
+                + "). Optimus does not open such files because that could fetch data from the "
                 "internet. Embed the content in the file and try again.",
                 "external_links",
             )

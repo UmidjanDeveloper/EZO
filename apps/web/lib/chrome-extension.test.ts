@@ -91,7 +91,7 @@ describe("chrome extension status copy", async () => {
     MAX_PAGE_CHARS: number;
   };
 
-  it("only loopback Hamroh servers are accepted", () => {
+  it("only loopback Optimus servers are accepted", () => {
     expect(status.validApiBase("http://localhost:8000/x")).toBe("http://localhost:8000");
     expect(status.validApiBase("http://127.0.0.1:8001")).toBe("http://127.0.0.1:8001");
     for (const bad of ["https://evil.example", "http://192.168.1.5:8000", "file:///x", "javascript:alert(1)", ""]) {
@@ -209,7 +209,7 @@ describe("chrome extension form filling", async () => {
     const parsed = forms.parseFillReply('{"f1": "a\\nb", "f3": "Buxoro", "f5": "17.05.2001"}', form);
     expect(parsed.ok).toBe(false);
     expect(parsed.rejected).toHaveLength(3);
-    expect(forms.parseFillReply("Hamroh hozir oflayn rejimda.", form).ok).toBe(false);
+    expect(forms.parseFillReply("Optimus hozir oflayn rejimda.", form).ok).toBe(false);
   });
 
   it("never submits, clicks or reads typed values; filling happens only from the apply click", () => {
@@ -303,7 +303,7 @@ describe("chrome extension side panel actions", async () => {
     expect(plan.steps.map((s) => s.action)).toEqual(["type", "click", "scroll"]);
     expect(plan.steps.every((s) => s.url === snapshot.url)).toBe(true);
     expect(plan.rejected.map((r) => r.n)).toEqual([4, 5, 6, 7, 8, 9]);
-    expect(actions.parseActionPlan("Hamroh oflayn.", snapshot).ok).toBe(false);
+    expect(actions.parseActionPlan("Optimus oflayn.", snapshot).ok).toBe(false);
   });
 
   it("caps the plan length and marks clicks that buy, send or submit as risky", () => {

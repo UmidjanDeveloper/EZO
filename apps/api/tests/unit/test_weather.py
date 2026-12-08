@@ -64,7 +64,7 @@ def test_places_are_found_with_uzbek_and_russian_endings() -> None:
 
 def test_unknown_places_become_geocoding_candidates() -> None:
     assert weather.place_candidates("Moskvada ob-havo qanday?")[0] == "Moskva"
-    assert weather.place_candidates("Salom Hamroh, bugun ob-havo qanday?") == []
+    assert weather.place_candidates("Salom Optimus, bugun ob-havo qanday?") == []
 
 
 @pytest.mark.parametrize(

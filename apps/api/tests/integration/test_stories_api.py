@@ -4,7 +4,7 @@ from httpx import AsyncClient
 from ezo_api.db.models import User
 
 SCENES = [
-    {"title": "Muqova", "layout": "cover", "text": "Hamroh 2026", "duration_seconds": 4},
+    {"title": "Muqova", "layout": "cover", "text": "Optimus 2026", "duration_seconds": 4},
     {
         "title": "Muammo",
         "layout": "problem_solution",

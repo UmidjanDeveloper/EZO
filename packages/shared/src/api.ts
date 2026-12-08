@@ -1,5 +1,5 @@
 /**
- * Typed client for the Hamroh API. Works in the browser and in Node.
+ * Typed client for the Optimus API. Works in the browser and in Node.
  */
 
 import { SseParser } from "./sse";
@@ -85,7 +85,7 @@ export class ApiError extends Error {
 export interface ApiClientOptions {
   /** API base URL, or a function returning it (resolved on every request). */
   baseUrl: string | (() => string);
-  /** Returns the API token when Hamroh runs with EZO_AUTH_MODE=token. */
+  /** Returns the API token when Optimus runs with EZO_AUTH_MODE=token. */
   getToken?: () => string | null | undefined;
   fetchImpl?: typeof fetch;
   /** Returns the error text in the user's language for a known error code (else undefined:
@@ -124,7 +124,7 @@ export function createApiClient(options: ApiClientOptions) {
       throw new ApiError(
         0,
         "network_error",
-        options.localizeError?.("network_error", 0) ?? "Cannot reach the Hamroh API. Is it running?",
+        options.localizeError?.("network_error", 0) ?? "Cannot reach the Optimus API. Is it running?",
         `Tried ${base}. Start it with: python scripts/ezo.py dev`,
       );
     }
@@ -383,7 +383,7 @@ export function createApiClient(options: ApiClientOptions) {
       return request<KnowledgeDocument[]>(`/api/knowledge/documents${query ? `?${query}` : ""}`);
     },
     getDocument: (id: string) => request<KnowledgeDocumentDetail>(`/api/knowledge/documents/${id}`),
-    /** Upload a file to Hamroh's knowledge base (PDF, DOCX, XLSX, CSV, TXT, Markdown, images). */
+    /** Upload a file to Optimus's knowledge base (PDF, DOCX, XLSX, CSV, TXT, Markdown, images). */
     uploadDocument: (file: Blob, filename: string, projectId?: string | null) => {
       const form = new FormData();
       form.append("file", file, filename);
@@ -461,7 +461,7 @@ export function createApiClient(options: ApiClientOptions) {
       request<RealtimeElevenLabsSession>("/api/voice/realtime/elevenlabs", { method: "POST", signal, ...json({ language, conversation_id: conversationId }) }),
     realtimeGemini: (language: LanguageCode | null, signal?: AbortSignal, conversationId: string | null = null) =>
       request<RealtimeGeminiSession>("/api/voice/realtime/gemini", { method: "POST", signal, ...json({ language, conversation_id: conversationId }) }),
-    /** The live voice asks Hamroh itself (one ordinary chat turn). */
+    /** The live voice asks Optimus itself (one ordinary chat turn). */
     realtimeTool: (
       body: { token: string; name: string; arguments: Record<string, unknown>; conversation_id: string | null; language: LanguageCode | null },
       signal?: AbortSignal,
@@ -560,7 +560,7 @@ export function createApiClient(options: ApiClientOptions) {
       return request<Artifact[]>(`/api/artifacts${query ? `?${query}` : ""}`);
     },
     getArtifact: (id: string) => request<ArtifactDetail>(`/api/artifacts/${id}`),
-    /** Save text (e.g. one of Hamroh's answers) as a document artifact. */
+    /** Save text (e.g. one of Optimus's answers) as a document artifact. */
     createArtifact: (body: {
       title: string;
       content: string;

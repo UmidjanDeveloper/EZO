@@ -23,8 +23,8 @@ LABELS: dict[str, dict[str, str]] = {
         "component": "Tarkibiy qism", "weight": "Ulushi, %", "policies": "Qoidalar",
         "goal": "Maqsad", "plan": "Reja", "day": "Kun", "task": "Vazifa",
         "total": "Jami", "checkpoints": "Nazorat nuqtalari", "resources": "Manbalar",
-        "sources_needed": "Kerakli manbalar (Hamroh o'ylab topmaydi — o'zingiz qo'shing)",
-        "open": "Ochiq savol", "issues": "Hamroh tekshiruvi", "slides": "Slaydlar",
+        "sources_needed": "Kerakli manbalar (Optimus o'ylab topmaydi — o'zingiz qo'shing)",
+        "open": "Ochiq savol", "issues": "Optimus tekshiruvi", "slides": "Slaydlar",
         "outline": "Javob rejasi", "why": "Nega so'raladi", "defense": "Ehtimoliy savollar",
     },
     "ru": {
@@ -40,8 +40,8 @@ LABELS: dict[str, dict[str, str]] = {
         "component": "Компонент", "weight": "Вес, %", "policies": "Правила",
         "goal": "Цель", "plan": "План", "day": "День", "task": "Задание",
         "total": "Итого", "checkpoints": "Контрольные точки", "resources": "Ресурсы",
-        "sources_needed": "Нужные источники (Hamroh их не придумывает — добавьте сами)",
-        "open": "Открытый вопрос", "issues": "Проверка Hamroh", "slides": "Слайды",
+        "sources_needed": "Нужные источники (Optimus их не придумывает — добавьте сами)",
+        "open": "Открытый вопрос", "issues": "Проверка Optimus", "slides": "Слайды",
         "outline": "План ответа", "why": "Почему спрашивают", "defense": "Вероятные вопросы",
     },
     "en": {
@@ -57,8 +57,8 @@ LABELS: dict[str, dict[str, str]] = {
         "component": "Component", "weight": "Weight, %", "policies": "Policies",
         "goal": "Goal", "plan": "Plan", "day": "Day", "task": "Task",
         "total": "Total", "checkpoints": "Checkpoints", "resources": "Resources",
-        "sources_needed": "Sources needed (Hamroh does not invent them — add your own)",
-        "open": "Open question", "issues": "Hamroh checks", "slides": "Slides",
+        "sources_needed": "Sources needed (Optimus does not invent them — add your own)",
+        "open": "Open question", "issues": "Optimus checks", "slides": "Slides",
         "outline": "Answer outline", "why": "Why it is asked", "defense": "Likely questions",
     },
 }  # fmt: skip

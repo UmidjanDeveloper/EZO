@@ -44,7 +44,7 @@ from ezo_api.security.audit import audit
 
 logger = logging.getLogger(__name__)
 
-VOICE_LABEL = "🔊 Hamroh yordamchisi ovozi (sun'iy)"
+VOICE_LABEL = "🔊 Optimus yordamchisi ovozi (sun'iy)"
 ASK_REASON = "Iltimos, sababini yozib qoldiring."
 ASK_ANSWER = "Iltimos, javobingizni shu yerga yozib yuboring."
 REASON_WINDOW = timedelta(days=3)
@@ -63,7 +63,7 @@ def sender() -> str:
 
 
 def signature() -> str:
-    return f"— {sender()} nomidan, Hamroh yordamchisi orqali yuborildi"
+    return f"— {sender()} nomidan, Optimus yordamchisi orqali yuborildi"
 
 
 class DispatchError(Exception):
@@ -781,7 +781,7 @@ def report_docx(dispatch: Dispatch, rows: list[DispatchDelivery]) -> bytes:
         ):
             cell.text = value
     doc.add_paragraph()
-    doc.add_paragraph("Tayyorladi: Hamroh, hokim yordamchisi (avtomatik hisobot).")
+    doc.add_paragraph("Tayyorladi: Optimus, hokim yordamchisi (avtomatik hisobot).")
     out = io.BytesIO()
     doc.save(out)
     return out.getvalue()

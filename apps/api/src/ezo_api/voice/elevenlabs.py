@@ -25,7 +25,7 @@ from ezo_api.voice.base import (
     VoiceErrorKind,
 )
 
-# Hamroh's languages as Scribe language codes (ISO 639-3), and back.
+# Optimus's languages as Scribe language codes (ISO 639-3), and back.
 STT_LANGUAGES = {"uz": "uzb", "en": "eng", "ru": "rus"}
 _FROM_STT = {code: key for key, code in STT_LANGUAGES.items()}
 
@@ -142,7 +142,7 @@ class ElevenLabsProvider(SpeechToTextProvider, TextToSpeechProvider):
             "diarize": "false",
         }
         if self.stt_model.startswith("scribe_v3"):
-            # Scribe v3 can be told which languages to expect: Hamroh's three. Without this an
+            # Scribe v3 can be told which languages to expect: Optimus's three. Without this an
             # Uzbek sentence is easily heard as Turkish or Kazakh. With no hint, Uzbek leads.
             primary = language if language in STT_LANGUAGES else "uz"
             fields["language_code"] = STT_LANGUAGES[primary]

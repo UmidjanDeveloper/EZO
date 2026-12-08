@@ -1,6 +1,6 @@
 """Voice provider interfaces.
 
-Hamroh never depends on one voice vendor. Each provider implements speech-to-text
+Optimus never depends on one voice vendor. Each provider implements speech-to-text
 and/or text-to-speech; `VoiceService` tries them in the configured order and
 falls back to the next one. The browser's own speech features remain the last
 fallback on the client side.
@@ -70,7 +70,7 @@ class RealtimeVoiceProvider(ABC):
     """Full-duplex streaming voice (microphone in, speech out, barge-in).
 
     Not used by the live voice: there the browser talks to the provider directly
-    (voice/realtime.py prepares the session; audio never passes through Hamroh's API).
+    (voice/realtime.py prepares the session; audio never passes through Optimus's API).
     """
 
     name: str

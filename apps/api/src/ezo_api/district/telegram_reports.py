@@ -1,4 +1,4 @@
-"""Employees report their progress to Hamroh's Telegram bot.
+"""Employees report their progress to Optimus's Telegram bot.
 
 A responsible person whose Telegram is linked (JARVIS recipient, attached to them on the
 Tuman markazi page) writes to the bot:
@@ -7,8 +7,8 @@ Tuman markazi page) writes to the bot:
     "xatlov 12"     → adds 12 to the project named "Xatlov …"
     "jami 45"       → sets the done count to 45 (also "=45", "hammasi 45")
 
-Hamroh answers in the same chat with the new total. Messages from chats nobody linked are stored
-for linking (/start codes) and otherwise ignored; Hamroh never answers strangers.
+Optimus answers in the same chat with the new total. Messages from chats nobody linked are stored
+for linking (/start codes) and otherwise ignored; Optimus never answers strangers.
 """
 
 from __future__ import annotations

@@ -8,7 +8,7 @@ import { useI18n } from "@/lib/i18n/context";
 import { subscribeMouthShape, subscribeVoiceLevel } from "@/lib/voice/level";
 import type { MouthShape } from "@/lib/voice/mouth";
 import { NeuralAgents, STAGE_AGENTS } from "./NeuralAgents";
-import type { Portrait } from "./future-humanoid";
+import type { Portrait } from "./armored-bust";
 import type { Mood } from "./stage";
 
 interface EzoHumanoidProps {
@@ -25,7 +25,7 @@ interface EzoHumanoidProps {
   label?: string;
   /** The voice frame: ring, equaliser following the real level, and the state word. */
   frame?: boolean;
-  /** Hamroh turns its head towards the pointer (mouse or touch) over the figure. */
+  /** Optimus turns its head towards the pointer (mouse or touch) over the figure. */
   followPointer?: boolean;
   /** Receives the pointer gaze instead of the figure (an AttentionDriver with a camera). */
   onPointerGaze?: (gaze: Gaze | null, source: "pointer" | "touch") => void;
@@ -34,7 +34,7 @@ interface EzoHumanoidProps {
 }
 
 /**
- * Hamroh's future humanoid (a three.js stage: glass body with a glowing nervous system, a brain
+ * Optimus's future humanoid (a three.js stage: glass body with a glowing nervous system, a brain
  * under a glass cranium, real motion-capture breathing) driven by the voice controller in chat and
  * live talk. On the voice stage the agents' brains float around it and feed its brain.
  */
@@ -72,7 +72,7 @@ export function EzoHumanoid({ state, framing = "bust", showAgents = false, activ
     let surface: Portrait | undefined;
     let avatar: EzoAvatar | undefined;
     let unsubscribe: (() => void) | undefined;
-    // The lips' shape from Hamroh's voice ("a" opens, "o"/"u" round, "i"/"e" spread, "s" shows teeth).
+    // The lips' shape from Optimus's voice ("a" opens, "o"/"u" round, "i"/"e" spread, "s" shows teeth).
     let mouth: MouthShape | null = null;
     const unsubscribeMouth = subscribeMouthShape(shape => { mouth = shape; });
     let voiceFrame: VoiceFrame | undefined;
@@ -89,7 +89,7 @@ export function EzoHumanoid({ state, framing = "bust", showAgents = false, activ
 
     async function mount(element: HTMLCanvasElement) {
       try {
-        const { createPortrait } = await import("./future-humanoid");
+        const { createPortrait } = await import("./armored-bust");
         if (abort.signal.aborted) return;
         // The same rule as the avatar's "auto" quality: small views and dense phone screens get the light build.
         const rect = element.getBoundingClientRect();
@@ -105,7 +105,7 @@ export function EzoHumanoid({ state, framing = "bust", showAgents = false, activ
         renderPortrait: ({ face, look, yaw, pitch, time }) => {
           if (!surface) return;
           const index = agentRef.current;
-          // Hamroh turns towards the brain that is answering (left or right column, upper rows look up).
+          // Optimus turns towards the brain that is answering (left or right column, upper rows look up).
           const toX = index < 0 ? yaw * 1.7 : (index % 2 ? .9 : -.9);
           const toY = index < 0 ? -pitch * 2.3 : (Math.floor(index / 2) - .6) * .3;
           const ease = element.dataset.motion === "reduced" ? 1 : 1 - Math.exp(-Math.min(.12, Math.max(0, time - lastTime)) * 9);
@@ -185,13 +185,13 @@ export function EzoHumanoid({ state, framing = "bust", showAgents = false, activ
       data-agent={showAgents ? activeAgent : undefined}
       data-mood={mood}
       role="img"
-      aria-label={`Hamroh — ${label ?? labels[toAvatarState(state)]}`}
+      aria-label={`Optimus — ${label ?? labels[toAvatarState(state)]}`}
       onPointerMove={onPointer}
       onPointerLeave={onLeave}
     >
-      {/* One accessible image: the wrapper names Hamroh and the state; the canvas stays decorative. */}
+      {/* One accessible image: the wrapper names Optimus and the state; the canvas stays decorative. */}
       {/* The poster (a still of the same stage) shows until the first 3D frame, or instead of it without WebGL. */}
-      <div className="absolute inset-0 bg-cover bg-top bg-no-repeat" style={{ backgroundImage: `url(/humanoid/${showAgents ? "future" : "future-solo"}.webp)` }} />
+      <div className="absolute inset-0 bg-cover bg-top bg-no-repeat" style={{ backgroundImage: `url(/humanoid/${showAgents ? "optimus" : "optimus-solo"}.webp)` }} />
       <canvas ref={canvasRef} className="absolute inset-0 h-full w-full opacity-0 transition-opacity duration-700" aria-hidden="true" />
       {showAgents && <NeuralAgents active={activeAgent} language={language} labels={agentLabels} live={live} />}
       {frame ? <div ref={frameRef} className="pointer-events-none absolute inset-0" data-testid="voice-frame" /> : null}

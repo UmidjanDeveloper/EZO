@@ -119,7 +119,7 @@ def _user_token_validator(services: Services) -> Callable[[str], Awaitable[str |
 
 
 async def _telegram_poller(services: Services) -> None:
-    """Read Hamroh's bot messages in the background: employees' progress reports and /start
+    """Read Optimus's bot messages in the background: employees' progress reports and /start
     links. Stops for good when Telegram says another reader (a webhook) owns the bot."""
     from ezo_api.district.telegram_reports import poll_once
     from ezo_api.jarvis.telegram import TelegramClient, TelegramError
@@ -212,7 +212,7 @@ def create_app(
                 else ("providers=" + ",".join(sorted(services.router.providers)))
             )
             logger.info(
-                "Hamroh API %s starting: %s, database=%s",
+                "Optimus API %s starting: %s, database=%s",
                 __version__,
                 mode,
                 "sqlite" if settings.is_sqlite else "postgresql",
@@ -267,9 +267,9 @@ def create_app(
             await services.db.dispose()
 
     app = FastAPI(
-        title="Hamroh API",
+        title="Optimus API",
         version=__version__,
-        description="Hamroh — Sen bilan o‘sadigan shaxsiy sun’iy intellekt.",
+        description="Optimus — Sen bilan o‘sadigan shaxsiy sun’iy intellekt.",
         docs_url=None if settings.environment == "production" else "/docs",
         redoc_url=None if settings.environment == "production" else "/redoc",
         openapi_url=None if settings.environment == "production" else "/openapi.json",
@@ -388,6 +388,6 @@ def create_app(
 
     @app.get("/", include_in_schema=False)
     async def root() -> dict[str, str]:
-        return {"name": "Hamroh API", "version": __version__, "docs": "/docs"}
+        return {"name": "Optimus API", "version": __version__, "docs": "/docs"}
 
     return app

@@ -1,14 +1,14 @@
 # ruff: noqa: E501  (prompt text is kept on readable lines)
-"""What the model writes for each kind (JSON), and Hamroh's checks of it.
+"""What the model writes for each kind (JSON), and Optimus's checks of it.
 
-The model writes content only. Hamroh checks what can be checked without a model and
+The model writes content only. Optimus checks what can be checked without a model and
 reports every problem; it never "fixes" content silently:
 - quiz: every multiple-choice question has 2–6 options and one valid correct answer; the
-  answer key is built by Hamroh; the number of questions is compared with the request;
+  answer key is built by Optimus; the number of questions is compared with the request;
 - lesson: stage minutes add up to the lesson length;
 - syllabus: assessment weights add up to 100 %, weeks are numbered without gaps;
-- rubric: maximum points are computed by Hamroh;
-- study plan: minutes per week are computed by Hamroh and compared with the time available.
+- rubric: maximum points are computed by Optimus;
+- study plan: minutes per week are computed by Optimus and compared with the time available.
 Facts, statistics and references are never invented: the prompt forbids it, and books or
 articles are listed only when the user's files contain them (otherwise "[manba kerak]").
 """
@@ -153,7 +153,7 @@ CRITERION_SCHEMA = (
     '{"criterion", "levels": [{"label", "points": int, "description"}] (highest level first)}'
 )
 
-SYSTEM = """You are Hamroh's education assistant for teachers and students in Uzbekistan. Prepare: {kind}.
+SYSTEM = """You are Optimus's education assistant for teachers and students in Uzbekistan. Prepare: {kind}.
 Return ONLY one JSON object: {schema}
 A quiz question is {question}. A rubric criterion is {criterion}.
 Rules:

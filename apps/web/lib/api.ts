@@ -13,7 +13,7 @@ declare global {
   }
 }
 
-/** Where the browser finds the Hamroh API. Runtime config wins over the build-time default. */
+/** Where the browser finds the Optimus API. Runtime config wins over the build-time default. */
 export function apiUrl(): string {
   if (typeof window !== "undefined" && window.__EZO_API_URL__) return window.__EZO_API_URL__;
   return process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";

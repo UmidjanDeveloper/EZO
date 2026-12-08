@@ -1,108 +1,51 @@
 # EZO's humanoid face and trilingual voice
 
-## Future humanoid (2026-12-08, owner request)
+## Optimus: the armoured bust (2026-12-08, owner request)
 
-The owner asked for a far stronger humanoid built with
-[AI4AnimationPy](https://github.com/facebookresearch/ai4animationpy). They also wanted small
-brains (the agents) around it, feeding its own brain. AI4AnimationPy is a Python/PyTorch
-framework with a desktop renderer, so it cannot run in a browser. Hamroh uses its **assets**
-instead, drawn by our own three.js stage (`apps/web/components/robot/future-humanoid.js`).
+The hokim asked for a robot, and the owner renamed the assistant **Optimus**. They sent
+pictures of a famous film robot and asked for a copy. We did not copy that character: its
+design belongs to its rights holders. Instead Optimus is EZO's **own** armoured robot, drawn
+entirely by our code (`apps/web/components/robot/armored-bust.js`, no external models). The
+owner asked for a fierce look, not a childish one, and only the head and shoulders (no legs,
+no hand gestures).
 
-**Body**
-- The Geno character from AI4AnimationPy, whole from head to feet (legs added on
-  2026-12-08). Only its blank head is dropped, and its arms hang.
-- It is drawn as dark glass with thin luminous contour veins.
-- It stands on a glowing floor disc (rings that pulse with the voice); sparks rise around
-  its feet and the soles glow where they meet the floor.
-- The face has the same dark glass colour as the body, with the same veins.
+**Head**: an armoured helm in the line of the old Central Asian war helmets.
+- A faceted gunmetal crown with one steel blade crest from the brow back over the crown.
+- A heavy V brow over narrow slit eyes whose inner corners sit low; the eyes blink, squint
+  when glad and droop when sad, and the brows tilt with anger and sadness.
+- A nasal guard down the middle of the face, steel cheek blades sweeping back.
+- Two swept-back temple blades on each side, a hexagonal plate with a brass boss over each
+  ear, and a flared neck guard of three lames.
+- A glowing forehead gem: the agents' streams flow into it.
+- Tears of light run down when it cries.
 
-**Motion**
-- Real motion capture: 9 s of an actor standing (AI4AnimationPy's Cranberry take).
-- `scripts/humanoid/extract_idle_motion.py` turns the take into per-joint rotation changes,
-  with the actor's slow turning taken out, and loops it.
-- The stage multiplies these onto Geno's pose, so the figure breathes and shifts its weight
-  the way a person does.
-- Each joint's motion is centred on its average over the clip, so the figure sways around its
-  upright rest pose (before this it leaned to its left). The side-to-side weight shift of the
-  hips is kept small.
-- The feet stay planted: each leg is solved by two-bone IK towards its place on the floor,
-  with the knee bending forward and the sole kept flat, while the hips sway above.
+**Mouth**: a slot of light under a steel lip, and a jaw that opens with the voice.
+- With a measured voice (`apps/web/lib/voice/mouth.ts`) the jaw and slot take the sound's
+  shape: "a" opens the jaw, "i"/"e" stretch the slot, "o"/"u" narrow it, "s"/"sh" flicker
+  it, "m"/"b"/"p" close it.
+- Without a spectrum (the browser's own speech) the jaw follows the loudness.
 
-**Talking hands** (2026-12-08)
-- While Hamroh speaks, its forearms come up in front of the body and gesture the way people
-  explain with their hands.
-- A jump in loudness (a stressed syllable) makes a short downward beat with the wrist.
-- Palms turn up and open outward as a phrase goes on.
-- One hand leads for a few seconds, then the other; sometimes both.
-- Silent, the arms sink back into the breathing.
+**Body**: faceted chest, brushed-steel pectoral plates in a V, a high faceted gorget, layered
+pauldrons (a steel dome, two flared lames with a glowing edge, a fin along the top), and the
+chest shield etched with a glowing girih star pattern around a hexagonal core in brass.
+- The core and the gem pulse with the voice; every glow takes the answering agent's colour.
+- The chest breathes; the head follows the gaze and turns to the agent that answers.
 
-**Lips that follow the sounds** (2026-12-08, `apps/web/lib/voice/mouth.ts`)
-- Hamroh's own voice is analysed on every frame: an FFT of the playing audio (server voice,
-  OpenAI and Gemini live) or the ElevenLabs SDK's output spectrum.
-- From the spectrum come the first two formants, the share of hiss above 3.5 kHz and the
-  loudness against recent speech. They give the lip shape:
-  - "a": a high first formant opens the jaw;
-  - "o", "u", "o'": a low second formant rounds the lips;
-  - "i", "e": a high second formant spreads them;
-  - "s", "sh", "ch", "z": hiss shows the teeth;
-  - "m", "b", "p" and pauses: a dip in loudness closes the lips.
-- This works for any language, Uzbek included, because it follows the sound, not the text.
-- It was calibrated on synthetic vowels and on espeak-ng Uzbek speech. It is **not yet
-  checked against the providers' real voices**.
-- Where no spectrum can be measured (the browser's own speech), the jaw follows the
-  loudness as before.
+**Agents**: six particle brains around the bust (two columns on wide screens, one arc over
+the head on tall phone screens), each feeding a stream of light into the forehead gem. The
+answering brain grows and glows and its stream floods.
 
-**Framing**
-- At rest the voice stage shows the whole figure on its floor.
-- While Hamroh speaks the camera eases in to the bust, so the face, lips and hands read
-  clearly. It stays close while the conversation goes on and eases back out after 12 s
-  of quiet.
-- The home screen (no agents) always shows the bust.
+**Glow and resolution** are earned at runtime as before (`data-glow`, `data-scale` on the
+canvas): bloom only after 40 fast frames, and fewer pixels where frames come slowly.
 
-**Nervous system**
-- Glowing points run along the spine, arms and legs, carried by the bones and seen
-  through the glass.
-- Light pulses run out from the head while Hamroh speaks.
-- They run back in while it thinks or works.
+**Budgets**: about 7,000 points for the bust alone and 16,700 with the six agents at high
+quality, well within the unchanged 50,000 / 20,000 budgets.
 
-**Head**
-- Our expressive face rig (ARKit blendshapes) drives the laughing, glad, sad and crying moods,
-  with tears.
-- The irises glow and follow the gaze.
-- A glass cranium shows a living particle brain.
+**Removed**: the Geno body, the motion-capture idle and the face rig of the earlier "future
+humanoid" (and with them the only non-commercial (CC BY-NC) assets in the repository).
 
-**Agents**
-- Six particle brains float around the figure: two columns on wide screens, one arc over the
-  head on tall phone screens.
-- From each brain a stream of light flows into the head's brain, all the time.
-- When an agent answers, its brain grows and glows, its stream floods, and the body's veins
-  and the head's brain take its colour.
-- Hamroh turns to look at it.
-- The HTML labels follow the 3D brains (moved with a transform, so following them never
-  re-lays out the page).
-
-**Glow**
-- A bloom pass, earned at runtime: it turns on after 40 fast frames, so software rendering
-  (CI's SwiftShader) never pays for it.
-- `data-glow` on the canvas says whether it is on.
-- Resolution is earned the same way: every 20 frames the median frame interval is checked;
-  above 45 ms the canvas draws fewer pixels (×0.75 per step, straight to half above 90 ms,
-  never below half), and below 20 ms it climbs back. `data-scale` on the canvas shows the
-  current factor. On CI's software renderer this doubles the frame rate.
-
-**Budgets**
-- Points are counted as all drawn vertices.
-- Voice stage: 32,938 points at high quality, 19,394 at low quality (phones, with fewer
-  points in the brains, streams and dust to pay for the legs).
-- Both are within the unchanged 50,000 / 20,000 budgets.
-
-**Licence**
-- The two AI4AnimationPy assets are CC BY-NC 4.0 (non-commercial).
-- See `THIRD_PARTY_NOTICES.md`.
-
-**Posters**
-- `public/humanoid/future.webp` and `future-solo.webp` are stills of the stage.
-- They show until the first 3D frame, or instead of it without WebGL.
+**Posters**: `public/humanoid/optimus.webp` and `optimus-solo.webp` are stills of the stage.
+They show until the first 3D frame, or instead of it without WebGL.
 
 ## Earlier designs
 

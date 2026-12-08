@@ -1,7 +1,7 @@
 """Professional writing in chat: "Hokimlikka xizmat xati tayyorla", "CV tayyorla",
 "Bayonnoma shablonini ber".
 
-One model call writes the content as JSON in the document type's structure; Hamroh checks
+One model call writes the content as JSON in the document type's structure; Optimus checks
 it (`writing.service.validate`), lays it out (`writing.render`) and stores DOCX with PDF,
 Markdown and plain-text exports. A template request, or a request without an AI model,
 gets the same layout with placeholders only (no model, no cost).
@@ -58,7 +58,7 @@ async def default_organization(
 
 
 async def _pdf(tools: ToolContext, docx: bytes, markdown: str, title: str) -> tuple[bytes, str]:
-    """PDF of the Word file: LibreOffice layout when installed, else Hamroh's text PDF."""
+    """PDF of the Word file: LibreOffice layout when installed, else Optimus's text PDF."""
     if tools.services.office is not None:
         try:
             result = await tools.services.office.to_pdf(docx, "docx")
@@ -66,7 +66,7 @@ async def _pdf(tools: ToolContext, docx: bytes, markdown: str, title: str) -> tu
         except OfficeConvertError:
             pass
     pdf = await asyncio.to_thread(lambda: render_pdf(parse_markdown(markdown, title=title)))
-    return pdf, "Hamroh text layout"
+    return pdf, "Optimus text layout"
 
 
 async def write_document(
@@ -187,7 +187,7 @@ async def write_document(
     gathered.notes.append(_note(doc, draft, report.summary(), template, metadata["draft"], tools))
     if doc.key in _CAREER_DOCS and career is None:
         gathered.notes.append(
-            "Suggest filling the career profile (Settings → Karyera profili): Hamroh then builds "
+            "Suggest filling the career profile (Settings → Karyera profili): Optimus then builds "
             "the CV exactly from it and uses it as the only facts for application letters."
         )
     elif career is not None:
@@ -205,11 +205,11 @@ def _note(
     name = doc.names["uz"]
     lines = [
         (
-            f"Hamroh made a {name} TEMPLATE (structure and placeholders only, no AI text"
+            f"Optimus made a {name} TEMPLATE (structure and placeholders only, no AI text"
             + (" — no AI model is available right now" if tools.services.router.is_offline else "")
             + ")."
             if template
-            else f"Hamroh drafted the {name} in the official layout (Word + PDF, also .md/.txt)."
+            else f"Optimus drafted the {name} in the official layout (Word + PDF, also .md/.txt)."
         ),
     ]
     if is_draft:
@@ -239,7 +239,7 @@ def _note(
             + "); tell the user to remove it."
         )
     if report["style"]:
-        lines.append("Style notes found by Hamroh: " + "; ".join(report["style"][:5]) + ".")
+        lines.append("Style notes found by Optimus: " + "; ".join(report["style"][:5]) + ".")
     if report["length_note"]:
         lines.append(f"Length: {report['length_note']}.")
     if report["script_note"]:
@@ -270,8 +270,8 @@ async def _cv_from_profile(
         return
     gathered.artifacts.append(result.data["artifact"])
     gathered.notes.append(
-        "Hamroh built the CV (Word + PDF) EXACTLY from the user's career profile, without an AI "
+        "Optimus built the CV (Word + PDF) EXACTLY from the user's career profile, without an AI "
         "model: nothing was added or reworded. Section headings follow the requested language; "
-        "the entries stay as the user wrote them (Hamroh does not translate them). To change it, "
+        "the entries stay as the user wrote them (Optimus does not translate them). To change it, "
         "edit the profile in Settings → Karyera profili. Describe it briefly; do not paste it."
     )

@@ -1,12 +1,12 @@
 import type { MetadataRoute } from "next";
 
-/** Makes Hamroh installable: "Add to Home Screen" on iPhone, "Install" in Chrome/Edge. */
+/** Makes Optimus installable: "Add to Home Screen" on iPhone, "Install" in Chrome/Edge. */
 export default function manifest(): MetadataRoute.Manifest {
   return {
     id: "/",
-    name: "Hamroh",
-    short_name: "Hamroh",
-    description: "Hamroh — Sen bilan o‘sadigan shaxsiy sun’iy intellekt.",
+    name: "Optimus",
+    short_name: "Optimus",
+    description: "Optimus — Sen bilan o‘sadigan shaxsiy sun’iy intellekt.",
     lang: "uz",
     start_url: "/",
     scope: "/",

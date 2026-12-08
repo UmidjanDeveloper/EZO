@@ -128,7 +128,7 @@ def llama_nodes(sources: list[SourceRef]) -> list[dict[str, object]]:
     """Outbound data-only LlamaIndex interop; never deserialize upstream objects.
 
     No Settings singleton, reader, agent, workflow, pickle or plugin loader is used.
-    Owner filters and immutable offsets stay authoritative in Hamroh.
+    Owner filters and immutable offsets stay authoritative in Optimus.
     """
     from llama_index.core.schema import TextNode
 
@@ -167,7 +167,7 @@ async def synthesize(
             "provider": None,
         }
     # Actual LlamaIndex TextNode integration with no execution or global provider
-    # configuration. Only validated text is forwarded to Hamroh's budgeted router.
+    # configuration. Only validated text is forwarded to Optimus's budgeted router.
     nodes = llama_nodes(sources)
     prompt = (
         "Compare these sources, distinguish agreement, disagreement and missing evidence. "

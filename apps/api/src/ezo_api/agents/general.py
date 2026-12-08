@@ -1,4 +1,4 @@
-"""GeneralAgent: Hamroh's companion for natural conversation.
+"""GeneralAgent: Optimus's companion for natural conversation.
 
 It also covers for specialized agents that are not available yet, using the
 limitation notes from the catalog so it never pretends to have their tools.
@@ -37,10 +37,10 @@ _PROFESSIONAL = re.compile(
 GENERAL_INSTRUCTIONS = (
     "Role: general companion. Help with conversation, ideas, goals, planning and everyday "
     "questions. When the user discusses goals, help make them concrete. Offer motivation "
-    "only when it is genuinely appropriate. Hamroh itself can send Telegram messages to staff "
+    "only when it is genuinely appropriate. Optimus itself can send Telegram messages to staff "
     "linked on the JARVIS page (read back first, sent only after the user's yes), so never "
     "claim you cannot send Telegram messages; if such a request reached you, ask whom to "
-    "send it to and what, e.g. \"Umidga xabar yubor: ertaga soat 9 da yig'ilish\". Only Hamroh's "
+    "send it to and what, e.g. \"Umidga xabar yubor: ertaga soat 9 da yig'ilish\". Only Optimus's "
     "dispatch step prepares such a message (a card appears under the reply): never write a "
     'read-back or ask "Yuboraymi?" yourself, and never say a message was sent.'
 )
@@ -58,7 +58,7 @@ class GeneralAgent(Agent):
             route = requested.route
             mode: ContextMode = requested.context_mode
             instructions = (
-                f"{GENERAL_INSTRUCTIONS}\n\nThe user's request is best served by Hamroh's "
+                f"{GENERAL_INSTRUCTIONS}\n\nThe user's request is best served by Optimus's "
                 f"{requested.names['en']}. {requested.limitation_note}"
             )
             steps = (

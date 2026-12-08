@@ -13,15 +13,15 @@ export type LiveFailure = "mic-denied" | "no-mic" | "unsupported" | "quota" | "n
 
 export interface LiveEvents {
   onPhase(phase: LivePhase): void;
-  /** Hamroh's voice loudness 0..1 (for the humanoid's mouth). */
+  /** Optimus's voice loudness 0..1 (for the humanoid's mouth). */
   onLevel(level: number): void;
-  /** Hamroh's mouth shape from its voice (null when silent or unmeasurable). */
+  /** Optimus's mouth shape from its voice (null when silent or unmeasurable). */
   onMouth?(shape: MouthShape | null): void;
   /** What the user said in the current turn (grows while they speak). */
   onHeard(text: string): void;
-  /** What Hamroh is saying in the current reply (grows while it speaks). */
+  /** What Optimus is saying in the current reply (grows while it speaks). */
   onReply(text: string): void;
-  /** The agent that answered through Hamroh's tool (and whether a Telegram message was prepared). */
+  /** The agent that answered through Optimus's tool (and whether a Telegram message was prepared). */
   onAgent?(agent: string | null, dispatched: boolean): void;
   onProvider?(provider: RealtimeProvider): void;
   onSpeaker?(status: "recognized" | "unknown" | "uncertain", name: string | null): void;
@@ -36,7 +36,7 @@ export interface ProviderContext {
   stream: MediaStream;
   audio: AudioContext | null;
   events: LiveEvents;
-  /** Said first instead of a greeting (e.g. what followed "Hamroh" in a wake phrase). */
+  /** Said first instead of a greeting (e.g. what followed "Optimus" in a wake phrase). */
   firstText: string | null;
   /** Runs the `ezo` tool on the server; resolves with the text for the model. */
   tool(token: string, name: string, args: Record<string, unknown>, signal: AbortSignal): Promise<string>;
@@ -47,7 +47,7 @@ export interface ProviderContext {
   fail(failure: LiveFailure, detail: string | undefined, retryable: boolean): void;
   /** The user spoke (keeps the session from ending as idle). */
   activity(): void;
-  /** Hamroh finished answering: the exchange (what was heard and said) is reported to Hamroh. */
+  /** Optimus finished answering: the exchange (what was heard and said) is reported to Optimus. */
   turnDone(): void;
   /** The provider ended the conversation normally (e.g. the agent said goodbye). */
   ended(): void;
@@ -56,13 +56,13 @@ export interface ProviderContext {
 export interface ProviderSession {
   stop(): void;
   contextualUpdate?(text: string): void;
-  /** Typed words from the user (interrupts Hamroh). */
+  /** Typed words from the user (interrupts Optimus). */
   say?(text: string): void;
 }
 
 export interface LiveHandle {
   stop(): void;
-  /** Send typed words into the conversation (interrupting Hamroh). */
+  /** Send typed words into the conversation (interrupting Optimus). */
   say(text: string): void;
 }
 

@@ -91,7 +91,7 @@ void main() {
   float burst = uSuccess * exp(-pow((length(p.xy - vec2(0.0, 0.15)) - fract(t * 0.9) * 1.6) * 6.0, 2.0));
 
   if (kind < 0.5) {
-    // Head contour rings; the face carries the warm voice light and ripples as Hamroh talks.
+    // Head contour rings; the face carries the warm voice light and ripples as Optimus talks.
     float face = warm;
     float wave = sin(p.x * 22.0 - t * 8.0 + p.y * 30.0) * (0.5 + 0.5 * sin(p.x * 9.0 + t * 2.3));
     p.y += face * (0.003 + 0.045 * uLevel * uSpeak + 0.012 * uLevel * uListen) * wave;
@@ -186,7 +186,7 @@ void main() {
     size = 3.9 + warm * 1.8;
 #endif
   } else if (kind < 7.5) {
-    // Chest light: beats faster and brighter while Hamroh works.
+    // Chest light: beats faster and brighter while Optimus works.
     p.y += breath;
     col = mix(mix(CYAN, vec3(1.0), warm), GOLD, uWork * 0.5);
     alpha = bright * (0.6 + 0.4 * sin(t * (2.2 + 4.0 * uWork))) * (0.7 + 0.3 * uEnergy + 0.5 * uWork);
@@ -243,7 +243,7 @@ void main() {
     alpha = bright * (0.7 + 0.3 * uWarmth) * (0.8 + 0.2 * uSpeak) + open * 0.3;
     size = 2.9 + open * 1.4;
   } else if (kind < 12.5) {
-    // A scan travels through the fixed instrument arcs while Hamroh thinks.
+    // A scan travels through the fixed instrument arcs while Optimus thinks.
     float angle = aExtra.x * 6.2831853;
     float sweep = pow(max(0.0, cos(angle - t * 1.3)), 12.0);
     col = mix(CYAN, GOLD, sweep * (0.18 + 0.48 * uThink));

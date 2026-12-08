@@ -48,18 +48,18 @@ const storedVoiceLanguage = createStoredValue<VoiceLanguage | "">(
   "",
   (value): value is VoiceLanguage | "" => value === "" || value === "auto" || value === "uz" || value === "en" || value === "ru",
 );
-/** Hamroh greets aloud when the voice stage opens (once per page load); the owner can turn it off. */
+/** Optimus greets aloud when the voice stage opens (once per page load); the owner can turn it off. */
 const storedGreeting = createStoredValue<"on" | "off">("ezo-voice-greeting", "on", (value): value is "on" | "off" => value === "on" || value === "off");
 let greetedThisPage = false;
-/** Live speech-to-speech (talk over Hamroh like with a person) when the API offers it. */
+/** Live speech-to-speech (talk over Optimus like with a person) when the API offers it. */
 const storedLive = createStoredValue<"on" | "off">("ezo-voice-live", "on", (value): value is "on" | "off" => value === "on" || value === "off");
 /** Live failures after which the turn-by-turn voice takes over for this stage. */
 const FALL_BACK: ReadonlySet<LiveFailure> = new Set(["unsupported", "quota", "not-configured", "connect-failed"]);
 const LIVE_PHASE: Record<LivePhase, VoicePhase> = { connecting: "thinking", listening: "listening", thinking: "thinking", speaking: "speaking" };
 
 /**
- * Hands-free conversation with Hamroh: tap the robot, speak, hear the answer.
- * After Hamroh finishes speaking it listens again, like talking to a person.
+ * Hands-free conversation with Optimus: tap the robot, speak, hear the answer.
+ * After Optimus finishes speaking it listens again, like talking to a person.
  */
 export function VoiceStage({
   session,
@@ -71,7 +71,7 @@ export function VoiceStage({
   session: Session;
   onExit: () => void;
   offline?: boolean;
-  /** The stage was opened by a clap, a snap or "Hamroh" on the chat page. */
+  /** The stage was opened by a clap, a snap or "Optimus" on the chat page. */
   called?: HandsFreeTrigger | null;
   onCallHandled?: () => void;
 }) {
@@ -84,7 +84,7 @@ export function VoiceStage({
   const { m, f, language: uiLanguage } = useI18n();
   const storedLanguage = storedVoiceLanguage.useValue();
   const volume = storedVoiceVolume.useValue();
-  // "auto": Hamroh hears uz, en or ru and answers in the language it heard.
+  // "auto": Optimus hears uz, en or ru and answers in the language it heard.
   const choice: VoiceLanguage = storedLanguage || "auto";
   const lastHeardRef = useRef<LanguageCode | null>(null);
   const [lastHeardLanguage, setLastHeardLanguage] = useState<LanguageCode | null>(null);
@@ -111,7 +111,7 @@ export function VoiceStage({
   const liveRef = useRef<LiveHandle | null>(null);
   const [livePhase, setLivePhase] = useState<LivePhase | null>(null);
   const [liveReply, setLiveReply] = useState("");
-  /** The agent that answered the current live turn (its brain stays lit while Hamroh says it). */
+  /** The agent that answered the current live turn (its brain stays lit while Optimus says it). */
   const [liveAgent, setLiveAgent] = useState<StageAgent | undefined>(undefined);
   const [liveUsed, setLiveUsed] = useState(false);
   const supported = engine !== null || (liveSupported && liveProviders.length > 0);
@@ -149,7 +149,7 @@ export function VoiceStage({
 
   const { send, stop: stopStreaming, messages } = session;
   const visible = voicePresence(phase, session.presence);
-  // The stage around Hamroh: the brain of the agent that is answering, and the face's mood
+  // The stage around Optimus: the brain of the agent that is answering, and the face's mood
   // while the answer is spoken. Live talk reports both from its own turn.
   const lastAnswer = session.messages.at(-1)?.role === "assistant" ? session.messages.at(-1) : undefined;
   const answering = session.streaming || visible === "thinking" || visible === "working" || visible === "speaking";
@@ -264,7 +264,7 @@ export function VoiceStage({
   }, [choice, errorNotice, m.voice, uiLanguage, voiceStatus]);
 
 
-  /** Hamroh answers what was heard (or interprets it), speaks, then listens again. */
+  /** Optimus answers what was heard (or interprets it), speaks, then listens again. */
   const respond = useCallback(
     async (text: string, currentTurn: number, speechSeconds: number | null, heardLanguage: LanguageCode | null) => {
       /** One interpreted turn: what was said is translated and spoken in the other language. */
@@ -329,7 +329,7 @@ export function VoiceStage({
   }, [listen]);
 
   /**
-   * Live conversation: the provider hears the microphone all the time and Hamroh stops as
+   * Live conversation: the provider hears the microphone all the time and Optimus stops as
    * soon as the user talks over it. If it cannot start, the turn-by-turn voice takes over.
    */
   const conversationRef = useRef(session.conversationId);
@@ -418,7 +418,7 @@ export function VoiceStage({
     handle.stop(); // onEnd settles the stage
   }, []);
 
-  /** Called by a clap, a snap or "Hamroh": answer "Labbay" and listen (or answer what followed the name). */
+  /** Called by a clap, a snap or "Optimus": answer "Labbay" and listen (or answer what followed the name). */
   const answerCall = useCallback(
     async (trigger: HandsFreeTrigger) => {
       if (canLive) {
@@ -472,7 +472,7 @@ export function VoiceStage({
     if (phase === "idle") {
       listen();
     } else if (phase === "speaking") {
-      listen(); // interrupt Hamroh and talk
+      listen(); // interrupt Optimus and talk
     } else {
       turnRef.current += 1;
       stopListeningRef.current?.();
@@ -483,7 +483,7 @@ export function VoiceStage({
   }, [canLive, engine, listen, phase, startLive, stopLive, stopStreaming, supported]);
 
   useEffect(() => {
-    // Only when the owner switched it on: after the spoken acknowledgement Hamroh starts listening.
+    // Only when the owner switched it on: after the spoken acknowledgement Optimus starts listening.
     listenAfterAckRef.current = () => {
       if (clap.startsListening && supported) listen();
     };
@@ -527,7 +527,7 @@ export function VoiceStage({
       });
   }, [called, canLive, greeting, m.voice.greeting.line, startLive, uiLanguage, voiceStatus, voiceStatusError]);
 
-  // Turn-by-turn mode: talking over Hamroh stops it and listens (where the device allows it).
+  // Turn-by-turn mode: talking over Optimus stops it and listens (where the device allows it).
   useEffect(() => {
     if (phase !== "speaking" || livePhase || ackRef.current || !engine || !bargeInAllowed()) return;
     return watchForBargeIn(() => listenRef.current());
@@ -566,7 +566,7 @@ export function VoiceStage({
         <div className="text-[11px] tracking-wide text-sky-100/70" aria-live="polite">
           <span className="flex items-center gap-2">
             <EzoLogo size={28} />
-            <span className="text-sm font-semibold tracking-[0.35em] text-sky-100">HAMROH</span>
+            <span className="text-sm font-semibold tracking-[0.35em] text-sky-100">OPTIMUS</span>
             {livePhase ? (
               <span className="flex items-center gap-1 rounded-full border border-emerald-300/40 bg-emerald-400/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-emerald-200" data-testid="voice-live-badge">
                 <Radio size={12} />

@@ -31,7 +31,7 @@ export function VoiceMemoryControls({ language, stop }: { language: string; stop
         const enabled = e.target.checked;
         void act(() => api.updatePreferences({ memory_consent: enabled, auto_memory: enabled, memory_recall: enabled }));
       }} />
-      <span>{label("Ismim va afzalliklarimni keyingi suhbatlarda eslab qolishga roziman", "Разрешаю помнить имя и предпочтения в следующих беседах", "Allow Hamroh to remember my name and preferences across chats")}</span>
+      <span>{label("Ismim va afzalliklarimni keyingi suhbatlarda eslab qolishga roziman", "Разрешаю помнить имя и предпочтения в следующих беседах", "Allow Optimus to remember my name and preferences across chats")}</span>
     </label>
     <p className="text-sky-100/60">{label("Chatni o‘chirish saqlangan xotiralarni o‘chirmaydi. Ularni Xotira sahifasida boshqaring.", "Удаление чата не удаляет сохранённые воспоминания. Управляйте ими на странице памяти.", "Deleting a chat keeps saved memories. Manage them on the Memory page.")}</p>
     {speaker?.available || speaker?.enrolled ? <>

@@ -1,7 +1,7 @@
 /**
  * One turn of the desktop assistant: user words in, an honest reply out.
  * Registered actions run only when the matching permission is on; everything else is a
- * normal Hamroh conversation through the API. The reply text is never executed.
+ * normal Optimus conversation through the API. The reply text is never executed.
  */
 import type { Actions } from "./actions";
 import { UnsupportedAction } from "./actions";
@@ -32,7 +32,7 @@ export interface AssistantDeps {
   saveConversation(id: string): void;
   /** Watch a JARVIS task so its approvals and final report reach the owner. */
   trackTask?(taskId: string): void;
-  /** What Hamroh is doing right now, for the figure: "working" for a local action, "thinking" for the model. */
+  /** What Optimus is doing right now, for the figure: "working" for a local action, "thinking" for the model. */
   onStage?(stage: "thinking" | "working"): void;
 }
 

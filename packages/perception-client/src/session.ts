@@ -59,7 +59,7 @@ export class ClapSession {
     this.microphone.stop();
   }
 
-  /** Claps are ignored while Hamroh speaks (its own voice must not trigger one). */
+  /** Claps are ignored while Optimus speaks (its own voice must not trigger one). */
   setInteraction(mode: "listening" | "speaking" | null): void {
     this.microphone.setSuppressed(mode === "speaking");
   }

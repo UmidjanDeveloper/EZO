@@ -16,8 +16,8 @@ describe("imageInfo", () => {
     });
   });
 
-  it("credits Hamroh for diagrams and knows nothing about plain uploads", () => {
-    expect(imageInfo({ kind: "diagram", provider: "ezo" })).toEqual({ placeholder: false, madeBy: "Hamroh" });
+  it("credits Optimus for diagrams and knows nothing about plain uploads", () => {
+    expect(imageInfo({ kind: "diagram", provider: "ezo" })).toEqual({ placeholder: false, madeBy: "Optimus" });
     expect(imageInfo({})).toEqual({ placeholder: false, madeBy: null });
   });
 });

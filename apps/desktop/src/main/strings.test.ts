@@ -31,7 +31,7 @@ describe("desktop strings", () => {
   });
 
   it("falls back to Uzbek for an unknown language and lists the three UI languages", () => {
-    expect(strings("xx" as "uz").pill.idle).toBe("Hamroh");
+    expect(strings("xx" as "uz").pill.idle).toBe("Optimus");
     expect(UI_LANGUAGES.map((l) => l.code)).toEqual(["uz", "en", "ru"]);
   });
 });

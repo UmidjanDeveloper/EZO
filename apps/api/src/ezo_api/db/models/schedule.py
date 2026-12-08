@@ -1,5 +1,5 @@
-"""Jadval: Hamroh's own recurring jobs (weekly report, deadline digest, district sync, LEX.UZ
-re-check). A job never messages other people: it writes into Hamroh and, at most, to a
+"""Jadval: Optimus's own recurring jobs (weekly report, deadline digest, district sync, LEX.UZ
+re-check). A job never messages other people: it writes into Optimus and, at most, to a
 Telegram chat the owner chose for it (normally their own)."""
 
 from __future__ import annotations

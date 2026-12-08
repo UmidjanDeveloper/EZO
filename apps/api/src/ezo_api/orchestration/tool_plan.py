@@ -1,4 +1,4 @@
-"""TaskBench-style tool graphs validated against Hamroh's existing DAG and registry.
+"""TaskBench-style tool graphs validated against Optimus's existing DAG and registry.
 
 EasyTool instruction cards and TaskBench node/dependency separation are adapted
 from microsoft/JARVIS7624cf3. No benchmark data, agent executor, model or upstream

@@ -21,27 +21,6 @@ Projects that EZO only studied for ideas are not listed here. Optional external
 services such as VoiceStudio and OpenMontage are installed and run separately, under
 their own licences, and are not distributed with EZO.
 
-## Humanoid body and motion capture (AI4AnimationPy)
-
-Hamroh's 3D humanoid (`apps/web/components/robot/future-humanoid.js`) uses two assets from
-[AI4AnimationPy](https://github.com/facebookresearch/ai4animationpy) by Paul Starke and
-Sebastian Starke (Meta Platforms, Inc. and affiliates), licensed under
-**Creative Commons Attribution-NonCommercial 4.0 International (CC BY-NC 4.0)**,
-<https://creativecommons.org/licenses/by-nc/4.0/>:
-
-- `apps/web/public/humanoid/body.glb`: the **Geno** character (`Demos/_ASSETS_/Geno/Model.glb`),
-  unmodified as a file. At runtime EZO drops its legs and head, re-poses the arms and draws it
-  with its own materials.
-- `apps/web/public/humanoid/idle-motion.json`: **derived** from the Cranberry
-  `standing_S01` motion capture (`Demos/_ASSETS_/Cranberry/Motions`). It keeps 9 s of the take,
-  converted to per-joint rotation changes, resampled and looped by
-  `scripts/humanoid/extract_idle_motion.py`.
-
-No AI4AnimationPy code is copied. The licence is **non-commercial**: these two files may be
-used only where Hamroh is not used for commercial advantage or money. If Hamroh is ever sold or
-offered commercially, replace them (any rigged humanoid and any idle clip work: the script and
-the stage are generic).
-
 ## Bundled fonts
 
 `apps/api/src/ezo_api/documents/fonts/` contains **Liberation Sans** Regular and Bold

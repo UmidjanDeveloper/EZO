@@ -1,5 +1,5 @@
 // Opening a generated file on the phone: the bytes are written to the app's own cache
-// directory (private to Hamroh) and handed to Android's share sheet, which lets the owner
+// directory (private to Optimus) and handed to Android's share sheet, which lets the owner
 // pick Word, a PDF viewer, Telegram… Nothing is written to public storage.
 import { Capacitor } from "@capacitor/core";
 import { Directory, Filesystem } from "@capacitor/filesystem";

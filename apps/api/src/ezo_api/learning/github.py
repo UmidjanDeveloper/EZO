@@ -7,7 +7,7 @@
 2. Files are chosen by priority — README, licence, manifests, docs, API specifications,
    then (if allowed) examples, entry points and tests — within the budget, and read as
    text from raw.githubusercontent.com at that exact commit.
-3. When the API is unavailable (limit reached, blocked network), Hamroh falls back to
+3. When the API is unavailable (limit reached, blocked network), Optimus falls back to
    reading well-known files at the default branch (HEAD) and says so: the commit is then
    unknown.
 Nothing is cloned, installed or executed: no archives, no install scripts.

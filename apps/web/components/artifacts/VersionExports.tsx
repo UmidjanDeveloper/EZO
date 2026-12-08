@@ -12,14 +12,14 @@ const MAX_THUMBNAILS = 24;
 
 export interface ImageInfo {
   placeholder: boolean;
-  /** "provider · model" of a generated picture, "Hamroh" for diagrams, null if unknown. */
+  /** "provider · model" of a generated picture, "Optimus" for diagrams, null if unknown. */
   madeBy: string | null;
 }
 
 /** How an image version was made, from its generation metadata. */
 export function imageInfo(meta: Record<string, unknown>): ImageInfo {
   const placeholder = meta["placeholder"] === true;
-  if (meta["kind"] === "diagram") return { placeholder: false, madeBy: "Hamroh" };
+  if (meta["kind"] === "diagram") return { placeholder: false, madeBy: "Optimus" };
   const provider = typeof meta["provider"] === "string" ? meta["provider"] : null;
   const model = typeof meta["model"] === "string" ? meta["model"] : null;
   if (placeholder || !provider) return { placeholder, madeBy: null };

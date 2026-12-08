@@ -140,6 +140,6 @@ Connector activation confirms configuration. A real document retrieval verifies 
 
 With the Lex.uz connector enabled, paste a document URL such as
 `https://lex.uz/docs/5378966` together with a specific question about its text.
-Hamroh can import that act and limits citation retrieval to the linked document.
+Optimus can import that act and limits citation retrieval to the linked document.
 Live Talk forwards skipped legal and explicit web requests to the same backend tool
 path. Test that path with both a legal question and a current-news question.

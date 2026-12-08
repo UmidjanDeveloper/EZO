@@ -75,7 +75,7 @@ def test_real_documents_exact_citations(format: str) -> None:
     else:
         output = io.BytesIO()
         canvas = Canvas(output)
-        canvas.drawString(20, 800, "Hamroh student reading")
+        canvas.drawString(20, 800, "Optimus student reading")
         canvas.save()
         data = output.getvalue()
     result = IsolatedExecutor(IMAGE).extract(data, format)  # type: ignore[arg-type]

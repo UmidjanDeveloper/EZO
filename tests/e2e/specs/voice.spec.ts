@@ -8,10 +8,10 @@ test.beforeEach(async ({ page }) => {
   // Hands-free calling has its own spec; here only taps start a turn.
   await page.addInitScript(() => localStorage.setItem("ezo-handsfree", "off"));
   await page.addInitScript(() => {
-    // The greeting is tested on its own below; the other tests count Hamroh's replies.
+    // The greeting is tested on its own below; the other tests count Optimus's replies.
     if (!sessionStorage.getItem("ezo-test-greeting")) localStorage.setItem("ezo-voice-greeting", "off");
     const w = window as unknown as Record<string, unknown>;
-    w.__ezoUtterances = ["Salom Hamroh, qalaysan?"];
+    w.__ezoUtterances = ["Salom Optimus, qalaysan?"];
     w.__ezoSpoken = [];
     w.__ezoLangs = [];
 
@@ -51,7 +51,7 @@ test.beforeEach(async ({ page }) => {
   });
 });
 
-test("voice: talk to Hamroh like to a person", async ({ page }) => {
+test("voice: talk to Optimus like to a person", async ({ page }) => {
   await page.goto("/");
   await page.getByTestId("mode-voice").click();
   await expect(page.getByTestId("voice-stage")).toBeVisible();
@@ -59,8 +59,8 @@ test("voice: talk to Hamroh like to a person", async ({ page }) => {
 
   await page.getByTestId("voice-toggle").click();
 
-  // Hamroh heard the sentence, answered, and spoke the answer aloud.
-  await expect(page.getByTestId("voice-heard")).toContainText("Salom Hamroh, qalaysan?");
+  // Optimus heard the sentence, answered, and spoke the answer aloud.
+  await expect(page.getByTestId("voice-heard")).toContainText("Salom Optimus, qalaysan?");
   await expect(page.getByTestId("voice-caption")).toContainText("oflayn rejimda");
   await expect
     .poll(() => page.evaluate(() => (window as unknown as { __ezoSpoken: string[] }).__ezoSpoken.length))
@@ -76,15 +76,15 @@ test("voice: talk to Hamroh like to a person", async ({ page }) => {
 
   // The spoken exchange is part of the normal chat history.
   await page.getByTestId("mode-text").click();
-  await expect(page.getByTestId("message-user")).toContainText("Salom Hamroh, qalaysan?");
+  await expect(page.getByTestId("message-user")).toContainText("Salom Optimus, qalaysan?");
   await expect(page.getByTestId("message-assistant")).toContainText("oflayn rejimda");
   await expect(page).toHaveURL(/\/chat\/[0-9a-f-]{36}$/);
 });
 
-test("voice: «Hamroh, menga tarjimon bo'lib ber» interprets between two people, each in their own language", async ({ page }) => {
+test("voice: «Optimus, menga tarjimon bo'lib ber» interprets between two people, each in their own language", async ({ page }) => {
   await page.addInitScript(() => {
     (window as unknown as { __ezoUtterances: string[] }).__ezoUtterances = [
-      "Hamroh, menga tarjimon bo‘lib ber",
+      "Optimus, menga tarjimon bo‘lib ber",
       "Bugun havo juda yaxshi",
       "Yes, it is really sunny",
     ];
@@ -128,7 +128,7 @@ test("voice: «Hamroh, menga tarjimon bo'lib ber» interprets between two people
   await expect.poll(spokenNow).toContain("Tarjimon rejimi o‘chirildi.");
 });
 
-test("voice: Hamroh greets aloud once when the stage opens, and the greeting can be turned off", async ({ page }) => {
+test("voice: Optimus greets aloud once when the stage opens, and the greeting can be turned off", async ({ page }) => {
   await page.addInitScript(() => {
     sessionStorage.setItem("ezo-test-greeting", "1");
     if (!localStorage.getItem("ezo-greeting-test-started")) {
@@ -139,8 +139,8 @@ test("voice: Hamroh greets aloud once when the stage opens, and the greeting can
   await page.goto("/");
   await page.getByTestId("mode-voice").click();
   const spokenNow = () => page.evaluate(() => (window as unknown as { __ezoSpoken: string[] }).__ezoSpoken);
-  await expect.poll(spokenNow).toEqual(["Salom! Men Hamroh. Gaplashish uchun menga bosing — yoki chapak chaling."]);
-  await expect(page.getByTestId("voice-greeting")).toContainText("Salom! Men Hamroh.");
+  await expect.poll(spokenNow).toEqual(["Salom! Men Optimus. Gaplashish uchun menga bosing — yoki chapak chaling."]);
+  await expect(page.getByTestId("voice-greeting")).toContainText("Salom! Men Optimus.");
   // It does not start listening by itself.
   await expect(page.getByTestId("voice-status")).toHaveText("Gaplashish uchun robotga bosing");
 

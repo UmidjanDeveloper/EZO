@@ -1,5 +1,5 @@
 /**
- * Mouth shapes from Hamroh's own voice, so the humanoid's lips follow the sounds it says
+ * Mouth shapes from Optimus's own voice, so the humanoid's lips follow the sounds it says
  * (any language, Uzbek included) instead of only opening and closing with the loudness.
  *
  * Each moment of the voice's spectrum gives its first two formants (the resonances that tell vowels

@@ -307,5 +307,5 @@ async def report_markdown(
         ]
     if district_lines:
         lines += ["", "## Tuman loyihalari", "", *district_lines]
-    lines += ["", f"*Hamroh bazasidagi ma’lumotlar asosida, {end:%d.%m.%Y} holatiga.*"]
+    lines += ["", f"*Optimus bazasidagi ma’lumotlar asosida, {end:%d.%m.%Y} holatiga.*"]
     return "\n".join(lines) + "\n", stats

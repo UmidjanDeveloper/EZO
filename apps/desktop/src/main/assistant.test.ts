@@ -83,7 +83,7 @@ describe("assistant", () => {
     expect(await assistant.handle("calculator", "ru")).toMatchObject({ language: "ru" });
     const locked = setup();
     expect(await locked.assistant.handle("Open the calculator")).toMatchObject({
-      reply: "This action is not allowed yet. Turn it on in Hamroh settings.",
+      reply: "This action is not allowed yet. Turn it on in Optimus settings.",
       acted: false,
     });
   });

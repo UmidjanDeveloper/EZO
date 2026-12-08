@@ -1,5 +1,5 @@
 /**
- * The complete list of things Hamroh may do on this computer. Each action has a fixed
+ * The complete list of things Optimus may do on this computer. Each action has a fixed
  * implementation: fixed executables and fixed PowerShell snippets, run without a shell.
  * User text (dictation) only ever travels through the clipboard, never into a command
  * line. Model replies never reach this module.

@@ -19,7 +19,7 @@ function run(events: EzoEvent[], from: EzoState = "idle"): EzoState[] {
   return states;
 }
 
-describe("Hamroh visible state", () => {
+describe("Optimus visible state", () => {
   it("follows a researched answer: thinking → searching → reading → speaking → completed → idle", () => {
     expect(
       run([

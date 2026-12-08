@@ -1,4 +1,4 @@
-"""The orchestration interface. Hamroh code depends on this, never on a specific engine."""
+"""The orchestration interface. Optimus code depends on this, never on a specific engine."""
 
 from __future__ import annotations
 
@@ -24,7 +24,7 @@ class MissionError(Exception):
 class StepContext:
     """What one agent receives: the goal, its own step and its dependencies' outputs only.
 
-    Agents never get the whole conversation; Hamroh adds project context, relevant
+    Agents never get the whole conversation; Optimus adds project context, relevant
     memories and retrieved knowledge through its normal agent pipeline.
     """
 
@@ -37,7 +37,7 @@ class StepContext:
 
 
 StepExecutor = Callable[[StepContext], Awaitable[AgentOutput | dict[str, Any]]]
-"""Runs one step with an Hamroh agent (its providers, tools and policies) and returns its output."""
+"""Runs one step with an Optimus agent (its providers, tools and policies); returns its output."""
 
 
 class OrchestrationProvider(ABC):

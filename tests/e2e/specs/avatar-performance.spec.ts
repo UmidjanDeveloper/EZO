@@ -2,7 +2,7 @@ import { devices, expect, test, type Browser } from "@playwright/test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
-// Measures Hamroh's humanoid on the real voice stage (its largest, heaviest view). CI renders WebGL with SwiftShader on the
+// Measures Optimus's humanoid on the real voice stage (its largest, heaviest view). CI renders WebGL with SwiftShader on the
 // CPU, so the frame times here are a worst-case software path on a shared VM, not a phone or
 // PC GPU. They are recorded, not asserted. The asserted budgets do not depend on hardware:
 // point counts, the device-pixel-ratio cap, lower quality on dense phone screens, and a

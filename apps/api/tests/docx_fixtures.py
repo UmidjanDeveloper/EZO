@@ -1,4 +1,4 @@
-"""A Word document with the formatting Hamroh must keep when it edits text in place."""
+"""A Word document with the formatting Optimus must keep when it edits text in place."""
 
 from __future__ import annotations
 

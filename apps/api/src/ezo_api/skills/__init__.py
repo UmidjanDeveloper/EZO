@@ -1,1 +1,1 @@
-"""Skills: owner-approved tools Hamroh writes, run only in a locked container."""
+"""Skills: owner-approved tools Optimus writes, run only in a locked container."""

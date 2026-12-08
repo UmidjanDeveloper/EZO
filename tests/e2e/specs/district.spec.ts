@@ -57,7 +57,7 @@ test("district center: connect a platform's statistics and add the person to wri
   const detail = page.getByTestId("district-detail");
   await expect(detail).toContainText("Bandlik E2E");
 
-  // Source: a connected platform in the Hamroh statistics format (here a fixture file, no key).
+  // Source: a connected platform in the Optimus statistics format (here a fixture file, no key).
   const source = detail.getByTestId("district-source");
   await source.locator("summary").click();
   await source.getByLabel("Ma’lumot manbai").selectOption("api");
@@ -76,7 +76,7 @@ test("district center: connect a platform's statistics and add the person to wri
   await expect(indicators.filter({ hasText: "Xatlov qamrovi" })).toContainText("7,5%");
   await expect(detail.getByTestId("district-summary")).toHaveCount(0);
 
-  // The person Hamroh will write to is added by hand (the platform has no names).
+  // The person Optimus will write to is added by hand (the platform has no names).
   const contacts = detail.getByTestId("district-contacts");
   await contacts.locator("summary").click();
   const form = contacts.getByTestId("district-add-person");

@@ -21,9 +21,9 @@ export interface Attachment {
 }
 
 /**
- * Files the user dropped into the conversation. They go to Hamroh's knowledge base
+ * Files the user dropped into the conversation. They go to Optimus's knowledge base
  * (scoped to the current project) and are attached to the next message, in order, so
- * Hamroh works on exactly these files ("merge these", "translate this").
+ * Optimus works on exactly these files ("merge these", "translate this").
  */
 export function useAttachments(projectId?: string | null) {
   const { m } = useI18n();

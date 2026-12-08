@@ -6,7 +6,7 @@ from ezo_api.core.intent import Intent, classify_intent
 @pytest.mark.parametrize(
     ("text", "expected"),
     [
-        # Examples from the Hamroh specification.
+        # Examples from the Optimus specification.
         ("Ezo, 15 slide presentation tayyorla.", Intent.PRESENTATION),
         ("Ezo, GitHub projectimdagi bugni top.", Intent.DEVELOPER),
         ("Ezo, oxirgi prezident qarorini tushuntirib ber.", Intent.LEGAL_RESEARCH),

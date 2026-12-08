@@ -21,7 +21,7 @@ REQUEST = ChatRequest(
         ChatMessage("assistant", "salom!"),
         ChatMessage("user", "qalaysan?"),
     ],
-    system="You are Hamroh.",
+    system="You are Optimus.",
     max_output_tokens=1000,
     effort="low",
 )
@@ -91,7 +91,7 @@ async def test_anthropic_maps_request_and_stream() -> None:
     text, end = await drain(AnthropicProvider("k", 10, client=client))
     kind, params = client.calls[0]
     assert kind == "messages"
-    assert params["system"] == "You are Hamroh."
+    assert params["system"] == "You are Optimus."
     assert params["max_tokens"] == 1000
     assert params["output_config"] == {"effort": "low"}
     assert [m["role"] for m in params["messages"]] == ["user", "assistant", "user"]
@@ -153,7 +153,7 @@ class FakeOpenAIClient:
 async def test_openai_maps_request_and_stream() -> None:
     client = FakeOpenAIClient()
     text, end = await drain(OpenAIProvider("k", 10, client=client))
-    assert client.params["messages"][0] == {"role": "system", "content": "You are Hamroh."}
+    assert client.params["messages"][0] == {"role": "system", "content": "You are Optimus."}
     assert client.params["max_completion_tokens"] == 1000
     assert client.params["reasoning_effort"] == "low"
     assert client.params["stream_options"] == {"include_usage": True}
@@ -209,7 +209,7 @@ async def test_gemini_maps_roles_skips_thoughts_and_reads_usage() -> None:
     text, end = await drain(GeminiProvider("k", 10, client=client))
     roles = [c.role for c in client.kwargs["contents"]]
     assert roles == ["user", "model", "user"]
-    assert client.kwargs["config"].system_instruction == "You are Hamroh."
+    assert client.kwargs["config"].system_instruction == "You are Optimus."
     assert text == "Salom"
     assert end.usage.output_tokens == 3
     assert end.finish_reason == "STOP"

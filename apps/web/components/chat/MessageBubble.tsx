@@ -194,6 +194,6 @@ export function titleFrom(content: string): string {
     .split("\n")
     .map((line) => line.replace(/^[#>*\-\s\d.]+/, "").replace(/[*_`]/g, "").trim())
     .find(Boolean);
-  const title = firstLine ?? "Hamroh";
+  const title = firstLine ?? "Optimus";
   return title.length > 80 ? `${title.slice(0, 77).trimEnd()}…` : title;
 }

@@ -1,8 +1,8 @@
 /**
- * Interrupting Hamroh in the turn-by-turn voice mode (used when live conversation is off or
- * unavailable): while Hamroh reads its answer aloud, the microphone is watched and a voice
- * that is clearly louder than the room — Hamroh's own echo included — for a quarter of a
- * second stops Hamroh and starts listening.
+ * Interrupting Optimus in the turn-by-turn voice mode (used when live conversation is off or
+ * unavailable): while Optimus reads its answer aloud, the microphone is watched and a voice
+ * that is clearly louder than the room — Optimus's own echo included — for a quarter of a
+ * second stops Optimus and starts listening.
  *
  * The decision is a pure function so it is unit-tested; only `watchForBargeIn` touches
  * the browser.
@@ -16,7 +16,7 @@ export interface BargeInState {
 }
 
 export const BARGE_IN = {
-  /** The first moments only learn the room loudness (Hamroh's voice starts here too). */
+  /** The first moments only learn the room loudness (Optimus's voice starts here too). */
   calibrateMs: 400,
   minRms: 0.06,
   overFloor: 3,
@@ -27,14 +27,14 @@ export function bargeInStart(now: number): BargeInState {
   return { startedAt: now, floor: 0.01, loudSince: null };
 }
 
-/** Feed one loudness reading; returns the new state and whether the user is talking over Hamroh. */
+/** Feed one loudness reading; returns the new state and whether the user is talking over Optimus. */
 export function bargeInStep(state: BargeInState, rms: number, now: number): [BargeInState, boolean] {
   if (now - state.startedAt < BARGE_IN.calibrateMs) {
     return [{ ...state, floor: Math.max(state.floor, rms) }, false];
   }
   const threshold = Math.max(BARGE_IN.minRms, state.floor * BARGE_IN.overFloor);
   if (rms < threshold) {
-    // Quiet moments slowly follow the room (and Hamroh's echo level).
+    // Quiet moments slowly follow the room (and Optimus's echo level).
     const floor = 0.97 * state.floor + 0.03 * Math.min(rms, 0.2);
     return [{ ...state, floor: Math.max(floor, 0.005), loudSince: null }, false];
   }
@@ -49,7 +49,7 @@ export function bargeInAllowed(): boolean {
   return !ios;
 }
 
-/** Watch the microphone; calls `onSpeech` once when the user talks over Hamroh. Returns a stop function. */
+/** Watch the microphone; calls `onSpeech` once when the user talks over Optimus. Returns a stop function. */
 export function watchForBargeIn(onSpeech: () => void): () => void {
   let stopped = false;
   let cleanup = () => undefined as void;
@@ -58,7 +58,7 @@ export function watchForBargeIn(onSpeech: () => void): () => void {
     try {
       stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: false } });
     } catch {
-      return; // no microphone: Hamroh can still be stopped with the button
+      return; // no microphone: Optimus can still be stopped with the button
     }
     if (stopped) {
       stream.getTracks().forEach((track) => track.stop());
