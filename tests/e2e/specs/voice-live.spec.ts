@@ -216,7 +216,8 @@ test("live voice falls back to the turn-by-turn voice when it cannot connect", a
   await page.goto("/");
   await page.getByTestId("mode-voice").click();
   await page.getByTestId("voice-toggle").click();
-  await expect(page.getByRole("status").filter({ hasText: "oddiy ovozli rejimda davom etaman" })).toBeVisible();
+  // A failed live session is one of the few lines that stays visible on the humanoid-only stage.
+  await expect(page.getByRole("alert").filter({ hasText: "oddiy ovozli rejimda davom etaman" })).toBeVisible();
   await expect(page.getByTestId("voice-live-badge")).toHaveCount(0);
   // ...and it carries on turn by turn: the browser recognizer is listening.
   await expect.poll(() => page.evaluate(() => (window as unknown as { __ezoRecognizing: number }).__ezoRecognizing)).toBeGreaterThan(0);
