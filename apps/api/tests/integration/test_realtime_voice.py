@@ -235,6 +235,24 @@ async def test_a_telegram_order_the_live_model_answered_itself_is_passed_on(live
     assert used.json()["pass_to_tool"] is False
 
 
+@pytest.mark.parametrize(
+    "question",
+    [
+        "Internet qidir Navoiy yangiliklarini",
+        "Lexuzdan Mehnat kodeksida taʼtil haqida top",
+    ],
+)
+async def test_live_retries_search_when_provider_skips_tool(live, question: str) -> None:  # type: ignore[no-untyped-def]
+    _, client, _ = live
+    token = (await client.post("/api/voice/realtime/gemini", json={})).json()["token"]
+    turn = {"token": token, "heard": question, "said": "Bilmayman.", "language": "uz"}
+    reply = await client.post("/api/voice/realtime/turn", json=turn)
+    assert reply.status_code == 200, reply.text
+    assert reply.json()["pass_to_tool"] is True and reply.json()["saved"] is False
+    used = await client.post("/api/voice/realtime/turn", json={**turn, "tool_used": True})
+    assert used.json()["pass_to_tool"] is False
+
+
 def test_live_instructions_send_ask_and_tell_orders_to_the_tool() -> None:
     from ezo_api.voice.realtime import TOOL_DESCRIPTION, TOOL_REQUEST_DESCRIPTION, instructions
 
@@ -281,7 +299,19 @@ async def test_session_binds_tool_calls_without_client_conversation_id(live) -> 
     _, client, _ = live
     started = (await client.post("/api/voice/realtime/elevenlabs", json={})).json()
     ids = []
-    for question in ["Salom", "Boshqa savol", "Yana savol"]:
+    questions = [
+        "Salom",
+        "Isming nima?",
+        "Mening ismim Umidjon",
+        "Xatirchi haqida gapir",
+        "O'zbekcha gapir",
+        "Yana salom",
+        "Boshqa mavzuga o'tamiz",
+        "Hikoya ayt",
+        "Ismim nima?",
+        "Rahmat",
+    ]
+    for question in questions:
         response = await client.post(
             "/api/voice/realtime/tool",
             json={
@@ -292,7 +322,7 @@ async def test_session_binds_tool_calls_without_client_conversation_id(live) -> 
         )
         assert response.status_code == 200, response.text
         ids.append(response.json()["conversation_id"])
-    assert ids == [started["conversation_id"]] * 3
+    assert ids == [started["conversation_id"]] * len(questions)
     assert len((await client.get("/api/conversations")).json()) == 1
 
 
