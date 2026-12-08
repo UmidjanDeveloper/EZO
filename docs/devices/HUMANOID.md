@@ -18,19 +18,24 @@ Drawn by `apps/web/components/robot/armored-bust.js` (same `createPortrait` inte
   laughing, crying, anger) and the voice.
 
 **Lips**: the measured lip shapes from `apps/web/lib/voice/mouth.ts` drive the jaw, funnel,
-pucker, close and stretch shapes. Without a measured voice the jaw follows the loudness.
+pucker, close and stretch shapes. Without a measured voice the jaw follows the loudness. The
+close shape is capped at the jaw's opening: alone it pushed the lower lip up over the upper one
+on every m, b and p (owner report, same day).
 
-**Body**
-- A mechanical neck with pistons, cables and cyan lights, and a cyan core in the chest's neck
-  opening.
-- One ceramic chest shell, bent around the body. It is subdivided first, so the curve is
-  smooth and nothing behind it shows through.
-- Two recesses in the shell over dark hexagonal mesh panels, each with a cyan sensor and an
-  amber lamp at its foot.
-- Amber marker strips at the collar, fasteners, and panel lines.
-- Rounded ceramic shoulder caps with a fastener and a dark band, cyan-ringed joints, and upper
-  arms.
-- A segmented dark abdomen below the shell.
+**Body** (redrawn the same day after the owner's second reference: a broad, square chest, not
+a rounded shell)
+- One ceramic torso lofted through a profile: square through the chest, round at the neck.
+  Its features are pressed into the surface and painted by the same masks, so the shell stays
+  one smooth mesh.
+- A deep dark collar well around the neck. The neck rises from it: a dark column, a glowing
+  cyan core behind three alloy bars, a piston and a cable either side, and a bracket at its
+  base.
+- Two round sensors beside the well, amber slots toward the shoulders, a sternum seam and a
+  few fasteners.
+- Two recesses low on the chest, filled with a dark hexagonal mesh (drawn in the shader), each
+  with a cyan light and an amber lamp.
+- Dark flanks under the plate, and arms that stand apart from the chest across that gap: a
+  ceramic shoulder module with a bolt, a joint with a cyan ring, then the upper arm.
 
 **Light**: the ceramic is lit softly. Bloom catches only the lights, which are drawn brighter
 than 1 while bloom is on; the white shell never blooms. Bloom and resolution are still earned
@@ -40,11 +45,15 @@ from the frame rate (`data-glow`, `data-scale`).
 
 | Build | Points | Budget |
 |---|---|---|
-| High quality, bust alone | 33,098 | 50,000 |
-| High quality, with six agents | 42,506 | 50,000 |
-| Phone (low quality) with agents | 18,952 | 20,000 |
+| High quality, bust alone | 31,414 | 50,000 |
+| High quality, with six agents | 40,822 | 50,000 |
+| Phone (low quality) with agents | 16,454 | 20,000 |
 
-On phones the hidden inner body is skipped and the rounded boxes are built lighter.
+On phones the torso is lofted with fewer rings and the rounded boxes are built lighter. The hexagonal
+mesh is only computed inside the recesses. A software renderer (no GPU, or a blocklisted one, as on
+many older office PCs: SwiftShader, llvmpipe) starts at half resolution instead of spending its
+first seconds at full size. The first pacing round comes after 6 measured frames and only ever
+lowers the resolution; raising it waits for the later 20-frame rounds.
 
 **Posters**: `public/humanoid/optimus.webp` and `optimus-solo.webp`.
 
