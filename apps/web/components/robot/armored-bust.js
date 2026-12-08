@@ -154,14 +154,19 @@ export async function createPortrait(canvas, signal, {quality = 'high', agents =
   // ---------- Materials ----------
   // Dark gunmetal under bright brushed-steel armour, brass for the small fittings, and light only
   // where the machine is alive: eyes, mouth, core, crest and the edges of the plates.
-  const gunmetal = new T.MeshPhysicalMaterial({color: 0x222831, metalness: .92, roughness: .34, clearcoat: .4, clearcoatRoughness: .35, flatShading: true, side: T.DoubleSide});
-  const steel = new T.MeshPhysicalMaterial({color: 0x9099a5, metalness: .9, roughness: .36, clearcoat: .6, clearcoatRoughness: .2, flatShading: true, side: T.DoubleSide});
-  const brass = new T.MeshPhysicalMaterial({color: 0xb98a3e, metalness: 1, roughness: .32, flatShading: true});
+  // Standard (not physical) materials: the armour covers much of the canvas, and every pixel
+  // pays for each extra lobe on a software renderer.
+  const gunmetal = new T.MeshStandardMaterial({color: 0x222831, metalness: .92, roughness: .32, flatShading: true});
+  const steel = new T.MeshStandardMaterial({color: 0x9099a5, metalness: .9, roughness: .33, flatShading: true});
+  const brass = new T.MeshStandardMaterial({color: 0xb98a3e, metalness: 1, roughness: .32, flatShading: true});
+  // Open shells (gorget, lames) are seen from both sides.
+  const open = material => { const m = material.clone(); m.side = T.DoubleSide; return m; };
+  const gunmetalOpen = open(gunmetal), steelOpen = open(steel);
   const dark = new T.MeshStandardMaterial({color: 0x07090d, metalness: .6, roughness: .5});
   const glowMaterial = () => new T.MeshBasicMaterial({color: accent.clone(), toneMapped: false});
   const girih = girihTexture();
   girih.repeat.set(3.2, 3.2);
-  const chestMaterial = new T.MeshPhysicalMaterial({color: 0x59616d, metalness: .75, roughness: .3, clearcoat: .8, clearcoatRoughness: .15,
+  const chestMaterial = new T.MeshStandardMaterial({color: 0x59616d, metalness: .75, roughness: .28,
     emissive: accent.clone(), emissiveMap: girih, emissiveIntensity: .25, flatShading: true});
   const glows = [];
   const glowing = mesh => { glows.push(mesh.material); return mesh; };
@@ -198,7 +203,7 @@ export async function createPortrait(canvas, signal, {quality = 'high', agents =
       band.rotation.x = -.05;
     }
     // A high faceted gorget around the neck, a dark collar and a glowing seam.
-    const gorget = add(torso, new T.CylinderGeometry(.1, .155, .075, 8, 1, true), steel, 0, 1.42, 0);
+    const gorget = add(torso, new T.CylinderGeometry(.1, .155, .075, 8, 1, true), steelOpen, 0, 1.42, 0);
     gorget.scale.set(1.1, 1, .85); gorget.rotation.y = Math.PI / 8;
     const collar = add(torso, new T.TorusGeometry(.085, .018, seg(12), seg(40)), dark, 0, 1.45, 0);
     collar.rotation.x = Math.PI / 2;
@@ -213,7 +218,7 @@ export async function createPortrait(canvas, signal, {quality = 'high', agents =
       dome.scale.set(1.12, .85, 1);
       for (let k = 0; k < 2; k++) {
         const r = .132 + k * .013;
-        add(shoulder, new T.CylinderGeometry(r, r + .017, .034, high ? 10 : 8, 1, true), k ? steel : gunmetal, 0, -.056 - k * .031, 0).scale.set(1.12, 1, 1);
+        add(shoulder, new T.CylinderGeometry(r, r + .017, .034, high ? 10 : 8, 1, true), k ? steelOpen : gunmetalOpen, 0, -.056 - k * .031, 0).scale.set(1.12, 1, 1);
       }
       const edge = glowing(add(shoulder, new T.TorusGeometry(.162, .0025, 4, seg(40)), glowMaterial(), 0, -.104, 0));
       edge.rotation.x = Math.PI / 2; edge.scale.set(1.12, 1, 1);
@@ -275,7 +280,7 @@ export async function createPortrait(canvas, signal, {quality = 'high', agents =
   // The neck guard: three flared lames around the back.
   for (let i = 0; i < 3; i++) {
     const r = .098 + i * .014;
-    add(skull, new T.CylinderGeometry(r, r + .014, .03, high ? 12 : 8, 1, true, Math.PI * .5, Math.PI), i % 2 ? gunmetal : steel, 0, -.055 - i * .025, -.01);
+    add(skull, new T.CylinderGeometry(r, r + .014, .03, high ? 12 : 8, 1, true, Math.PI * .5, Math.PI), i % 2 ? gunmetalOpen : steelOpen, 0, -.055 - i * .025, -.01);
   }
   // A forehead gem under the crest's tip: where the agents' streams flow in.
   const gem = glowing(add(skull, new T.OctahedronGeometry(.011), glowMaterial(), 0, .056, .128));
@@ -550,7 +555,8 @@ export async function createPortrait(canvas, signal, {quality = 'high', agents =
     rim.color.copy(accent);
 
     const paceNow = performance.now();
-    if (paceLast && paceNow - paceLast < 500) paces.push(paceNow - paceLast);
+    // Long gaps count too (a slow software renderer), but not a tab coming back from the background.
+    if (paceLast && paceNow - paceLast < 2000) paces.push(paceNow - paceLast);
     paceLast = paceNow;
     if (paces.length >= (paceRounds ? 20 : 10)) {
       paceRounds++;
