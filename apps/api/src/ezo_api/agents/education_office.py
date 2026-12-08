@@ -2,7 +2,7 @@
 dars ishlanmasi tayyorla", "Shu ma'ruzadan 10 ta test tuz", "Sillabus tuz", "Baholash
 mezonlarini tuz", "IELTSga 6 haftalik tayyorgarlik rejasini tuz".
 
-One model call writes the content as JSON; Hamroh checks it (`education.models.check`) and
+One model call writes the content as JSON; Optimus checks it (`education.models.check`) and
 produces a Word document (+ PDF), an Excel workbook (questions with the answer key,
 timing, rubric, schedule) and, for lessons or when slides are asked for, a presentation
 through the existing presentation engine. Without a model (or for "shablon") the same
@@ -202,23 +202,23 @@ def _note(
 ) -> str:
     lines = [
         (
-            f"Hamroh made a {kind.names['en'].lower()} TEMPLATE with placeholders (no AI text"
+            f"Optimus made a {kind.names['en'].lower()} TEMPLATE with placeholders (no AI text"
             + (" — no AI model is connected" if offline else "")
             + "): "
             if template
-            else f"Hamroh prepared the {kind.names['en'].lower()}: "
+            else f"Optimus prepared the {kind.names['en'].lower()}: "
         )
         + "; ".join(made)
         + "."
     ]
     if report["answer_key"] and not template:
         lines.append(
-            "The answer key was built by Hamroh from the questions and is in the document's last "
+            "The answer key was built by Optimus from the questions and is in the document's last "
             "section and in the workbook."
         )
     if report["issues"]:
         lines.append(
-            "Hamroh's checks found (tell the user): " + "; ".join(report["issues"][:10]) + "."
+            "Optimus's checks found (tell the user): " + "; ".join(report["issues"][:10]) + "."
         )
     if report["max_points"]:
         lines.append(f"Rubric maximum: {report['max_points']} points.")

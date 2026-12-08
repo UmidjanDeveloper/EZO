@@ -1,7 +1,7 @@
 """One place that decides what memory consent allows (audit finding F18).
 
-- ``memory_consent``: the user agrees that Hamroh may keep memories at all.
-- ``auto_memory``: Hamroh may capture memories from conversations (needs consent).
+- ``memory_consent``: the user agrees that Optimus may keep memories at all.
+- ``auto_memory``: Optimus may capture memories from conversations (needs consent).
 - ``memory_recall``: saved memories, including ones saved explicitly by hand, may be
   brought into replies. ``None`` follows ``memory_consent``.
 

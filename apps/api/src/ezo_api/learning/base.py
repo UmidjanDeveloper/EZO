@@ -10,7 +10,7 @@ from pydantic import BaseModel, Field
 
 
 class Limits(BaseModel):
-    """How much of a source Hamroh may read in one run (the owner can lower or raise them
+    """How much of a source Optimus may read in one run (the owner can lower or raise them
     within the hard caps)."""
 
     max_pages: int = Field(default=25, ge=1, le=200)

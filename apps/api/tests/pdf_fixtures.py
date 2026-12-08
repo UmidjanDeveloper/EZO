@@ -21,7 +21,7 @@ def make_pdf(
     c = pdf_canvas.Canvas(buffer, pagesize=A4)
     if title:
         c.setTitle(title)
-        c.setAuthor("Hamroh tests")
+        c.setAuthor("Optimus tests")
     for number, text in enumerate(texts, start=1):
         size = landscape(A4) if number in (landscape_pages or set()) else A4
         c.setPageSize(size)

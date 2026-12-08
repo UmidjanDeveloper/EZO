@@ -117,7 +117,7 @@ def test_tracked_changes_are_real_word_revisions() -> None:
     assert visible_text(xml, accept=True) == new
     assert visible_text(xml, accept=False) == "Ijarachi kommunal to'lovlarni o'z vaqtida to'laydi."
     dels = word_level.findall(".//" + qn("w:del"))
-    assert len(dels) == 1 and dels[0].get(qn("w:author")) == "Hamroh"
+    assert len(dels) == 1 and dels[0].get(qn("w:author")) == "Optimus"
     assert word_level.findall(".//" + qn("w:ins")) == []  # a pure deletion of "o'z "
     mixed = next(p for p in paragraphs if "4 500 000" in "".join(p.itertext()))
     assert visible_text(mixed.xml, accept=True).startswith("The rent is 4 500 000 soums")

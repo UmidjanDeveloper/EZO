@@ -1,1 +1,1 @@
-"""Hamroh Developer Agent: builds software projects as downloadable files."""
+"""Optimus Developer Agent: builds software projects as downloadable files."""

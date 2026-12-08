@@ -108,7 +108,7 @@ async def test_failure_case_is_evidence_for_an_eval_never_an_action(client, app)
     )
     assert record["execution_authorized"] is False
     assert record["merge_authorized"] is False and record["deployment_authorized"] is False
-    # Something Hamroh already routes right is not a failure.
+    # Something Optimus already routes right is not a failure.
     ok = await client.post(path, json={"text": "Salom, qalaysan?", "expected_kind": "chat"})
     assert ok.status_code == 409
     bad = await client.post(path, json={"text": "x", "expected_kind": "deploy"})

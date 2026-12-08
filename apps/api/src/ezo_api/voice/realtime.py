@@ -1,7 +1,7 @@
 """Live speech-to-speech conversation (ElevenLabs agent, Gemini Live, OpenAI Realtime).
 
 The browser talks to the provider directly and the provider hears the microphone itself,
-so Hamroh can be interrupted mid-sentence like a person (barge-in):
+so Optimus can be interrupted mid-sentence like a person (barge-in):
 
 - **The owner's ElevenLabs agent** over WebRTC. Its voice, languages and prompt are set in
   the ElevenLabs dashboard; the server only fetches a short-lived conversation token
@@ -9,7 +9,7 @@ so Hamroh can be interrupted mid-sentence like a person (barge-in):
 
 - **OpenAI Realtime** over WebRTC. The browser's SDP offer is forwarded from here together
   with the session settings (`/v1/realtime/calls`); the API key never leaves the server.
-  Server-side semantic VAD with `interrupt_response` stops Hamroh's voice when the user speaks.
+  Server-side semantic VAD with `interrupt_response` stops Optimus's voice when the user speaks.
 - **Gemini Live** over a WebSocket. The server creates a single-use, short-lived token with
   the whole setup locked into it (`/v1alpha/auth_tokens`); the browser opens the socket.
 
@@ -18,7 +18,7 @@ microphone audio and conversation, and the output transcript is spoken by Eleven
 Gemini's native audio is not played. Native provider speech is still an explicit option.
 
 All of them talk Uzbek first (dialects included) and call one tool, `ezo`, for anything that
-needs Hamroh itself: facts, today's data, documents, memory, laws, tasks. That tool runs the
+needs Optimus itself: facts, today's data, documents, memory, laws, tasks. That tool runs the
 ordinary chat pipeline on the server for the signed-in user, so the live voice uses the
 same knowledge, agents and permissions as typed chat.
 
@@ -83,11 +83,11 @@ UZ_TRANSCRIBE_PROMPT = (
     "o'zbekcha yozing, boshqa tilga tarjima qilmang. Adabiy til va shevalar: bo'votti, "
     "bo'lyapti, qivor, qilib ber, opkel, olib kel, qanaqa, nechta, nima gap. O', g', q, x, h "
     "tovushlarini farqlang. Atamalar: hokimiyat, hokim, mahalla, murojaat, topshiriq, qaror, "
-    "bandlik, hisobot, Excel, Hamroh. Buyruqlarni aytilgandek yozing: Umidga ayt, yetkaz, yoz, "
+    "bandlik, hisobot, Excel, Optimus. Buyruqlarni aytilgandek yozing: Umidga ayt, yetkaz, yoz, "
     "eslat, xabar yubor (aytish, yozish emas)."
 )
 UZ_VOCABULARY = [
-    "Hamroh",
+    "Optimus",
     "Xatirchi",
     "Navoiy",
     "hokimiyat",
@@ -103,18 +103,18 @@ UZ_VOCABULARY = [
 ]
 
 TOOL_DESCRIPTION = (
-    "Hamroh tizimining o'zi: bilim bazasi, foydalanuvchi xotirasi va hujjatlari, bugungi "
+    "Optimus tizimining o'zi: bilim bazasi, foydalanuvchi xotirasi va hujjatlari, bugungi "
     "ma'lumotlar (ob-havo, valyuta kursi, yangiliklar), qonun va qarorlar (lex.uz), tuman "
     "ma'lumotlari, vazifalar, hisob-kitob, xodimlarga Telegram xabar yuborish va boshqa "
     "amallar. Fakt, raqam, bugungi ma'lumot yoki biror amal so'ralsa chaqir. Kimdandir "
     "so'rash yoki kimgadir aytish/yetkazish buyrug'i (\"Umiddan so'ra, ...\", \"Madaminga "
-    "ayt, ...\") ham shu asbob bilan bajariladi: Hamroh Telegram'da so'raydi. Hamroh "
+    "ayt, ...\") ham shu asbob bilan bajariladi: Optimus Telegram'da so'raydi. Optimus "
     '"Yuboraymi?" deb so\'raganidan keyingi "ha" / "yo\'q" javobini ham shu asbob bilan '
     "uzat. Oddiy salomlashish va suhbat uchun chaqirma."
 )
 TOOL_REQUEST_DESCRIPTION = (
     "Foydalanuvchi so'rovi: uning o'z so'zlari bilan, suhbatdagi kerakli kontekst bilan to'liq "
-    "(masalan 'Ertaga Xatirchida ob-havo qanday bo'ladi?'). Hamroh savoliga qisqa javob "
+    "(masalan 'Ertaga Xatirchida ob-havo qanday bo'ladi?'). Optimus savoliga qisqa javob "
     '("ha", "ha, yubor", "yo\'q", "Hokimiyatda") bo\'lsa, uni aynan o\'zicha yoz, kengaytirma. '
     "Kimdandir so'rash yoki kimgadir aytish buyrug'ini so'zma-so'z yoz (masalan \"Umiddan "
     "so'ra, nega bandlik bo'yicha ishlar sust ketyapti?\"), boshqa so'rovga aylantirma."
@@ -126,13 +126,13 @@ MAX_ABOUT_USER_CHARS = 240
 
 
 def about_user_lines(about_user: Sequence[str]) -> list[str]:
-    """What Hamroh's memory knows about the user, as a prompt section (empty: nothing)."""
+    """What Optimus's memory knows about the user, as a prompt section (empty: nothing)."""
     facts = [" ".join(fact.split())[:MAX_ABOUT_USER_CHARS] for fact in about_user if fact.strip()]
     if not facts:
         return []
     return [
         "",
-        "FOYDALANUVCHI HAQIDA (Hamroh xotirasi)",
+        "FOYDALANUVCHI HAQIDA (Optimus xotirasi)",
         *(f"- {fact}" for fact in facts[:MAX_ABOUT_USER]),
         (
             "- Bularni tabiiy ishlat: ismini bilsang ismi bilan murojaat qil, ishi va "
@@ -153,7 +153,7 @@ def instructions(language: Language | None, about_user: Sequence[str] = ()) -> s
         )
     lines = [
         (
-            "Sen Hamroh — Xatirchi tumani hokimiyatining sun'iy intellekt yordamchisisan. Hozir "
+            "Sen Optimus — Xatirchi tumani hokimiyatining sun'iy intellekt yordamchisisan. Hozir "
             "foydalanuvchi bilan jonli ovozli suhbatdasan: u gapiradi, sen ovozda javob "
             "berasan."
         ),
@@ -178,7 +178,7 @@ def instructions(language: Language | None, about_user: Sequence[str] = ()) -> s
             "shakllarni o'zbekcha deb tushun."
         ),
         (
-            "- Hamroh asbobi natijasi boshqa tilda kelsa, uni foydalanuvchi gapirayotgan tilga "
+            "- Optimus asbobi natijasi boshqa tilda kelsa, uni foydalanuvchi gapirayotgan tilga "
             f"o'girib ayt.{chosen}"
         ),
         (
@@ -205,7 +205,7 @@ def instructions(language: Language | None, about_user: Sequence[str] = ()) -> s
             "mikrofon o'zi o'chadi."
         ),
         "",
-        f'Hamroh TIZIMI ("{TOOL_NAME}" asbobi)',
+        f'Optimus TIZIMI ("{TOOL_NAME}" asbobi)',
         "- Salomlashish, hol-ahvol va oddiy suhbatga o'zing javob ber.",
         (
             "- Fakt, raqam, bugungi ma'lumot (ob-havo, valyuta, yangilik), qonun va qarorlar,"
@@ -227,14 +227,14 @@ def instructions(language: Language | None, about_user: Sequence[str] = ()) -> s
             "odam ismi foydalanuvchining ismiga o'xshasa ham, u boshqa odam (xodim) deb hisobla."
         ),
         (
-            '- Telegram xabarlari: xabarni faqat Hamroh yuboradi. Hamroh "Yuboraymi?" deb '
+            '- Telegram xabarlari: xabarni faqat Optimus yuboradi. Optimus "Yuboraymi?" deb '
             "so'rasa va "
             f'foydalanuvchi "ha" yoki "yubor" desa, "{TOOL_NAME}" asbobini aynan shu so\'z bilan '
             '(masalan "ha, yubor") chaqir va natijani kut. Asbob natijasida "yuborildi" '
             'bo\'lmasa, hech qachon "yuborildi" dema.'
         ),
         (
-            "- Foydalanuvchi o'zi haqida aytgan gaplarni (ismi, ishi, odatlari) Hamroh o'zi "
+            "- Foydalanuvchi o'zi haqida aytgan gaplarni (ismi, ishi, odatlari) Optimus o'zi "
             "eslab qoladi; buning uchun asbob chaqirma."
         ),
         *about_user_lines(about_user),
@@ -440,7 +440,7 @@ def openai_session(
             "input": {
                 "noise_reduction": {"type": "near_field"},
                 "transcription": transcription,
-                # The user can talk over Hamroh: their speech cancels the current answer.
+                # The user can talk over Optimus: their speech cancels the current answer.
                 "turn_detection": {
                     "type": "semantic_vad",
                     "eagerness": "low",

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Hamroh OS JARVIS Companion (experimental)</title>
+  <title>Optimus OS JARVIS Companion (experimental)</title>
   <style>
     :root {
       --bg: #0d1117; --card-bg: #161b22; --border: #30363d; --accent: #10b981;
@@ -31,7 +31,7 @@
 <body>
   <main>
     <div class="header">
-      <h1 class="logo"><span>Hamroh OS</span><span class="badge">EXPERIMENTAL</span></h1>
+      <h1 class="logo"><span>Optimus OS</span><span class="badge">EXPERIMENTAL</span></h1>
     </div>
 
     <section class="card" aria-labelledby="backendTitle">
@@ -50,22 +50,22 @@
 
     <section class="card" aria-labelledby="panelTitle">
       <h2 class="card-title" id="panelTitle">Sahifada amal (yon panel)</h2>
-      <p class="muted">Shu tab uchun yon panel ochiladi: Hamroh reja taklif qiladi, har bir bosish, yozish yoki aylantirishni o'zingiz tasdiqlaysiz va natija tekshiriladi.</p>
+      <p class="muted">Shu tab uchun yon panel ochiladi: Optimus reja taklif qiladi, har bir bosish, yozish yoki aylantirishni o'zingiz tasdiqlaysiz va natija tekshiriladi.</p>
       <button class="btn" id="openPanelBtn" type="button">Yon panelda ochish</button>
       <p id="panelState" class="muted" style="margin-top: 6px;"></p>
     </section>
 
     <section class="card" aria-labelledby="serverTitle">
-      <h2 class="card-title" id="serverTitle">Hamroh serveri</h2>
-      <label class="muted">Manzil (faqat shu kompyuterdagi Hamroh) <input type="text" id="apiBase" autocomplete="off"></label>
+      <h2 class="card-title" id="serverTitle">Optimus serveri</h2>
+      <label class="muted">Manzil (faqat shu kompyuterdagi Optimus) <input type="text" id="apiBase" autocomplete="off"></label>
       <label class="muted">Kirish tokeni (agar serverda yoqilgan bo'lsa) <input type="password" id="token" autocomplete="off" placeholder="EZO_API_TOKEN"></label>
       <label class="muted"><input type="checkbox" id="rememberToken"> Tokenni shu brauzerda eslab qolish (aks holda brauzer yopilganda o'chadi)</label>
       <div class="row"><button class="btn secondary" id="saveServer" type="button">Saqlash</button></div>
     </section>
 
     <section class="card" aria-labelledby="assistTitle">
-      <h2 class="card-title" id="assistTitle">Hamroh yordami (faqat siz bosganda)</h2>
-      <p class="muted">Avval nima yuborilishini ko'rsataman; faqat "Yuborish"ni bossangiz, matn Hamroh serveringizga boradi. Sahifadagi ko'rsatmalar bajarilmaydi.</p>
+      <h2 class="card-title" id="assistTitle">Optimus yordami (faqat siz bosganda)</h2>
+      <p class="muted">Avval nima yuborilishini ko'rsataman; faqat "Yuborish"ni bossangiz, matn Optimus serveringizga boradi. Sahifadagi ko'rsatmalar bajarilmaydi.</p>
       <div class="row">
         <button class="btn" id="summaryBtn" type="button">Sahifani qisqacha bayon qil</button>
         <button class="btn" id="explainBtn" type="button">Tanlangan matnni tushuntir</button>
@@ -85,7 +85,7 @@
       <p id="formPreview" class="muted" style="margin-top: 8px;"></p>
       <label class="muted" id="fillInstructionLabel" hidden>Nima yozilsin? <input type="text" id="fillInstruction" autocomplete="off" placeholder="Masalan: Ismim Dilnoza Karimova, email dilnoza@example.com"></label>
       <div class="row">
-        <button class="btn" id="askFillBtn" type="button" hidden>Hamrohdan qiymat so'rash</button>
+        <button class="btn" id="askFillBtn" type="button" hidden>Optimusdan qiymat so'rash</button>
       </div>
       <ul id="fillChoices" class="muted" style="list-style: none; margin-top: 8px;"></ul>
       <div class="row">

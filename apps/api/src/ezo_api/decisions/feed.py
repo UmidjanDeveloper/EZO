@@ -56,7 +56,7 @@ class FeedItem:
 def _safe(data: bytes) -> bytes:
     head = data[:4096].lower()
     if b"<!doctype" in head or b"<!entity" in data.lower():
-        raise FeedError("The feed declares a DOCTYPE or entities; Hamroh does not parse it.")
+        raise FeedError("The feed declares a DOCTYPE or entities; Optimus does not parse it.")
     return data
 
 

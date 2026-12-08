@@ -1,4 +1,4 @@
-/** What Hamroh is doing, and how each state looks. */
+/** What Optimus is doing, and how each state looks. */
 export const AVATAR_STATES = [
   "idle",
   "listening",
@@ -18,9 +18,9 @@ export interface Look {
   energy: number;
   /** Strength of the warm voice light in the face. */
   warmth: number;
-  /** Halo drawn in towards the head while Hamroh listens. */
+  /** Halo drawn in towards the head while Optimus listens. */
   listen: number;
-  /** Scanning wave and swirl while Hamroh thinks. */
+  /** Scanning wave and swirl while Optimus thinks. */
   think: number;
   /** Face lines ripple with the voice. */
   speak: number;

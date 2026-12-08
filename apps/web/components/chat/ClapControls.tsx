@@ -14,7 +14,7 @@ export interface AcknowledgementHooks {
   language: Language;
   /** Changes when the server's voice provider changes (drops the clip cache). */
   providerKey: string;
-  /** While Hamroh speaks, claps are ignored (its own voice must not trigger one). */
+  /** While Optimus speaks, claps are ignored (its own voice must not trigger one). */
   interaction: "listening" | "speaking" | null;
 }
 
@@ -128,7 +128,7 @@ export function useClap(avatar: EzoAvatar | null, hooks: AcknowledgementHooks) {
     report: (): string => {
       const perf = avatar?.getPerformance() ?? null;
       const lines: [string, unknown][] = [
-        ["Hamroh web diagnostics", ""],
+        ["Optimus web diagnostics", ""],
         ["version", process.env.NEXT_PUBLIC_EZO_VERSION ?? "dev"],
         ["sha", process.env.NEXT_PUBLIC_EZO_BUILD_SHA ?? "dev"],
         ["at", new Date().toISOString()],
@@ -150,7 +150,7 @@ export function useClap(avatar: EzoAvatar | null, hooks: AcknowledgementHooks) {
         ["tts.cached", tts?.cached ?? "—"],
         ["lastError", diagnostics?.lastError ?? "—"],
       ];
-      return lines.map(([k, v]) => (k === "Hamroh web diagnostics" ? k : `${k}: ${String(v)}`)).join("\n");
+      return lines.map(([k, v]) => (k === "Optimus web diagnostics" ? k : `${k}: ${String(v)}`)).join("\n");
     },
   };
 }

@@ -1,7 +1,7 @@
-"""Graphics Hamroh lays out itself: diagrams, social graphics and logo concept sheets.
+"""Graphics Optimus lays out itself: diagrams, social graphics and logo concept sheets.
 
-Image models misspell text, so Hamroh never asks them for words. The model
-(optionally) supplies a picture — a background or a symbol — and Hamroh's own layout
+Image models misspell text, so Optimus never asks them for words. The model
+(optionally) supplies a picture — a background or a symbol — and Optimus's own layout
 engine draws every word with real fonts. Without an image provider these
 graphics still work: the picture becomes an abstract composition, and the
 artifact is marked as a placeholder (``placeholder: true``) so nobody mistakes
@@ -137,7 +137,7 @@ def _render(plan: SlidePlan, width_px: int, *, svg: bool = False) -> Composed:
 
 
 def compose_diagram(spec: DiagramSpec, language: str) -> Composed:
-    """A diagram drawn by Hamroh's slide engine (exact labels, also exported as SVG)."""
+    """A diagram drawn by Optimus's slide engine (exact labels, also exported as SVG)."""
     layout = {"flow": "architecture", "architecture": "architecture"}.get(spec.kind, spec.kind)
     slide = SlideSpec(
         layout=layout,

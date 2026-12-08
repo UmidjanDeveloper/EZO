@@ -1,6 +1,6 @@
 /**
- * Live voice level (0..1) for Hamroh's humanoid: the microphone while listening,
- * Hamroh's own voice while speaking. A tiny publish/subscribe channel so the voice
+ * Live voice level (0..1) for Optimus's humanoid: the microphone while listening,
+ * Optimus's own voice while speaking. A tiny publish/subscribe channel so the voice
  * engine and the avatar stay independent.
  */
 import type { MouthShape } from "./mouth";
@@ -20,7 +20,7 @@ export function subscribeVoiceLevel(listener: Listener): () => void {
   return () => listeners.delete(listener);
 }
 
-/** Hamroh's mouth shape from its own voice (null when it is not speaking or cannot be measured). */
+/** Optimus's mouth shape from its own voice (null when it is not speaking or cannot be measured). */
 export function publishMouthShape(shape: MouthShape | null): void {
   for (const listener of mouthListeners) listener(shape);
 }

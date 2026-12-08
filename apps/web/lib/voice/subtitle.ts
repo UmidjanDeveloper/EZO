@@ -1,11 +1,11 @@
 /**
- * Film-style subtitles for what Hamroh says: one short cue on screen at a time (a sentence,
+ * Film-style subtitles for what Optimus says: one short cue on screen at a time (a sentence,
  * or a piece of a long sentence), replaced by the next one instead of piling up.
  */
 
 /** Longest cue (about two lines on a phone). Longer sentences are cut at words. */
 export const SUBTITLE_MAX_CHARS = 110;
-/** Roughly how fast Hamroh's voice reads text (for replies spoken as one recording). */
+/** Roughly how fast Optimus's voice reads text (for replies spoken as one recording). */
 export const SPOKEN_CHARS_PER_SECOND = 14;
 
 export interface Subtitle {

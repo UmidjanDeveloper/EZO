@@ -5,9 +5,9 @@ export interface Pose {
   laugh: number; cry: number; time: number;
   /** Index of the answering agent's brain (-1: none). */
   agent?: number;
-  /** 0..1: Hamroh is gathering (thinking or working): every stream flows faster. */
+  /** 0..1: Optimus is gathering (thinking or working): every stream flows faster. */
   flow?: number;
-  /** The lips' shape from Hamroh's voice while it speaks (each 0..1). */
+  /** The lips' shape from Optimus's voice while it speaks (each 0..1). */
   mouth?: { open: number; round: number; wide: number; fricative: number; closed: number };
 }
 export interface Portrait {

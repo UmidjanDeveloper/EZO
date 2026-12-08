@@ -2,7 +2,7 @@
 """TranslationService: text translation with terminology, script handling and checks.
 
 - Uzbek Latin ↔ Cyrillic is a script change, done by `translit` without a model.
-- Into Uzbek Cyrillic, the model translates into Uzbek (Latin) and Hamroh converts the
+- Into Uzbek Cyrillic, the model translates into Uzbek (Latin) and Optimus converts the
   script, so the Cyrillic follows one consistent rule set.
 - The user's glossary terms that occur in the text are given to the model as required
   translations, and checked afterwards (`quality`).
@@ -29,7 +29,7 @@ MAX_TEXT_CHARS = 60_000
 BATCH_CHARS = 6_000
 ROUTE = "chat"
 
-SYSTEM = """You are Hamroh's professional translator. Translate the user's text from {source} into {target}.
+SYSTEM = """You are Optimus's professional translator. Translate the user's text from {source} into {target}.
 Domain: {domain}
 Rules:
 - Translate everything, paragraph by paragraph; never summarise, shorten, explain or add.
@@ -148,7 +148,7 @@ async def translate_text(
     """Translate `text`. `source` must be known (see `languages.detect`)."""
     if len(text) > MAX_TEXT_CHARS:
         raise TranslationError(
-            f"The text has {len(text):,} characters; Hamroh translates up to {MAX_TEXT_CHARS:,} at once here. Send it as a file.",
+            f"The text has {len(text):,} characters; Optimus translates up to {MAX_TEXT_CHARS:,} at once here. Send it as a file.",
             "too_long",
         )
     if base(source) == base(target):

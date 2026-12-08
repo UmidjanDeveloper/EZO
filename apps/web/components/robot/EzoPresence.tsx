@@ -27,8 +27,8 @@ function arc(radius: number, start: number, end: number): string {
 }
 
 /**
- * Hamroh's presence: the robot face inside a calm orb whose light and motion show
- * what Hamroh is doing. Original Hamroh design (SVG + framer-motion); see
+ * Optimus's presence: the robot face inside a calm orb whose light and motion show
+ * what Optimus is doing. Original Optimus design (SVG + framer-motion); see
  * docs/OPEN_SOURCE_AUDIT.md for the projects that were studied for ideas.
  */
 export function EzoPresence({ state, size = 260, label, className }: EzoPresenceProps) {
@@ -59,7 +59,7 @@ export function EzoPresence({ state, size = 260, label, className }: EzoPresence
         />
 
         <svg viewBox="0 0 200 200" width={size} height={size} className="absolute inset-0 overflow-visible" aria-hidden>
-          {/* Outer rings: always present, speed shows how busy Hamroh is. */}
+          {/* Outer rings: always present, speed shows how busy Optimus is. */}
           <motion.circle
             cx={C} cy={C} r={97} fill="none" strokeWidth={0.7} strokeDasharray="1.5 6"
             style={{ stroke: tone, transformOrigin: "100px 100px" }} strokeOpacity={0.45}
@@ -102,7 +102,7 @@ function StateLayer({ state, tone, animate, spin }: { state: EzoState; tone: str
   switch (state) {
     case "recognizing":
     case "listening":
-      // Ripples moving outwards: Hamroh is taking sound in.
+      // Ripples moving outwards: Optimus is taking sound in.
       return (
         <g data-layer={state}>
           {[0, 1, 2].map((i) => (
@@ -117,7 +117,7 @@ function StateLayer({ state, tone, animate, spin }: { state: EzoState; tone: str
         </g>
       );
     case "speaking":
-      // Waveform around the ring: Hamroh's voice.
+      // Waveform around the ring: Optimus's voice.
       return (
         <g data-layer="speaking">
           {Array.from({ length: 40 }, (_, i) => (
@@ -134,7 +134,7 @@ function StateLayer({ state, tone, animate, spin }: { state: EzoState; tone: str
         </g>
       );
     case "searching":
-      // A radar sweep: Hamroh is looking through files and the web.
+      // A radar sweep: Optimus is looking through files and the web.
       return (
         <motion.g
           data-layer="searching" style={{ transformOrigin: "100px 100px" }}
@@ -200,7 +200,7 @@ function StateLayer({ state, tone, animate, spin }: { state: EzoState; tone: str
       );
     case "working":
     case "thinking":
-      // A steady arc travelling around: Hamroh is busy.
+      // A steady arc travelling around: Optimus is busy.
       return (
         <motion.g
           data-layer={state} style={{ transformOrigin: "100px 100px" }}
@@ -233,7 +233,7 @@ function StateLayer({ state, tone, animate, spin }: { state: EzoState; tone: str
   }
 }
 
-/** A small "what Hamroh is doing" indicator for headers. Hidden while idle. */
+/** A small "what Optimus is doing" indicator for headers. Hidden while idle. */
 export function EzoStatus({ state, label }: { state: EzoState; label: string }) {
   const reduce = useReducedMotion() ?? false;
   if (state === "idle") return null;

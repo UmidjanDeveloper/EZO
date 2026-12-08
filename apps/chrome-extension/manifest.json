@@ -1,11 +1,11 @@
 {
   "manifest_version": 3,
-  "name": "Hamroh OS — Browser Companion",
+  "name": "Optimus OS — Browser Companion",
   "version": "1.4.0",
-  "description": "Click-only: summarise the current page, explain selected text, fill a form with values you approve, or — in the side panel — click, type and scroll one approved step at a time, using your own local Hamroh server. Shows what will be sent and asks first. Never submits forms by itself. No background access, no automatic collection.",
+  "description": "Click-only: summarise the current page, explain selected text, fill a form with values you approve, or — in the side panel — click, type and scroll one approved step at a time, using your own local Optimus server. Shows what will be sent and asks first. Never submits forms by itself. No background access, no automatic collection.",
   "action": {
     "default_popup": "popup.html",
-    "default_title": "Hamroh"
+    "default_title": "Optimus"
   },
   "side_panel": {
     "default_path": "sidepanel.html"

@@ -22,7 +22,7 @@ const TONES = {
   failed: "danger",
 } as const;
 
-/** Knowledge OS: sources Hamroh has learned (websites, GitHub repositories, PyPI / npm packages). */
+/** Knowledge OS: sources Optimus has learned (websites, GitHub repositories, PyPI / npm packages). */
 export function LearnedSources() {
   const { m, f } = useI18n();
   const t = m.learning;

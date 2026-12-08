@@ -140,13 +140,13 @@ class Validation:
         }
 
 
-SYSTEM = """You are Hamroh's professional writer. Draft a {doc_name} for the user.
+SYSTEM = """You are Optimus's professional writer. Draft a {doc_name} for the user.
 Mode: {mode}
 {rules}
 Structure: return ONLY one JSON object:
 {{"title": str, "fields": {{{field_keys}}}, "sections": [{{"heading": str|null, "text": str}}, ...], "missing": [str, ...]}}
 - "fields": the value of each field ONLY if the user (or the organization profile, or a numbered source) gave it; otherwise null. Field meanings: {field_help}.
-- "sections": the body in this order: {sections}. Plain text; lists as lines starting with "- " or "1. "; **bold** only for short emphasis. Do not repeat the fields (recipient, date, signature…) inside the sections — Hamroh lays them out.
+- "sections": the body in this order: {sections}. Plain text; lists as lines starting with "- " or "1. "; **bold** only for short emphasis. Do not repeat the fields (recipient, date, signature…) inside the sections — Optimus lays them out.
 - "missing": what the user should still provide.
 - Language: {language}. Length of all sections together: about {words_min}–{words_max} words.
 - Facts: only from the user's message, the organization profile and the numbered sources. Use [placeholder] text in square brackets for anything else.{audience}"""

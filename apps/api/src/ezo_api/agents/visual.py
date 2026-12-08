@@ -11,7 +11,7 @@ Workflow (every step is traced; tools are logged):
 Honesty: a request that needs a generated picture is not attempted without an
 image provider (no model call, nothing stored, the user is told why). Diagrams
 never need one, and social graphics / logo sheets fall back to an abstract,
-clearly labelled placeholder picture with Hamroh-rendered text.
+clearly labelled placeholder picture with Optimus-rendered text.
 """
 
 from __future__ import annotations
@@ -39,7 +39,7 @@ logger = logging.getLogger(__name__)
 
 PROMPT_RULES = """Image prompt rules (for every "prompt", "image_prompt" and "symbol_prompt"):
 - Write it in English, concrete and visual: subject, setting, composition, lighting, colour palette, style, mood.
-- NEVER ask for text, letters, words, numbers or logos inside the picture: Hamroh adds all text itself.
+- NEVER ask for text, letters, words, numbers or logos inside the picture: Optimus adds all text itself.
 - Do not depict real, identifiable private persons; do not imitate existing brands, trademarks or logos; do not name living artists.
 - Keep it under 120 words."""
 
@@ -52,7 +52,7 @@ ITEM_SCHEMAS = {
     "diagram": '{"title": str, "kind": "flow"|"architecture"|"process"|"timeline", "nodes": [{"id": str, "label": str}] (3-8, for flow/architecture), "edges": [[from_id, to_id]], "steps": [{"label": str, "text": str}] (3-6, for process/timeline)}',
 }
 
-CREATE_SYSTEM = """You are Hamroh's visual designer. Hamroh renders the files; you only describe them.
+CREATE_SYSTEM = """You are Optimus's visual designer. Optimus renders the files; you only describe them.
 Reply with ONLY one JSON object (no prose, no code fences): {{"items": [item, ...]}} with exactly {count} item(s).
 Each item: {schema}
 {variants}
@@ -61,7 +61,7 @@ prices, dates or statistics; use only what the user said or the conversation sho
 
 {rules}"""
 
-EDIT_SPEC_SYSTEM = """You are Hamroh's visual designer, EDITING an existing {kind}. Apply exactly what the user asks \
+EDIT_SPEC_SYSTEM = """You are Optimus's visual designer, EDITING an existing {kind}. Apply exactly what the user asks \
 and keep everything else unchanged.
 Reply with ONLY one JSON object: {{"spec": the full updated spec (same fields as the current spec), \
 "picture_instruction": an English instruction if the PICTURE itself must change (e.g. "make the \
@@ -77,10 +77,10 @@ Do not add text to the image unless the user explicitly asks for specific words.
 real person's identity."""
 
 VISUAL_INSTRUCTIONS = (
-    "Role: visual designer. Hamroh's notes below describe what was just created (or why not). "
+    "Role: visual designer. Optimus's notes below describe what was just created (or why not). "
     "Reply briefly, in at most 6 short lines:\n"
     "- what was created (titles, kind, size) and how: a generated image (name the provider and "
-    "model) or an Hamroh-drawn diagram/graphic; say plainly when a picture is only an abstract "
+    "model) or an Optimus-drawn diagram/graphic; say plainly when a picture is only an abstract "
     "placeholder;\n"
     "- anything that failed or was declined, honestly;\n"
     "- 2-3 concrete follow-ups (e.g. “fonini to'q ko'k qil”, “boshqa variant”, “matnni qisqartir”).\n"
@@ -88,14 +88,14 @@ VISUAL_INSTRUCTIONS = (
     "never claim an image exists unless the notes say it was created."
 )
 OFFLINE_NOTE = (
-    "No AI provider is connected, so Hamroh cannot plan the visual. Nothing was created. Tell the "
+    "No AI provider is connected, so Optimus cannot plan the visual. Nothing was created. Tell the "
     "user to add an API key in .env."
 )
 NO_PROVIDER_NOTE = (
     "No image provider is configured (it needs OPENAI_API_KEY or GEMINI_API_KEY in .env), so NO "
     "image was generated and nothing was stored. Say this plainly — never describe an image as if "
-    "it existed. Offer what works now: a diagram drawn by Hamroh, a social graphic or logo concept "
-    "with Hamroh-rendered text and an abstract placeholder picture, or a written prompt."
+    "it existed. Offer what works now: a diagram drawn by Optimus, a social graphic or logo concept "
+    "with Optimus-rendered text and an abstract placeholder picture, or a written prompt."
 )
 NO_EDITOR_NOTE = (
     "The image cannot be edited: no image provider that can edit images is configured "
@@ -373,11 +373,11 @@ class VisualAgent(Agent):
         gathered.artifacts.append(info["artifact"])
         artifact = info["artifact"]
         how = (
-            "drawn by Hamroh's layout engine (exact text)"
+            "drawn by Optimus's layout engine (exact text)"
             if info.get("kind") == "diagram"
             else f"generated with {info.get('provider')}/{info.get('model')}"
             if info.get("provider") and not info.get("placeholder")
-            else "laid out by Hamroh"
+            else "laid out by Optimus"
         )
         line = (
             ("Edited" if edited else "Created")
@@ -390,7 +390,7 @@ class VisualAgent(Agent):
                 f" ({info.get('placeholder_reason') or 'no image'}); the text is real."
             )
         elif info.get("kind") in ("social", "logo"):
-            line += " All words were rendered by Hamroh, not by the image model."
+            line += " All words were rendered by Optimus, not by the image model."
         if info.get("text_fits") is False:
             line += " Some text did not fit at the smallest size; suggest shortening it."
         gathered.notes.append(line)

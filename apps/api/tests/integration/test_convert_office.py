@@ -131,7 +131,7 @@ async def test_spreadsheet_operations_without_a_model(offline: AsyncClient) -> N
     assert [r[1] for r in rows[1:]] == [450000, 400000, 350000]
     meta = (await meta_of(offline, artifact))["generation_metadata"]
     assert meta["rows"] == {"before": 4, "after": 3}
-    assert "computed by Hamroh" in meta["note"]
+    assert "computed by Optimus" in meta["note"]
     grouped = await stream_chat(
         offline,
         message="Viloyat bo'yicha guruhlab Aholi yig'indisini hisobla",

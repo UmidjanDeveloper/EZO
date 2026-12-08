@@ -2,7 +2,7 @@
  * JARVIS device companion: pairing key, the one fixed action, and signed results.
  *
  * - The Ed25519 key is generated here and never leaves this computer (stored encrypted
- *   by the OS). Only the public half is registered with Hamroh at pairing.
+ *   by the OS). Only the public half is registered with Optimus at pairing.
  * - The only action is `files.latest_documents`: the newest supported documents placed
  *   DIRECTLY in the folder the owner chose for JARVIS (no subfolders, no symlinks,
  *   no paths sent to the server, at most 2 files of at most 5 MiB).
@@ -237,7 +237,7 @@ export async function latestDocuments(folder: string, count: number, extensions:
   files.sort((a, b) => b.modifiedMs - a.modifiedMs);
   const chosen = files.slice(0, count);
   // Ambiguous when the file just outside the selection is as new as the last one chosen,
-  // or when the newest two tie: Hamroh must not guess which one the owner meant.
+  // or when the newest two tie: Optimus must not guess which one the owner meant.
   const ambiguous =
     (files.length > count && files[count]!.modifiedMs === chosen[count - 1]!.modifiedMs) ||
     (chosen.length >= 2 && chosen[0]!.modifiedMs === chosen[1]!.modifiedMs);

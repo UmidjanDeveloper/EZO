@@ -1,6 +1,6 @@
 """Uploaded organization files: checked, cleaned and stored.
 
-- Logo: any common image, re-encoded by Hamroh as a PNG (metadata dropped, at most 600 px).
+- Logo: any common image, re-encoded by Optimus as a PNG (metadata dropped, at most 600 px).
 - Template: a real .docx without macros or external links (`templates.check_template`).
 - Example: .docx, .pdf, .txt or .md; its text is extracted and shortened. Examples are
   used only as style references; their contents are untrusted data.

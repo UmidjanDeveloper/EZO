@@ -18,7 +18,7 @@ import type { Section as JarvisConsoleTexts } from "@/lib/i18n/sections/jarvisCo
 
 /**
  * JARVIS owner console: pair devices with the code shown on the device, link Telegram
- * recipients (they press Start in Hamroh's bot), start document tasks and approve the
+ * recipients (they press Start in Optimus's bot), start document tasks and approve the
  * EXACT external action shown. Every status comes from the API; nothing is assumed.
  */
 const INPUT =
@@ -261,7 +261,7 @@ function Recipients({ recipients, act }: { recipients: JarvisRecipient[]; act: A
 
 /**
  * The staff list and the one invite link: people join by sharing their own phone number
- * (Telegram vouches for it) and Hamroh links them by the phone on the imported list.
+ * (Telegram vouches for it) and Optimus links them by the phone on the imported list.
  */
 function Contacts({ recipients, act }: { recipients: JarvisRecipient[]; act: Act }) {
   const { m, f } = useI18n();
@@ -377,7 +377,7 @@ function RoleEditor({ recipient, act }: { recipient: JarvisRecipient; act: Act }
   );
 }
 
-/** Whether Telegram pushes button presses to Hamroh at once, and the owner's one-click switch. */
+/** Whether Telegram pushes button presses to Optimus at once, and the owner's one-click switch. */
 function WebhookLine() {
   const { m } = useI18n();
   const t = m.jarvisConsole.recipients;

@@ -1,5 +1,5 @@
 /**
- * `Hamroh.exe --self-test=<report.json> --self-test-folder=<dir>` runs the registered actions
+ * `Optimus.exe --self-test=<report.json> --self-test-folder=<dir>` runs the registered actions
  * for real on this Windows machine and writes what actually happened. CI runs it on a
  * GitHub Windows runner; the report is evidence of real OS behaviour, not of voice
  * quality or of a physical owner device.
@@ -68,7 +68,7 @@ const ACTIVATE = (name: string) =>
  */
 const TEXTBOX_TARGET = (out: string) => `
 Add-Type -AssemblyName System.Windows.Forms
-$f = New-Object Windows.Forms.Form; $f.Text = 'Hamroh dictation target'; $f.TopMost = $true; $f.Width = 600; $f.Height = 200
+$f = New-Object Windows.Forms.Form; $f.Text = 'Optimus dictation target'; $f.TopMost = $true; $f.Width = 600; $f.Height = 200
 $t = New-Object Windows.Forms.TextBox; $t.Multiline = $true; $t.Dock = 'Fill'; $f.Controls.Add($t)
 $timer = New-Object Windows.Forms.Timer; $timer.Interval = 9000
 $timer.Add_Tick({ [IO.File]::WriteAllText('${out.replace(/'/g, "''")}', $t.Text, [Text.Encoding]::UTF8); $f.Close() })
@@ -98,7 +98,7 @@ export async function runSelfTest(deps: SelfTestDeps): Promise<CheckResult[]> {
   results.push(
     await check("files: find a real file in an allowed folder", async () => {
       mkdirSync(path.join(folder, "2026"), { recursive: true });
-      writeFileSync(path.join(folder, "2026", "Hisobot oktyabr 2026.txt"), "Hamroh self-test");
+      writeFileSync(path.join(folder, "2026", "Hisobot oktyabr 2026.txt"), "Optimus self-test");
       writeFileSync(path.join(folder, "boshqa.txt"), "x");
       const hits = await findFiles("hisobot 2026", [folder]);
       if (hits.length !== 1) throw new Error(`expected 1 hit, got ${hits.length}`);
@@ -125,7 +125,7 @@ export async function runSelfTest(deps: SelfTestDeps): Promise<CheckResult[]> {
     }),
   );
 
-  const expected = "Salom Hamroh! O‘zbekcha matn 2026.";
+  const expected = "Salom Optimus! O‘zbekcha matn 2026.";
   results.push(
     await check("dictation: type Uzbek text into a focused WinForms text box", async () => {
       const out = path.join(folder, "textbox.txt");

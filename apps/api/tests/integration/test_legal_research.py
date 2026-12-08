@@ -73,10 +73,10 @@ async def test_without_official_documents_ezo_says_so(
     meta = events[0][1]
     assert meta["agent"] == "legal_research" and meta["requested_agent_available"] is True
     assert "No synchronized official legal documents" in system_of(fake_anthropic)
-    # The question names a code, so Hamroh looked for it on LEX.UZ (found nothing here) —
+    # The question names a code, so Optimus looked for it on LEX.UZ (found nothing here) —
     # one search, never a crawl.
     assert legal.site.log == ["/robots.txt", "/search/nat"]
-    assert "Hamroh tried to find the act on LEX.UZ but could not" in system_of(fake_anthropic)
+    assert "Optimus tried to find the act on LEX.UZ but could not" in system_of(fake_anthropic)
 
 
 async def test_answer_uses_official_text_with_metadata_and_live_check(
@@ -230,7 +230,7 @@ async def test_an_act_named_in_a_question_is_fetched_from_lexuz_once(
     assert events[0][1]["agent"] == "legal_research"
     assert f"/docs/{LRU_682}" in legal.site.log and "/docs/999" not in legal.site.log
     system = system_of(fake_anthropic)
-    assert f"Hamroh just read «Норматив-ҳуқуқий ҳужжатлар тўғрисида» (LEX.UZ {LRU_682})" in system
+    assert f"Optimus just read «Норматив-ҳуқуқий ҳужжатлар тўғрисида» (LEX.UZ {LRU_682})" in system
     assert "in force (as marked in the official source's list" in system
 
     # Asked again: the act is already read, so it is not searched for again; only the usual
@@ -255,7 +255,7 @@ async def test_core_acts_collection_is_read_in_the_background(
     fake_anthropic.reply = "Boshladim."
     events = await stream_chat(legal.client, message="Hokimiyat uchun asosiy qonunlarni o'rgan")
     assert events[0][1]["agent"] == "legal_research"
-    assert "Hamroh STARTED reading 12 core acts from LEX.UZ" in system_of(fake_anthropic)
+    assert "Optimus STARTED reading 12 core acts from LEX.UZ" in system_of(fake_anthropic)
     await asyncio.gather(*list(legal.services.official._tasks))
     listed = (await legal.client.get("/api/official/collections")).json()
     [hokimiyat] = listed
@@ -302,7 +302,7 @@ async def test_lexuz_link_imports_only_the_linked_act(
 async def test_an_official_number_scopes_the_search_and_its_article_comes_first(
     legal: Legal, fake_anthropic: FakeProvider
 ) -> None:
-    """ "O'RQ-682 … 1-moddasi": the act is found by its number among the acts Hamroh has read
+    """ "O'RQ-682 … 1-moddasi": the act is found by its number among the acts Optimus has read
     and the named article is the first source, not whatever ranks first by keywords."""
     await sync(legal, LRU_682)
     fake_anthropic.reply = "Qonunning maqsadi [1]."

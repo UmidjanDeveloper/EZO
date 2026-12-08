@@ -1,7 +1,7 @@
 """Integration tests for Super Admin and Governance security constraints.
 
 Verifies:
-- Ordinary users control only their own personal Hamroh.
+- Ordinary users control only their own personal Optimus.
 - Super Admin alone controls global platform governance.
 - Subscription status (pro, enterprise) NEVER grants Super Admin permissions.
 - Autonomous code modification and autonomous PR merge are strictly blocked.

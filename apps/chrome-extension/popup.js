@@ -75,7 +75,7 @@ void chrome.tabs.query({ active: true, currentWindow: true }).then(([tab]) => {
 
 $("openPanelBtn").addEventListener("click", () => {
   if (popupTabId === null) {
-    $("panelState").textContent = "Tab topilmadi. Oynani yopib, Hamroh belgisini qayta bosing.";
+    $("panelState").textContent = "Tab topilmadi. Oynani yopib, Optimus belgisini qayta bosing.";
     return;
   }
   chrome.sidePanel
@@ -196,7 +196,7 @@ $("sendBtn").addEventListener("click", async () => {
   if (!pending) return;
   const request = pending;
   $("sendBtn").hidden = true;
-  $("answer").textContent = "Hamroh o'ylamoqda…";
+  $("answer").textContent = "Optimus o'ylamoqda…";
   try {
     const granted = await chrome.permissions.request({ origins: [originPattern(apiBase)] });
     if (!granted) throw new Error("Ruxsat berilmadi.");
@@ -213,7 +213,7 @@ $("sendBtn").addEventListener("click", async () => {
     const body = await res.json().catch(() => null);
     if (!res.ok) throw new Error(body?.error?.message ?? `HTTP ${res.status}`);
     $("answer").textContent = body?.message?.content ?? "(bo'sh javob)";
-    $("preview").textContent = "Javob Hamroh suhbatlar tarixida ham saqlandi.";
+    $("preview").textContent = "Javob Optimus suhbatlar tarixida ham saqlandi.";
   } catch (error) {
     $("answer").textContent = error?.name === "AbortError" ? "Bekor qilindi." : `Xatolik: ${error?.message ?? error}`;
   } finally {
@@ -222,7 +222,7 @@ $("sendBtn").addEventListener("click", async () => {
   }
 });
 
-// --- approved form filling: read labels → preview → ask Hamroh → review each value → type ---
+// --- approved form filling: read labels → preview → ask Optimus → review each value → type ---
 
 let formRead = null;
 let fillTabId = null;
@@ -277,7 +277,7 @@ $("askFillBtn").addEventListener("click", async () => {
     return;
   }
   $("askFillBtn").hidden = true;
-  $("fillResult").textContent = "Hamroh o'ylamoqda…";
+  $("fillResult").textContent = "Optimus o'ylamoqda…";
   try {
     const granted = await chrome.permissions.request({ origins: [originPattern(apiBase)] });
     if (!granted) throw new Error("Ruxsat berilmadi.");

@@ -321,7 +321,7 @@ class Http:
         if paused > 0:
             raise ApiError(
                 "RATE_LIMITED",
-                f"The provider asked Hamroh to wait; try again in {paused:.0f} s.",
+                f"The provider asked Optimus to wait; try again in {paused:.0f} s.",
                 retryable=True,
                 retry_after=paused,
             )

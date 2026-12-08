@@ -1,4 +1,4 @@
-"""Progress records from outside Hamroh: an Excel/CSV table or an official JSON API.
+"""Progress records from outside Optimus: an Excel/CSV table or an official JSON API.
 
 Both become the same `Record` (a person, their plan and their done count). Column and field
 names differ between offices, so headers are recognised in Uzbek (Latin and Cyrillic),

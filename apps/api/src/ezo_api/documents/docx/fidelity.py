@@ -1,6 +1,6 @@
 """Edit an existing Word document in place, keeping its formatting.
 
-Instead of regenerating the document, Hamroh changes the text of existing paragraphs and
+Instead of regenerating the document, Optimus changes the text of existing paragraphs and
 leaves everything else as it was: styles, fonts, numbering, tables, images, headers and
 footers, section settings, comments and bookmarks.
 
@@ -16,7 +16,7 @@ Paragraphs that contain fields (page numbers, tables of contents), existing trac
 changes, content controls or equations are not changed; they are reported.
 
 Optionally the edit is recorded as real Word tracked changes (``w:del`` / ``w:ins``,
-author "Hamroh"): word by word for paragraphs with uniform formatting, otherwise the old
+author "Optimus"): word by word for paragraphs with uniform formatting, otherwise the old
 paragraph text is marked deleted and the new text inserted.
 """
 
@@ -266,7 +266,7 @@ def read_units(document: Any) -> list[Unit]:
 
 @dataclass(slots=True)
 class Revision:
-    author: str = "Hamroh"
+    author: str = "Optimus"
     date: str = field(default_factory=lambda: datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"))
     next_id: int = 1
 

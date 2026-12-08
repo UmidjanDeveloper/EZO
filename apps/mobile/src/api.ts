@@ -1,4 +1,4 @@
-// The phone talks to the same Hamroh API, account and conversations as desktop and web.
+// The phone talks to the same Optimus API, account and conversations as desktop and web.
 import { format, strings, type Lang } from "./strings";
 
 export class ApiError extends Error {
@@ -154,7 +154,7 @@ export function createApi(baseUrl: string, token: string | null, fetchImpl: type
       );
       return { conversationId: body.conversation_id, reply: body.message, language: asLang(body.language) };
     },
-    /** `language` null = Hamroh recognises Uzbek, English or Russian by itself. */
+    /** `language` null = Optimus recognises Uzbek, English or Russian by itself. */
     async transcribe(audio: Blob, language: Lang | null = null): Promise<{ text: string; language: Lang | null }> {
       const form = new FormData();
       form.append("audio", audio, "speech.webm");
@@ -170,7 +170,7 @@ export function createApi(baseUrl: string, token: string | null, fetchImpl: type
       const response = await call("/api/voice/speak", post({ text: text.slice(0, 2000), language }));
       return { audio: await response.blob(), provider: response.headers.get("X-EZO-Voice-Provider") };
     },
-    /** Raw bytes to Hamroh Student; parsing happens only in the isolated worker. */
+    /** Raw bytes to Optimus Student; parsing happens only in the isolated worker. */
     async uploadStudent(name: string, bytes: Uint8Array): Promise<StudentJob> {
       return json<StudentJob>(`/api/student/uploads?filename=${encodeURIComponent(name)}`, {
         method: "POST",

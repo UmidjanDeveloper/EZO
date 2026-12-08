@@ -1,11 +1,11 @@
 /**
- * The voice frame: a thin ring, an equaliser and a state word around Hamroh's humanoid.
+ * The voice frame: a thin ring, an equaliser and a state word around Optimus's humanoid.
  *
  * Framework-free SVG built imperatively, so it runs in the web app, the Electron pill and
  * the Android WebView alike. The equaliser bars follow the avatar's drawn level (a real
  * measurement when one exists) rather than a timed animation; the ring breathes and turns
  * with the state. Design pattern (ring + waveform + state word, state-driven dashed
- * orbit) adapted from the MIT-licensed APEX-UI orb; drawn afresh in Hamroh's own palette,
+ * orbit) adapted from the MIT-licensed APEX-UI orb; drawn afresh in Optimus's own palette,
  * with no Apex code, branding or assets. See packages/avatar/NOTICE.md.
  */
 import type { EzoAvatar } from "./avatar";
@@ -17,7 +17,7 @@ const CENTER = SIZE / 2;
 const RING = 150;
 const BARS = 24;
 
-/** Ring colour per state. Cyan/blue is Hamroh's figure; gold is its voice light. */
+/** Ring colour per state. Cyan/blue is Optimus's figure; gold is its voice light. */
 const COLORS: Record<AvatarState, string> = {
   idle: "#4fb3ff",
   listening: "#ff6e7a",

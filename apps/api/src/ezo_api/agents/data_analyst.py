@@ -3,7 +3,7 @@
 
 Every number comes from `ezo_api.analytics.stats` (computed, never guessed). The workbook is
 never opened in the API: CSV is read as text, XLSX from the text the isolated document worker
-extracted. The result is an Excel file Hamroh writes itself, with native charts.
+extracted. The result is an Excel file Optimus writes itself, with native charts.
 """
 
 from __future__ import annotations
@@ -30,8 +30,8 @@ ANALYSE = re.compile(
 SPREADSHEET_WORDS = re.compile(r"(excel|xlsx|csv|jadval|sheet|spreadsheet|таблиц)")
 
 INSTRUCTIONS = (
-    "Role: Hamroh's data analyst. Explain the analysis using ONLY the exact numbers in Hamroh's "
-    "notes (computed by Hamroh): the main totals, the trend and its direction, unusual values to "
+    "Role: Optimus's data analyst. Explain the analysis using ONLY the exact numbers in Optimus's "
+    "notes (computed by Optimus): the main totals, the trend and its direction, unusual values to "
     "check, group leaders, strong correlations. A forecast is a linear estimate — say so. "
     "Never invent numbers or causes. Mention the Excel file with charts. Answer in the user's "
     "language, briefly, with a short bullet list."
@@ -116,14 +116,14 @@ class DataAnalystAgent(Agent):
         )
         other = [t.name for t in tables if t is not table]
         gathered.notes.append(
-            "Analysis computed by Hamroh (use these exact values):\n- "
+            "Analysis computed by Optimus (use these exact values):\n- "
             + "\n- ".join(as_notes(analysis))
             + (
                 f"\n- Other sheets not analysed: {', '.join(other)} (the user can name one)."
                 if other
                 else ""
             )
-            + "\nHamroh made an Excel file with the data, a statistics sheet, trend sheets with line charts "
+            + "\nOptimus made an Excel file with the data, a statistics sheet, trend sheets with line charts "
             "(forecast marked as an estimate) and group totals with bar charts."
         )
         return gathered

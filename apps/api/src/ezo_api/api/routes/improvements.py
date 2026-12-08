@@ -346,7 +346,7 @@ async def decide(
 
 # --- failure cases: the first step of the controlled self-improvement flow ------------------
 #
-# An owner records a question Hamroh routed wrongly. The record is evidence for an eval case,
+# An owner records a question Optimus routed wrongly. The record is evidence for an eval case,
 # never a patch: `scripts/self_improve.py` turns it into a branch + patch + isolated
 # before/after evaluation + draft pull request, and a person reviews and merges.
 
@@ -386,7 +386,7 @@ async def record_failure_case(
             409,
             detail={
                 "code": "not_a_failure",
-                "message": f"Hamroh already routes this as '{observed}'. Nothing to improve.",
+                "message": f"Optimus already routes this as '{observed}'. Nothing to improve.",
             },
         )
     case_id = f"fc-{uuid.uuid4().hex[:8]}"

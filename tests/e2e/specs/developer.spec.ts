@@ -63,7 +63,7 @@ test("developer: a built website shows its files and a script-free preview", asy
   await expect(files).toContainText("Loyiha fayllari (4)");
   await files.locator("summary").click();
   await expect(files).toContainText("style.css");
-  await expect(files).toContainText("Hamroh bu kodni ishga tushirmagan");
+  await expect(files).toContainText("Optimus bu kodni ishga tushirmagan");
   await expect(row.getByTestId("export-site")).toContainText("Sayt (bitta HTML fayl)");
 
   const frame = row.getByTestId("site-preview");

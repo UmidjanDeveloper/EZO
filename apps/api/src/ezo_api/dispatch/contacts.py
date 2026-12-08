@@ -233,7 +233,7 @@ async def handle(
         message.outcome = "join_start"
         await _reply(
             client, message.chat_id,
-            "Assalomu alaykum! Bu hokimlikning Hamroh yordamchisi boti. Topshiriq va yig‘ilish "
+            "Assalomu alaykum! Bu hokimlikning Optimus yordamchisi boti. Topshiriq va yig‘ilish "
             "xabarlarini olish uchun pastdagi tugma orqali telefon raqamingizni yuboring.",
             ask_contact=SHARE_BUTTON,
         )  # fmt: skip

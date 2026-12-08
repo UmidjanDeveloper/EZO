@@ -180,7 +180,7 @@ class CoreMeta:
 
 @dataclass(frozen=True, slots=True)
 class CoreActivity:
-    """What Hamroh is visibly doing before it answers: searching, reading, working…"""
+    """What Optimus is visibly doing before it answers: searching, reading, working…"""
 
     stage: str
     type: Literal["activity"] = "activity"

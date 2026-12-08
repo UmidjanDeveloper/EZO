@@ -8,7 +8,7 @@ export interface UiMessage {
   agent?: string | null;
   runId?: string | null;
   metadata?: MessageMetadata;
-  /** Language Hamroh detected for the turn (used to pick the speaking voice). */
+  /** Language Optimus detected for the turn (used to pick the speaking voice). */
   language?: LanguageCode;
   streaming?: boolean;
   error?: ChatErrorEvent | { code: string; message: string; hint?: string };

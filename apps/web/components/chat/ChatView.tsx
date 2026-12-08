@@ -58,11 +58,11 @@ export function ChatView({ conversationId, projectId }: ChatViewProps) {
   const attachments = useAttachments(project?.id ?? projectId);
   const [mode, setModeState] = useState<Mode>("text");
   const setMode = (next: Mode) => {
-    // The tap that opens the voice stage is what lets a phone play Hamroh's greeting and replies.
+    // The tap that opens the voice stage is what lets a phone play Optimus's greeting and replies.
     if (next === "voice") unlockVoiceOutput();
     setModeState(next);
   };
-  // Clap, snap or "Hamroh" on the chat page opens the voice stage, which answers the call.
+  // Clap, snap or "Optimus" on the chat page opens the voice stage, which answers the call.
   const [called, setCalled] = useState<HandsFreeTrigger | null>(null);
   const fetchVoiceStatus = useCallback(() => api.voiceStatus(), []);
   const { data: voiceStatus } = useApiData(fetchVoiceStatus);
@@ -74,7 +74,7 @@ export function ChatView({ conversationId, projectId }: ChatViewProps) {
     },
     (voiceStatus?.speech_to_text.length ?? 0) > 0,
   );
-  // Any tap on the page lets a phone play Hamroh's voice later (even when a clap starts it).
+  // Any tap on the page lets a phone play Optimus's voice later (even when a clap starts it).
   useEffect(() => {
     document.addEventListener("click", unlockVoiceOutput);
     document.addEventListener("touchend", unlockVoiceOutput);
@@ -124,7 +124,7 @@ export function ChatView({ conversationId, projectId }: ChatViewProps) {
           </Badge>
         ) : null}
 
-        <div className="flex rounded-full border border-line bg-surface p-0.5" role="tablist" aria-label="Hamroh">
+        <div className="flex rounded-full border border-line bg-surface p-0.5" role="tablist" aria-label="Optimus">
           {(
             [
               { key: "text", label: m.voice.modeText, icon: MessageSquare },

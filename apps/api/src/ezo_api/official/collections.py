@@ -1,7 +1,7 @@
 """Ready-made sets of official documents an office needs from day one.
 
 Every LEX.UZ number below was checked on lex.uz on 2026-11-19 (title search, then the document
-page). Hamroh re-reads each act from LEX.UZ when it synchronizes the set; nothing here is legal
+page). Optimus re-reads each act from LEX.UZ when it synchronizes the set; nothing here is legal
 text, only the numbers and the titles they had on that day.
 """
 

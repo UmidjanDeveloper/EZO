@@ -1,7 +1,7 @@
 """Terminology memory for translation: the user's own term pairs.
 
 A term belongs to one user and, optionally, to one of their organization profiles
-(organization-specific vocabulary). Hamroh only stores what the user entered.
+(organization-specific vocabulary). Optimus only stores what the user entered.
 """
 
 from __future__ import annotations

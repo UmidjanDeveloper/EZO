@@ -1,9 +1,9 @@
 /**
  * "Yo'q, rahmat, hech narsa kerak emas": the user is done, so the live conversation can end
- * itself (microphone off, the humanoid at rest) once Hamroh has said goodbye.
+ * itself (microphone off, the humanoid at rest) once Optimus has said goodbye.
  *
  * Kept narrow on purpose: a bare "yo'q" answers "Yuboraymi?", so it never ends the session.
- * A plain "rahmat" ends it only when Hamroh answers it with a goodbye, not with a question
+ * A plain "rahmat" ends it only when Optimus answers it with a goodbye, not with a question
  * (`isThanks` + `asksBack`). Speech recognition often writes Uzbek in Cyrillic ("Рахмат"),
  * so text is read in Latin letters first.
  */
@@ -54,14 +54,14 @@ export function isFarewell(text: string): boolean {
   return FAREWELL.test(said);
 }
 
-const THANKS = /^(katta\s+|ko'?p\s+)?(rahmat|raxmat|rahmet|tashakkur|spasibo|thanks?|thank\s+you)(\s+(sizga|senga|katta|ko'?p|ezo|hamroh))*[\s.!,]*$/u;
+const THANKS = /^(katta\s+|ko'?p\s+)?(rahmat|raxmat|rahmet|tashakkur|spasibo|thanks?|thank\s+you)(\s+(sizga|senga|katta|ko'?p|ezo|optimus|hamroh))*[\s.!,]*$/u;
 
 /** Just thanks ("Rahmat", "Katta rahmat", "Рахмат"). */
 export function isThanks(text: string): boolean {
   return THANKS.test(latin(text));
 }
 
-/** Hamroh's answer keeps the conversation going (it asks something). */
+/** Optimus's answer keeps the conversation going (it asks something). */
 export function asksBack(reply: string): boolean {
   return reply.includes("?");
 }

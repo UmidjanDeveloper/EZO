@@ -55,7 +55,7 @@ router = APIRouter(prefix="/api/voice", tags=["voice"])
 NOT_CONFIGURED_HINT = (
     "Add OPENAI_API_KEY or ELEVENLABS_API_KEY (TTS needs EZO_ELEVENLABS_VOICE_ID), "
     "or run VoiceStudio and set VOICESTUDIO_URL. "
-    "Until then Hamroh uses the browser's own speech features."
+    "Until then Optimus uses the browser's own speech features."
 )
 
 
@@ -86,7 +86,7 @@ def _all_failed(exc: AllVoiceProvidersFailedError) -> HTTPException:
             "message": "The recording could not be understood."
             if bad_audio
             else "No voice provider could handle the request.",
-            "hint": "Hamroh will use the browser's speech features instead."
+            "hint": "Optimus will use the browser's speech features instead."
             if not bad_audio
             else "",
             "attempts": [a.model_dump() for a in _attempts(exc.attempts)],
@@ -99,9 +99,9 @@ def heard_language(
 ) -> tuple[Language, str]:
     """The transcript's language (always uz, en or ru) and its display text.
 
-    A provider's own detection wins when it names one of Hamroh's languages. Otherwise
+    A provider's own detection wins when it names one of Optimus's languages. Otherwise
     (no detection, or a near miss such as "turkish" for Uzbek speech) the words decide.
-    Uzbek heard in Cyrillic is shown in Hamroh's Latin alphabet.
+    Uzbek heard in Cyrillic is shown in Optimus's Latin alphabet.
     """
     language = as_language(reported) or detect_language(text, requested or DEFAULT_LANGUAGE)
     if language == "uz" and detect_script(text) == "cyrillic":
@@ -206,7 +206,7 @@ async def _about_user(session: SessionDep, user: User) -> list[str]:
     if not memory_policy(user.preferences).recall:
         return []
     # An enrolled shared microphone is not assumed to be the account owner.
-    # Personal recall stays in the Hamroh tool after the optional voice check.
+    # Personal recall stays in the Optimus tool after the optional voice check.
     if (user.preferences or {}).get("_voice_profile"):
         return []
     rows = await session.scalars(
@@ -283,7 +283,7 @@ async def realtime_elevenlabs(
 async def realtime_openai(
     body: RealtimeOpenAIIn, services: ServicesDep, current: CurrentUser, session: SessionDep
 ) -> RealtimeOpenAIOut:
-    """WebRTC: forward the browser's SDP offer with Hamroh's Uzbek session settings."""
+    """WebRTC: forward the browser's SDP offer with Optimus's Uzbek session settings."""
     if "openai" not in services.realtime.providers:
         raise _realtime_error(
             RealtimeError("not_configured", "OpenAI Realtime is off.", status=503)
@@ -312,7 +312,7 @@ async def realtime_openai(
 async def realtime_gemini(
     body: RealtimeGeminiIn, services: ServicesDep, current: CurrentUser, session: SessionDep
 ) -> RealtimeGeminiOut:
-    """WebSocket: a single-use Gemini Live token with Hamroh's settings locked into it."""
+    """WebSocket: a single-use Gemini Live token with Optimus's settings locked into it."""
     if "gemini" not in services.realtime.providers:
         raise _realtime_error(RealtimeError("not_configured", "Gemini Live is off.", status=503))
     if services.realtime.config.output_voice == "elevenlabs":
@@ -412,7 +412,7 @@ async def realtime_tool(
         message = detail.get("message") if isinstance(detail, dict) else str(detail)
         return RealtimeToolOut(
             ok=False,
-            output=f"Hamroh javob bera olmadi ({exc.status_code}): {message}. Bajarildi dema.",
+            output=f"Optimus javob bera olmadi ({exc.status_code}): {message}. Bajarildi dema.",
             conversation_id=conversation_id,
         )
     return RealtimeToolOut(
@@ -430,7 +430,7 @@ async def realtime_turn(
 ) -> RealtimeTurnOut:
     """One finished live-voice exchange, reported by the browser.
 
-    The live voice answers small talk itself, so those words never reach Hamroh's chat
+    The live voice answers small talk itself, so those words never reach Optimus's chat
     pipeline. Here they are kept like typed turns: written into the open chat (unless
     the `ezo` tool already saved this turn) and read for facts about the user, which
     become memories under the same consent rules as typed chat.

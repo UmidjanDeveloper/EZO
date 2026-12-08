@@ -1,7 +1,7 @@
 """Signed fixed-operation messages. No filesystem path, shell or model instruction.
 
 OpenJarvis's typed tool/trace interfaces and signed skill manifests inform the
-interface; Hamroh supplies its own scoped protocol and authorization. No upstream
+interface; Optimus supplies its own scoped protocol and authorization. No upstream
 runtime is imported. Cryptographic signatures authenticate messages, not OS safety.
 """
 

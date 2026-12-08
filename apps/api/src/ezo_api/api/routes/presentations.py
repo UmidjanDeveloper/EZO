@@ -60,7 +60,7 @@ async def list_themes() -> list[ThemeInfoOut]:
 
 
 TEMPLATE_NOTICE = (
-    "Bu Hamrohning andoza tuzilmasi (AI provayder sozlanmagan yoki model reja bera olmadi): "
+    "Bu Optimusning andoza tuzilmasi (AI provayder sozlanmagan yoki model reja bera olmadi): "
     "sarlavha va bandlarni o‘zingiz to‘ldiring. Bu tadqiq qilingan taqdimot emas."
 )
 
@@ -69,7 +69,7 @@ async def _model_outline(
     brief: PresentationBriefIn, services: Any
 ) -> PresentationOutlineOut | None:
     """The configured model plans the deck exactly like the chat Presentation agent does;
-    Hamroh validates it (layouts, sizes) before anything is shown or built."""
+    Optimus validates it (layouts, sizes) before anything is shown or built."""
     from ezo_api.agents.llm import complete, extract_json
     from ezo_api.agents.presentation import DECK_SYSTEM, INVALID_PROMPT, parse_deck
     from ezo_api.providers.types import ChatMessage
@@ -131,7 +131,7 @@ async def _model_outline(
 @router.post("/intake")
 async def intake_brief(brief: PresentationBriefIn, services: ServicesDep) -> PresentationOutlineOut:
     """A slide plan for the brief: model-planned when a provider is configured, otherwise
-    Hamroh's fixed template, clearly labelled as such."""
+    Optimus's fixed template, clearly labelled as such."""
     planned = await _model_outline(brief, services)
     if planned is not None:
         return planned
@@ -146,7 +146,7 @@ async def intake_brief(brief: PresentationBriefIn, services: ServicesDep) -> Pre
             layout="cover",
             title=brief.title,
             summary=f"{brief.topic[:100]} bo'yicha taqdimot",
-            bullet_hints=[brief.audience, "Hamroh OS Presentation Engine"],
+            bullet_hints=[brief.audience, "Optimus OS Presentation Engine"],
         )
     )
 

@@ -29,7 +29,7 @@ def render_deck_pdf(plans: list[SlidePlan], title: str) -> bytes:
     first = plans[0]
     c = pdf_canvas.Canvas(buffer, pagesize=(first.width, first.height))
     c.setTitle(title)
-    c.setAuthor("Hamroh")
+    c.setAuthor("Optimus")
     for plan in plans:
         h = plan.height
         c.setPageSize((plan.width, h))

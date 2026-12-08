@@ -3,7 +3,7 @@
 
 - CSV: plain text, read here with the csv module.
 - XLSX: the text the isolated document worker (or the ingestion parser) already extracted:
-  one line per row, cells joined by " | ", one block per sheet. Hamroh never opens the
+  one line per row, cells joined by " | ", one block per sheet. Optimus never opens the
   uploaded workbook in the API process (F20).
 """
 

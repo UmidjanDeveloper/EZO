@@ -12,7 +12,7 @@ export function GET() {
   try {
     apiUrl = publicApiUrl(process.env);
   } catch {
-    return new Response("throw new Error('Hamroh public API URL is not configured correctly');", {
+    return new Response("throw new Error('Optimus public API URL is not configured correctly');", {
       status: 503,
       headers: { "Content-Type": "application/javascript; charset=utf-8", "Cache-Control": "no-store" },
     });

@@ -119,7 +119,7 @@ def test_compress_is_lossless_and_honest() -> None:
 
 def test_metadata_is_cleaned_only_on_request() -> None:
     info = engine.inspect_pdf(A)
-    assert info.metadata.get("Title") == "A" and info.metadata.get("Author") == "Hamroh tests"
+    assert info.metadata.get("Title") == "A" and info.metadata.get("Author") == "Optimus tests"
     merged = engine.merge([A, B])
     assert engine.inspect_pdf(merged.data).page_count == 5
     clean = engine.clean_metadata(A)

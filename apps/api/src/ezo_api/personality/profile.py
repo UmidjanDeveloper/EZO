@@ -55,7 +55,7 @@ def load_personality(path: Path) -> PersonalityProfile:
     if humor not in ("off", "light", "normal"):
         raise PersonalityConfigError(f"{path}: humor must be off, light or normal")
     return PersonalityProfile(
-        name=str(raw.get("name", "Hamroh")),
+        name=str(raw.get("name", "Optimus")),
         tagline=str(raw.get("tagline", "")),
         identity=" ".join(str(raw.get("identity", "")).split()),
         traits=tuple(str(t) for t in raw.get("traits", [])),

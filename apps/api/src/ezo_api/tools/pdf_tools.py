@@ -2,7 +2,7 @@
 
 No model and no API key: merging, page edits, rotation, numbering, watermarks,
 compression, metadata cleaning, splitting and page images all run locally. Inputs are
-the user's uploaded files or Hamroh artifacts (ownership checked); they are never
+the user's uploaded files or Optimus artifacts (ownership checked); they are never
 modified. Every output is reopened and verified before it is stored, and its
 generation metadata records the operation, the inputs (with content hashes), the
 verification result, warnings and timing.

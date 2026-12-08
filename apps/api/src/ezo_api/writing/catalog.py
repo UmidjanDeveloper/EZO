@@ -1,4 +1,4 @@
-"""The document types Hamroh drafts professionally, with the fields and sections each needs.
+"""The document types Optimus drafts professionally, with the fields and sections each needs.
 
 Data only: detection, validation, blank templates and layout all read from here, so a
 new type is one entry. Field keys are stable English identifiers; labels are Uzbek
@@ -555,7 +555,7 @@ _TEMPLATE = re.compile(r"(?<!\w)(shablon|namuna|blank|template|бланк|шаб
 
 
 def wants_writing(norm: str) -> DocType | None:
-    """The document type when the (normalized) request asks Hamroh to write one."""
+    """The document type when the (normalized) request asks Optimus to write one."""
     doc = detect(norm)
     return doc if doc is not None and _WRITE_VERB.search(norm) else None
 

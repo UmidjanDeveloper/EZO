@@ -1,5 +1,5 @@
 """Approved Word templates: the organization's own blank (letterhead, header, footer,
-styles, margins), into which Hamroh writes the document body.
+styles, margins), into which Optimus writes the document body.
 
 Where the body goes: at a paragraph containing the marker {{matn}} ({{text}} or {{текст}}
 also work). The marker paragraph and everything after it in the body is replaced by the

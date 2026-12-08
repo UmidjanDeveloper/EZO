@@ -68,5 +68,5 @@ async def test_without_libreoffice_the_fallback_is_labelled(database_url: str) -
         database_url, "none", "xat.docx", official_letter_docx(), "Shu Word faylni PDF ga aylantir"
     )
     assert status["office_converter"]["available"] is False
-    assert version["generation_metadata"]["action"] == "convert"  # Hamroh's own text-based PDF
+    assert version["generation_metadata"]["action"] == "convert"  # Optimus's own text-based PDF
     assert pdf.startswith(b"%PDF")

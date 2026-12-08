@@ -1,4 +1,4 @@
-"""How much the gathered web evidence is worth, before Hamroh answers from it.
+"""How much the gathered web evidence is worth, before Optimus answers from it.
 
 Pure functions over `SourceRef`s so the research loop stays readable and testable:
 
@@ -384,15 +384,15 @@ def assess(
 
 _FAILURE_TEXT = {
     "not_configured": (
-        "Web search is not configured in this Hamroh installation, so nothing was searched "
+        "Web search is not configured in this Optimus installation, so nothing was searched "
         "online. The owner can add TAVILY_API_KEY, an Anthropic key with web search, or use "
         "the Gemini key (EZO_WEB_SEARCH_PROVIDER=gemini)."
     ),
-    "auth": "The web search provider rejected Hamroh's key, so nothing was searched online.",
+    "auth": "The web search provider rejected Optimus's key, so nothing was searched online.",
     "quota": "The web search quota is used up for now, so nothing (more) was searched online.",
     "network": "The web search provider could not be reached (network problem).",
     "timeout": "The web search provider did not answer in time.",
-    "invalid_response": "The web search provider sent an answer Hamroh could not read.",
+    "invalid_response": "The web search provider sent an answer Optimus could not read.",
     "blocked": "The web search provider refused this query.",
     "unsupported_query": "The web search provider did not accept this query.",
     "provider": "The web search provider returned an error.",

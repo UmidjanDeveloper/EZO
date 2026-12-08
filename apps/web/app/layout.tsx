@@ -7,11 +7,11 @@ import { Providers } from "./providers";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Hamroh",
-  description: "Hamroh — Sen bilan o‘sadigan shaxsiy sun’iy intellekt.",
-  applicationName: "Hamroh",
-  // Opened from the iPhone home screen, Hamroh runs full screen like an app.
-  appleWebApp: { capable: true, title: "Hamroh", statusBarStyle: "black" },
+  title: "Optimus",
+  description: "Optimus — Sen bilan o‘sadigan shaxsiy sun’iy intellekt.",
+  applicationName: "Optimus",
+  // Opened from the iPhone home screen, Optimus runs full screen like an app.
+  appleWebApp: { capable: true, title: "Optimus", statusBarStyle: "black" },
 };
 
 export const viewport: Viewport = {

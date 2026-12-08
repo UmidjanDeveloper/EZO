@@ -162,7 +162,7 @@ async def test_chat_capability_analyzer_intent(
 
     # 2. Stream chat asking for capability analysis
     query = (
-        "Hamroh, analyze the documentation you learned from this Python library. "
+        "Optimus, analyze the documentation you learned from this Python library. "
         "What useful abilities could you gain?"
     )
     events = await stream_chat(client, message=query, library_id=lib_id)
@@ -173,7 +173,7 @@ async def test_chat_capability_analyzer_intent(
     assert meta_event["intent"] == "learning"
 
     # The report (partly documentation text) reaches the model as a <source> data block;
-    # the system notes carry only Hamroh's own wording, never the documentation's text.
+    # the system notes carry only Optimus's own wording, never the documentation's text.
     system = fake_anthropic.requests[-1].system or ""
     notes = system.split("Notes about this turn:")[1].split("Sources:")[0]
     assert "read-only capability analysis" in notes and "NOT installed" in notes

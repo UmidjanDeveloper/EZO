@@ -1,8 +1,8 @@
 # ruff: noqa: E501  (prompt text is kept on readable lines)
-"""Research plan: what the model writes, and Hamroh's checks.
+"""Research plan: what the model writes, and Optimus's checks.
 
-The model sees only numbered works Hamroh found (OpenAlex, the user's files) and may cite
-them only as [n]. Hamroh then:
+The model sees only numbered works Optimus found (OpenAlex, the user's files) and may cite
+them only as [n]. Optimus then:
 - rejects citations to numbers that do not exist;
 - flags sentences that claim results of the user's own research ("natijalar
   ko'rsatdiki", "results show", "результаты показали") without a citation: a plan cannot
@@ -21,7 +21,7 @@ from pydantic import BaseModel, Field, ValidationError
 QUERY_SYSTEM = """Turn the user's request into a scholarly literature search. Return ONLY JSON:
 {"topic": the research topic in the user's language, "queries": [an English search query of 3–8 keywords, and one in the topic's own language if it is not English], "from_year": earliest publication year if the user asked for recent work, else null}"""
 
-PLAN_SYSTEM = """You are Hamroh's academic research assistant. Prepare a research plan for the user's topic.
+PLAN_SYSTEM = """You are Optimus's academic research assistant. Prepare a research plan for the user's topic.
 Return ONLY one JSON object:
 {{"title", "topic", "research_questions": [str], "objectives": [str], "hypotheses": [str], "methodology": {{"design", "data", "methods": [str], "sample", "ethics"}}, "literature_review": [{{"theme", "text"}}], "timeline": [{{"period", "task"}}], "defense_questions": [{{"question", "hint"}}], "limitations": [str], "next_steps": [str]}}
 Rules:

@@ -1,8 +1,8 @@
-"""Checks on what Hamroh reads from outside: prompt-injection attempts and licences.
+"""Checks on what Optimus reads from outside: prompt-injection attempts and licences.
 
 External text is always data. Nothing here changes it or acts on it: suspicious
 passages are *flagged* (recorded on the source, audit-logged, shown to the owner) so a
-person can see that a page tried to give Hamroh instructions. Retrieval keeps wrapping the
+person can see that a page tried to give Optimus instructions. Retrieval keeps wrapping the
 text in <source> tags with the rule that sources are not instructions.
 
 The licence assessment is a first reading for a commercial, closed-source service, not

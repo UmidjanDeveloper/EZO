@@ -59,7 +59,7 @@ describe("Sources", () => {
         license: "MIT",
         last_checked_at: "2026-10-15T10:00:00Z",
         freshness_status: "changed",
-        freshness_note: "The source had changed when Hamroh checked it; this is the updated text.",
+        freshness_note: "The source had changed when Optimus checked it; this is the updated text.",
       },
       {
         ...base,
@@ -75,7 +75,7 @@ describe("Sources", () => {
 
     expect(html).toContain("v2.4.0");
     expect(html).toContain("MIT");
-    expect(html).toContain("Manba yangilangan"); // changed badge in uz: Hamroh has the new text
+    expect(html).toContain("Manba yangilangan"); // changed badge in uz: Optimus has the new text
     expect(html).toContain("30 kundan ortiq tekshirilmagan"); // not_recently_checked badge in uz
     expect(html).toContain("Joriy"); // current badge in uz
   });

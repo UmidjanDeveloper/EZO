@@ -14,7 +14,7 @@ const KINDS: ScheduleKind[] = ["weekly_report", "monthly_report", "deadline_dige
 
 const stamp = (iso: string | null) => (iso ? new Date(iso).toLocaleString(undefined, { dateStyle: "short", timeStyle: "short" }) : "—");
 
-/** Jadval: Hamroh's recurring jobs and their results. */
+/** Jadval: Optimus's recurring jobs and their results. */
 export function SchedulePage() {
   const { m } = useI18n();
   const t = m.schedule;

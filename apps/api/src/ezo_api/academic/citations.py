@@ -1,5 +1,5 @@
 """Reference lists in APA 7, MLA 9, Chicago (author-date), Harvard, IEEE and GOST
-(7.0.5-style), built only from metadata Hamroh actually has.
+(7.0.5-style), built only from metadata Optimus actually has.
 
 Nothing is filled in: a missing year is written the way each style writes an unknown
 date ("n.d.", "s.a."), a missing author makes the title lead, and every reference keeps

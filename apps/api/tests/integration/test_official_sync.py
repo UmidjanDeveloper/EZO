@@ -1,7 +1,7 @@
 """Official-source synchronization against a real database and a scripted (mocked) website.
 
 No live LEX.UZ traffic happens here: these tests prove the framework's rules, not
-that LEX.UZ itself works with Hamroh (see docs/OFFICIAL_SOURCES.md).
+that LEX.UZ itself works with Optimus (see docs/OFFICIAL_SOURCES.md).
 """
 
 from __future__ import annotations

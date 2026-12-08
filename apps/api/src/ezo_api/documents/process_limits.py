@@ -1,4 +1,4 @@
-"""Resource limits for Hamroh's fixed OCR/Office commands, never a user-code runner."""
+"""Resource limits for Optimus's fixed OCR/Office commands, never a user-code runner."""
 
 from __future__ import annotations
 

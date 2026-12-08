@@ -47,7 +47,7 @@ export interface AvatarOptions {
   power?: "auto" | "low" | "high";
 }
 
-/** Where Hamroh looks, from the pointer or a touch. Normalised: -1 (left/down) .. 1. */
+/** Where Optimus looks, from the pointer or a touch. Normalised: -1 (left/down) .. 1. */
 export interface Gaze {
   yaw: number;
   pitch: number;
@@ -306,7 +306,7 @@ export class EzoAvatar {
     return this.time - this.levelAt < 0.4;
   }
 
-  /** Live voice level 0..1 (microphone while listening, Hamroh's voice while speaking). */
+  /** Live voice level 0..1 (microphone while listening, Optimus's voice while speaking). */
   setLevel(level: number): void {
     this.levelTarget = Math.min(1, Math.max(0, Number.isFinite(level) ? level : 0));
     this.levelAt = this.time;
@@ -419,7 +419,7 @@ export class EzoAvatar {
         lines,
       };
     } catch (error) {
-      console.warn("Hamroh avatar: WebGL setup failed, using the still fallback.", error);
+      console.warn("Optimus avatar: WebGL setup failed, using the still fallback.", error);
       return null;
     }
   }

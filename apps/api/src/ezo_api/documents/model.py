@@ -73,7 +73,7 @@ class DocumentSpec:
     blocks: list[Block] = field(default_factory=list)
     subtitle: str = ""
     language: str = "uz"
-    author: str = "Hamroh"
+    author: str = "Optimus"
 
 
 def plain(runs: tuple[Run, ...]) -> str:

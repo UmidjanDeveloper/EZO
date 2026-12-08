@@ -1,5 +1,5 @@
 /**
- * The desktop app's only link to Hamroh: the same HTTP API, account and conversations as
+ * The desktop app's only link to Optimus: the same HTTP API, account and conversations as
  * the web and mobile apps. Runs in the main process, so the owner token never reaches
  * a renderer, a webpage or a log line.
  */

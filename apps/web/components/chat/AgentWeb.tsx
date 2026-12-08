@@ -4,7 +4,7 @@ import type { AgentRun } from "@ezo/shared";
 import { useReducedMotion } from "framer-motion";
 
 /**
- * The run as a constellation: Hamroh at the centre, the agent that answered, the provider
+ * The run as a constellation: Optimus at the centre, the agent that answered, the provider
  * route, and every real step the server recorded, lit by how it ended. Nothing here is
  * invented: a node exists only because the trace lists it. Decorative (aria-hidden); the
  * step list below it is the accessible version. Pattern (core + orbiting helpers +
@@ -74,7 +74,7 @@ export function AgentWeb({ run }: { run: AgentRun }) {
       <circle cx={CX} cy={CY} r={10} fill="none" stroke="var(--accent-2)" strokeWidth={1.2} opacity={0.8} />
       <circle cx={CX} cy={CY} r={4} fill={run.status === "failed" ? "var(--danger)" : "var(--accent-2)"} filter="url(#agent-web-glow)" />
       <text x={CX} y={CY + 30} textAnchor="middle" fontSize={10} fill="var(--ink-muted)" letterSpacing="0.2em">
-        Hamroh
+        Optimus
       </text>
     </svg>
   );

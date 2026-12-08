@@ -95,7 +95,7 @@ async def test_lesson_package_makes_word_excel_and_slides(
     _, data = await detail(client, deck)
     assert len(Presentation(io.BytesIO(data)).slides) == 3
     final = fake_anthropic.requests[-1].system or ""
-    assert "answer key was built by Hamroh" in final and "7-sinf biologiya darsligi" in final
+    assert "answer key was built by Optimus" in final and "7-sinf biologiya darsligi" in final
 
 
 async def test_quiz_from_an_attached_lecture_reports_problems(

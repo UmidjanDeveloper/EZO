@@ -138,7 +138,7 @@ async def _recipient(db: AsyncSession, watch: DecisionWatch) -> TelegramRecipien
 
 
 def digest(decisions: list[Decision]) -> str:
-    lines = ["Hamroh — yangi muhim qarorlar", ""]
+    lines = ["Optimus — yangi muhim qarorlar", ""]
     for d in sorted(decisions, key=lambda d: -d.score)[:10]:
         head = " ".join(p for p in (d.doc_type, d.number) if p)
         lines.append(f"• {head}: {d.title}" if head else f"• {d.title}")
@@ -147,7 +147,7 @@ def digest(decisions: list[Decision]) -> str:
         if d.url:
             lines.append(f"  {d.url}")
     if len(decisions) > 10:
-        lines.append(f"… yana {len(decisions) - 10} ta. Hamroh → Yangi qarorlar sahifasida.")
+        lines.append(f"… yana {len(decisions) - 10} ta. Optimus → Yangi qarorlar sahifasida.")
     return "\n".join(lines)
 
 

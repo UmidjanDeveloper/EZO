@@ -1,4 +1,4 @@
-"""NativeOrchestrationProvider: Hamroh's own mission runner (always available, no dependencies).
+"""NativeOrchestrationProvider: Optimus's own mission runner (always available, no dependencies).
 
 Coordinator-led and deterministic:
 - steps run as soon as their dependencies completed, up to MAX_PARALLEL_AGENTS at once;
@@ -44,7 +44,7 @@ from ezo_api.orchestration.security import redact_secrets
 
 logger = logging.getLogger(__name__)
 
-# Real activity → Hamroh orb state (web/lib/ezo-state.ts). Waiting for the user is not work.
+# Real activity → Optimus orb state (web/lib/ezo-state.ts). Waiting for the user is not work.
 PRESENCE: dict[str, str] = {
     "research": "searching",
     "legal_research": "searching",
