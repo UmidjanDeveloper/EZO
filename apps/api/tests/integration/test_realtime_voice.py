@@ -54,6 +54,9 @@ async def test_openai_session_tool_and_hangup(live) -> None:  # type: ignore[no-
     assert answer.status_code == 200, answer.text
     result = answer.json()
     assert result["ok"] is True and "quyoshli" in result["output"]
+    # The stage lights the agent that answered; nothing was sent to Telegram.
+    assert isinstance(result["agent"], str) and result["agent"]
+    assert result["dispatched"] is False
     conversation = result["conversation_id"]
     assert conversation
 

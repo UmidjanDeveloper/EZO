@@ -33,8 +33,9 @@ export async function createPortrait(canvas, signal) {
   function part(parent,geometry,mat,x,y,z){
     const obj=new T.Mesh(geometry,mat);obj.position.set(x,y,z);parent.add(obj);return obj;
   }
-  function oval(parent,mat,x,y,z,w,h,d){
-    const obj=part(parent,new T.SphereGeometry(1,32,24),mat,x,y,z);obj.scale.set(w,h,d);return obj;
+  // Small parts (pupil, highlight, tears) need far fewer segments than the eyeball.
+  function oval(parent,mat,x,y,z,w,h,d,segments=32){
+    const obj=part(parent,new T.SphereGeometry(1,segments,segments*3/4),mat,x,y,z);obj.scale.set(w,h,d);return obj;
   }
   const neck=new T.Group(), head=new T.Group();scene3.add(neck);neck.position.y=-.8;
   neck.add(head);head.position.y=.8;
@@ -126,29 +127,46 @@ export async function createPortrait(canvas, signal) {
     oval(pivot,material(0xe5dbcb,0,.31),0,0,0,.188,.184,.186);
     oval(pivot,material(0x073b54,.31,.25),0,0,.172,.089,.090,.022);
     oval(pivot,new T.MeshStandardMaterial({color:0x10b5c9,emissive:0x048d9b,emissiveIntensity:.55,roughness:.21}),0,0,.182,.076,.077,.018);
-    oval(pivot,pupil,0,0,.193,.032,.033,.012);
-    oval(pivot,new T.MeshBasicMaterial({color:0xf2ffff}),-.022,.022,.207,.011,.011,.006);
+    oval(pivot,pupil,0,0,.193,.032,.033,.012,16);
+    oval(pivot,new T.MeshBasicMaterial({color:0xf2ffff}),-.022,.022,.207,.011,.011,.006,8);
   }
+  // Tears for crying: a glowing drop runs down under each eye, one after the other.
+  const tearMaterial=new T.MeshStandardMaterial({color:0xa8f6ff,emissive:0x29d3ff,emissiveIntensity:.9,
+    metalness:0,roughness:.08,transparent:true,opacity:0,depthWrite:false});
+  const tears=eyeParts.map(eye=>{
+    // Just under the lower lid and in front of the cheek, so the skin never hides it.
+    const x=eye.position.x*1.02,y=eye.position.y-.15,z=eye.position.z+.34;
+    const drop=oval(head,tearMaterial.clone(),x,y,z,.032,.05,.026,12);
+    drop.visible=false;drop.renderOrder=2;return {drop,x,y,z};
+  });
   const weights=skin.morphTargetInfluences, ids=skin.morphTargetDictionary;
   function set(name,value){weights[ids[name]]=T.MathUtils.clamp(value,0,1);}
   function draw(p){
-    const {smile:s,sad:d,anger:a}=p;
-    orient(neck,p.y*.29+d*.17+a*.09,p.x*.65,p.roll+d*.046-s*.022);
+    const laugh=p.laugh||0,cry=p.cry||0,time=p.time||0;
+    const bounce=laugh*Math.abs(Math.sin(time*13));
+    const s=Math.max(p.smile,laugh),d=Math.max(p.sad,cry),a=p.anger;
+    orient(neck,p.y*.29+d*.17+a*.09-bounce*.045,p.x*.65,p.roll+d*.046-s*.022+cry*.03*Math.sin(time*2.1));
     for(const eye of eyeParts)orient(eye,p.eyeY*.24+d*.09,p.eyeX*.33,0);
     weights.fill(0);set('browInnerUp',d*.98+s*.10);set('jawForward',a*.52);
-    set('jawOpen',p.jaw*.78+s*.29+d*.074);
+    set('jawOpen',p.jaw*.78+s*.29+d*.074+laugh*.18+bounce*.3);
     set('mouthFunnel',p.roundness*.67);set('mouthPucker',p.roundness*.23+d*.14);
     set('mouthShrugLower',d*.76);set('mouthRollLower',a*.33);
     for(const side of ['L','R']){
       const sideSet=(key,v)=>set(key+'_'+side,v);
       sideSet('mouthSmile',s*(side==='L'?1:.92));sideSet('cheekSquint',s*.94+a*.12);
       sideSet('mouthDimple',s*.49);sideSet('mouthUpperUp',s*.39+a*.16);
-      sideSet('eyeSquint',s*.45+a*.68);sideSet('eyeBlink',p.blink+d*.12);
+      sideSet('eyeSquint',s*.45+a*.68+laugh*.35+cry*.4);sideSet('eyeBlink',p.blink+d*.12+cry*.18);
       sideSet('browDown',a*(side==='L'?1:.89)+d*.17);
       sideSet('noseSneer',a*.61);sideSet('mouthPress',a*.90);
       sideSet('mouthFrown',d*.98+a*.22);sideSet('browOuterUp',s*.17);
       sideSet('eyeWide',p.attention*.13);
     }
+    tears.forEach((tear,i)=>{
+      const fall=(time*.55+i*.5)%1;
+      tear.drop.visible=cry>.05;
+      tear.drop.material.opacity=Math.min(1,cry*1.4)*(1-fall*.7);
+      tear.drop.position.set(tear.x+fall*.02*Math.sign(tear.x),tear.y-fall*.42,tear.z+fall*.05);
+    });
     glow.value=.94+p.attention*.29+p.jaw*.13;
     renderer.render(scene3,camera);
 
@@ -162,6 +180,6 @@ export async function createPortrait(canvas, signal) {
       obj.geometry.dispose();
       for(const mat of [].concat(obj.material))mat.dispose();
     });
-    display.dispose();environment.dispose();renderer.dispose();
+    tearMaterial.dispose();display.dispose();environment.dispose();renderer.dispose();
   }};
 }
