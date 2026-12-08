@@ -1,14 +1,13 @@
-// Optimus: an original armoured robot head and shoulders drawn with three.js (no external models).
-// A faceted gunmetal helm in the line of the old Central Asian war helmets, brushed-steel armour,
-// a heavy V brow over slit eyes, a nasal guard, a jaw that opens with the voice, swept-back temple
-// blades, layered pauldrons and a chest plate etched with a glowing girih star pattern around a
-// hexagonal core. The agents' brains float around it and feed light into its forehead.
+// Optimus’s ceramic humanoid. Voice and agent animation share the existing 3D stage.
 import * as T from 'three';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
 import {EffectComposer} from 'three/addons/postprocessing/EffectComposer.js';
 import {RenderPass} from 'three/addons/postprocessing/RenderPass.js';
 import {UnrealBloomPass} from 'three/addons/postprocessing/UnrealBloomPass.js';
 import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
+import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
+import {TessellateModifier} from 'three/addons/modifiers/TessellateModifier.js';
 
 /** A seeded random generator, so every load builds the same brains. */
 function random(seed) {
@@ -81,46 +80,81 @@ function skyTexture() {
   return texture;
 }
 
-/** A girih star lattice (eight-pointed stars and their linking lines), white lines on black,
- *  used as the chest plate's emissive map. */
-function girihTexture() {
-  const size = 512, c = document.createElement('canvas'); c.width = size; c.height = size;
-  const g = c.getContext('2d');
-  g.fillStyle = '#000'; g.fillRect(0, 0, size, size);
-  g.strokeStyle = '#fff'; g.lineCap = 'round';
-  const cell = size / 2;
-  const star = (cx, cy, r, inner) => {
-    g.beginPath();
-    for (let k = 0; k <= 16; k++) {
-      const a = k * Math.PI / 8 + Math.PI / 8, rr = k % 2 ? inner : r;
-      const x = cx + Math.cos(a) * rr, y = cy + Math.sin(a) * rr;
-      if (k) g.lineTo(x, y); else g.moveTo(x, y);
+// Only a few of the 52 facial poses contribute to a frame. Blending the
+// active deltas avoids fetching all 52 texture layers for every vertex.
+function facialBlend(geometry, weights) {
+  const channels = ["position", "normal"].map(name => {
+    const base = geometry.getAttribute(name);
+    const unpack = attr => {
+      const values = new Float32Array(attr.count * 3);
+      for (let i = 0; i < attr.count; i++) {
+        values[i*3] = attr.getX(i);
+        values[i*3+1] = attr.getY(i);
+        values[i*3+2] = attr.getZ(i);
+      }
+      return values;
+    };
+    const rest = unpack(base);
+    const output = new T.BufferAttribute(rest.slice(), 3).setUsage(T.DynamicDrawUsage);
+    const deltas = geometry.morphAttributes[name].map(unpack);
+    geometry.setAttribute(name, output);
+    return {rest, output, deltas};
+  });
+  geometry.morphAttributes = {};
+  const previous = new Float32Array(weights.length);
+  previous.fill(-1);
+  return () => {
+    if (weights.every((w,i) => Math.abs(w-previous[i]) < .002)) return;
+    previous.set(weights);
+    for (const {rest, output, deltas} of channels) {
+      const result = output.array;
+      result.set(rest);
+      for (let pose=0; pose<weights.length; pose++) {
+        if (weights[pose] < .002) continue;
+        const delta=deltas[pose], weight=weights[pose];
+        for (let i=0; i<result.length; i++) result[i]+=delta[i]*weight;
+      }
+      output.needsUpdate=true;
     }
-    g.stroke();
   };
-  for (let i = 0; i <= 2; i++) for (let j = 0; j <= 2; j++) {
-    const cx = i * cell, cy = j * cell;
-    g.lineWidth = 7; star(cx, cy, cell * .36, cell * .25);
-    g.lineWidth = 4; star(cx, cy, cell * .2, cell * .14);
-    // Linking lines between neighbouring stars.
-    g.lineWidth = 4; g.beginPath();
-    g.moveTo(cx + cell * .36, cy); g.lineTo(cx + cell * .64, cy);
-    g.moveTo(cx, cy + cell * .36); g.lineTo(cx, cy + cell * .64);
-    g.stroke();
-    // The diamond between four stars.
-    g.lineWidth = 3; g.beginPath();
-    const mx = cx + cell / 2, my = cy + cell / 2, d = cell * .16;
-    g.moveTo(mx - d, my); g.lineTo(mx, my - d); g.lineTo(mx + d, my); g.lineTo(mx, my + d); g.closePath(); g.stroke();
+}
+
+/** A dark hexagonal mesh, as on the panels behind the chest. */
+function hexTexture() {
+  const c = document.createElement('canvas'); c.width = 128; c.height = 128;
+  const g = c.getContext('2d');
+  g.fillStyle = '#1a2129'; g.fillRect(0, 0, 128, 128);
+  g.strokeStyle = '#8a97a3'; g.lineWidth = 2.2;
+  const r = 9, w = Math.sqrt(3) * r;
+  for (let row = -1; row < 128 / (r * 1.5) + 1; row++) {
+    for (let col = -1; col < 128 / w + 1; col++) {
+      const cx = col * w + (row % 2 ? w / 2 : 0), cy = row * r * 1.5;
+      g.beginPath();
+      for (let k = 0; k < 6; k++) { const a = Math.PI / 6 + k * Math.PI / 3; g[k ? 'lineTo' : 'moveTo'](cx + r * Math.cos(a), cy + r * Math.sin(a)); }
+      g.closePath(); g.stroke();
+    }
   }
-  const texture = new T.CanvasTexture(c);
-  texture.wrapS = texture.wrapT = T.RepeatWrapping;
+  const texture = new T.CanvasTexture(c); texture.colorSpace = T.SRGBColorSpace;
+  texture.wrapS = texture.wrapT = T.RepeatWrapping; texture.repeat.set(2, 2.5);
   return texture;
 }
 
 /** A flat plate from a 2D outline, with bevelled edges, `depth` thick. */
-function plate(points, depth, bevel, curveSegments = 6) {
-  const shape = new T.Shape(points.map(([x, y]) => new T.Vector2(x, y)));
-  const geometry = new T.ExtrudeGeometry(shape, {depth, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 2, curveSegments});
+function plate(points, depth, bevel, holes = []) {
+  function outline(path, coordinates, clockwise) {
+    const vertices = coordinates.map(([x, y]) => new T.Vector2(x, y));
+    if (T.ShapeUtils.isClockWise(vertices) !== clockwise) vertices.reverse();
+    const first = vertices[0], last = vertices.at(-1);
+    path.moveTo((last.x + first.x) / 2, (last.y + first.y) / 2);
+    vertices.forEach((vertex, i) => {
+      const next = vertices[(i + 1) % vertices.length];
+      path.quadraticCurveTo(vertex.x, vertex.y, (vertex.x + next.x) / 2, (vertex.y + next.y) / 2);
+    });
+    return path;
+  }
+  const shape = outline(new T.Shape(), points, true);
+  shape.holes = holes.map(hole => outline(new T.Path(), hole, false));
+  const geometry = new T.ExtrudeGeometry(shape, {depth, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 2, curveSegments: 3});
   geometry.translate(0, 0, -depth / 2);
   geometry.computeVertexNormals();
   return geometry;
@@ -131,6 +165,9 @@ function plate(points, depth, bevel, curveSegments = 6) {
  * `agents` are the small brains: [{id, color}].
  */
 export async function createPortrait(canvas, signal, {quality = 'high', agents = [], bloom = 'auto'} = {}) {
+  const response = await fetch('/humanoid/face-rig.glb', {signal});
+  if (!response.ok) throw new Error('Optimus face rig unavailable');
+  const model = await new GLTFLoader().parseAsync(await response.arrayBuffer(), '');
   const high = quality !== 'low';
   signal.throwIfAborted();
   const seg = n => (high ? n : Math.max(8, Math.round(n * .5)));
@@ -144,152 +181,173 @@ export async function createPortrait(canvas, signal, {quality = 'high', agents =
   const camera = new T.PerspectiveCamera(26, 1, .05, 40);
   const room = new RoomEnvironment(), pmrem = new T.PMREMGenerator(renderer);
   const environment = pmrem.fromScene(room, .04);
-  scene.environment = environment.texture; scene.environmentIntensity = .38;
+  scene.environment = environment.texture; scene.environmentIntensity = .5;
   room.dispose(); pmrem.dispose();
   const lamp = (color, power, x, y, z) => { const l = new T.DirectionalLight(color, power); l.position.set(x, y, z); scene.add(l); return l; };
-  lamp(0xfff2e0, 1.25, -2, 3.5, 2.5); lamp(0x7fb8ff, .6, 3, 1.2, 1.5); const rim = lamp(0x39e6ff, 1.1, 0, 2.2, -3);
+  lamp(0xfff0e2, 1.35, -2, 3.5, 2.5); lamp(0x8aabff, .55, 3, 1.2, 2.5); const rim = lamp(0x39e6ff, 1.2, 0, 2.2, -3);
   const time = {value: 0};
   const accent = new T.Color(0x3fe0ff);
 
-  // ---------- Materials ----------
-  // Dark gunmetal under bright brushed-steel armour, brass for the small fittings, and light only
-  // where the machine is alive: eyes, mouth, core, crest and the edges of the plates.
-  // Standard (not physical) materials: the armour covers much of the canvas, and every pixel
-  // pays for each extra lobe on a software renderer.
-  const gunmetal = new T.MeshStandardMaterial({color: 0x222831, metalness: .92, roughness: .32, flatShading: true});
-  const steel = new T.MeshStandardMaterial({color: 0x9099a5, metalness: .9, roughness: .33, flatShading: true});
-  const brass = new T.MeshStandardMaterial({color: 0xb98a3e, metalness: 1, roughness: .32, flatShading: true});
-  // Open shells (gorget, lames) are seen from both sides.
-  const open = material => { const m = material.clone(); m.side = T.DoubleSide; return m; };
-  const gunmetalOpen = open(gunmetal), steelOpen = open(steel);
-  const dark = new T.MeshStandardMaterial({color: 0x07090d, metalness: .6, roughness: .5});
-  const glowMaterial = () => new T.MeshBasicMaterial({color: accent.clone(), toneMapped: false});
-  const girih = girihTexture();
-  girih.repeat.set(3.2, 3.2);
-  const chestMaterial = new T.MeshStandardMaterial({color: 0x59616d, metalness: .75, roughness: .28,
-    emissive: accent.clone(), emissiveMap: girih, emissiveIntensity: .25, flatShading: true});
+  const ceramic = new T.MeshStandardMaterial({color: 0xd3d8de, metalness: .1, roughness: .42});
+  const alloy = new T.MeshStandardMaterial({color: 0x778894, metalness: .78, roughness: .34});
+  const graphite = new T.MeshStandardMaterial({color: 0x1b2630, metalness: .62, roughness: .43});
+  const inset = new T.MeshStandardMaterial({color: 0x364753, metalness: .55, roughness: .48});
+  const amber = new T.MeshStandardMaterial({color: 0x55412e, emissive: 0xf79b37, emissiveIntensity: .72});
   const glows = [];
-  const glowing = mesh => { glows.push(mesh.material); return mesh; };
-
   const bot = new T.Group(); scene.add(bot);
-  const add = (parent, geometry, material, x = 0, y = 0, z = 0) => { const m = new T.Mesh(geometry, material); m.position.set(x, y, z); parent.add(m); return m; };
-  /** Mirrors a part built for the right side (+x) onto `side`. */
-  const mirror = (mesh, side) => { mesh.scale.x *= side; return mesh; };
+  function add(parent, geometry, material, x = 0, y = 0, z = 0) {
+    const mesh = new T.Mesh(geometry, material);
+    mesh.position.set(x, y, z); parent.add(mesh);
+    return mesh;
+  }
+  function oval(parent, material, x, y, z, width, height, depth) {
+    const mesh = add(parent, new T.SphereGeometry(1, seg(26), seg(18)), material, x, y, z);
+    mesh.scale.set(width, height, depth);
+    return mesh;
+  }
+  function cyan(parent, geometry, x, y, z) {
+    const material = new T.MeshBasicMaterial({color: accent.clone(), toneMapped: false});
+    glows.push(material);
+    return add(parent, geometry, material, x, y, z);
+  }
+  function fastener(parent, x, y, z, radius) {
+    const base = add(parent, new T.TorusGeometry(radius, radius * .19, 6, seg(18)), graphite, x, y, z);
+    add(parent, new T.CircleGeometry(radius * .72, seg(18)), alloy, x, y, z + .001);
+    return base;
+  }
+  function tube(parent, points, radius, material) {
+    const path = new T.CatmullRomCurve3(points.map(point => new T.Vector3(...point)));
+    add(parent, new T.TubeGeometry(path, seg(16), radius, 6, false), material);
+  }
 
-  // ---------- Torso and shoulders ----------
   const torso = new T.Group(); bot.add(torso);
+  // The frame under the shell: a dark body and a segmented abdomen.
+  if (high) oval(torso, graphite, 0, 1.20, -.03, .225, .25, .125);
+  for (let i = 0; i < 2; i++) add(torso, new RoundedBoxGeometry(.25 - i * .03, .028, .13, 1, .012), i ? inset : graphite, 0, 1.03 - i * .03, .02);
+  // The chest shell: one ceramic plate, squared at the shoulders, with a notch for the neck and two
+  // recesses for the mesh panels; bent around the body so it reads as a shell, not a sign.
+  const chestOutline = [[0,.062],[.058,.078],[.088,.142],[.16,.152],[.214,.124],[.238,.06],
+    [.24,-.07],[.222,-.162],[.13,-.205],[0,-.212],[-.13,-.205],[-.222,-.162],[-.24,-.07],
+    [-.238,.06],[-.214,.124],[-.16,.152],[-.088,.142],[-.058,.078]];
+  const recess = [[.036,-.012],[.152,.002],[.174,-.04],[.17,-.148],[.128,-.176],[.05,-.164],[.03,-.09]];
+  // Subdivided first: the bend must curve every part of the faces, not just their corners.
+  const shell = new TessellateModifier(high ? .05 : .09, 6).modify(plate(chestOutline, .05, .007, [recess, recess.map(([x, y]) => [-x, y])]));
   {
-    // The chest: a faceted barrel flattened front to back, wide at the shoulders.
-    const profile = [[0, .98], [.2, .99], [.23, 1.08], [.25, 1.2], [.26, 1.3], [.24, 1.37], [.16, 1.42], [.08, 1.44], [0, 1.44]]
-      .map(([x, y]) => new T.Vector2(x, y));
-    const chest = add(torso, new T.LatheGeometry(profile, high ? 16 : 10), gunmetal);
-    chest.scale.set(1.15, 1, .62);
-    // Pectoral plates in a V towards the centre.
-    for (const side of [-1, 1]) {
-      const pec = mirror(add(torso, plate([[0, .045], [.14, .07], [.155, -.005], [.08, -.07], [0, -.04]], .022, .006), steel, side * .095, 1.31, .118), side);
-      pec.rotation.set(-.12, side * .42, 0);
-    }
-    // The chest plate: a shield etched with girih, and the hexagonal core in its middle.
-    const shield = add(torso, plate([[-.17, .12], [.17, .12], [.2, .02], [.15, -.12], [0, -.2], [-.15, -.12], [-.2, .02]], .02, .008), chestMaterial, 0, 1.24, .15);
-    shield.rotation.x = -.12; shield.scale.set(.78, .82, 1);
-    const coreRim = add(torso, new T.CylinderGeometry(.05, .054, .03, 6), brass, 0, 1.23, .17);
-    coreRim.rotation.x = Math.PI / 2 - .12; coreRim.rotation.y = Math.PI / 6;
-    const core = glowing(add(torso, new T.CylinderGeometry(.034, .034, .032, 6), glowMaterial(), 0, 1.23, .176));
-    core.rotation.copy(coreRim.rotation);
-    torso.userData.core = core;
-    // Abdomen bands under the plate.
-    for (let i = 0; i < 3; i++) {
-      const band = add(torso, new T.BoxGeometry(.3 - i * .03, .022, .05), i % 2 ? dark : gunmetal, 0, 1.06 - i * .035, .12 - i * .004);
-      band.rotation.x = -.05;
-    }
-    // A high faceted gorget around the neck, a dark collar and a glowing seam.
-    const gorget = add(torso, new T.CylinderGeometry(.1, .155, .075, 8, 1, true), steelOpen, 0, 1.42, 0);
-    gorget.scale.set(1.1, 1, .85); gorget.rotation.y = Math.PI / 8;
-    const collar = add(torso, new T.TorusGeometry(.085, .018, seg(12), seg(40)), dark, 0, 1.45, 0);
-    collar.rotation.x = Math.PI / 2;
-    const seam = glowing(add(torso, new T.TorusGeometry(.1, .004, 6, seg(48)), glowMaterial(), 0, 1.457, 0));
-    seam.rotation.x = Math.PI / 2;
-    // Pauldrons: a faceted steel dome over a gunmetal joint, two flared lames below it with a
-    // glowing edge, and a raised fin along the top.
-    for (const side of [-1, 1]) {
-      const shoulder = new T.Group(); shoulder.position.set(side * .3, 1.36, -.01); shoulder.rotation.z = -side * .32; torso.add(shoulder);
-      add(shoulder, new T.SphereGeometry(.08, 8, 6), gunmetal);
-      const dome = add(shoulder, new T.SphereGeometry(.14, high ? 10 : 8, 4, 0, Math.PI * 2, 0, Math.PI * .42), steel, 0, -.02, 0);
-      dome.scale.set(1.12, .85, 1);
-      for (let k = 0; k < 2; k++) {
-        const r = .132 + k * .013;
-        add(shoulder, new T.CylinderGeometry(r, r + .017, .034, high ? 10 : 8, 1, true), k ? steelOpen : gunmetalOpen, 0, -.056 - k * .031, 0).scale.set(1.12, 1, 1);
-      }
-      const edge = glowing(add(shoulder, new T.TorusGeometry(.162, .0025, 4, seg(40)), glowMaterial(), 0, -.104, 0));
-      edge.rotation.x = Math.PI / 2; edge.scale.set(1.12, 1, 1);
-      mirror(add(shoulder, plate([[-.1, 0], [.1, 0], [.07, .04], [-.04, .065]], .012, .004), gunmetal, 0, .08, 0), side);
+    // Bend the plate (z -= 1.5x² + .35m², m: depth below the pecs) and give the front and back faces
+    // the bent surface's own normals, so the large cap triangles shade smoothly.
+    const position = shell.getAttribute('position'), normal = shell.getAttribute('normal'), n = new T.Vector3();
+    for (let i = 0; i < position.count; i++) {
+      const x = position.getX(i), y = position.getY(i), m = Math.max(0, -y - .1);
+      position.setZ(i, position.getZ(i) - 1.5 * x * x - .35 * m * m);
+      const facing = normal.getZ(i);
+      if (Math.abs(facing) > .9) { n.set(3 * x, -.7 * m, 1).normalize().multiplyScalar(Math.sign(facing)); normal.setXYZ(i, n.x, n.y, n.z); }
     }
   }
-
-  // ---------- Neck ----------
-  const neck = new T.Group(); neck.position.set(0, 1.44, 0); bot.add(neck);
-  for (let i = 0; i < 4; i++) add(neck, new T.CylinderGeometry(.05 - i * .002, .054 - i * .002, .022, 8), i % 2 ? dark : gunmetal, 0, .012 + i * .024, 0);
-  for (const side of [-1, 1]) for (const z of [-.02, .03]) {
-    const cable = new T.CatmullRomCurve3([new T.Vector3(side * .07, -.01, z), new T.Vector3(side * .06, .05, z - .02), new T.Vector3(side * .045, .1, z)]);
-    add(neck, new T.TubeGeometry(cable, seg(12), .007, 6), dark);
-  }
-
-  // ---------- Head ----------
-  // An armoured helm in the line of the old Central Asian war helmets: a faceted crown with one
-  // blade crest, a heavy V brow over slit eyes, a nasal guard, cheek blades, a jaw that opens with
-  // the voice, swept-back temple blades and a flared neck guard of lames.
-  const head = new T.Group(); head.position.set(0, 1.55, 0); bot.add(head);
-  const skull = new T.Group(); skull.position.set(0, .09, 0); skull.scale.setScalar(1.34); head.add(skull);
-  const helmet = add(skull, new T.SphereGeometry(.12, high ? 14 : 10, high ? 10 : 8), gunmetal);
-  helmet.scale.set(.92, 1.06, 1.04);
-  // The crest: one steel blade from the brow back over the crown.
-  const crest = add(skull, plate([[.118, .055], [.085, .135], [0, .17], [-.09, .155], [-.145, .075], [-.11, .065], [0, .118], [.075, .1], [.1, .045]], .014, .004), dark);
-  crest.rotation.y = -Math.PI / 2;
-  // Brows: two heavy plates meeting low in the middle, a V over the eyes.
-  const eyes = [], brows = [];
+  add(torso, shell, ceramic, 0, 1.25, .09);
+  // Behind each recess: a dark hexagonal mesh with a cyan sensor and an amber lamp at its foot.
+  const hex = hexTexture();
+  const mesh = new T.MeshStandardMaterial({color: 0x56616b, metalness: .7, roughness: .45, map: hex});
   for (const side of [-1, 1]) {
-    const brow = mirror(add(skull, plate([[-.004, .006], [.088, .05], [.096, .034], [.004, -.012]], .03, .004), steel, side * .004, .026, .112), side);
-    brow.rotation.set(-.3, side * .3, 0);
-    brows.push(brow);
-    // A dark socket, and in it a narrow slit of light, its inner corner low.
-    mirror(add(skull, plate([[-.03, -.004], [.034, .018], [.034, -.01], [-.026, -.028]], .01, .002), dark, side * .043, .004, .113), side).rotation.y = side * .3;
-    const pivot = new T.Group(); pivot.position.set(side * .043, .006, .127); pivot.rotation.y = side * .3; skull.add(pivot);
-    const slit = new T.Shape([[-.022, -.008], [.024, .007], [.022, -.002], [-.02, -.014]].map(([x, y]) => new T.Vector2(x, y)));
-    const eye = glowing(add(pivot, new T.ShapeGeometry(slit), glowMaterial()));
-    eye.scale.x = side; eyes.push(eye);
-    // Cheek blades sweeping back from under the eyes.
-    mirror(add(skull, plate([[0, 0], [.055, .014], [.07, -.035], [.05, -.062], [.008, -.03]], .012, .003), steel, side * .036, -.02, .112), side).rotation.y = side * .55;
-    // Temple blades: two, swept back and out.
-    for (const [len, y, mat] of [[.15, .05, steel], [.11, .008, gunmetal]]) {
-      const blade = add(skull, plate([[.03, 0], [-len, .045], [-len - .006, .028], [.02, -.022]], .01, .003), mat, side * .102, y, .01);
-      blade.rotation.y = -Math.PI / 2 - side * .16;
-    }
-    // A hexagonal plate over each ear, with a brass boss.
-    add(skull, new T.CylinderGeometry(.034, .038, .02, 6), gunmetal, side * .1, -.02, -.01).rotation.z = Math.PI / 2;
-    add(skull, new T.CylinderGeometry(.012, .012, .026, 6), brass, side * .104, -.02, -.01).rotation.z = Math.PI / 2;
+    const panel = add(torso, new T.PlaneGeometry(.15, .19), mesh, side * .1, 1.163, .075);
+    panel.rotation.y = side * .2;
+    cyan(torso, new T.SphereGeometry(.005, 8, 6), side * .07, 1.21, .088);
+    oval(torso, amber, side * .1, 1.09, .082, .016, .007, .006).rotation.z = side * .1;
+    // Amber marker strips by the collar, and the fasteners of the shell.
+    const marker = add(torso, plate([[-.03,0],[.02,0],[.031,.009],[-.02,.013]], .004, .002), amber, side * .16, 1.372, .1);
+    marker.rotation.z = -side * .22; marker.rotation.y = side * .3;
+    fastener(torso, side * .108, 1.345, .112, .012);
+    fastener(torso, side * .2, 1.29, .07, .007);
+    // Panel lines over the upper chest.
+    const groove = add(torso, new T.BoxGeometry(.11, .0025, .003), graphite, side * .12, 1.312, .114);
+    groove.rotation.z = side * .12;
+
+    // Shoulders: a rounded ceramic cap with a fastener, a dark joint with a cyan ring, the upper arm.
+    const shoulder = new T.Group();
+    shoulder.position.set(side * .285, 1.322, -.01); shoulder.rotation.z = -side * .12; torso.add(shoulder);
+    oval(shoulder, graphite, -side * .02, -.05, 0, .06, .062, .06);
+    const cap = add(shoulder, new RoundedBoxGeometry(.125, .1, .125, high ? 3 : 1, .026), ceramic, side * .008, .012, 0);
+    cap.rotation.z = side * .08;
+    add(shoulder, new RoundedBoxGeometry(.118, .016, .118, 1, .006), graphite, side * .008, -.042, 0);
+    fastener(shoulder, side * .074, .01, .0, .014).rotation.y = side * Math.PI / 2;
+    add(shoulder, new T.BoxGeometry(.004, .07, .12), graphite, side * .0, -.05, 0).position.x = side * .072;
+    const joint = add(shoulder, new T.TorusGeometry(.03, .005, 7, seg(24)), alloy, side * .062, -.085, .0);
+    joint.rotation.y = Math.PI / 2;
+    const ring = cyan(shoulder, new T.TorusGeometry(.02, .003, 6, seg(24)), side * .066, -.085, 0);
+    ring.rotation.y = Math.PI / 2;
+    add(shoulder, new RoundedBoxGeometry(.095, .19, .095, high ? 3 : 1, .03), ceramic, side * .004, -.21, 0);
   }
-  // The nasal guard down the middle of the face.
-  add(skull, plate([[-.011, .03], [.011, .03], [.007, -.035], [0, -.045], [-.007, -.035]], .016, .003), steel, 0, 0, .124);
-  // The mouth: a dark recess under a steel lip with a slot of light; the jaw below it opens.
-  const mouthGroup = new T.Group(); mouthGroup.position.set(0, -.064, .108); skull.add(mouthGroup);
-  add(mouthGroup, plate([[-.045, .012], [.045, .012], [.04, -.034], [-.04, -.034]], .02, .003), dark).position.z = -.012;
-  const slot = glowing(add(mouthGroup, new T.BoxGeometry(.06, .006, .004), glowMaterial(), 0, 0, .002));
-  add(mouthGroup, plate([[-.05, .016], [.05, .016], [.044, .004], [-.044, .004]], .014, .003), steel, 0, 0, .004);
-  const jaw = new T.Group(); jaw.position.set(0, -.07, 0); skull.add(jaw);
-  add(jaw, plate([[-.068, 0], [.068, 0], [.055, -.032], [0, -.058], [-.055, -.032]], .08, .005), steel, 0, -.004, .07).rotation.x = .12;
-  // The neck guard: three flared lames around the back.
-  for (let i = 0; i < 3; i++) {
-    const r = .098 + i * .014;
-    add(skull, new T.CylinderGeometry(r, r + .014, .03, high ? 12 : 8, 1, true, Math.PI * .5, Math.PI), i % 2 ? gunmetalOpen : steelOpen, 0, -.055 - i * .025, -.01);
+  // The neck opening glows: a cyan core behind the shell's notch.
+  const core = cyan(torso, new T.CylinderGeometry(.018, .022, .06, seg(16)), 0, 1.355, .03);
+  core.scale.z = .5;
+
+  const neck = new T.Group(); neck.position.set(0, 1.43, 0); neck.scale.set(1.1, .85, 1.1); bot.add(neck);
+  oval(neck, graphite, 0, -.009, -.029, .065, .115, .058);
+  for (let i = 0; i < 5; i++) {
+    const ring = add(neck, new T.TorusGeometry(.046 + Math.abs(i - 2) * .004, .005,
+      7, seg(24)), alloy, 0, -.051 + i * .019, -.008);
+    ring.rotation.x = Math.PI / 2;
   }
-  // A forehead gem under the crest's tip: where the agents' streams flow in.
-  const gem = glowing(add(skull, new T.OctahedronGeometry(.011), glowMaterial(), 0, .056, .128));
-  // Tears of light for crying.
-  const tears = eyes.map((eye, i) => {
-    const drop = glowing(add(skull, new T.SphereGeometry(.005, 8, 6), glowMaterial(), 0, 0, 0));
-    drop.scale.set(.8, 1.4, .8); drop.visible = false;
-    return {drop, side: i ? 1 : -1};
+  for (const side of [-1, 1]) {
+    tube(neck, [[side * .080,-.101,.043],[side * .048,-.057,.049],
+      [side * .051,.012,.040],[side * .044,.081,.029]], .009, alloy);
+    tube(neck, [[side * .10,-.084,.014],[side * .061,-.048,.014],
+      [side * .057,.056,.006]], .009, graphite);
+    const light = cyan(neck, new T.BoxGeometry(.008,.034,.005), side * .048, -.041, .056);
+    light.rotation.z = side * .23;
+  }
+
+  const head = new T.Group(); head.position.set(0, 1.505, 0); bot.add(head);
+  const skull = new T.Group(); skull.position.set(0, .118, .014); skull.scale.setScalar(.163);
+  skull.add(model.scene); head.add(skull);
+  const face = model.scene.getObjectByName('head').children[0];
+  face.material = ceramic.clone();
+  face.material.onBeforeCompile = shader => {
+    shader.vertexShader = 'varying vec3 vShell;\n' + shader.vertexShader.replace('#include <begin_vertex>',
+      '#include <begin_vertex>\nvShell=(position-vec3(5593.,9248.,9301.))*.000194938;');
+    shader.fragmentShader = 'varying vec3 vShell;\n' + shader.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+      float x=abs(vShell.x), y=-vShell.z, front=vShell.y;
+      float rear=1.-smoothstep(-.33,-.18,front);
+      float seam=abs(y-(.99-.08*(1.-smoothstep(.32,.55,x))));
+      float inset=(1.-smoothstep(.003,.010,seam))*smoothstep(.06,.32,front)*(1.-smoothstep(.40,.55,x));
+      float lipRegion=1.-smoothstep(.70,1.20,length(vec2(vShell.x/.275,(y+.40)/.175)));
+      float inner=lipRegion*(1.-smoothstep(.37,.54,front));
+      diffuseColor.rgb*=1.-.70*rear-.16*inset;
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.032,.041,.050),inner*.95);
+    `);
+  };
+  model.scene.getObjectByName('teeth').children[0].material = new T.MeshStandardMaterial({
+    color: 0x828e92, roughness: .72,
   });
+  model.scene.updateMatrixWorld(true);
+  const eyes = [];
+  for (const [i, name] of ['eyeLeft', 'eyeRight'].entries()) {
+    const side = i ? 1 : -1;
+    const original = model.scene.getObjectByName(name).children[0];
+    original.geometry.computeBoundingBox();
+    const center = original.localToWorld(original.geometry.boundingBox.getCenter(new T.Vector3()));
+    const pivot = new T.Group(); pivot.position.copy(skull.worldToLocal(center)); skull.add(pivot);
+    original.visible = false;
+    oval(pivot, inset, 0, 0, 0, .187, .180, .185);
+    oval(pivot, graphite, 0, 0, .177, .077, .075, .014);
+    cyan(pivot, new T.TorusGeometry(.062, .007, 6, seg(28)), 0, 0, .192);
+    for (let notch = 0; notch < 6; notch++) {
+      const angle = notch * Math.PI / 3;
+      cyan(pivot, new T.SphereGeometry(.009, 8, 5),
+        .072 * Math.cos(angle), .072 * Math.sin(angle), .19);
+    }
+    eyes.push(pivot);
+    const cap = oval(skull, graphite, side * .85, .27, -.33, .088, .35, .255);
+    cap.rotation.z = side * .15;
+    oval(skull, alloy, side * .905, .24, -.29, .046, .18, .125);
+    const temple = cyan(skull, new T.SphereGeometry(.040, 10, 7), side * .74, .92, .16);
+    temple.scale.set(.65, 1, .62);
+  }
+  const brainAnchor = new T.Object3D();
+  brainAnchor.position.set(0, .92, .63); skull.add(brainAnchor);
+  const weights = face.morphTargetInfluences;
+  const target = face.morphTargetDictionary;
+  const blendFace = facialBlend(face.geometry, weights);
+  const morph = (name, value) => { weights[target[name]] = T.MathUtils.clamp(value, 0, 1); };
 
   // ---------- Agent brains and the streams that feed the head ----------
   const brains = agents.map((agent, i) => {
@@ -383,7 +441,8 @@ export async function createPortrait(canvas, signal, {quality = 'high', agents =
   let bloomPass = null;
   if (composer) {
     composer.addPass(new RenderPass(scene, camera));
-    bloomPass = new UnrealBloomPass(new T.Vector2(256, 256), .45, .4, .85);
+    // Only the lights bloom (they are drawn brighter than 1); white ceramic never does.
+    bloomPass = new UnrealBloomPass(new T.Vector2(256, 256), .5, .4, 1.15);
     composer.addPass(bloomPass);
     composer.addPass(new OutputPass());
   }
@@ -458,59 +517,39 @@ export async function createPortrait(canvas, signal, {quality = 'high', agents =
     // Breathing: the chest rises a little; the head follows the gaze and the mood.
     const breath = Math.sin(now * 1.6);
     torso.position.y = breath * .003;
-    torso.scale.set(1 + breath * .004, 1, 1 + breath * .006);
-    neck.position.y = 1.44 + breath * .003;
-    head.position.y = 1.55 + breath * .003 - bounce * .006;
+    torso.scale.set(.93 * (1 + breath * .004), 1, 1 + breath * .006);
+    neck.position.y = 1.43 + breath * .003;
+    head.position.y = 1.505 + breath * .003 - bounce * .006;
     head.rotation.set(-(p.y * .32) + d * .22 - bounce * .05, p.x * .5, p.roll + d * .04 + cry * .03 * Math.sin(now * 2.1) - s * .02, 'YXZ');
 
-    // Eyes: blink, squint into arcs when glad or laughing, droop when sad.
-    const blink = Math.min(1, p.blink + d * .1);
-    eyes.forEach((eye, i) => {
-      const side = i ? 1 : -1;
-      const open = Math.max(.08, (1 - blink) * (1 - s * .55) * (1 + p.attention * .12));
-      eye.scale.set(side * (1 + p.attention * .05), open, 1);
-      eye.position.y = s * .004 - d * .002;
-      eye.rotation.z = side * (d * .25 - a * .2);
-      eye.position.x = p.eyeX * .004; eye.parent.position.y = .006 + p.eyeY * .003;
-    });
-    brows.forEach((brow, i) => {
-      const side = i ? 1 : -1;
-      brow.rotation.z = side * (a * .35 - d * .3 + s * .08);
-      brow.position.y = .026 + s * .004 - a * .004 + d * .002;
-    });
-
-    // The mouth: the jaw opens and the slot of light grows with the voice. With a measured voice they
-    // take the sound's shape (open vowels open wide, "i"/"e" stretch the slot, "o"/"u" narrow it,
-    // "s"/"sh" flicker, "m"/"b"/"p" close); without one they follow the loudness.
+    // Preserve the voice-driven viseme inputs and apply them to the articulated face.
     speech += ((p.mouth ? 1 : 0) - speech) * Math.min(1, dt * 10);
     if (p.mouth) Object.assign(lips, p.mouth);
     const g = speech;
     const level = g * (.1 + .7 * lips.open + .25 * lips.round + .2 * lips.wide) * (1 - .85 * lips.closed) + (1 - g) * p.jaw;
-    const spread = g * (lips.wide - lips.round * .6);
-    const open = Math.min(1, level * 1.3);
-    const hiss = g * lips.fricative * (.5 + .5 * Math.sin(now * 40));
-    jaw.rotation.x = open * .3 + laugh * .12 * Math.abs(Math.sin(now * 13));
-    slot.scale.set(Math.max(.55, 1 + .4 * spread), 1 + open * 4.5 + hiss * 1.5, 1);
-    slot.position.y = -open * .011;
-    slot.material.color.copy(accent).multiplyScalar(.35 + open * 1.5 + hiss * .6 + s * .25);
-
-    // Glowing parts take the moment's colour; the core and the forehead gem pulse with the voice.
-    for (const m of glows) if (m !== slot.material) m.color.copy(accent);
-    const pulse = .7 + .3 * Math.sin(now * 2.2) + p.jaw * 1.4 + flow * .3;
-    torso.userData.core.material.color.copy(accent).multiplyScalar(pulse);
-    gem.material.color.copy(accent).multiplyScalar(1 + flow * .8 + (activeIndex >= 0 ? .6 : 0));
-    gem.rotation.y = now * 1.2;
-    chestMaterial.emissive.copy(accent);
-    chestMaterial.emissiveIntensity = .18 + .1 * Math.sin(now * 1.1) + p.jaw * .45 + flow * .15;
-    tears.forEach((tear, i) => {
-      const fall = (now * .55 + i * .5) % 1;
-      tear.drop.visible = cry > .05;
-      tear.drop.position.set(tear.side * .045, -.006 - fall * .09, .128 - fall * .005);
-      tear.drop.material.color.copy(accent).multiplyScalar(Math.min(1.4, cry * 1.6) * (1 - fall * .7));
-    });
+    weights.fill(0);
+    morph('jawOpen', level * .61 + bounce * .21 + s * .12);
+    morph('mouthFunnel', (g * lips.round + (1 - g) * p.roundness) * .68);
+    morph('mouthPucker', g * lips.round * .25);
+    morph('mouthClose', g * lips.closed * .75);
+    morph('mouthShrugLower', d * .61);
+    morph('browInnerUp', d * .83 + p.attention * .12);
+    for (const side of ['L', 'R']) {
+      morph('eyeBlink_' + side, p.blink + d * .12);
+      morph('cheekSquint_' + side, s * .88);
+      morph('browDown_' + side, a * .85);
+      morph('mouthSmile_' + side, s * .94);
+      morph('mouthFrown_' + side, d * .89);
+      morph('eyeSquint_' + side, a * .53 + s * .22);
+      morph('mouthUpperUp_' + side, s * .23 + g * lips.fricative * .15);
+      morph('mouthStretch_' + side, g * lips.wide * .59);
+    }
+    blendFace();
+    for (const eye of eyes) eye.rotation.set(-p.eyeY * .24, p.eyeX * .38, 0);
+    for (const material of glows) material.color.copy(accent).multiplyScalar(glowOn && composer ? 2.4 : 1);
 
     scene.updateMatrixWorld(true);
-    gem.getWorldPosition(headWorld);
+    brainAnchor.getWorldPosition(headWorld);
 
     brains.forEach((brain, i) => {
       const on = i === activeIndex ? 1 : 0;
@@ -587,6 +626,6 @@ export async function createPortrait(canvas, signal, {quality = 'high', agents =
       obj.geometry.dispose();
       for (const mat of [].concat(obj.material)) mat.dispose();
     });
-    girih.dispose(); sky.dispose(); environment.dispose(); composer?.dispose(); renderer.dispose();
+    hex.dispose(); sky.dispose(); environment.dispose(); composer?.dispose(); renderer.dispose();
   }};
 }

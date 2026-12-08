@@ -1,51 +1,52 @@
 # EZO's humanoid face and trilingual voice
 
-## Optimus: the armoured bust (2026-12-08, owner request)
+## Optimus: the ceramic humanoid (2026-12-08, owner request)
 
-The hokim asked for a robot, and the owner renamed the assistant **Optimus**. They sent
-pictures of a famous film robot and asked for a copy. We did not copy that character: its
-design belongs to its rights holders. Instead Optimus is EZO's **own** armoured robot, drawn
-entirely by our code (`apps/web/components/robot/armored-bust.js`, no external models). The
-owner asked for a fierce look, not a childish one, and only the head and shoulders (no legs,
-no hand gestures).
+The owner wants a **serious** robot for the hokimiyat, not a toy. They chose the look of a
+white ceramic humanoid: a calm human face, a mechanical neck, a broad ceramic chest with dark
+mesh panels, and shoulder caps over the arms. This replaces the armoured knight bust drawn
+earlier the same day, and a blue-and-red film-robot copy in a draft (PR #165) that was not
+merged.
 
-**Head**: an armoured helm in the line of the old Central Asian war helmets.
-- A faceted gunmetal crown with one steel blade crest from the brow back over the crown.
-- A heavy V brow over narrow slit eyes whose inner corners sit low; the eyes blink, squint
-  when glad and droop when sad, and the brows tilt with anger and sadness.
-- A nasal guard down the middle of the face, steel cheek blades sweeping back.
-- Two swept-back temple blades on each side, a hexagonal plate with a brass boss over each
-  ear, and a flared neck guard of three lames.
-- A glowing forehead gem: the agents' streams flow into it.
-- Tears of light run down when it cries.
+Drawn by `apps/web/components/robot/armored-bust.js` (same `createPortrait` interface).
 
-**Mouth**: a slot of light under a steel lip, and a jaw that opens with the voice.
-- With a measured voice (`apps/web/lib/voice/mouth.ts`) the jaw and slot take the sound's
-  shape: "a" opens the jaw, "i"/"e" stretch the slot, "o"/"u" narrow it, "s"/"sh" flicker
-  it, "m"/"b"/"p" close it.
-- Without a spectrum (the browser's own speech) the jaw follows the loudness.
+**Head**
+- The ARKit face rig (`public/humanoid/face-rig.glb`, the rig approved in #156) as a white
+  ceramic mask.
+- A panel seam over the cranium, dark rear shell and ear pods, and cyan temple lights.
+- Ring-lit eyes that follow the gaze. The face's own blendshapes carry the moods (glad, sad,
+  laughing, crying, anger) and the voice.
 
-**Body**: faceted chest, brushed-steel pectoral plates in a V, a high faceted gorget, layered
-pauldrons (a steel dome, two flared lames with a glowing edge, a fin along the top), and the
-chest shield etched with a glowing girih star pattern around a hexagonal core in brass.
-- The core and the gem pulse with the voice; every glow takes the answering agent's colour.
-- The chest breathes; the head follows the gaze and turns to the agent that answers.
+**Lips**: the measured lip shapes from `apps/web/lib/voice/mouth.ts` drive the jaw, funnel,
+pucker, close and stretch shapes. Without a measured voice the jaw follows the loudness.
 
-**Agents**: six particle brains around the bust (two columns on wide screens, one arc over
-the head on tall phone screens), each feeding a stream of light into the forehead gem. The
-answering brain grows and glows and its stream floods.
+**Body**
+- A mechanical neck with pistons, cables and cyan lights, and a cyan core in the chest's neck
+  opening.
+- One ceramic chest shell, bent around the body. It is subdivided first, so the curve is
+  smooth and nothing behind it shows through.
+- Two recesses in the shell over dark hexagonal mesh panels, each with a cyan sensor and an
+  amber lamp at its foot.
+- Amber marker strips at the collar, fasteners, and panel lines.
+- Rounded ceramic shoulder caps with a fastener and a dark band, cyan-ringed joints, and upper
+  arms.
+- A segmented dark abdomen below the shell.
 
-**Glow and resolution** are earned at runtime as before (`data-glow`, `data-scale` on the
-canvas): bloom only after 40 fast frames, and fewer pixels where frames come slowly.
+**Light**: the ceramic is lit softly. Bloom catches only the lights, which are drawn brighter
+than 1 while bloom is on; the white shell never blooms. Bloom and resolution are still earned
+from the frame rate (`data-glow`, `data-scale`).
 
-**Budgets**: about 7,000 points for the bust alone and 16,700 with the six agents at high
-quality, well within the unchanged 50,000 / 20,000 budgets.
+**Budgets**
 
-**Removed**: the Geno body, the motion-capture idle and the face rig of the earlier "future
-humanoid" (and with them the only non-commercial (CC BY-NC) assets in the repository).
+| Build | Points | Budget |
+|---|---|---|
+| High quality, bust alone | 33,098 | 50,000 |
+| High quality, with six agents | 42,506 | 50,000 |
+| Phone (low quality) with agents | 18,952 | 20,000 |
 
-**Posters**: `public/humanoid/optimus.webp` and `optimus-solo.webp` are stills of the stage.
-They show until the first 3D frame, or instead of it without WebGL.
+On phones the hidden inner body is skipped and the rounded boxes are built lighter.
+
+**Posters**: `public/humanoid/optimus.webp` and `optimus-solo.webp`.
 
 ## Earlier designs
 
