@@ -600,10 +600,14 @@ export async function createPortrait(canvas, signal, {quality = 'high', agents =
   }
   // Bloom is earned: on with a GPU (or when asked), off on slow software rendering.
   let glowOn = bloom === 'on', frames = 0, slow = 0, lastNow = 0;
+  // Resolution is earned too: where frames come slowly (software rendering, weak phones) the canvas
+  // draws fewer pixels, step by step down to half, and the browser scales it up.
+  let renderScale = 1, paceLast = 0, paceRounds = 0;
+  const paces = [];
   const resize = () => {
     const w = Math.max(1, canvas.clientWidth), h = Math.max(1, canvas.clientHeight);
     const ratio = Math.min(2, devicePixelRatio || 1), budget = high ? 2.2e6 : 1.1e6;
-    pixel = Math.min(ratio, Math.sqrt(budget / (w * h)));
+    pixel = Math.min(ratio, Math.sqrt(budget / (w * h))) * renderScale;
     width = Math.round(w * pixel); height = Math.round(h * pixel);
     renderer.setSize(width, height, false);
     composer?.setSize(width, height);
@@ -804,6 +808,20 @@ export async function createPortrait(canvas, signal, {quality = 'high', agents =
     });
     rim.color.copy(accent.value);
 
+    // Frame pacing decides the drawing resolution by the median interval: first after 10 frames,
+    // then every 20 (pauses such as a hidden tab are ignored). Very slow frames go straight to half.
+    const paceNow = performance.now();
+    if (paceLast && paceNow - paceLast < 500) paces.push(paceNow - paceLast);
+    paceLast = paceNow;
+    if (paces.length >= (paceRounds ? 20 : 10)) {
+      paceRounds++;
+      paces.sort((x, y) => x - y);
+      const median = paces[paces.length >> 1];
+      paces.length = 0;
+      const next = median > 90 ? .5 : median > 45 ? Math.max(.5, renderScale * .75) : median < 20 ? Math.min(1, renderScale / .75) : renderScale;
+      if (Math.abs(next - renderScale) > .01) { renderScale = next; resize(); }
+      canvas.dataset.scale = renderScale.toFixed(2);
+    }
     // Frame pacing decides whether the bloom is affordable.
     if (composer && bloom === 'auto') {
       const nowMs = performance.now();
