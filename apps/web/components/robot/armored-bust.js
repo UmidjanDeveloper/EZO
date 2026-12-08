@@ -194,19 +194,21 @@ export async function createPortrait(canvas, signal, {quality = 'high', agents =
       [.243, .12, 1.35], [.232, .112, 1.38], [.2, .1, 1.396], [.15, .088, 1.41], [.11, .075, 1.425],
       [.085, .068, 1.44],
     ].map(point => new T.Vector3(...point)));
-    const rings = high ? 64 : 32, around = high ? 128 : 64;
-    const positions = [], index = [];
+    const rings = high ? 40 : 24, around = high ? 96 : 56;
+    const positions = [], pushes = [], index = [];
     for (let r = 0; r <= rings; r++) {
       const {x: w, y: d, z: y} = profile.getPoint(r / rings);
       const n = 2 + 1.6 * T.MathUtils.smoothstep(w, .1, .22);
       for (let j = 0; j <= around; j++) {
         const a = -Math.PI / 2 + j / around * Math.PI * 2, c = Math.cos(a), s = Math.sin(a);
         const x = w * Math.sign(c) * Math.abs(c) ** (2 / n);
-        let z = d * Math.sign(s) * Math.abs(s) ** (2 / n);
+        const z = d * Math.sign(s) * Math.abs(s) ** (2 / n);
         if (s > 0) {
-          const well = 1 - T.MathUtils.smoothstep(roundedRect(x, y - WELL[1], WELL[2], WELL[3], WELL[4]), -.008, .004);
+          const well = 1 - T.MathUtils.smoothstep(roundedRect(x, y - WELL[1], WELL[2], WELL[3], WELL[4]), -.022, -.004);
           const recess = 1 - T.MathUtils.smoothstep(roundedRect(Math.abs(x) - RECESS[0], y - RECESS[1], RECESS[2], RECESS[3], RECESS[4]), -.006, .002);
-          z -= s * (.075 * well + .016 * recess);
+          pushes.push(s * (.075 * well + .016 * recess));
+        } else {
+          pushes.push(0);
         }
         positions.push(x, y, z);
       }
@@ -220,7 +222,11 @@ export async function createPortrait(canvas, signal, {quality = 'high', agents =
     const geometry = new T.BufferGeometry();
     geometry.setAttribute('position', new T.Float32BufferAttribute(positions, 3));
     geometry.setIndex(index);
+    // Normals come from the smooth shell before the well and recesses are pressed in: their walls are
+    // painted dark, and the white surface around them keeps its shading instead of stepping.
     geometry.computeVertexNormals();
+    const position = geometry.getAttribute('position');
+    pushes.forEach((push, i) => position.setZ(i, position.getZ(i) - push));
     const shell = ceramic.clone();
     shell.onBeforeCompile = shader => {
       shader.vertexShader = 'varying vec3 vBody;\n' + shader.vertexShader.replace('#include <begin_vertex>',
@@ -244,12 +250,14 @@ export async function createPortrait(canvas, signal, {quality = 'high', agents =
         diffuseColor.rgb*=1.-.75*seam;
         float well=1.-smoothstep(-.001,.002,wd);
         diffuseColor.rgb=mix(diffuseColor.rgb,dark*(.35+.5*smoothstep(-.02,0.,wd)),well);
-        float hexLine=1.-smoothstep(.035,.1,hexEdge(vec2(x,y)/.0105));
-        vec3 mesh=mix(dark*.7,vec3(.2,.23,.26),hexLine*.8)*(.6+.4*smoothstep(-.035,-.008,rd));
         float recess=(1.-smoothstep(-.001,.002,rd))*front;
-        diffuseColor.rgb=mix(diffuseColor.rgb,mesh,recess);
+        if(recess>0.){
+          float hexLine=1.-smoothstep(.035,.1,hexEdge(vec2(x,y)/.0105));
+          vec3 mesh=mix(dark*.7,vec3(.2,.23,.26),hexLine*.8)*(.6+.4*smoothstep(-.035,-.008,rd));
+          diffuseColor.rgb=mix(diffuseColor.rgb,mesh,recess);
+        }
       `).replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
-        roughnessFactor=mix(roughnessFactor,.85,max(max(well,flank),recess*.6));`);
+        roughnessFactor=mix(roughnessFactor,1.,max(max(well,flank),recess*.6));`);
     };
     add(body, geometry, shell);
   }
@@ -598,7 +606,7 @@ export async function createPortrait(canvas, signal, {quality = 'high', agents =
     // Long gaps count too (a slow software renderer), but not a tab coming back from the background.
     if (paceLast && paceNow - paceLast < 2000) paces.push(paceNow - paceLast);
     paceLast = paceNow;
-    if (paces.length >= (paceRounds ? 20 : 10)) {
+    if (paces.length >= (paceRounds ? 20 : 6)) {
       paceRounds++;
       paces.sort((x, y) => x - y);
       const median = paces[paces.length >> 1];

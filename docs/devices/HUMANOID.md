@@ -45,11 +45,13 @@ from the frame rate (`data-glow`, `data-scale`).
 
 | Build | Points | Budget |
 |---|---|---|
-| High quality, bust alone | 35,822 | 50,000 |
-| High quality, with six agents | 45,230 | 50,000 |
-| Phone (low quality) with agents | 17,174 | 20,000 |
+| High quality, bust alone | 31,414 | 50,000 |
+| High quality, with six agents | 40,822 | 50,000 |
+| Phone (low quality) with agents | 16,454 | 20,000 |
 
-On phones the torso is lofted with half the rings and the rounded boxes are built lighter.
+On phones the torso is lofted with fewer rings and the rounded boxes are built lighter. The hexagonal
+mesh is only computed inside the recesses. The first resolution step comes after 6 measured
+frames, not 10, so a slow software renderer drops to half resolution within about two seconds.
 
 **Posters**: `public/humanoid/optimus.webp` and `optimus-solo.webp`.
 
