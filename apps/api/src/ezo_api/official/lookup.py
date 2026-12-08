@@ -17,6 +17,21 @@ from ezo_api.core.text import normalize
 from ezo_api.official.lexuz import LexUzConnector, SearchHit
 from ezo_api.translation.translit import to_cyrillic
 
+# Accept only the official host and a complete numeric document path.
+_LEXUZ_LINK = re.compile(
+    r"(?<![\w./@-])(?:https?://)?(?:www\.)?lex\.uz/(ru/)?docs/(-?[1-9]\d{0,9})"
+    r"(?![\w/-])(?=$|[\s?#),.!;:»])",
+    re.IGNORECASE,
+)
+
+
+def lexuz_document_link(text: str) -> tuple[str, str] | None:
+    match = _LEXUZ_LINK.search(text)
+    if match is None:
+        return None
+    return match[2].lstrip("-"), "ru" if match[1] else "uz"
+
+
 _W = r"[\w'ʻ‘’`ʼ-]+"
 _CODE = re.compile(rf"((?:{_W}\s+){{0,4}}?)(kodeks|кодекс)\w*", re.IGNORECASE)
 _LAW = re.compile(
@@ -92,7 +107,7 @@ async def find_act(connector: LexUzConnector, client: Any, act: NamedAct) -> Sea
             own = hit.title.lower().strip(' «»"').endswith(want)
             return (not own, hit.status != "in_force", len(hit.title))
 
-        ranked = sorted(named or hits, key=rank)
+        ranked = sorted(named, key=rank)
         if ranked:
             return ranked[0]
     return None

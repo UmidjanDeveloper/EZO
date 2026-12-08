@@ -39,7 +39,7 @@ from ezo_api.documents.compare import compare_texts
 from ezo_api.knowledge.retrieval.sources import SourceRef, number_sources
 from ezo_api.official.base import OfficialSourceError
 from ezo_api.official.collections import COLLECTIONS
-from ezo_api.official.lookup import find_act, named_act
+from ezo_api.official.lookup import find_act, lexuz_document_link, named_act
 from ezo_api.official.sync import official_knowledge_ids
 from ezo_api.tools.official_tools import revision_texts
 from ezo_api.translation.translit import to_cyrillic
@@ -57,7 +57,11 @@ _COLLECTION = re.compile(
 def wants_collection(text: str) -> bool:
     """ "Hokimiyat uchun asosiy qonunlarni o'rgan", "lex.uz'ni o'rganib chiq" — the ready-made
     set of core acts (not one named act: "Mehnat kodeksini o'rgan" reads that code)."""
-    return bool(_COLLECTION.search(normalize(text))) and named_act(text) is None
+    return (
+        bool(_COLLECTION.search(normalize(text)))
+        and named_act(text) is None
+        and lexuz_document_link(text) is None
+    )
 
 
 _HISTORY = re.compile(
@@ -118,16 +122,35 @@ class LegalResearchAgent(Agent):
         tools = ctx.tools
         text = ctx.turn.text
         norm = normalize(text)
+        link = lexuz_document_link(text)
         if "lexuz" in tools.services.settings.official_sources:
             if wants_collection(text):
                 await self._start_collection(ctx, gathered)
                 return gathered
-            await self._fetch_named_act(ctx, gathered)
+            if link:
+                if not await official_knowledge_ids(
+                    tools.session,
+                    tools.user_id,
+                    include_outdated=True,
+                    lexuz_id=link[0],
+                    language=link[1],
+                ):
+                    await self._sync_act(ctx, gathered, link[0], link[1])
+            else:
+                await self._fetch_named_act(ctx, gathered)
+        elif link:
+            gathered.notes.append("LEX.UZ live import is disabled on this server.")
         if not await official_knowledge_ids(tools.session, tools.user_id, include_outdated=True):
             gathered.notes.append(NO_SOURCES_NOTE)
             return gathered
         include_outdated = bool(_HISTORY.search(norm))
-        args = {"query": text[:500], "limit": 5, "include_outdated": include_outdated}
+        args: dict[str, Any] = {
+            "query": text[:500],
+            "limit": 5,
+            "include_outdated": include_outdated or bool(link),
+        }
+        if link:
+            args.update(lexuz_id=link[0], language=link[1])
         sources = await run_tool(gathered, tools, "official_search", args)
         if not sources:
             gathered.notes.append(NO_MATCH_NOTE)
@@ -259,12 +282,24 @@ class LegalResearchAgent(Agent):
         gathered.tool_calls.append(
             {"tool": "lexuz_find", "ok": True, "summary": f"{hit.source_doc_id}", "error": None}
         )
+        await self._sync_act(ctx, gathered, hit.source_doc_id, "uz", title=hit.title)
+
+    async def _sync_act(
+        self,
+        ctx: GatherContext,
+        gathered: Gathered,
+        doc_id: str,
+        language: str,
+        *,
+        title: str | None = None,
+    ) -> None:
+        tools = ctx.tools
         if tools.on_activity is not None:
             tools.on_activity("reading")
-        async with services.db.sessionmaker() as session:
+        async with ctx.tools.services.db.sessionmaker() as session:
             try:
-                run = await services.official.start(
-                    session, tools.user_id, "lexuz", [hit.source_doc_id], "uz"
+                run = await ctx.tools.services.official.start(
+                    session, tools.user_id, "lexuz", [doc_id], language
                 )
             except OfficialSourceError as exc:
                 gathered.notes.append(f"Reading the act from LEX.UZ failed: {exc.message}.")
@@ -274,13 +309,14 @@ class LegalResearchAgent(Agent):
                 {
                     "tool": "official_sync",
                     "ok": ok,
-                    "summary": f"lexuz {hit.source_doc_id}: {run.status}",
+                    "summary": f"lexuz {doc_id}: {run.status}",
                     "error": run.error,
                 }
             )
             if ok:
+                label = f"«{title}» (LEX.UZ {doc_id})" if title else f"document {doc_id}"
                 gathered.notes.append(
-                    f"Hamroh just read «{hit.title}» (LEX.UZ {hit.source_doc_id}) from LEX.UZ for "
+                    f"Hamroh just read {label} from LEX.UZ for "
                     "this question; mention that in one short line."
                 )
 

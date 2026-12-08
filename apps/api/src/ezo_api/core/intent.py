@@ -93,7 +93,7 @@ _SIGNALS: dict[Intent, list[tuple[str, float]]] = {
         (r"\bprezident qaror", 3.5),
         (r"\bqarori\b", 2),
         (r"\bkodeks", 3),
-        (r"\blex\.uz\b", 4),
+        (r"\blex\.?uz\b", 4),
         (r"\bқонун", 3),
         (r"\bфармон", 3),
         (r"\bпрезидент қарор", 3.5),

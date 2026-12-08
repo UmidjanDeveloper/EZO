@@ -17,7 +17,9 @@ from sqlalchemy import select
 from ezo_api.api.deps import CurrentUser, ServicesDep, SessionDep, rate_limit
 from ezo_api.api.routes.chat import run_chat
 from ezo_api.core.ezo_core import make_title
+from ezo_api.core.intent import Intent, classify_intent
 from ezo_api.core.language import DEFAULT_LANGUAGE, Language, as_language, detect_language
+from ezo_api.core.web_routing import route_web
 from ezo_api.db.base import utcnow
 from ezo_api.db.models import Conversation, Memory, Message, User
 from ezo_api.dispatch import intent as dispatch_intent
@@ -452,7 +454,15 @@ async def realtime_turn(
     # "Umiddan so'ra, nega ishlar sust?" is a Telegram order, never a question for the user
     # himself. When the live model answered it on its own, that wrong exchange is not kept
     # and the browser sends the user's words to the `ezo` tool instead.
-    pass_to_tool = bool(heard) and not body.tool_used and dispatch_intent.wants_dispatch(heard)
+    pass_to_tool = (
+        bool(heard)
+        and not body.tool_used
+        and (
+            dispatch_intent.wants_dispatch(heard)
+            or classify_intent(heard).intent in (Intent.LEGAL_RESEARCH, Intent.DECISIONS)
+            or route_web(heard).kind in ("web_search", "time_dependent")
+        )
+    )
 
     saved = False
     if heard and said and not body.tool_used and not pass_to_tool:
