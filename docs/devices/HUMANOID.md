@@ -85,6 +85,10 @@ instead, drawn by our own three.js stage (`apps/web/components/robot/future-huma
 - A bloom pass, earned at runtime: it turns on after 40 fast frames, so software rendering
   (CI's SwiftShader) never pays for it.
 - `data-glow` on the canvas says whether it is on.
+- Resolution is earned the same way: every 20 frames the median frame interval is checked;
+  above 45 ms the canvas draws fewer pixels (×0.75 per step, straight to half above 90 ms,
+  never below half), and below 20 ms it climbs back. `data-scale` on the canvas shows the
+  current factor. On CI's software renderer this doubles the frame rate.
 
 **Budgets**
 - Points are counted as all drawn vertices.
