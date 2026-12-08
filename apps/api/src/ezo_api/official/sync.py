@@ -509,7 +509,12 @@ async def legal_documents_for(
 
 
 async def official_knowledge_ids(
-    session: AsyncSession, user_id: uuid.UUID, *, include_outdated: bool
+    session: AsyncSession,
+    user_id: uuid.UUID,
+    *,
+    include_outdated: bool,
+    lexuz_id: str | None = None,
+    language: str | None = None,
 ) -> frozenset[uuid.UUID]:
     """Knowledge documents that hold official texts; outdated ones only when asked for."""
     statement = select(LegalDocument.knowledge_document_id).where(
@@ -517,6 +522,12 @@ async def official_knowledge_ids(
         LegalDocument.knowledge_document_id.is_not(None),
         LegalDocument.duplicate_of_id.is_(None),
     )
+    if lexuz_id is not None:
+        statement = statement.where(
+            LegalDocument.connector == "lexuz",
+            LegalDocument.source_doc_id == lexuz_id,
+            LegalDocument.language == language,
+        )
     if not include_outdated:
         statement = statement.where(LegalDocument.status.not_in(("repealed", "expired")))
     ids = (await session.scalars(statement)).all()

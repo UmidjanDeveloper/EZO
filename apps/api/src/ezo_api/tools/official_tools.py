@@ -95,6 +95,8 @@ def legal_extra(legal: LegalDocument) -> dict[str, Any]:
 class OfficialSearchArgs(BaseModel):
     query: str = Field(min_length=1, max_length=500)
     limit: int = Field(default=5, ge=1, le=10)
+    lexuz_id: str | None = None
+    language: str | None = None
     include_outdated: bool = Field(
         default=False, description="Also search repealed/expired acts (history questions)"
     )
@@ -110,7 +112,11 @@ class OfficialSearchTool(Tool[OfficialSearchArgs]):
 
     async def run(self, args: OfficialSearchArgs, ctx: ToolContext) -> ToolResult:
         ids = await official_knowledge_ids(
-            ctx.session, ctx.user_id, include_outdated=args.include_outdated
+            ctx.session,
+            ctx.user_id,
+            include_outdated=args.include_outdated,
+            lexuz_id=args.lexuz_id,
+            language=args.language,
         )
         if not ids:
             return ToolResult(ok=False, summary="", error="No official documents are synchronized.")

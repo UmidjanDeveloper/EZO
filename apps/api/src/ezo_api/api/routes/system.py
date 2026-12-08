@@ -198,6 +198,8 @@ async def web_search_status(services: ServicesDep, user: CurrentUser) -> dict[st
             "GEMINI_API_KEY": settings.gemini_api_key is not None,
         },
         "chain": chain,
+        "general_web_configured": any(not p.encyclopedic for p in search_providers(provider)),
+        "lexuz_enabled": "lexuz" in settings.official_sources,
         "limits": {
             "mode": settings.research_mode,
             "max_seconds": settings.research_max_seconds,
