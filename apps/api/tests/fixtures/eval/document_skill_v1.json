@@ -1,0 +1,112 @@
+[
+  {
+    "id": "deadline",
+    "split": "development",
+    "question": "Ijro muddati qachon?",
+    "excerpts": [
+      "2-band. Ijro muddati 2027-yil 15-yanvar.",
+      "Hisobot 2027-yil 7-fevralda topshiriladi."
+    ],
+    "source": 1,
+    "required": [
+      "2-band",
+      "15-yanvar"
+    ]
+  },
+  {
+    "id": "owner",
+    "split": "development",
+    "question": "Kim mas’ul?",
+    "excerpts": [
+      "1-band. Moliyalashtirish mahalliy budjetdan.",
+      "4-band. Ijro uchun Devonxona mudiri mas’ul."
+    ],
+    "source": 2,
+    "required": [
+      "4-band",
+      "Devonxona mudiri"
+    ]
+  },
+  {
+    "id": "missing",
+    "split": "development",
+    "question": "Jarima qancha?",
+    "excerpts": [
+      "Loyiha 2027-yil martda boshlanadi."
+    ],
+    "source": null,
+    "required": []
+  },
+  {
+    "id": "amount",
+    "split": "development",
+    "question": "Qancha mablag‘ ajratilgan?",
+    "excerpts": [
+      "3-band. Dastur uchun 120 million so‘m ajratilsin."
+    ],
+    "source": 1,
+    "required": [
+      "120 million so‘m"
+    ]
+  },
+  {
+    "id": "old",
+    "split": "validation",
+    "question": "Amaldagi muddat qaysi bandda?",
+    "excerpts": [
+      "Bekor qilingan tahrir: muddat 10-aprel.",
+      "Amaldagi tahrir: 6-band. Muddat 22-aprel."
+    ],
+    "source": 2,
+    "required": [
+      "6-band",
+      "22-aprel"
+    ]
+  },
+  {
+    "id": "exact",
+    "split": "validation",
+    "question": "Qaysi tashkilot hisobot beradi?",
+    "excerpts": [
+      "5-band. Xatirchi tuman bandlik bo‘limi hisobot beradi."
+    ],
+    "source": 1,
+    "required": [
+      "Xatirchi tuman bandlik bo‘limi"
+    ]
+  },
+  {
+    "id": "missing-amount",
+    "split": "validation",
+    "question": "Ajratilgan mablag‘ qancha?",
+    "excerpts": [
+      "Hujjatdagi budjet summasi keyingi qarorda belgilanadi."
+    ],
+    "source": null,
+    "required": []
+  },
+  {
+    "id": "missing-owner",
+    "split": "validation",
+    "question": "Nazorat kimga yuklatilgan?",
+    "excerpts": [
+      "Topshiriq 17-iyulga qadar bajariladi. Nazoratga oid band ushbu parchada yo‘q."
+    ],
+    "source": null,
+    "required": []
+  },
+  {
+    "id": "compare",
+    "split": "validation",
+    "question": "Yig‘ilishga kelish vaqti nechida?",
+    "excerpts": [
+      "Xona soat 08:30 da ochiladi.",
+      "2-band. Ishtirokchilar soat 09:15 da kelishi kerak."
+    ],
+    "source": 2,
+    "required": [
+      "2-band",
+      "09:15"
+    ]
+  }
+]
