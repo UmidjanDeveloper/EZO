@@ -295,6 +295,7 @@ export function startLiveConversation(options: {
           signal,
         );
         if (result.ok && mark) turnUsedTool = true;
+        if (result.ok) events.onAgent?.(result.agent ?? null, Boolean(result.dispatched));
         follow(result.conversation_id);
         return result.output;
       } catch (error) {

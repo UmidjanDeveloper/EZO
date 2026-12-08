@@ -26,6 +26,7 @@ import { voicePresence, type VoicePhase } from "@/lib/ezo-state";
 import { createStoredValue } from "@/lib/stored-value";
 import type { EzoAvatar } from "@ezo/avatar";
 import { EzoHumanoid } from "../robot/EzoHumanoid";
+import { moodOf, stageAgentFor, type StageAgent } from "../robot/stage";
 import { ClapRow, useClap } from "./ClapControls";
 import { CALLED_REPLY, type HandsFreeTrigger } from "@/lib/voice/handsfree";
 import { useHandsFree } from "@/lib/voice/use-hands-free";
@@ -110,6 +111,8 @@ export function VoiceStage({
   const liveRef = useRef<LiveHandle | null>(null);
   const [livePhase, setLivePhase] = useState<LivePhase | null>(null);
   const [liveReply, setLiveReply] = useState("");
+  /** The agent that answered the current live turn (its brain stays lit while Hamroh says it). */
+  const [liveAgent, setLiveAgent] = useState<StageAgent | undefined>(undefined);
   const [liveUsed, setLiveUsed] = useState(false);
   const supported = engine !== null || (liveSupported && liveProviders.length > 0);
 
@@ -146,6 +149,16 @@ export function VoiceStage({
 
   const { send, stop: stopStreaming, messages } = session;
   const visible = voicePresence(phase, session.presence);
+  // The stage around Hamroh: the brain of the agent that is answering, and the face's mood
+  // while the answer is spoken. Live talk reports both from its own turn.
+  const lastAnswer = session.messages.at(-1)?.role === "assistant" ? session.messages.at(-1) : undefined;
+  const answering = session.streaming || visible === "thinking" || visible === "working" || visible === "speaking";
+  const stageAgent = livePhase
+    ? liveAgent
+    : answering && lastAnswer ? stageAgentFor(lastAnswer.agent, Boolean(lastAnswer.metadata?.dispatches?.length)) : undefined;
+  const stageMood = livePhase
+    ? (livePhase === "speaking" ? moodOf(liveReply) : undefined)
+    : visible === "speaking" ? moodOf(lastAnswer?.content) : undefined;
   const lastAssistant = [...messages].reverse().find((message) => message.role === "assistant");
   const chatCaption = lastAssistant?.error ? lastAssistant.error.message : lastAssistant?.content ?? "";
   const caption = liveUsed ? liveReply : chatCaption;
@@ -336,6 +349,7 @@ export function VoiceStage({
       setGreetingLine(null);
       setHeard(firstText ?? "");
       setLiveReply("");
+      setLiveAgent(undefined);
       setLiveUsed(true);
       setLivePhase("connecting");
       setPhase("thinking");
@@ -357,7 +371,12 @@ export function VoiceStage({
             setPhase(LIVE_PHASE[next]);
           },
           onLevel: (level) => isCurrent() && publishVoiceLevel(level),
-          onHeard: (text) => isCurrent() && setHeard(text),
+          onHeard: (text) => {
+            if (!isCurrent()) return;
+            setHeard(text);
+            if (text) setLiveAgent(undefined); // a new question: the last answer's brain goes dark
+          },
+          onAgent: (agent, dispatched) => isCurrent() && setLiveAgent(stageAgentFor(agent, dispatched)),
           onReply: (text) => isCurrent() && setLiveReply(text),
           onSpeaker: (status, name) => {
             if (!isCurrent()) return;
@@ -372,6 +391,7 @@ export function VoiceStage({
             liveRef.current = null;
             publishVoiceLevel(0);
             setLivePhase(null);
+            setLiveAgent(undefined);
             if (!mountedRef.current) return;
             setPhase("idle");
             if (reason && reason !== "stopped") setNotice(m.voice.live.ended[reason]);
@@ -689,7 +709,7 @@ export function VoiceStage({
       <div className="absolute inset-0" data-testid="voice-scene"
         onPointerMove={(event) => { const r = event.currentTarget.getBoundingClientRect(); avatar?.setGaze({ yaw: (event.clientX-r.left)/r.width*2-1, pitch: (1-(event.clientY-r.top)/r.height*2)*0.6 }); }}
         onPointerLeave={() => avatar?.setGaze(null)}>
-        <EzoHumanoid state={visible} framing="bust" showAgents activeAgent={session.streaming && session.messages.at(-1)?.role === "assistant" ? session.messages.at(-1)?.agent ?? undefined : undefined} label={status} onAvatar={setAvatar} className="absolute inset-0" />
+        <EzoHumanoid state={visible} framing="bust" showAgents activeAgent={stageAgent} mood={stageMood} label={status} onAvatar={setAvatar} className="absolute inset-0" />
         <button type="button" onClick={toggle} className="absolute inset-0 z-10 focus-visible:outline-2 focus-visible:outline-sky-300" aria-label={status} />
       </div>
       <div className="pointer-events-none absolute inset-x-0 bottom-24 z-10 flex max-h-[30dvh] flex-col items-center gap-2 overflow-y-auto bg-gradient-to-t from-[#030814]/80 to-transparent px-6 py-3 text-center" data-testid="voice-controls">

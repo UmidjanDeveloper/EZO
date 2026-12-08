@@ -8,6 +8,7 @@ import { useI18n } from "@/lib/i18n/context";
 import { subscribeVoiceLevel } from "@/lib/voice/level";
 import { NeuralAgents, STAGE_AGENTS } from "./NeuralAgents";
 import type { createPortrait } from "./neural-portrait";
+import type { Mood } from "./stage";
 
 interface EzoHumanoidProps {
   state: EzoState;
@@ -15,6 +16,8 @@ interface EzoHumanoidProps {
   framing?: Framing;
   showAgents?: boolean;
   activeAgent?: string;
+  /** The face's mood for the current reply (laughing, glad, sad, crying). */
+  mood?: Mood;
   /** Size and position (e.g. "absolute inset-0" or "relative h-56 w-56"). */
   className?: string;
   /** Accessible name, e.g. the current status. */
@@ -30,10 +33,11 @@ interface EzoHumanoidProps {
 }
 
 /** The voice controller drives the same approved portrait in chat and live talk. */
-export function EzoHumanoid({ state, framing = "bust", showAgents = false, activeAgent, className, label, frame = false, followPointer = false, onPointerGaze, onAvatar }: EzoHumanoidProps) {
+export function EzoHumanoid({ state, framing = "bust", showAgents = false, activeAgent, mood, className, label, frame = false, followPointer = false, onPointerGaze, onAvatar }: EzoHumanoidProps) {
   const { m, language } = useI18n();
   const agentIndex = STAGE_AGENTS.findIndex(agent => agent.id === activeAgent);
   const agentRef = useRef(agentIndex);
+  const moodRef = useRef(mood);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const frameRef = useRef<HTMLDivElement>(null);
   const avatarRef = useRef<EzoAvatar | null>(null);
@@ -42,6 +46,7 @@ export function EzoHumanoid({ state, framing = "bust", showAgents = false, activ
   const onPointerGazeRef = useRef(onPointerGaze);
   const labels = useMemo(() => words(m), [m]);
   useEffect(() => { agentRef.current = agentIndex; }, [agentIndex]);
+  useEffect(() => { moodRef.current = mood; }, [mood]);
 
   useEffect(() => {
     stateRef.current = state;
@@ -62,6 +67,8 @@ export function EzoHumanoid({ state, framing = "bust", showAgents = false, activ
     let unsubscribe: (() => void) | undefined;
     let voiceFrame: VoiceFrame | undefined;
     let targetX = 0, targetY = 0, lastTime = 0;
+    // Mood weights ease in and out, so a laugh or tears never snap on or off.
+    const moods = { laugh: 0, happy: 0, sad: 0, cry: 0 };
     const poster = canvas.previousElementSibling as HTMLElement;
     const showPoster = () => { canvas.style.opacity = "0"; poster.hidden = false; };
     showPoster();
@@ -88,11 +95,16 @@ export function EzoHumanoid({ state, framing = "bust", showAgents = false, activ
           lastTime = time;
           targetX += (toX - targetX) * ease;
           targetY += (toY - targetY) * ease;
+          const moodEase = element.dataset.motion === "reduced" ? 1 : ease * 0.45;
+          for (const key of ["laugh", "happy", "sad", "cry"] as const) {
+            moods[key] += ((moodRef.current === key ? 1 : 0) - moods[key]) * moodEase;
+          }
           surface.draw({ x: targetX, y: targetY, eyeX: index < 0 ? face.eye.yaw : targetX,
             eyeY: index < 0 ? -face.eye.pitch : targetY, roll: -.02 * look.listen,
             jaw: face.mouth, roundness: face.mouth * (.5 + .3 * Math.sin(time * 9)),
-            blink: Math.max(face.blink, face.droop), smile: Math.max(0, face.smile),
-            sad: Math.max(0, -face.smile), anger: look.work * .12, attention: look.listen + .4 * look.work });
+            blink: Math.max(face.blink, face.droop), smile: Math.max(0, face.smile, moods.happy * .85),
+            sad: Math.max(0, -face.smile, moods.sad * .8), anger: look.work * .12, attention: look.listen + .4 * look.work,
+            laugh: moods.laugh, cry: moods.cry, time });
           element.style.opacity = "1";
           poster.hidden = true;
         },
@@ -142,6 +154,8 @@ export function EzoHumanoid({ state, framing = "bust", showAgents = false, activ
       data-state={state}
       data-style="neural"
       data-scene={showAgents ? "agents" : undefined}
+      data-agent={showAgents ? activeAgent : undefined}
+      data-mood={mood}
       role="img"
       aria-label={`Hamroh — ${label ?? labels[toAvatarState(state)]}`}
       onPointerMove={onPointer}
@@ -149,7 +163,8 @@ export function EzoHumanoid({ state, framing = "bust", showAgents = false, activ
     >
       {/* One accessible image: the wrapper names Hamroh and the state; the canvas stays decorative. */}
       <div className={cn("absolute inset-x-0 top-0 flex justify-center", showAgents ? "h-[78%] items-center" : "h-full items-center")}>
-        <div className="relative aspect-square max-h-full max-w-full" style={{ height: "100%", maxWidth: showAgents ? "63%" : "100%" }}>
+        {/* The shoulders fade out instead of ending on the canvas's straight bottom edge. */}
+        <div className="relative aspect-square max-h-full max-w-full [mask-image:linear-gradient(to_bottom,black_80%,transparent)]" style={{ height: "100%", maxWidth: showAgents ? "63%" : "100%" }}>
           <div className="absolute inset-0 bg-contain bg-center bg-no-repeat" style={{ backgroundImage: "url(/humanoid/neural.webp)" }} />
           <canvas ref={canvasRef} className="absolute inset-0 h-full w-full object-contain opacity-0" aria-hidden="true" />
         </div>

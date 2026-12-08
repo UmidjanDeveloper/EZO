@@ -82,7 +82,7 @@ test("live voice: Hamroh stops as soon as the user talks over it, tools run thro
   const toolBodies: unknown[] = [];
   await page.route("**/api/voice/realtime/tool", async (route) => {
     toolBodies.push(route.request().postDataJSON());
-    await route.fulfill({ json: { ok: true, output: "Ertaga Xatirchida quyoshli, +12 daraja.", conversation_id: "c0ffee00-0000-4000-8000-000000000001" } });
+    await route.fulfill({ json: { ok: true, output: "Ertaga Xatirchida quyoshli, +12 daraja.", conversation_id: "c0ffee00-0000-4000-8000-000000000001", agent: "research", dispatched: false } });
   });
   let hangups = 0;
   await page.route("**/api/voice/realtime/hangup", (route) => {
@@ -151,6 +151,21 @@ test("live voice: Hamroh stops as soon as the user talks over it, tools run thro
   await expect
     .poll(() => JSON.stringify(received.find((m) => m.toolResponse) ?? null))
     .toContain("quyoshli");
+
+  // The agent that answered lights its brain on the stage while Hamroh says the answer,
+  // and the face follows the reply's mood (a sad one here).
+  const figure = page.getByTestId("voice-stage").getByTestId("ezo-humanoid");
+  await expect(figure).toHaveAttribute("data-agent", "research");
+  serverSays({ serverContent: { modelTurn: { parts: [{ inlineData: { mimeType: "audio/pcm;rate=24000", data: toneBase64(4) } }] } } });
+  serverSays({ serverContent: { outputTranscription: { text: "Afsuski, ertaga yomg‘ir yog‘adi." } } });
+  await expect(figure).toHaveAttribute("data-mood", "sad");
+  // A new question: the last answer's brain goes dark and the face settles.
+  await page.evaluate(() => (window as unknown as { __ezoSpeak: (on: boolean) => void }).__ezoSpeak(true));
+  serverSays({ serverContent: { interrupted: true } });
+  serverSays({ serverContent: { inputTranscription: { text: "Rahmat, boshqa savol." } } });
+  await expect(figure).not.toHaveAttribute("data-agent", /.+/);
+  await expect(figure).not.toHaveAttribute("data-mood", /.+/);
+  await page.evaluate(() => (window as unknown as { __ezoSpeak: (on: boolean) => void }).__ezoSpeak(false));
 
   // Tapping ends the live conversation on both sides.
   await page.getByTestId("voice-toggle").click();

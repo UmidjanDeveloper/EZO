@@ -417,6 +417,8 @@ async def realtime_tool(
         ok=True,
         output=reply.message.content[:MAX_TOOL_OUTPUT],
         conversation_id=reply.conversation_id,
+        agent=reply.message.agent,
+        dispatched=bool(reply.message.metadata.get("dispatches")),
     )
 
 

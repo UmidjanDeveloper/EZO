@@ -95,6 +95,10 @@ class RealtimeToolOut(BaseModel):
     output: str
     ok: bool
     conversation_id: uuid.UUID | None = None
+    # Which agent answered, and whether a Telegram message was prepared: the voice stage
+    # lights that agent's brain while Hamroh speaks the answer.
+    agent: str | None = None
+    dispatched: bool = False
 
 
 class RealtimeTurnIn(BaseModel):

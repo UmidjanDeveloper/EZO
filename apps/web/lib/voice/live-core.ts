@@ -18,6 +18,8 @@ export interface LiveEvents {
   onHeard(text: string): void;
   /** What Hamroh is saying in the current reply (grows while it speaks). */
   onReply(text: string): void;
+  /** The agent that answered through Hamroh's tool (and whether a Telegram message was prepared). */
+  onAgent?(agent: string | null, dispatched: boolean): void;
   onProvider?(provider: RealtimeProvider): void;
   onSpeaker?(status: "recognized" | "unknown" | "uncertain", name: string | null): void;
   onPersistenceError?(detail: string): void;

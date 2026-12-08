@@ -424,6 +424,10 @@ export interface RealtimeToolResult {
   output: string;
   ok: boolean;
   conversation_id: string | null;
+  /** The agent that answered (e.g. "research"), for the voice stage. */
+  agent?: string | null;
+  /** A Telegram message was prepared in this answer. */
+  dispatched?: boolean;
 }
 
 /** One finished live-voice exchange as the server kept it. */
