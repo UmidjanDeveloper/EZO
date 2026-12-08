@@ -165,11 +165,11 @@ test("voice: the composer microphone opens voice mode", async ({ page }) => {
   await expect(page.getByTestId("voice-stage")).toBeVisible();
 });
 
-test("voice: immersive holographic stage fills the viewport, has no camera and keeps clap available", async ({ page }) => {
+test("voice: immersive neural stage fills the viewport, has no camera and keeps clap available", async ({ page }) => {
   await page.goto("/");
   await page.getByTestId("mode-voice").click();
-  await expect(page.getByTestId("voice-stage").getByTestId("ezo-humanoid")).toHaveAttribute("data-style", "holographic");
-  await expect(page.getByTestId("voice-stage").getByTestId("ezo-humanoid")).toHaveAttribute("data-scene", "mountains");
+  await expect(page.getByTestId("voice-stage").getByTestId("ezo-humanoid")).toHaveAttribute("data-style", "neural");
+  await expect(page.getByTestId("voice-stage").getByTestId("ezo-humanoid")).toHaveAttribute("data-scene", "agents");
   await page.getByTestId("voice-settings").locator(":scope > summary").click();
   await expect(page.getByTestId("camera-toggle")).toHaveCount(0);
   await page.getByTestId("voice-handsfree-toggle").uncheck();

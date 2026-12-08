@@ -147,7 +147,7 @@ test("server voice: record, transcribe, answer, speak; tap to interrupt", async 
     order(["ezo-humanoid=listening", "ezo-humanoid=recognizing", "ezo-humanoid=thinking"]).sort((a, b) => a - b),
   );
   await expect(stage.getByTestId("voice-frame")).toHaveCount(0); // reference profile intentionally has no ring
-  await expect(stage.getByTestId("ezo-humanoid")).toHaveAttribute("data-style", "holographic");
+  await expect(stage.getByTestId("ezo-humanoid")).toHaveAttribute("data-style", "neural");
   expect(seen.indexOf("status=Tinglayapman…")).toBeLessThan(seen.indexOf("status=Eshitganimni matnga aylantiryapman…"));
   // The measured speaking time travels with the voice message (the fake microphone speaks 0.7 s).
   const sent = (await chatRequest).postDataJSON() as { channel: string; speech_seconds: number; language_hint?: string };

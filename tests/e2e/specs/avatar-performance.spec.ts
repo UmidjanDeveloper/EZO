@@ -41,7 +41,7 @@ async function measure(browser: Browser, profile: (typeof PROFILES)[number]): Pr
   await expect(canvas).toHaveAttribute("data-ezo-avatar", "webgl");
   await page.waitForTimeout(1000); // let the first frames and shader compilation settle
   const sample = await canvas.evaluate(async (el: HTMLCanvasElement) => {
-    const gl = el.getContext("webgl") as WebGLRenderingContext;
+    const gl = el.getContext("webgl2") as WebGL2RenderingContext;
     const intervals: number[] = [];
     const draws: number[] = [];
     let last = 0;
