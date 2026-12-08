@@ -166,11 +166,11 @@ export async function createPortrait(canvas, signal, {quality = 'high', agents =
   for (let v = 0; v < rawPos.count; v++) bindPos.push(world.fromBufferAttribute(rawPos, v).applyMatrix4(skinned.matrixWorld).clone());
   const headBox = new T.Box3();
   bindPos.forEach((p, v) => { if (dominant(v) === 'Head') headBox.expandByPoint(p); });
-  const legs = /UpLeg|Leg$|Foot|Toe|LegEnd/;
-  // Only the upper body is ever in view: legs and Geno's own blank head are dropped.
+  // The whole body stands on the stage; only Geno's own blank head is dropped (the face rig replaces it).
   const waist = bindPos.reduce((m, p, v) => dominant(v) === 'Hips' ? Math.min(m, p.y) : m, Infinity);
+  const floorY = bindPos.reduce((m, p) => Math.min(m, p.y), Infinity);
   const neckTop = headBox.min.y + (headBox.max.y - headBox.min.y) * .12;
-  const keep = v => { const name = dominant(v); return (name !== 'Head' || bindPos[v].y < neckTop) && !legs.test(name) && bindPos[v].y > waist - .05; };
+  const keep = v => dominant(v) !== 'Head' || bindPos[v].y < neckTop;
   skinned.geometry = compact(skinned.geometry, keep);
   const bindMatrix = new T.Matrix4().copy(skinned.matrixWorld);
   const accent = {value: new T.Color(0x3fe0ff)}, flowPower = {value: 0}, voice = {value: 0};
@@ -178,13 +178,10 @@ export async function createPortrait(canvas, signal, {quality = 'high', agents =
   const bodyMaterial = new T.MeshPhysicalMaterial({color: 0x0a1424, metalness: .35, roughness: .32, clearcoat: .6, clearcoatRoughness: .4, transparent: true});
   bodyMaterial.onBeforeCompile = shader => {
     Object.assign(shader.uniforms, {uTime: time, uAccent: accent, uFlow: flowPower, uVoice: voice,
-      uBind: {value: bindMatrix}, uWaist: {value: waist + .07}, uHeart: {value: heart}});
+      uBind: {value: bindMatrix}, uFloor: {value: floorY}, uHeart: {value: heart}});
     shader.vertexShader = 'uniform mat4 uBind;varying vec3 vBind;\n' + shader.vertexShader.replace('#include <begin_vertex>',
       '#include <begin_vertex>\nvBind=(uBind*vec4(position,1.)).xyz;');
-    shader.fragmentShader = `uniform float uTime,uFlow,uVoice,uWaist;uniform vec3 uAccent,uHeart;varying vec3 vBind;${NOISE}\n` + shader.fragmentShader
-      .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
-        float dissolve=vnoise(vBind*55.);
-        if(vBind.y<uWaist+(dissolve-.5)*.09-.04)discard;`)
+    shader.fragmentShader = `uniform float uTime,uFlow,uVoice,uFloor;uniform vec3 uAccent,uHeart;varying vec3 vBind;${NOISE}\n` + shader.fragmentShader
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         vec3 p=vBind;
         float n=vnoise(p*9.)*.6+vnoise(p*23.)*.4;
@@ -193,9 +190,9 @@ export async function createPortrait(canvas, signal, {quality = 'high', agents =
         float flow=pow(.5+.5*sin(p.y*26.-uTime*(2.2+uFlow*5.)+n*14.),10.);
         float fres=pow(1.-abs(dot(normalize(vViewPosition),normal)),2.6);
         float heart=exp(-dot(p-uHeart,p-uHeart)/.00012);
-        float edge=smoothstep(uWaist+.14,uWaist,p.y);
+        float sole=smoothstep(uFloor+.07,uFloor,p.y);
         vec3 glow=uAccent*vein*(.05+.9*flow*(.5+uFlow))+vec3(.3,.7,1.)*fres*.22
-          +mix(uAccent,vec3(1.),.3)*heart*(.6+uVoice*2.)+uAccent*edge*.6*(.4+.6*vnoise(p*30.+uTime));
+          +mix(uAccent,vec3(1.),.3)*heart*(.6+uVoice*2.)+uAccent*sole*.5*(.5+.5*vnoise(p*30.+uTime));
         totalEmissiveRadiance+=glow;
         // Dark glass: see-through in the middle, denser towards the silhouette.
         diffuseColor.a=.42+.5*fres;`);
@@ -203,6 +200,17 @@ export async function createPortrait(canvas, signal, {quality = 'high', agents =
   skinned.material = bodyMaterial;
   skinned.frustumCulled = false; skinned.renderOrder = 2;
   scene.add(body.scene);
+
+  // Each leg reaches for its foot's place on the floor (two-bone IK), so the feet stay planted
+  // while the hips sway and breathe above them.
+  const legChains = ['Left', 'Right'].map(side => {
+    const up = bones[boneIndex(side + 'UpLeg')], knee = bones[boneIndex(side + 'Leg')], foot = bones[boneIndex(side + 'Foot')];
+    const a = up.getWorldPosition(new T.Vector3()), b = knee.getWorldPosition(new T.Vector3()), target = foot.getWorldPosition(new T.Vector3());
+    return {up, knee, foot, target, hip: a, l1: a.distanceTo(b), l2: b.distanceTo(target)};
+  });
+  const feetCenter = legChains[0].target.clone().add(legChains[1].target).multiplyScalar(.5);
+  // Geno stands with its feet wide apart; Hamroh stands naturally, each foot just outside its hip.
+  for (const leg of legChains) leg.target.x = feetCenter.x + (leg.hip.x - feetCenter.x) * 1.25;
 
   // An arms-down rest pose instead of Geno's A-pose, then the motion capture on top.
   const ARM_DROP = -.66, ELBOW = .2;
@@ -226,6 +234,19 @@ export async function createPortrait(canvas, signal, {quality = 'high', agents =
   const target = new Map(), qa = new T.Quaternion(), qb = new T.Quaternion(), ident = new T.Quaternion();
   const hips = bones[boneIndex('Hips')], hipsRest = hips.position.clone();
   const gazeHead = new T.Quaternion(), gazeNeck = new T.Quaternion(), euler = new T.Euler();
+  // Talking hands: which arm each bone hangs from, and whether it rides the forearm and the hand.
+  const gestureOf = new Map();
+  for (const bone of bones) {
+    const parts = [];
+    for (let b = bone; b && b.isBone; b = b.parent) {
+      const part = /^(Left|Right)(Arm|ForeArm|Hand)$/.exec(b.name);
+      if (!part) continue;
+      parts.push(part[2]);
+      if (part[2] === 'Arm') { gestureOf.set(bone, {side: part[1] === 'Left' ? 0 : 1, fore: parts.includes('ForeArm'), hand: parts.includes('Hand')}); break; }
+    }
+  }
+  const gesture = [0, 1].map(() => ({arm: new T.Quaternion(), fore: new T.Quaternion(), hand: new T.Quaternion(),
+    lead: .7, beat: 0, kick: 0, flick: 0}));
   function pose(seconds, gaze, extra) {
     if (clip) {
       const f = (seconds * clip.fps) % clip.frames, a = Math.floor(f), b = (a + 1) % clip.frames, t = f - a;
@@ -240,9 +261,10 @@ export async function createPortrait(canvas, signal, {quality = 'high', agents =
       });
       const hx = clip.hips[(a * 3)] * (1 - t) + clip.hips[(b * 3)] * t, hy = clip.hips[a * 3 + 1] * (1 - t) + clip.hips[b * 3 + 1] * t;
       const hz = clip.hips[a * 3 + 2] * (1 - t) + clip.hips[b * 3 + 2] * t;
-      // 0.1 mm units in the capture, in Geno's bone space (the hips' parent is scaled).
+      // 0.1 mm units in the capture, in Geno's bone space (the hips' parent is scaled). The side-to-side
+      // weight shift is kept small and centred; the hips sit a little low so the knees stay soft.
       const parentScale = hips.parent.getWorldScale(world).x;
-      hips.position.set(hipsRest.x + hx / 10000 / parentScale * .6, hipsRest.y + hy / 10000 / parentScale * .6, hipsRest.z + hz / 10000 / parentScale * .6);
+      hips.position.set(hipsRest.x + hx / 10000 / parentScale * .3, hipsRest.y + (hy / 10000 * .6 - .012) / parentScale, hipsRest.z + hz / 10000 / parentScale * .45);
     }
     euler.set(gaze.pitch * .55, gaze.yaw * .55, gaze.roll, 'YXZ'); gazeHead.setFromEuler(euler);
     euler.set(gaze.pitch * .3 + extra.nod, gaze.yaw * .4, 0, 'YXZ'); gazeNeck.setFromEuler(euler);
@@ -250,12 +272,50 @@ export async function createPortrait(canvas, signal, {quality = 'high', agents =
       const rest = restWorld.get(bone);
       let w;
       if (target.has(bone)) w = target.get(bone).clone().multiply(rest); else w = parentW.clone().multiply(restLocal.get(bone));
+      const arm = gestureOf.get(bone);
+      if (arm) {
+        // Turned about the shoulder, then the elbow, then the wrist (each in the world frame of the one before).
+        const g = gesture[arm.side];
+        w.premultiply(g.arm);
+        if (arm.fore) w.premultiply(g.fore);
+        if (arm.hand) w.premultiply(g.hand);
+      }
       if (bone.name === 'Neck') w.premultiply(gazeNeck);
       if (bone.name === 'Head') w.premultiply(gazeHead);
       bone.quaternion.copy(parentW.clone().invert().multiply(w));
       for (const child of bone.children) if (child.isBone) walk(child, w);
     };
     walk(hips, hips.parent.getWorldQuaternion(parentWorld));
+    plantFeet();
+  }
+  const ikA = new T.Vector3(), ikB = new T.Vector3(), ikC = new T.Vector3(), ikU = new T.Vector3(), ikP = new T.Vector3(), ikK = new T.Vector3();
+  const ikQ = new T.Quaternion(), ikW = new T.Quaternion(), ikPW = new T.Quaternion(), FORWARD = new T.Vector3(0, 0, 1);
+  const aim = (bone, from, to) => {
+    bone.getWorldQuaternion(ikW);
+    ikW.premultiply(ikQ.setFromUnitVectors(from.normalize(), to.normalize()));
+    bone.parent.getWorldQuaternion(ikPW);
+    bone.quaternion.copy(ikPW.invert().multiply(ikW));
+    bone.updateMatrixWorld(true);
+  };
+  function plantFeet() {
+    hips.updateMatrixWorld(true);
+    for (const leg of legChains) {
+      leg.up.getWorldPosition(ikA); leg.knee.getWorldPosition(ikB);
+      ikU.subVectors(leg.target, ikA);
+      const d = T.MathUtils.clamp(ikU.length(), Math.abs(leg.l1 - leg.l2) + 1e-4, (leg.l1 + leg.l2) * .9995);
+      ikU.normalize();
+      const cosA = (leg.l1 * leg.l1 + d * d - leg.l2 * leg.l2) / (2 * leg.l1 * d), sinA = Math.sqrt(Math.max(0, 1 - cosA * cosA));
+      // The knee bends forward, in the plane of the hip, the foot and the facing direction.
+      ikP.copy(FORWARD).addScaledVector(ikU, -FORWARD.dot(ikU)).normalize();
+      ikK.copy(ikA).addScaledVector(ikU, leg.l1 * cosA).addScaledVector(ikP, leg.l1 * sinA);
+      aim(leg.up, ikB.sub(ikA), ikK.sub(ikA));
+      leg.knee.getWorldPosition(ikB); leg.foot.getWorldPosition(ikC);
+      aim(leg.knee, ikC.sub(ikB), ikU.subVectors(leg.target, ikB));
+      // The sole stays flat on the floor.
+      leg.knee.getWorldQuaternion(ikPW);
+      leg.foot.quaternion.copy(ikPW.invert().multiply(restWorld.get(leg.foot)));
+      leg.foot.updateMatrixWorld(true);
+    }
   }
   // Local rest rotations derived from the posed world rotations (for bones without capture data).
   const restLocal = new Map();
@@ -285,14 +345,15 @@ export async function createPortrait(canvas, signal, {quality = 'high', agents =
 
   const glass = {value: 0};
   const skin = rigHead;
-  skin.material = new T.MeshPhysicalMaterial({color: 0xe4eaf3, metalness: .18, roughness: .26, clearcoat: 1, clearcoatRoughness: .08,
-    transparent: true, envMapIntensity: .35});
+  // The face wears the body's dark glass and its veins, so head and body are one material.
+  skin.material = new T.MeshPhysicalMaterial({color: 0x1a2a44, metalness: .35, roughness: .3, clearcoat: .9, clearcoatRoughness: .2,
+    transparent: true, envMapIntensity: .9});
   skin.renderOrder = 3;
   skin.material.onBeforeCompile = shader => {
     Object.assign(shader.uniforms, {uTime: time, uAccent: accent, uGlass: glass});
     shader.vertexShader = 'varying vec3 rest;\n' + shader.vertexShader.replace('#include <begin_vertex>',
       '#include <begin_vertex>\nrest=(position-vec3(5593.,9248.,9301.))*.000194938;');
-    shader.fragmentShader = `uniform float uTime,uGlass;uniform vec3 uAccent;varying vec3 rest;\n` + shader.fragmentShader
+    shader.fragmentShader = `uniform float uTime,uGlass;uniform vec3 uAccent;varying vec3 rest;${NOISE}\n` + shader.fragmentShader
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         float up=-rest.z, front=rest.y;
         float crown=smoothstep(.47,.58,up+.10*smoothstep(.0,-.4,front));
@@ -301,12 +362,17 @@ export async function createPortrait(canvas, signal, {quality = 'high', agents =
         float scan=pow(.5+.5*sin(up*140.-uTime*2.5),18.)*crown;
         diffuseColor.a=mix(1.,.05+.4*fres,crown*uGlass);
         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.25,.45,.7),crown*uGlass);
-        totalEmissiveRadiance+=uAccent*(seam*1.2+scan*.25+fres*crown*.5)*uGlass+vec3(.2,.5,.8)*fres*(1.-crown)*.08;`);
+        float n=vnoise(rest*3.4)*.6+vnoise(rest*8.5)*.4;
+        float vein=smoothstep(.05,.0,abs(fract(n*6.)-.5))*(.4+.6*vnoise(rest*1.6+3.));
+        float flow=pow(.5+.5*sin(up*9.-uTime*2.2+n*14.),10.);
+        float face=1.-crown*uGlass;
+        totalEmissiveRadiance+=uAccent*(seam*1.2+scan*.25+fres*crown*.5)*uGlass
+          +(uAccent*vein*(.06+.6*flow)+vec3(.3,.7,1.)*fres*.3)*face;`);
   };
   face.scene.getObjectByName('teeth').children[0].material = new T.MeshStandardMaterial({color: 0xc9ccd0, metalness: .2, roughness: .4});
   // Eyes: glowing irises that follow the gaze.
   const eyeParts = [], irisMaterial = new T.MeshStandardMaterial({color: 0x0a6f86, emissive: 0x0bc7e6, emissiveIntensity: .8, roughness: .2});
-  const sphere = (segments) => new T.SphereGeometry(1, segments, Math.round(segments * .75));
+  const sphere = (segments) => new T.SphereGeometry(1, high ? segments : Math.max(8, Math.round(segments * .6)), Math.round((high ? segments : Math.max(8, Math.round(segments * .6))) * .75));
   const oval = (parent, mat, x, y, z, w, h, d, segments = 28) => { const m = new T.Mesh(sphere(segments), mat); m.position.set(x, y, z); m.scale.set(w, h, d); parent.add(m); return m; };
   // Eyes, tears and the brain live in faceRoot: metres, upright, centred on the head.
   const faceGroup = faceRoot;
@@ -342,7 +408,7 @@ export async function createPortrait(canvas, signal, {quality = 'high', agents =
   });
 
   // The brain inside the glass cranium.
-  const headBrain = new T.Points(brainCloud(high ? 3600 : 1500, 7), brainMaterial(0x6fe8ff, high ? .003 : .0045));
+  const headBrain = new T.Points(brainCloud(high ? 3600 : 1000, 7), brainMaterial(0x6fe8ff, high ? .003 : .0045));
   headBrain.renderOrder = 1;
   const cranium = new T.Group(); faceGroup.add(cranium);
   // In the rig's own (pre-scale) coordinates: above the brows, centred over the ears.
@@ -372,8 +438,11 @@ export async function createPortrait(canvas, signal, {quality = 'high', agents =
     return startDist + length;
   };
   const spineNames = ['Head', 'Neck1', 'Neck', 'Spine3', 'Spine2', 'Spine1', 'Spine', 'Hips'];
-  const nerveScale = high ? 1 : .45;
-  addPath(spineNames, Math.round(700 * nerveScale), .022, 0);
+  const nerveScale = high ? 1 : .32;
+  const spineLength = addPath(spineNames, Math.round(700 * nerveScale), .022, 0);
+  for (const side of ['Left', 'Right']) {
+    addPath(['Hips', side + 'UpLeg', side + 'Leg', side + 'Foot', side + 'ToeBase'], Math.round(320 * nerveScale), .02, spineLength);
+  }
   const shoulderDist = joint('Head').distanceTo(joint('Spine3'));
   for (const side of ['Left', 'Right']) {
     addPath(['Spine3', side + 'Shoulder', side + 'Arm', side + 'ForeArm', side + 'Hand'], Math.round(380 * nerveScale), .018, shoulderDist);
@@ -412,13 +481,13 @@ export async function createPortrait(canvas, signal, {quality = 'high', agents =
 
   // ---------- Agent brains and the streams that feed the head ----------
   const brains = agents.map((agent, i) => {
-    const points = new T.Points(brainCloud(high ? 1300 : 420, 100 + i), brainMaterial(agent.color, high ? .0035 : .005));
+    const points = new T.Points(brainCloud(high ? 1300 : 280, 100 + i), brainMaterial(agent.color, high ? .0035 : .005));
     const holder = new T.Group(); holder.add(points); scene.add(holder);
-    const halo = new T.Mesh(new T.RingGeometry(.62, .64, 64), new T.MeshBasicMaterial({color: agent.color, transparent: true, opacity: .25, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide}));
+    const halo = new T.Mesh(new T.RingGeometry(.62, .64, high ? 64 : 32), new T.MeshBasicMaterial({color: agent.color, transparent: true, opacity: .25, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide}));
     holder.add(halo);
     return {holder, points, halo, color: new T.Color(agent.color), active: 0, offset: 0, spin: random(i + 9)() * 6};
   });
-  const PER_STREAM = high ? 90 : 40, streamCount = Math.max(1, brains.length);
+  const PER_STREAM = high ? 90 : 30, streamCount = Math.max(1, brains.length);
   const streamGeometry = new T.BufferGeometry();
   {
     const n = PER_STREAM * streamCount, rnd = random(42), pos = new Float32Array(n * 3), s = new Float32Array(n), phase = new Float32Array(n), r = new Float32Array(n);
@@ -453,7 +522,7 @@ export async function createPortrait(canvas, signal, {quality = 'high', agents =
   const streamPoints = new T.Points(streamGeometry, streamMaterial);
   streamPoints.frustumCulled = false; streamPoints.renderOrder = 2;
   if (brains.length) scene.add(streamPoints);
-  const LINE = 48;
+  const LINE = high ? 48 : 24;
   const lines = brains.map(brain => {
     const geometry = new T.BufferGeometry();
     geometry.setAttribute('position', new T.BufferAttribute(new Float32Array(LINE * 3), 3));
@@ -466,20 +535,20 @@ export async function createPortrait(canvas, signal, {quality = 'high', agents =
   });
 
   // Dust drifting in the light, and sparks rising where the body dissolves.
-  const dustCount = high ? 520 : 200, dust = new Float32Array(dustCount * 3), dustRand = new Float32Array(dustCount);
+  const dustCount = high ? 520 : 120, dust = new Float32Array(dustCount * 3), dustRand = new Float32Array(dustCount);
   {
     const rnd = random(5);
-    for (let i = 0; i < dustCount; i++) { dust.set([(rnd() - .5) * 3, waist - .2 + rnd() * 1.4, (rnd() - .6) * 1.6], i * 3); dustRand[i] = rnd(); }
+    for (let i = 0; i < dustCount; i++) { dust.set([(rnd() - .5) * 3, floorY + rnd() * 2.1, (rnd() - .6) * 1.6], i * 3); dustRand[i] = rnd(); }
   }
   const dustGeometry = new T.BufferGeometry();
   dustGeometry.setAttribute('position', new T.BufferAttribute(dust, 3));
   dustGeometry.setAttribute('aRand', new T.BufferAttribute(dustRand, 1));
   const dustMaterial = new T.ShaderMaterial({transparent: true, depthWrite: false, blending: T.AdditiveBlending,
-    uniforms: {uTime: time, uPixel: {value: 1}, uWaist: {value: waist}, uAccent: accent},
-    vertexShader: `attribute float aRand;uniform float uTime,uPixel,uWaist;varying float vA;
+    uniforms: {uTime: time, uPixel: {value: 1}, uFloor: {value: floorY}, uCenter: {value: feetCenter}, uAccent: accent},
+    vertexShader: `attribute float aRand;uniform float uTime,uPixel,uFloor;uniform vec3 uCenter;varying float vA;
       void main(){vec3 p=position;float rise=fract(aRand*7.+uTime*(.02+.03*aRand));
         bool spark=aRand<.35;
-        if(spark){p=vec3((aRand-.17)*1.4,uWaist+.02+rise*.35,.02+sin(aRand*50.)*.08);vA=(1.-rise)*.9;}
+        if(spark){float a=aRand*180.;p=uCenter+vec3(cos(a)*.42,0.,sin(a)*.42);p.y=uFloor+rise*.5;vA=(1.-rise)*.8;}
         else{p.y+=sin(uTime*.2+aRand*30.)*.05;p.x+=cos(uTime*.15+aRand*20.)*.05;vA=.18+.2*sin(uTime+aRand*40.);}
         vec4 mv=modelViewMatrix*vec4(p,1.);gl_PointSize=(spark?.005:.0035)*(.5+aRand)*uPixel/-mv.z;gl_Position=projectionMatrix*mv;}`,
     fragmentShader: `uniform vec3 uAccent;varying float vA;void main(){float d=length(gl_PointCoord-.5);
@@ -487,10 +556,23 @@ export async function createPortrait(canvas, signal, {quality = 'high', agents =
   });
   const dustPoints = new T.Points(dustGeometry, dustMaterial); dustPoints.frustumCulled = false; scene.add(dustPoints);
 
+  // The floor: a soft pool of light with two rings and a pulse that runs out while Hamroh speaks.
+  const floor = new T.Mesh(new T.PlaneGeometry(1.8, 1.8), new T.ShaderMaterial({transparent: true, depthWrite: false, blending: T.AdditiveBlending,
+    uniforms: {uTime: time, uAccent: accent, uVoice: voice},
+    vertexShader: 'varying vec2 vUv;void main(){vUv=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+    fragmentShader: `uniform float uTime,uVoice;uniform vec3 uAccent;varying vec2 vUv;
+      void main(){float r=length(vUv);
+        float pool=exp(-r*r*10.)*.5;
+        float rings=exp(-pow((r-.47-.015*sin(uTime*.8))/.01,2.))*.55+exp(-pow((r-.72)/.006,2.))*.25;
+        float pulse=exp(-pow((r-fract(uTime*.3)*.95)/.03,2.))*(.15+uVoice*.8)*(1.-r);
+        float dash=step(.5,fract(atan(vUv.y,vUv.x)*9.55+uTime*.2))*exp(-pow((r-.6)/.004,2.))*.3;
+        gl_FragColor=vec4(uAccent*(pool+rings+pulse+dash)*smoothstep(1.,.8,r),1.);}`}));
+  floor.rotation.x = -Math.PI / 2; floor.position.set(feetCenter.x, floorY + .003, feetCenter.z); scene.add(floor);
+
   // Two thin rings of light behind the head.
   const rings = [];
   for (const [r, opacity] of [[.21, .35], [.26, .18]]) {
-    const ring = new T.Mesh(new T.RingGeometry(r, r + .0025, 128, 1, 0, Math.PI * 1.7),
+    const ring = new T.Mesh(new T.RingGeometry(r, r + .0025, high ? 128 : 64, 1, 0, Math.PI * 1.7),
       new T.MeshBasicMaterial({color: 0x56d8ff, transparent: true, opacity, blending: T.AdditiveBlending, depthWrite: false}));
     scene.add(ring); rings.push(ring);
   }
@@ -498,7 +580,16 @@ export async function createPortrait(canvas, signal, {quality = 'high', agents =
   // ---------- Camera and layout ----------
   const headWorld = new T.Vector3(), brainWorld = new T.Vector3();
   let width = 1, height = 1, pixel = 1;
-  const layout = {size: .15, slots: []};
+  const layout = {size: .15, slots: [], full: null, close: null, focus: 0};
+  // Between the two framings by `layout.focus` (0 full figure, 1 close on the bust).
+  const placeCamera = () => {
+    const f = layout.focus * layout.focus * (3 - 2 * layout.focus), a = layout.full, b = layout.close;
+    const halfH = T.MathUtils.lerp(a.halfH, b.halfH, f), cy = T.MathUtils.lerp(a.cy, b.cy, f);
+    const distance = halfH / Math.tan(T.MathUtils.degToRad(camera.fov / 2));
+    camera.position.set(0, cy, distance); camera.lookAt(0, cy, 0); camera.updateProjectionMatrix();
+    layout.size = T.MathUtils.lerp(a.size, b.size, f);
+    layout.slots = a.slots.map((slot, i) => slot.clone().lerp(b.slots[i], f));
+  };
   const composer = high && bloom !== 'off' ? new EffectComposer(renderer) : null;
   let bloomPass = null;
   if (composer) {
@@ -517,33 +608,35 @@ export async function createPortrait(canvas, signal, {quality = 'high', agents =
     renderer.setSize(width, height, false);
     composer?.setSize(width, height);
     camera.aspect = w / h;
-    const top = headBox.max.y + .1, aspect = w / h, headY = genoCenter.y;
-    const portrait = agents.length > 0 && aspect < .8;
-    let halfH, cy;
-    if (portrait) {
-      // Tall phone screens: the figure fills the height and the brains ring the head in an arc.
-      halfH = (top + .5 - waist) * .56;
-      cy = top + .5 - halfH * .98;
+    const top = headBox.max.y + .1, aspect = w / h, headY = genoCenter.y, bottom = floorY - .08;
+    const portrait = aspect < .8;
+    // Two framings. "full": the voice stage at rest shows the whole figure on its floor. "close": while
+    // Hamroh speaks the camera eases in to the bust, so the face and lips read clearly (the home
+    // screen, without agents, always stays close).
+    const frame = (halfH, cy, size, slot) => {
+      const visibleW = halfH * aspect;
+      return {halfH, cy, size: size(visibleW), slots: agents.map((_, i) => slot(i % 2 ? 1 : -1, Math.floor(i / 2), visibleW, halfH))};
+    };
+    // Brains in one arc over the head, left to right: 4 2 0 | 1 3 5 (the first agents nearest the top).
+    const arc = (lift, reach) => (side, row, visibleW) => {
+      const angle = side * (.3 + row * .6), rx = visibleW * .8, ry = Math.min(reach, rx * 1.1);
+      return new T.Vector3(Math.sin(angle) * rx, headY + lift + Math.cos(angle) * ry, -.05);
+    };
+    if (portrait && agents.length) {
+      const crown = top + .46, halfFull = (crown - bottom) / 2 * 1.02, halfClose = (top + .5 - waist) * .56;
+      layout.full = frame(halfFull, (crown + bottom) / 2, vw => Math.min(.13, vw * .25), arc(.14, .42));
+      layout.close = frame(halfClose, top + .5 - halfClose * .98, vw => Math.min(.1, vw * .27), arc(.1, .32));
+    } else if (agents.length) {
+      const halfFull = Math.max((top - bottom) / 2 * 1.04, 1.05 / aspect), halfClose = Math.max(.62 / aspect, (top - waist) * .48);
+      layout.full = frame(halfFull, (top + bottom) / 2 + (halfFull - (top - bottom) / 2 * 1.04) * .9, () => .2,
+        (side, row, vw, hh) => new T.Vector3(side * Math.min(vw * .7, 1.05), top - .14 - row * Math.min(.48, hh * .4), -.05));
+      layout.close = frame(halfClose, top - halfClose * .78, () => .15,
+        (side, row, vw, hh) => new T.Vector3(side * Math.min(vw * .74, .78), top - .12 - row * Math.min(.36, hh * .48), -.05));
     } else {
-      // Wide screens: the bust with the head near the top, the brains in two columns beside it.
-      const halfW = agents.length ? .62 : .36;
-      halfH = Math.max(halfW / aspect, (top - waist) * .48);
-      cy = top - halfH * (agents.length ? .78 : .86);
+      const halfH = Math.max(.36 / aspect, (top - waist) * .48);
+      layout.full = layout.close = frame(halfH, top - halfH * .86, () => .15, () => new T.Vector3());
     }
-    const distance = halfH / Math.tan(T.MathUtils.degToRad(camera.fov / 2));
-    camera.position.set(0, cy, distance); camera.lookAt(0, cy, 0); camera.updateProjectionMatrix();
-    const visibleW = halfH * aspect;
-    layout.size = portrait ? Math.min(.1, visibleW * .27) : .15;
-    layout.slots = agents.map((_, i) => {
-      const side = i % 2 ? 1 : -1, row = Math.floor(i / 2);
-      if (portrait) {
-        // One arc over the head, left to right: 4 2 0 | 1 3 5 (the first agents nearest the top).
-        const angle = side * (.3 + row * .6), rx = visibleW * .8, ry = Math.min(.32, rx * 1.05);
-        return new T.Vector3(Math.sin(angle) * rx, headY + .1 + Math.cos(angle) * ry, -.05);
-      }
-      const x = side * Math.min(visibleW * .74, .78), y = top - .12 - row * Math.min(.36, halfH * .48);
-      return new T.Vector3(x, y, -.05);
-    });
+    placeCamera();
     const unit = height / (2 * Math.tan(T.MathUtils.degToRad(camera.fov / 2)));
     for (const b of brains) b.points.material.uniforms.uPixel.value = unit;
     headBrain.material.uniforms.uPixel.value = unit;
@@ -557,7 +650,41 @@ export async function createPortrait(canvas, signal, {quality = 'high', agents =
   const anchors = brains.map(() => ({x: 0, y: 0}));
   const projected = new T.Vector3();
   const control = new T.Vector3();
-  let last = 0;
+  let last = 0, speech = 0, spokeAt = -Infinity, talk = 0, loudAvg = 0, beatAt = -Infinity, leader = 0;
+  const gY = new T.Vector3(0, 1, 0), gAxis = new T.Vector3(), gq = new T.Quaternion();
+  // Hands that talk: while Hamroh speaks the forearms come up in front of the body and move with
+  // the speech, the way people explain with their hands: a downward beat on each stressed syllable
+  // (a jump in loudness), palms turning up and opening outward as a thought unfolds, one hand
+  // leading for a few seconds and then the other. Silent, the arms sink back into the breathing.
+  function gestures(now, dt, level) {
+    talk += ((now - spokeAt < .8 ? 1 : 0) - talk) * Math.min(1, dt * (talk < .5 ? 2.4 : 1.3));
+    loudAvg += (level - loudAvg) * Math.min(1, dt * 2.5);
+    const phrase = Math.floor(now / 3.7);
+    const hash = Math.abs(Math.sin(phrase * 12.9898) * 43758.5453) % 1;
+    leader = hash < .5 ? 0 : 1;
+    const both = hash > .8;
+    if (talk > .3 && level > loudAvg * 1.3 + .05 && now - beatAt > .32) {
+      beatAt = now;
+      for (const [i, g] of gesture.entries()) if (i === leader || both || Math.sin(now * 7.1) > .6) g.kick = 1;
+    }
+    gesture.forEach((g, i) => {
+      const side = i === 0 ? 1 : -1, phase = i * 2.1;
+      g.lead += ((i === leader || both ? 1 : .6) - g.lead) * Math.min(1, dt * 1.5);
+      g.kick *= Math.exp(-dt * 5.5);
+      g.beat += (g.kick - g.beat) * Math.min(1, dt * 22);
+      const lift = talk * g.lead * (.78 + .22 * Math.sin(now * .9 + phase));
+      const open = talk * g.lead * Math.max(0, .45 + .55 * Math.sin(now * .55 + phase * 1.7));
+      const beat = talk * g.beat;
+      // Upper arm: a little forward and out from the side.
+      g.arm.setFromAxisAngle(X, -.5 * lift).premultiply(gq.setFromAxisAngle(Z, side * (.06 * lift + .1 * open)));
+      // Forearm: up in front of the body, swinging outward to open; the beat drops it a little.
+      g.fore.setFromAxisAngle(X, -(1.25 * lift - .38 * beat)).premultiply(gq.setFromAxisAngle(gY, side * (.3 * open - .25 * lift)));
+      // Hand: the palm turns up about the forearm and the wrist flicks with the beat.
+      gAxis.set(0, -1, 0).applyQuaternion(g.fore);
+      g.hand.setFromAxisAngle(gAxis, -side * (1.1 * open + .35 * lift)).premultiply(gq.setFromAxisAngle(X, -.3 * lift + .4 * beat));
+    });
+  }
+  const lips = {open: 0, round: 0, wide: 0, fricative: 0, closed: 0};
   // Additive points pile up when a brain is small on screen: dim them by their on-screen size.
   const gainFor = (worldWidth, at, count) => {
     const px = worldWidth * (height / 2 / Math.tan(T.MathUtils.degToRad(camera.fov / 2))) / Math.max(.1, camera.position.distanceTo(at));
@@ -578,21 +705,40 @@ export async function createPortrait(canvas, signal, {quality = 'high', agents =
     voice.value = p.jaw;
     glass.value = 1;
 
+    // The camera eases in to the bust while Hamroh speaks and stays there while the conversation goes
+    // on (the answer, then listening); after a longer quiet it goes back out to the whole figure.
+    if (p.jaw > .04 || p.mouth) spokeAt = now;
+    const wantClose = now - spokeAt < 12 ? 1 : 0;
+    layout.focus += (wantClose - layout.focus) * Math.min(1, dt * (wantClose ? .9 : .4));
+    placeCamera();
+
+    gestures(now, dt, p.jaw);
     pose(now, {yaw: p.x, pitch: p.y + d * .3 - bounce * .08, roll: p.roll + d * .05 - s * .02 + cry * .03 * Math.sin(now * 2.1)}, {nod: d * .12});
     for (const eye of eyeParts) eye.rotation.set(-(p.eyeY * .24 + d * .09), p.eyeX * .33, 0, 'YXZ');
 
     weights.fill(0);
+    // Speech: with a measured voice the lips take each sound's shape ("a" opens, "o"/"u" round,
+    // "i"/"e" spread, "s"/"sh" bare the teeth, "m"/"b"/"p" close); without one, the jaw follows loudness.
+    speech += ((p.mouth ? 1 : 0) - speech) * Math.min(1, dt * 10);
+    if (p.mouth) Object.assign(lips, p.mouth);
+    const loud = .55 + .45 * Math.min(1, p.jaw * 1.6), g = speech;
+    const talkJaw = g * (.06 + .62 * lips.open + .2 * lips.round + .1 * lips.wide) * loud * (1 - .85 * lips.closed) * (1 - .55 * lips.fricative);
+    const jaw = talkJaw + (1 - g) * p.jaw * .78;
+    const round = g * lips.round * (1 - lips.closed * .5) + (1 - g) * p.roundness;
     set('browInnerUp', d * .98 + s * .1); set('jawForward', a * .52);
-    set('jawOpen', p.jaw * .78 + s * .29 + d * .074 + laugh * .18 + bounce * .3);
-    set('mouthFunnel', p.roundness * .67); set('mouthPucker', p.roundness * .23 + d * .14);
-    set('mouthShrugLower', d * .76); set('mouthRollLower', a * .33);
+    set('jawOpen', jaw + s * .29 + d * .074 + laugh * .18 + bounce * .3);
+    set('mouthFunnel', round * .7); set('mouthPucker', round * .4 * (1 - lips.open * g) + d * .14);
+    set('mouthShrugLower', d * .76); set('mouthRollLower', a * .33 + g * lips.fricative * .15);
+    set('mouthClose', g * lips.closed * talkJaw * 2);
     for (const side of ['L', 'R']) {
       const sideSet = (key, v) => set(key + '_' + side, v);
-      sideSet('mouthSmile', s * (side === 'L' ? 1 : .92)); sideSet('cheekSquint', s * .94 + a * .12);
-      sideSet('mouthDimple', s * .49); sideSet('mouthUpperUp', s * .39 + a * .16);
+      sideSet('mouthSmile', s * (side === 'L' ? 1 : .92) + g * lips.wide * .15); sideSet('cheekSquint', s * .94 + a * .12);
+      sideSet('mouthDimple', s * .49); sideSet('mouthUpperUp', s * .39 + a * .16 + g * lips.fricative * .4 * (1 - lips.closed));
       sideSet('eyeSquint', s * .45 + a * .68 + laugh * .35 + cry * .4); sideSet('eyeBlink', p.blink + d * .12 + cry * .18);
       sideSet('browDown', a * (side === 'L' ? 1 : .89) + d * .17);
-      sideSet('noseSneer', a * .61); sideSet('mouthPress', a * .9);
+      sideSet('noseSneer', a * .61); sideSet('mouthPress', a * .9 + g * lips.closed * .55);
+      sideSet('mouthStretch', g * (lips.wide * .5 + lips.fricative * .35));
+      sideSet('mouthLowerDown', g * (lips.fricative * .35 + lips.open * .3) * (1 - lips.closed));
       sideSet('mouthFrown', d * .98 + a * .22); sideSet('browOuterUp', s * .17);
       sideSet('eyeWide', p.attention * .13);
     }

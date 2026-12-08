@@ -17,7 +17,8 @@ import { ApiError } from "@ezo/shared";
 import { api } from "../api";
 import { listenOnce, speak as browserSpeak, speechRecognitionSupported, stopSpeaking, type ListenHandlers } from "../speech";
 import { createLevelMeter, levelFromSamples } from "@ezo/avatar";
-import { publishVoiceLevel } from "./level";
+import { publishMouthShape, publishVoiceLevel } from "./level";
+import { voiceFromSamples, createMouthTracker } from "./mouth";
 import { DEFAULT_VAD, rmsOf, speakingSeconds, vadStart, vadStep } from "./vad";
 
 export type EngineKind = "server" | "browser";
@@ -273,12 +274,15 @@ function playBlob(blob: Blob): Promise<void> {
     currentAudio = audio;
     let frame = 0;
     let meter: ReturnType<typeof createLevelMeter> = null;
+    const mouth = createMouthTracker();
     audio.onplaying = () => {
-      // Hamroh's humanoid follows its own voice (where the browser can measure it).
+      // Hamroh's humanoid follows its own voice (where the browser can measure it): loudness
+      // for the jaw, the spectrum for the lips' shape.
       meter ??= createLevelMeter(audio);
       const tick = () => {
         if (!meter) return;
         publishVoiceLevel(meter.read());
+        publishMouthShape(mouth.update(voiceFromSamples(meter.samples, meter.sampleRate), performance.now()));
         frame = requestAnimationFrame(tick);
       };
       if (meter && !frame) frame = requestAnimationFrame(tick);
@@ -292,6 +296,7 @@ function playBlob(blob: Blob): Promise<void> {
       meter?.close();
       meter = null;
       publishVoiceLevel(0);
+      publishMouthShape(null);
       // The shared element is reused for the next reply: drop this reply's handlers.
       audio.onplaying = audio.onended = audio.onpause = audio.onerror = null;
       URL.revokeObjectURL(url);

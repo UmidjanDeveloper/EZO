@@ -6,10 +6,10 @@ CC BY-NC 4.0, Meta Platforms). The clip stores world positions and world quatern
 (x, y, z, w) per joint at 120 fps.
 
 What this writes is not the raw capture: for a calm 10.5 s stretch where the actor stands with
-the hands down, each joint's world rotation relative to its first frame (a delta), with the body's
-slow turning taken out so the actor always faces +Z, resampled to 30 fps and looped with a
-cross-fade. The web humanoid multiplies these deltas onto its own pose, so any body (here Geno)
-breathes and shifts its weight the way the actor did.
+the hands down, each joint's world rotation relative to its average over the clip (a delta),
+with the body's slow turning taken out so the actor always faces +Z, resampled to 30 fps and
+looped with a cross-fade. The web humanoid multiplies these deltas onto its own pose, so any
+body (here Geno) breathes and shifts its weight the way the actor did, centred on its rest pose.
 
 Usage:
     python scripts/humanoid/extract_idle_motion.py <standing.npz> \
@@ -130,6 +130,12 @@ def main(source: str, target: str) -> None:
         looped[k] = nlerp(delta[frames + k], delta[k], w)
         looped_root[k] = root[frames + k] * (1 - w) + root[k] * w
     looped_root -= looped_root.mean(0)
+    # Centre the loop: deltas are taken against the clip's average posture rather than its first
+    # frame, so the body sways evenly around its rest pose instead of leaning to one side.
+    for j in range(looped.shape[1]):
+        mean = looped[:, j].mean(0)
+        mean /= np.linalg.norm(mean)
+        looped[:, j] = qmul(looped[:, j], qinv(mean))
 
     quats = np.round(looped.reshape(-1) * 32767).astype("<i2")
     offsets = np.round(looped_root.reshape(-1) * 10000).astype("<i2")  # 0.1 mm

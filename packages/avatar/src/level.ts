@@ -32,6 +32,9 @@ export function syntheticSpeech(time: number): number {
 export interface LevelMeter {
   read(): number;
   close(): void;
+  /** The samples behind the last `read()` and their rate (for mouth shapes). */
+  readonly samples: Float32Array;
+  readonly sampleRate: number;
 }
 
 type CapturableMedia = HTMLMediaElement & { captureStream?: () => MediaStream; mozCaptureStream?: () => MediaStream };
@@ -68,6 +71,8 @@ export function createLevelMeter(source: MediaStream | HTMLMediaElement): LevelM
     const samples = new Float32Array(analyser.fftSize);
     const opened = context;
     return {
+      samples,
+      sampleRate: context.sampleRate,
       read() {
         analyser.getFloatTimeDomainData(samples);
         return levelFromSamples(samples);

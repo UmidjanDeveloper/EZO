@@ -5,6 +5,7 @@
 
 import type { LanguageCode, RealtimeProvider } from "@ezo/shared";
 import { ApiError } from "@ezo/shared";
+import type { MouthShape } from "./mouth";
 
 export type LivePhase = "connecting" | "listening" | "thinking" | "speaking";
 export type LiveEndReason = "stopped" | "time-limit" | "idle" | "provider-ended" | "goodbye";
@@ -14,6 +15,8 @@ export interface LiveEvents {
   onPhase(phase: LivePhase): void;
   /** Hamroh's voice loudness 0..1 (for the humanoid's mouth). */
   onLevel(level: number): void;
+  /** Hamroh's mouth shape from its voice (null when silent or unmeasurable). */
+  onMouth?(shape: MouthShape | null): void;
   /** What the user said in the current turn (grows while they speak). */
   onHeard(text: string): void;
   /** What Hamroh is saying in the current reply (grows while it speaks). */
