@@ -176,6 +176,18 @@ class Retriever:
                 break
         return RetrievalResult(sources, mode, diagnostics)
 
+    async def sources_for_chunks(
+        self, session: AsyncSession, chunk_ids: list[uuid.UUID], score: float = 1.0
+    ) -> list[SourceRef]:
+        """Sources for chunks chosen by exact structure (e.g. the article a question names),
+        in the given order; chunks of an old revision or a hidden document are dropped."""
+        rows = await self._load(session, chunk_ids)
+        return [
+            _to_source(*rows[chunk_id], _Candidate(chunk_id, fused=score))
+            for chunk_id in chunk_ids
+            if chunk_id in rows
+        ]
+
     async def _load(
         self, session: AsyncSession, chunk_ids: list[uuid.UUID]
     ) -> dict[

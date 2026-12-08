@@ -39,7 +39,13 @@ from ezo_api.documents.compare import compare_texts
 from ezo_api.knowledge.retrieval.sources import SourceRef, number_sources
 from ezo_api.official.base import OfficialSourceError
 from ezo_api.official.collections import COLLECTIONS
-from ezo_api.official.lookup import find_act, lexuz_document_link, named_act
+from ezo_api.official.lookup import (
+    act_number,
+    article_number,
+    find_act,
+    lexuz_document_link,
+    named_act,
+)
 from ezo_api.official.sync import official_knowledge_ids
 from ezo_api.tools.official_tools import revision_texts
 from ezo_api.translation.translit import to_cyrillic
@@ -94,6 +100,11 @@ NO_SOURCES_NOTE = (
     "(EZO_OFFICIAL_SOURCES=lexuz in .env, after reviewing its terms); then Hamroh reads the core "
     "acts (“hokimiyat uchun asosiy qonunlarni o‘rgan”) and any act a question names."
 )
+UNKNOWN_NUMBER_NOTE = (
+    "The user named the official number {number}. None of the acts Hamroh has read has this "
+    "number, and LEX.UZ cannot be searched by number. Say so plainly, do not guess which act "
+    "it is, and ask for the act's LEX.UZ link or its exact title."
+)
 NO_MATCH_NOTE = (
     "The synchronized official documents contain nothing relevant to this question. Say so; do "
     "not answer from memory as if it were official. Suggest synchronizing the relevant act."
@@ -123,6 +134,7 @@ class LegalResearchAgent(Agent):
         text = ctx.turn.text
         norm = normalize(text)
         link = lexuz_document_link(text)
+        fresh: set[str] = set()
         if "lexuz" in tools.services.settings.official_sources:
             if wants_collection(text):
                 await self._start_collection(ctx, gathered)
@@ -135,22 +147,35 @@ class LegalResearchAgent(Agent):
                     lexuz_id=link[0],
                     language=link[1],
                 ):
-                    await self._sync_act(ctx, gathered, link[0], link[1])
+                    await self._sync_act(ctx, gathered, link[0], link[1], fresh=fresh)
             else:
-                await self._fetch_named_act(ctx, gathered)
+                await self._fetch_named_act(ctx, gathered, fresh)
         elif link:
             gathered.notes.append("LEX.UZ live import is disabled on this server.")
         if not await official_knowledge_ids(tools.session, tools.user_id, include_outdated=True):
-            gathered.notes.append(NO_SOURCES_NOTE)
+            number = act_number(text)
+            if number and "lexuz" in tools.services.settings.official_sources:
+                gathered.notes.append(UNKNOWN_NUMBER_NOTE.format(number=number))
+            else:
+                gathered.notes.append(NO_SOURCES_NOTE)
             return gathered
+        # The one act the question means (its link, official number or name), so the search
+        # and the named article come from that act and not from whichever act ranks first.
+        scope = link or await _stored_act(tools, text)
+        number = act_number(text)
+        if scope is None and number and named_act(text) is None:
+            gathered.notes.append(UNKNOWN_NUMBER_NOTE.format(number=number))
         include_outdated = bool(_HISTORY.search(norm))
         args: dict[str, Any] = {
             "query": text[:500],
             "limit": 5,
-            "include_outdated": include_outdated or bool(link),
+            "include_outdated": include_outdated or bool(scope),
         }
-        if link:
-            args.update(lexuz_id=link[0], language=link[1])
+        if scope:
+            args.update(lexuz_id=scope[0], language=scope[1])
+            article = article_number(text)
+            if article:
+                args["article"] = article
         sources = await run_tool(gathered, tools, "official_search", args)
         if not sources:
             gathered.notes.append(NO_MATCH_NOTE)
@@ -159,6 +184,15 @@ class LegalResearchAgent(Agent):
         changed = False
         checked: list[str] = []
         for legal_id in _distinct_legal_ids(sources)[:MAX_LIVE_CHECKS]:
+            legal = await tools.session.get(LegalDocument, uuid.UUID(legal_id))
+            if legal is not None and legal.source_doc_id in fresh:
+                # Read from LEX.UZ seconds ago in this turn: a second fetch adds nothing.
+                checked.append(
+                    f"{legal.document_number or legal.title[:80]}: read live from LEX.UZ for "
+                    f"this question at {legal.last_retrieved_at}; repeat its status line "
+                    "exactly as the source header states it."
+                )
+                continue
             result = await call_tool(
                 gathered, tools, "verify_official_document", {"legal_document_id": legal_id}
             )
@@ -242,7 +276,9 @@ class LegalResearchAgent(Agent):
             "it (e.g. “Oila kodeksi bo‘yicha …”)."
         )
 
-    async def _fetch_named_act(self, ctx: GatherContext, gathered: Gathered) -> None:
+    async def _fetch_named_act(
+        self, ctx: GatherContext, gathered: Gathered, fresh: set[str]
+    ) -> None:
         """The question names an act Hamroh has not read yet: find it on LEX.UZ and read it now
         (one act per question; about 15–30 s)."""
         tools = ctx.tools
@@ -282,7 +318,7 @@ class LegalResearchAgent(Agent):
         gathered.tool_calls.append(
             {"tool": "lexuz_find", "ok": True, "summary": f"{hit.source_doc_id}", "error": None}
         )
-        await self._sync_act(ctx, gathered, hit.source_doc_id, "uz", title=hit.title)
+        await self._sync_act(ctx, gathered, hit.source_doc_id, "uz", title=hit.title, fresh=fresh)
 
     async def _sync_act(
         self,
@@ -292,6 +328,7 @@ class LegalResearchAgent(Agent):
         language: str,
         *,
         title: str | None = None,
+        fresh: set[str] | None = None,
     ) -> None:
         tools = ctx.tools
         if tools.on_activity is not None:
@@ -314,6 +351,8 @@ class LegalResearchAgent(Agent):
                 }
             )
             if ok:
+                if fresh is not None:
+                    fresh.add(doc_id)
                 label = f"«{title}» (LEX.UZ {doc_id})" if title else f"document {doc_id}"
                 gathered.notes.append(
                     f"Hamroh just read {label} from LEX.UZ for "
@@ -352,3 +391,40 @@ def _distinct_legal_ids(sources: list[SourceRef]) -> list[str]:
         if value and value not in ids:
             ids.append(str(value))
     return ids
+
+
+async def _stored_act(tools: Any, text: str) -> tuple[str, str] | None:
+    """The LEX.UZ act Hamroh has already read that the question names by its official
+    number or its title; None when the question names none (or several match equally)."""
+    number = act_number(text)
+    act = named_act(text)
+    if number is None and act is None:
+        return None
+    rows = (
+        await tools.session.scalars(
+            select(LegalDocument).where(
+                LegalDocument.user_id == tools.user_id,
+                LegalDocument.connector == "lexuz",
+                LegalDocument.duplicate_of_id.is_(None),
+            )
+        )
+    ).all()
+    if number is not None:
+        by_number = [r for r in rows if act_number(r.document_number or "") == number]
+        if by_number:
+            best = min(by_number, key=lambda r: (r.status != "in_force", r.language != "uz"))
+            return best.source_doc_id, best.language
+    if act is not None and act.queries():
+        want = to_cyrillic(act.queries()[0]).lower()
+        named = [r for r in rows if want in to_cyrillic(r.title or "").lower()]
+        if named:
+            best = min(
+                named,
+                key=lambda r: (
+                    not to_cyrillic(r.title or "").lower().strip(' «»"').endswith(want),
+                    r.status != "in_force",
+                    len(r.title or ""),
+                ),
+            )
+            return best.source_doc_id, best.language
+    return None

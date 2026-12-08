@@ -215,3 +215,46 @@ async def test_admin_signs_in_with_the_configured_password_without_signing_up(
 async def test_the_admin_password_does_nothing_when_unset(api: AsyncClient) -> None:
     bad = await api.post("/api/auth/login", json={"email": "owner@ezo.local", "password": ""})
     assert bad.status_code in (401, 422)
+
+
+async def test_an_employee_never_sees_or_changes_the_hokims_chancery(api: AsyncClient) -> None:
+    """Closed records: the hokim's appeals and tasks are the hokim's own; an employee's list
+    is empty and a direct change by id looks like a missing record."""
+    admin = await _admin(api)
+    await _signup(api, "hokim@hokimiyat.uz", "Hokim Aka")
+    await _signup(api, "xodim@hokimiyat.uz", "Xodim Uka")
+    for email, role in (("hokim@hokimiyat.uz", "hokim"), ("xodim@hokimiyat.uz", "user")):
+        user_id = await _user_id(api, admin, email)
+        made = await api.patch(
+            f"/api/admin/users/{user_id}", headers=admin, json={"status": "active", "role": role}
+        )
+        assert made.status_code == 200, made.text
+    hokim = await _login(api, "hokim@hokimiyat.uz")
+    staff = await _login(api, "xodim@hokimiyat.uz")
+
+    appeal = await api.post(
+        "/api/chancery/appeals",
+        headers=hokim,
+        json={"applicant": "Fuqaro A.", "summary": "Yopiq murojaat: yer masalasi"},
+    )
+    task = await api.post(
+        "/api/chancery/tasks", headers=hokim, json={"title": "Yopiq topshiriq: hisobot tayyorlash"}
+    )
+    assert appeal.status_code == 201 and task.status_code == 201, appeal.text + task.text
+
+    assert (await api.get("/api/chancery/appeals", headers=staff)).json() == []
+    assert (await api.get("/api/chancery/tasks", headers=staff)).json() == []
+    change = await api.patch(
+        f"/api/chancery/tasks/{task.json()['id']}", headers=staff, json={"status": "done"}
+    )
+    assert change.status_code == 404
+    close = await api.patch(
+        f"/api/chancery/appeals/{appeal.json()['id']}", headers=staff, json={"status": "closed"}
+    )
+    assert close.status_code == 404
+    # Nor can the employee open the people list or the technical admin routes.
+    assert (await api.get("/api/admin/users", headers=staff)).status_code == 403
+    # The hokim still sees both, unchanged.
+    [kept] = (await api.get("/api/chancery/tasks", headers=hokim)).json()
+    assert kept["status"] == "open"
+    assert len((await api.get("/api/chancery/appeals", headers=hokim)).json()) == 1

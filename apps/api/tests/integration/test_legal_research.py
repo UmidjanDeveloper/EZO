@@ -297,3 +297,47 @@ async def test_lexuz_link_imports_only_the_linked_act(
     assert f"/docs/{LRU_682}" in legal.site.log
     citations = events[-1][1]["message"]["metadata"]["citations"]
     assert [citation["url"] for citation in citations] == [f"https://lex.uz/docs/{LRU_682}"]
+
+
+async def test_an_official_number_scopes_the_search_and_its_article_comes_first(
+    legal: Legal, fake_anthropic: FakeProvider
+) -> None:
+    """ "O'RQ-682 … 1-moddasi": the act is found by its number among the acts Hamroh has read
+    and the named article is the first source, not whatever ranks first by keywords."""
+    await sync(legal, LRU_682)
+    fake_anthropic.reply = "Qonunning maqsadi [1]."
+    events = await stream_chat(
+        legal.client, message="O'RQ-682 qonunining 1-moddasini iqtibos bilan ayt."
+    )
+    citation = events[-1][1]["message"]["metadata"]["citations"][0]
+    assert (citation.get("heading") or "").startswith("1-modda")
+    assert citation["extra"]["legal"]["document_number"] == "O‘RQ-682"
+    system = system_of(fake_anthropic)
+    assert system.index("1-modda. Ushbu Qonunning maqsadi") < system.index("2-modda.")
+
+
+async def test_an_unknown_official_number_is_not_guessed(
+    legal: Legal, fake_anthropic: FakeProvider
+) -> None:
+    await stream_chat(legal.client, message="O'RQ-999 qonunining 2-moddasi nima deydi?")
+    system = system_of(fake_anthropic)
+    assert "official number ЎРҚ-999" in system and "ask for the act's LEX.UZ link" in system
+    assert legal.site.log == []  # LEX.UZ cannot be searched by number: nothing was fetched
+
+    await sync(legal, LRU_682)
+    await stream_chat(legal.client, message="O'RQ-999 qonunining 2-moddasi nima deydi?")
+    assert "official number ЎРҚ-999" in system_of(fake_anthropic)
+
+
+async def test_an_act_read_for_this_question_is_not_fetched_twice(
+    legal: Legal, fake_anthropic: FakeProvider
+) -> None:
+    fake_anthropic.reply = "Rasmiy e’lon qilish [1]."
+    await stream_chat(
+        legal.client,
+        message=f"https://lex.uz/docs/{LRU_682} hujjatining 2-moddasida nima deyilgan?",
+    )
+    assert legal.site.log.count(f"/docs/{LRU_682}") == 1
+    system = system_of(fake_anthropic)
+    assert "read live from LEX.UZ for this question" in system
+    assert "live verification FAILED" not in system

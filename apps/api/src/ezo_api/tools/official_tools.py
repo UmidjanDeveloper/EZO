@@ -12,10 +12,12 @@ import uuid
 from typing import Any, ClassVar
 
 from pydantic import BaseModel, Field
+from sqlalchemy import or_, select
 
-from ezo_api.db.models import LegalDocument, LegalRevision
+from ezo_api.db.models import KnowledgeChunk, LegalDocument, LegalRevision
 from ezo_api.knowledge.retrieval.sources import SourceRef
 from ezo_api.official.legal_text import query_variants
+from ezo_api.official.lookup import article_heading, article_number
 from ezo_api.official.registry import CONNECTORS
 from ezo_api.official.sync import legal_documents_for, official_knowledge_ids
 from ezo_api.tools.base import Tool, ToolContext, ToolResult
@@ -97,6 +99,12 @@ class OfficialSearchArgs(BaseModel):
     limit: int = Field(default=5, ge=1, le=10)
     lexuz_id: str | None = None
     language: str | None = None
+    article: int | None = Field(
+        default=None,
+        ge=1,
+        le=5000,
+        description="Article number the question asks about; with lexuz_id its text comes first",
+    )
     include_outdated: bool = Field(
         default=False, description="Also search repealed/expired acts (history questions)"
     )
@@ -131,7 +139,13 @@ class OfficialSearchTool(Tool[OfficialSearchArgs]):
                 key = source.chunk_id or source.document_id
                 if key not in found or source.score > found[key].score:
                     found[key] = source
-        sources = sorted(found.values(), key=lambda s: s.score, reverse=True)[: args.limit]
+        ranked = sorted(found.values(), key=lambda s: s.score, reverse=True)
+        # One act and a named article: that article's own text comes first, whatever the
+        # keyword ranking says (an article heading is short and ties with chapter titles).
+        article = args.article or article_number(args.query)
+        pinned = await article_sources(ctx, ids, article) if article and args.lexuz_id else []
+        keys = {s.chunk_id for s in pinned}
+        sources = (pinned + [s for s in ranked if s.chunk_id not in keys])[: args.limit]
         legal = await legal_documents_for(
             ctx.session, ctx.user_id, [s.document_id for s in sources if s.document_id]
         )
@@ -159,6 +173,37 @@ class OfficialSearchTool(Tool[OfficialSearchArgs]):
             data={"documents": len({s.document_id for s in enriched})},
             sources=enriched,
         )
+
+
+MAX_ARTICLE_CHUNKS = 3
+
+
+async def article_sources(
+    ctx: ToolContext, document_ids: frozenset[uuid.UUID], article: int
+) -> list[SourceRef]:
+    """The chunks that hold one article of the given act(s), in reading order."""
+    rows = (
+        await ctx.session.execute(
+            select(KnowledgeChunk.id, KnowledgeChunk.meta)
+            .where(
+                KnowledgeChunk.user_id == ctx.user_id,
+                KnowledgeChunk.document_id.in_(document_ids),
+                or_(
+                    KnowledgeChunk.text.contains(f"{article}-модда"),
+                    KnowledgeChunk.text.contains(f"{article}-modda"),
+                    KnowledgeChunk.text.contains(f"Статья {article}"),
+                ),
+            )
+            .order_by(KnowledgeChunk.document_id, KnowledgeChunk.chunk_index)
+        )
+    ).all()
+    ids = [
+        chunk_id
+        for chunk_id, meta in rows
+        if article_heading(str((meta or {}).get("heading") or ""), article)
+    ]
+    sources = await ctx.services.retriever.sources_for_chunks(ctx.session, ids)
+    return sources[:MAX_ARTICLE_CHUNKS]
 
 
 class VerifyOfficialArgs(BaseModel):
