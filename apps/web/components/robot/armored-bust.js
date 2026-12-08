@@ -526,10 +526,13 @@ export async function createPortrait(canvas, signal, {quality = 'high', agents =
     const g = speech;
     const level = g * (.1 + .7 * lips.open + .25 * lips.round + .2 * lips.wide) * (1 - .85 * lips.closed) + (1 - g) * p.jaw;
     weights.fill(0);
-    morph('jawOpen', level * .61 + bounce * .21 + s * .12);
+    const jaw = T.MathUtils.clamp(level * .61 + bounce * .21 + s * .12, 0, 1);
+    morph('jawOpen', jaw);
     morph('mouthFunnel', (g * lips.round + (1 - g) * p.roundness) * .68);
     morph('mouthPucker', g * lips.round * .25);
-    morph('mouthClose', g * lips.closed * .75);
+    // mouthClose only draws the lips together over an open jaw; past the jaw's opening it pushes the
+    // lower lip up through the upper one, so it never exceeds the jaw.
+    morph('mouthClose', Math.min(g * lips.closed * .75, jaw));
     morph('mouthShrugLower', d * .61);
     morph('browInnerUp', d * .83 + p.attention * .12);
     for (const side of ['L', 'R']) {
