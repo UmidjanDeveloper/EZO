@@ -2,12 +2,12 @@
 
 import { createVoiceFrame, EzoAvatar, toAvatarState, type AvatarState, type Framing, type Gaze, type VoiceFrame } from "@ezo/avatar";
 import { cn } from "@ezo/ui";
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { EzoState } from "@/lib/ezo-state";
 import { useI18n } from "@/lib/i18n/context";
 import { subscribeVoiceLevel } from "@/lib/voice/level";
 import { NeuralAgents, STAGE_AGENTS } from "./NeuralAgents";
-import type { createPortrait } from "./neural-portrait";
+import type { Portrait } from "./future-humanoid";
 import type { Mood } from "./stage";
 
 interface EzoHumanoidProps {
@@ -32,7 +32,11 @@ interface EzoHumanoidProps {
   onAvatar?: (avatar: EzoAvatar | null) => void;
 }
 
-/** The voice controller drives the same approved portrait in chat and live talk. */
+/**
+ * Hamroh's future humanoid (a three.js stage: glass body with a glowing nervous system, a brain
+ * under a glass cranium, real motion-capture breathing) driven by the voice controller in chat and
+ * live talk. On the voice stage the agents' brains float around it and feed its brain.
+ */
 export function EzoHumanoid({ state, framing = "bust", showAgents = false, activeAgent, mood, className, label, frame = false, followPointer = false, onPointerGaze, onAvatar }: EzoHumanoidProps) {
   const { m, language } = useI18n();
   const agentIndex = STAGE_AGENTS.findIndex(agent => agent.id === activeAgent);
@@ -45,6 +49,8 @@ export function EzoHumanoid({ state, framing = "bust", showAgents = false, activ
   const onAvatarRef = useRef(onAvatar);
   const onPointerGazeRef = useRef(onPointerGaze);
   const labels = useMemo(() => words(m), [m]);
+  const agentLabels = useRef<(HTMLDivElement | null)[]>([]);
+  const [live, setLive] = useState(false);
   useEffect(() => { agentRef.current = agentIndex; }, [agentIndex]);
   useEffect(() => { moodRef.current = mood; }, [mood]);
 
@@ -62,7 +68,7 @@ export function EzoHumanoid({ state, framing = "bust", showAgents = false, activ
     const canvas = canvasRef.current;
     if (!canvas) return;
     const abort = new AbortController();
-    let surface: Awaited<ReturnType<typeof createPortrait>> | undefined;
+    let surface: Portrait | undefined;
     let avatar: EzoAvatar | undefined;
     let unsubscribe: (() => void) | undefined;
     let voiceFrame: VoiceFrame | undefined;
@@ -76,9 +82,12 @@ export function EzoHumanoid({ state, framing = "bust", showAgents = false, activ
 
     async function mount(element: HTMLCanvasElement) {
       try {
-        const { createPortrait } = await import("./neural-portrait");
+        const { createPortrait } = await import("./future-humanoid");
         if (abort.signal.aborted) return;
-        surface = await createPortrait(element, abort.signal);
+        // The same rule as the avatar's "auto" quality: small views and dense phone screens get the light build.
+        const rect = element.getBoundingClientRect();
+        const low = (rect.width > 0 && Math.max(rect.width, rect.height) < 260) || (window.devicePixelRatio ?? 1) > 2.5;
+        surface = await createPortrait(element, abort.signal, { quality: low ? "low" : "high", agents: showAgents ? STAGE_AGENTS : [] });
       } catch {
         // The poster remains visible, and the voice control surface still mounts.
       }
@@ -89,8 +98,9 @@ export function EzoHumanoid({ state, framing = "bust", showAgents = false, activ
         renderPortrait: ({ face, look, yaw, pitch, time }) => {
           if (!surface) return;
           const index = agentRef.current;
-          const toX = index < 0 ? yaw * 1.7 : (index % 2 ? .76 : -.76);
-          const toY = index < 0 ? -pitch * 2.3 : (Math.floor(index / 2) - 1) * .38;
+          // Hamroh turns towards the brain that is answering (left or right column, upper rows look up).
+          const toX = index < 0 ? yaw * 1.7 : (index % 2 ? .9 : -.9);
+          const toY = index < 0 ? -pitch * 2.3 : (Math.floor(index / 2) - .6) * .3;
           const ease = element.dataset.motion === "reduced" ? 1 : 1 - Math.exp(-Math.min(.12, Math.max(0, time - lastTime)) * 9);
           lastTime = time;
           targetX += (toX - targetX) * ease;
@@ -104,12 +114,17 @@ export function EzoHumanoid({ state, framing = "bust", showAgents = false, activ
             jaw: face.mouth, roundness: face.mouth * (.5 + .3 * Math.sin(time * 9)),
             blink: Math.max(face.blink, face.droop), smile: Math.max(0, face.smile, moods.happy * .85),
             sad: Math.max(0, -face.smile, moods.sad * .8), anger: look.work * .12, attention: look.listen + .4 * look.work,
-            laugh: moods.laugh, cry: moods.cry, time });
+            laugh: moods.laugh, cry: moods.cry, time, agent: index, flow: Math.max(look.think, look.work) });
+          surface.anchors.forEach((anchor, i) => {
+            const label = agentLabels.current[i];
+            if (label) { label.style.left = `${anchor.x * 100}%`; label.style.top = `${anchor.y * 100}%`; }
+          });
           element.style.opacity = "1";
           poster.hidden = true;
         },
       });
       element.dataset.points = String(surface?.vertices ?? 0);
+      setLive(Boolean(surface));
       element.dataset.ezoAvatar = surface ? "webgl" : "poster";
       avatar.setState(toAvatarState(stateRef.current));
       avatarRef.current = avatar;
@@ -127,8 +142,9 @@ export function EzoHumanoid({ state, framing = "bust", showAgents = false, activ
       unsubscribe?.(); voiceFrame?.destroy(); avatar?.destroy(); surface?.dispose();
       avatarRef.current = null;
       onAvatarRef.current?.(null);
+      setLive(false);
     };
-  }, [framing, frame]);
+  }, [framing, frame, showAgents]);
 
   const onPointer = followPointer
     ? (event: React.PointerEvent<HTMLDivElement>) => {
@@ -162,14 +178,10 @@ export function EzoHumanoid({ state, framing = "bust", showAgents = false, activ
       onPointerLeave={onLeave}
     >
       {/* One accessible image: the wrapper names Hamroh and the state; the canvas stays decorative. */}
-      <div className={cn("absolute inset-x-0 top-0 flex justify-center", showAgents ? "h-[78%] items-center" : "h-full items-center")}>
-        {/* The shoulders fade out instead of ending on the canvas's straight bottom edge. */}
-        <div className="relative aspect-square max-h-full max-w-full [mask-image:linear-gradient(to_bottom,black_80%,transparent)]" style={{ height: "100%", maxWidth: showAgents ? "63%" : "100%" }}>
-          <div className="absolute inset-0 bg-contain bg-center bg-no-repeat" style={{ backgroundImage: "url(/humanoid/neural.webp)" }} />
-          <canvas ref={canvasRef} className="absolute inset-0 h-full w-full object-contain opacity-0" aria-hidden="true" />
-        </div>
-      </div>
-      {showAgents && <NeuralAgents active={activeAgent} language={language} />}
+      {/* The poster (a still of the same stage) shows until the first 3D frame, or instead of it without WebGL. */}
+      <div className="absolute inset-0 bg-cover bg-top bg-no-repeat" style={{ backgroundImage: `url(/humanoid/${showAgents ? "future" : "future-solo"}.webp)` }} />
+      <canvas ref={canvasRef} className="absolute inset-0 h-full w-full opacity-0 transition-opacity duration-700" aria-hidden="true" />
+      {showAgents && <NeuralAgents active={activeAgent} language={language} labels={agentLabels} live={live} />}
       {frame ? <div ref={frameRef} className="pointer-events-none absolute inset-0" data-testid="voice-frame" /> : null}
     </div>
   );

@@ -1,5 +1,68 @@
 # EZO's humanoid face and trilingual voice
 
+## Future humanoid (2026-12-08, owner request)
+
+The owner asked for a far stronger humanoid built with
+[AI4AnimationPy](https://github.com/facebookresearch/ai4animationpy). They also wanted small
+brains (the agents) around it, feeding its own brain. AI4AnimationPy is a Python/PyTorch
+framework with a desktop renderer, so it cannot run in a browser. Hamroh uses its **assets**
+instead, drawn by our own three.js stage (`apps/web/components/robot/future-humanoid.js`).
+
+**Body**
+- The Geno character from AI4AnimationPy.
+- Its legs and blank head are dropped and its arms hang.
+- It is drawn as dark glass with thin luminous contour veins.
+- It dissolves into rising sparks at the waist.
+
+**Motion**
+- Real motion capture: 9 s of an actor standing (AI4AnimationPy's Cranberry take).
+- `scripts/humanoid/extract_idle_motion.py` turns the take into per-joint rotation changes,
+  with the actor's slow turning taken out, and loops it.
+- The stage multiplies these onto Geno's pose, so the figure breathes and shifts its weight
+  the way a person does.
+
+**Nervous system**
+- About 1,500 glowing points run along the spine and arms, carried by the bones and seen
+  through the glass.
+- Light pulses run out from the head while Hamroh speaks.
+- They run back in while it thinks or works.
+
+**Head**
+- Our expressive face rig (ARKit blendshapes) drives the laughing, glad, sad and crying moods,
+  with tears.
+- The irises glow and follow the gaze.
+- A glass cranium shows a living particle brain.
+
+**Agents**
+- Six particle brains float around the figure: two columns on wide screens, one arc over the
+  head on tall phone screens.
+- From each brain a stream of light flows into the head's brain, all the time.
+- When an agent answers, its brain grows and glows, its stream floods, and the body's veins
+  and the head's brain take its colour.
+- Hamroh turns to look at it.
+- The HTML labels follow the 3D brains.
+
+**Glow**
+- A bloom pass, earned at runtime: it turns on after 40 fast frames, so software rendering
+  (CI's SwiftShader) never pays for it.
+- `data-glow` on the canvas says whether it is on.
+
+**Budgets**
+- Points are counted as all drawn vertices.
+- Voice stage: 27,893 points at high quality, 19,090 at low quality (phones).
+- Both are within the unchanged 50,000 / 20,000 budgets.
+
+**Licence**
+- The two AI4AnimationPy assets are CC BY-NC 4.0 (non-commercial).
+- See `THIRD_PARTY_NOTICES.md`.
+
+**Posters**
+- `public/humanoid/future.webp` and `future-solo.webp` are stills of the stage.
+- They show until the first 3D frame, or instead of it without WebGL.
+
+## Earlier designs
+
+
 EZO now appears as a glowing particle humanoid: a head and shoulders drawn from contour
 lines, with a warm "voice light" in the face and mountains of light behind it. The same
 face is used on the web voice stage, on the Windows pill and on the Android voice screen.
