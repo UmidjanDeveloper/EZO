@@ -189,7 +189,8 @@ test("server voice failure falls back to the browser for listening and speaking"
   await page.getByTestId("mode-voice").click();
   await page.getByTestId("voice-toggle").click();
 
-  await expect(page.getByRole("status").filter({ hasText: "Server ovozi hozir ishlamayapti" })).toBeVisible({ timeout: 10_000 });
+  // The stage shows only the humanoid; the fallback notice is announced to screen readers.
+  await expect(page.getByRole("status").filter({ hasText: "Server ovozi hozir ishlamayapti" })).toBeAttached({ timeout: 10_000 });
   await expect(page.getByTestId("voice-stage")).toHaveAttribute("data-engine", "browser");
   // After answering, Optimus listens again (hands-free) and clears the heard line, so check the
   // lasting record: the browser-heard sentence became the conversation, and the reply caption

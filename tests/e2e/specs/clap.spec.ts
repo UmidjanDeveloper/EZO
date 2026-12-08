@@ -116,7 +116,8 @@ test("clap (simulated microphone file): without a voice provider the reply is no
   await expect(row.getByTestId("clap-toggle")).toBeEnabled({ timeout: 20_000 });
   await row.getByTestId("clap-toggle").click();
   await expect(row.getByTestId("clap-heard")).toContainText("Qarsak eshitildi", { timeout: 30_000 });
-  await expect(page.getByRole("status").filter({ hasText: /Ovoz provayderi yo‘q|aytilmadi/ })).toBeVisible({ timeout: 15_000 });
+  // A missing voice is one of the few lines that stays visible on the humanoid-only stage.
+  await expect(page.getByRole("alert").filter({ hasText: /Ovoz provayderi yo‘q|aytilmadi/ })).toBeVisible({ timeout: 15_000 });
   await expect(page.getByTestId("voice-stage").getByTestId("ezo-humanoid")).not.toHaveAttribute("data-state", "speaking");
 });
 
