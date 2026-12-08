@@ -130,3 +130,16 @@ revision and to the raw page exactly as received. Nothing is overwritten or dele
   comes with multi-user accounts.
 - Publication and effective dates are not extracted yet (they are not in the title).
 - Uzbek Latin ↔ Cyrillic search uses a rule-based transliteration of the query.
+
+## Search diagnostics and direct links
+
+The super-admin dashboard includes **Search status**. It shows whether any general
+web provider is configured, the provider order and whether the Lex.uz connector is
+enabled. The live web test sends a fixed public query and uses provider quota.
+Connector activation confirms configuration. A real document retrieval verifies access.
+
+With the Lex.uz connector enabled, paste a document URL such as
+`https://lex.uz/docs/5378966` together with a specific question about its text.
+Hamroh can import that act and limits citation retrieval to the linked document.
+Live Talk forwards skipped legal and explicit web requests to the same backend tool
+path. Test that path with both a legal question and a current-news question.

@@ -426,6 +426,8 @@ class EzoCore:
         hub = services.apis if services is not None else None
         if services is None or hub is None:
             return False
+        if route_web(text).reason == "asks_for_web":
+            return False  # explicit web requests are not silently answered from a data API
         if current == Intent.RESEARCH and (
             services.web_search is not None or _ASKS_FOR_WEB.search(normalize(text))
         ):

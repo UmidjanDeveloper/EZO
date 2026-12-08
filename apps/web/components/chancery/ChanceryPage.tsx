@@ -198,10 +198,14 @@ function Appeals({ rows, onChanged }: { rows: Appeal[] | null; onChanged: () => 
 }
 
 function Tasks({ rows, onChanged }: { rows: GovTask[] | null; onChanged: () => void }) {
-  const { m } = useI18n();
+  const { m, language } = useI18n();
   const t = m.chancery;
   const [form, setForm] = useState({ title: "", assignee: "", due_on: "" });
+  const [taskFilter, setTaskFilter] = useState<"all" | "overdue" | "due_soon" | "done">("all");
   if (rows === null) return <Spinner label={m.common.loading} />;
+  const all = { uz: "Barchasi", en: "All", ru: "Все" }[language];
+  const filters = [["all", all], ["overdue", t.overdue], ["due_soon", t.dueSoon], ["done", t.done]] as const;
+  const visible = rows.filter(task => taskFilter === "all" || task.state === taskFilter);
   return (
     <div className="flex flex-col gap-3">
       <Card className="p-4">
@@ -221,8 +225,16 @@ function Tasks({ rows, onChanged }: { rows: GovTask[] | null; onChanged: () => v
           <Button type="submit" data-testid="task-add">{t.add}</Button>
         </form>
       </Card>
-      {rows.length === 0 ? <p className="text-sm text-ink-muted">{t.emptyTasks}</p> : null}
-      {rows.map((task) => (
+      <div className="flex flex-wrap gap-2" aria-label={t.tasks} role="group">
+        {filters.map(([state, label]) => (
+          <Button key={state} size="sm" variant={taskFilter === state ? "secondary" : "ghost"}
+            aria-pressed={taskFilter === state} onClick={() => setTaskFilter(state)}>
+            {label} ({state === "all" ? rows.length : rows.filter(task => task.state === state).length})
+          </Button>
+        ))}
+      </div>
+      {visible.length === 0 ? <p className="text-sm text-ink-muted">{t.emptyTasks}</p> : null}
+      {visible.map((task) => (
         <Card key={task.id} className="flex flex-wrap items-center gap-2 p-3 text-sm" data-testid="task-row">
           <span className="font-mono text-xs text-ink-faint">{task.number}</span>
           <span className={cn("flex-1", task.status !== "open" && "text-ink-faint line-through")}>{task.title}</span>

@@ -43,7 +43,9 @@ async def legal(database_url: str, providers: dict[str, ModelProvider]) -> Async
     site = FakeSite()
     site.routes[f"/docs/{LRU_682}"] = html(UZ_LATIN)
     services.official.fetcher = site.fetcher()
-    services.official._sleep = Sleeps()
+    sleeps = Sleeps()
+    services.official._sleep = sleeps
+    services.official._clock = sleeps.clock
     try:
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://t") as client:
             yield Legal(client, site, services)
@@ -279,3 +281,19 @@ async def test_the_exact_article_stays_in_the_citation(
     assert "2-modda" in (citation.get("heading") or "") + (citation.get("location") or "")
     assert citation["revision_number"] == 1
     assert citation["extra"]["legal"]["document_number"] == "O‘RQ-682"
+
+
+async def test_lexuz_link_imports_only_the_linked_act(
+    legal: Legal, fake_anthropic: FakeProvider
+) -> None:
+    fake_anthropic.reply = "Rasmiy e’lon qilish [1]."
+    events = await stream_chat(
+        legal.client,
+        message=(
+            f"https://lex.uz/docs/{LRU_682} hujjatida rasmiy eʼlon qilish haqida nima deyilgan?"
+        ),
+    )
+    assert events[0][1]["agent"] == "legal_research"
+    assert f"/docs/{LRU_682}" in legal.site.log
+    citations = events[-1][1]["message"]["metadata"]["citations"]
+    assert [citation["url"] for citation in citations] == [f"https://lex.uz/docs/{LRU_682}"]

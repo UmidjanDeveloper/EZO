@@ -92,7 +92,8 @@ _NOW = re.compile(
 # The user explicitly asks for the internet.
 _ASKS_WEB = re.compile(
     r"(internetdan|internetda|internet orqali|\bgoogle\w*\b|\bweb\w* (qidir|search)|"
-    r"saytlardan|onlayn (qidir|top)|search (the )?(web|internet|online)|look (it )?up online|"
+    r"saytlardan|onlayn (qidir|top)|internet\s+(qidiruvi|qidir|orqali)|"
+    r"search (the )?(web|internet|online)|look (it )?up online|"
     r"\b(find|search|look up|check)\b.{0,60}\b(online|on the internet|on the web)\b|"
     r"найди в интернете|в интернете|поищи в сети|гугл|интернетдан)"
 )

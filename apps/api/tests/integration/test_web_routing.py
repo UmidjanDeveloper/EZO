@@ -122,6 +122,8 @@ async def test_owner_sees_web_search_diagnostics_without_any_provider_call(
         status = (await client.get("/api/status/web-search")).json()
         assert rejected.queries == [] and wiki.queries == []  # status is free
         assert [p["name"] for p in status["chain"]] == ["tavily", "wikipedia"]
+        assert status["general_web_configured"] is True
+        assert status["lexuz_enabled"] is False
         assert status["probe"].startswith("not run")
         assert set(status["keys_set"]) == {"TAVILY_API_KEY", "ANTHROPIC_API_KEY", "GEMINI_API_KEY"}
 

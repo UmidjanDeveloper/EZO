@@ -21,6 +21,7 @@ import { apiUrl, storedToken } from "@/lib/api";
 import { useApp } from "@/lib/app-state";
 import { useI18n } from "@/lib/i18n/context";
 import { AccountsPanel } from "@/components/admin/AccountsPanel";
+import { SearchDiagnostics } from "@/components/admin/SearchDiagnostics";
 import { PageFrame } from "./PageFrame";
 
 interface GovernanceStatus {
@@ -406,6 +407,7 @@ function FullAdminPage() {
               </Card>
             </div>
 
+            <SearchDiagnostics authHeaders={authHeaders} />
             <AccountsPanel />
 
             {/* Registered Agents Catalog */}
