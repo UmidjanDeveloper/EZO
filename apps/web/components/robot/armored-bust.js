@@ -6,8 +6,6 @@ import {EffectComposer} from 'three/addons/postprocessing/EffectComposer.js';
 import {RenderPass} from 'three/addons/postprocessing/RenderPass.js';
 import {UnrealBloomPass} from 'three/addons/postprocessing/UnrealBloomPass.js';
 import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
-import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
-import {TessellateModifier} from 'three/addons/modifiers/TessellateModifier.js';
 
 /** A seeded random generator, so every load builds the same brains. */
 function random(seed) {
@@ -119,47 +117,6 @@ function facialBlend(geometry, weights) {
   };
 }
 
-/** A dark hexagonal mesh, as on the panels behind the chest. */
-function hexTexture() {
-  const c = document.createElement('canvas'); c.width = 128; c.height = 128;
-  const g = c.getContext('2d');
-  g.fillStyle = '#1a2129'; g.fillRect(0, 0, 128, 128);
-  g.strokeStyle = '#8a97a3'; g.lineWidth = 2.2;
-  const r = 9, w = Math.sqrt(3) * r;
-  for (let row = -1; row < 128 / (r * 1.5) + 1; row++) {
-    for (let col = -1; col < 128 / w + 1; col++) {
-      const cx = col * w + (row % 2 ? w / 2 : 0), cy = row * r * 1.5;
-      g.beginPath();
-      for (let k = 0; k < 6; k++) { const a = Math.PI / 6 + k * Math.PI / 3; g[k ? 'lineTo' : 'moveTo'](cx + r * Math.cos(a), cy + r * Math.sin(a)); }
-      g.closePath(); g.stroke();
-    }
-  }
-  const texture = new T.CanvasTexture(c); texture.colorSpace = T.SRGBColorSpace;
-  texture.wrapS = texture.wrapT = T.RepeatWrapping; texture.repeat.set(2, 2.5);
-  return texture;
-}
-
-/** A flat plate from a 2D outline, with bevelled edges, `depth` thick. */
-function plate(points, depth, bevel, holes = []) {
-  function outline(path, coordinates, clockwise) {
-    const vertices = coordinates.map(([x, y]) => new T.Vector2(x, y));
-    if (T.ShapeUtils.isClockWise(vertices) !== clockwise) vertices.reverse();
-    const first = vertices[0], last = vertices.at(-1);
-    path.moveTo((last.x + first.x) / 2, (last.y + first.y) / 2);
-    vertices.forEach((vertex, i) => {
-      const next = vertices[(i + 1) % vertices.length];
-      path.quadraticCurveTo(vertex.x, vertex.y, (vertex.x + next.x) / 2, (vertex.y + next.y) / 2);
-    });
-    return path;
-  }
-  const shape = outline(new T.Shape(), points, true);
-  shape.holes = holes.map(hole => outline(new T.Path(), hole, false));
-  const geometry = new T.ExtrudeGeometry(shape, {depth, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 2, curveSegments: 3});
-  geometry.translate(0, 0, -depth / 2);
-  geometry.computeVertexNormals();
-  return geometry;
-}
-
 /**
  * Builds the stage on `canvas`. `quality` "low" (phones) builds lighter shapes and never blooms.
  * `agents` are the small brains: [{id, color}].
@@ -192,7 +149,6 @@ export async function createPortrait(canvas, signal, {quality = 'high', agents =
   const alloy = new T.MeshStandardMaterial({color: 0x778894, metalness: .78, roughness: .34});
   const graphite = new T.MeshStandardMaterial({color: 0x1b2630, metalness: .62, roughness: .43});
   const inset = new T.MeshStandardMaterial({color: 0x364753, metalness: .55, roughness: .48});
-  const amber = new T.MeshStandardMaterial({color: 0x55412e, emissive: 0xf79b37, emissiveIntensity: .72});
   const glows = [];
   const bot = new T.Group(); scene.add(bot);
   function add(parent, geometry, material, x = 0, y = 0, z = 0) {
@@ -210,90 +166,96 @@ export async function createPortrait(canvas, signal, {quality = 'high', agents =
     glows.push(material);
     return add(parent, geometry, material, x, y, z);
   }
-  function fastener(parent, x, y, z, radius) {
-    const base = add(parent, new T.TorusGeometry(radius, radius * .19, 6, seg(18)), graphite, x, y, z);
-    add(parent, new T.CircleGeometry(radius * .72, seg(18)), alloy, x, y, z + .001);
-    return base;
-  }
   function tube(parent, points, radius, material) {
     const path = new T.CatmullRomCurve3(points.map(point => new T.Vector3(...point)));
     add(parent, new T.TubeGeometry(path, seg(16), radius, 6, false), material);
   }
 
+  // The torso: one sculpted ceramic shell lofted through a profile (waist, chest, the shoulder line,
+  // then the trapezius sloping up to the neck). Squarer through the chest, round at the neck, with the
+  // pectorals pressed out of the front. The seams are painted in, so the shell stays one smooth piece.
   const torso = new T.Group(); bot.add(torso);
-  // The frame under the shell: a dark body and a segmented abdomen.
-  if (high) oval(torso, graphite, 0, 1.20, -.03, .225, .25, .125);
-  for (let i = 0; i < 2; i++) add(torso, new RoundedBoxGeometry(.25 - i * .03, .028, .13, 1, .012), i ? inset : graphite, 0, 1.03 - i * .03, .02);
-  // The chest shell: one ceramic plate, squared at the shoulders, with a notch for the neck and two
-  // recesses for the mesh panels; bent around the body so it reads as a shell, not a sign.
-  const chestOutline = [[0,.062],[.058,.078],[.088,.142],[.16,.152],[.214,.124],[.238,.06],
-    [.24,-.07],[.222,-.162],[.13,-.205],[0,-.212],[-.13,-.205],[-.222,-.162],[-.24,-.07],
-    [-.238,.06],[-.214,.124],[-.16,.152],[-.088,.142],[-.058,.078]];
-  const recess = [[.036,-.012],[.152,.002],[.174,-.04],[.17,-.148],[.128,-.176],[.05,-.164],[.03,-.09]];
-  // Subdivided first: the bend must curve every part of the faces, not just their corners.
-  const shell = new TessellateModifier(high ? .05 : .09, 6).modify(plate(chestOutline, .05, .007, [recess, recess.map(([x, y]) => [-x, y])]));
+  const body = new T.Group(); torso.add(body);
   {
-    // Bend the plate (z -= 1.5x² + .35m², m: depth below the pecs) and give the front and back faces
-    // the bent surface's own normals, so the large cap triangles shade smoothly.
-    const position = shell.getAttribute('position'), normal = shell.getAttribute('normal'), n = new T.Vector3();
-    for (let i = 0; i < position.count; i++) {
-      const x = position.getX(i), y = position.getY(i), m = Math.max(0, -y - .1);
-      position.setZ(i, position.getZ(i) - 1.5 * x * x - .35 * m * m);
-      const facing = normal.getZ(i);
-      if (Math.abs(facing) > .9) { n.set(3 * x, -.7 * m, 1).normalize().multiplyScalar(Math.sign(facing)); normal.setXYZ(i, n.x, n.y, n.z); }
+    const profile = new T.CatmullRomCurve3([ // half width, half depth, height
+      [.166, .1, .98], [.172, .103, 1.06], [.194, .112, 1.14], [.21, .119, 1.21], [.218, .121, 1.26],
+      [.214, .118, 1.3], [.198, .11, 1.338], [.17, .1, 1.368], [.135, .088, 1.394], [.1, .075, 1.418],
+      [.074, .066, 1.436],
+    ].map(point => new T.Vector3(...point)));
+    const rings = high ? 34 : 20, around = high ? 72 : 40;
+    const positions = [], index = [];
+    for (let r = 0; r <= rings; r++) {
+      const {x: w, y: d, z: y} = profile.getPoint(r / rings);
+      // Squarer (n≈3.2) through the chest, a circle (n=2) at the neck.
+      const n = 2 + .7 * T.MathUtils.smoothstep(w, .09, .2);
+      for (let j = 0; j <= around; j++) {
+        const a = -Math.PI / 2 + j / around * Math.PI * 2, c = Math.cos(a), s = Math.sin(a);
+        const x = w * Math.sign(c) * Math.abs(c) ** (2 / n);
+        let z = d * Math.sign(s) * Math.abs(s) ** (2 / n);
+        if (s > 0) {
+          const pec = Math.exp(-(((Math.abs(x) - .095) / .078) ** 2) - (((y - 1.255) / .072) ** 2));
+          z += s * (.024 * pec - .004 * Math.exp(-((x / .012) ** 2)) * T.MathUtils.smoothstep(y, 1.1, 1.2));
+        }
+        positions.push(x, y, z);
+      }
     }
+    for (let r = 0; r < rings; r++) {
+      for (let j = 0; j < around; j++) {
+        const a = r * (around + 1) + j, b = a + around + 1;
+        index.push(a, b, a + 1, a + 1, b, b + 1);
+      }
+    }
+    const geometry = new T.BufferGeometry();
+    geometry.setAttribute('position', new T.Float32BufferAttribute(positions, 3));
+    geometry.setIndex(index);
+    geometry.computeVertexNormals();
+    const shell = ceramic.clone();
+    shell.onBeforeCompile = shader => {
+      shader.vertexShader = 'varying vec3 vBody;\n' + shader.vertexShader.replace('#include <begin_vertex>',
+        '#include <begin_vertex>\nvBody=position;');
+      shader.fragmentShader = 'varying vec3 vBody;\n' + shader.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+        float x=abs(vBody.x), y=vBody.y, z=vBody.z, front=smoothstep(.0,.03,z);
+        // The ceramic chest plate ends in an arc; below it, the dark segmented abdomen.
+        float edge=1.13+1.3*x*x;
+        float abdomen=1.-smoothstep(edge-.002,edge+.002,y);
+        float band=1.-smoothstep(.0015,.004,abs(fract((y-.98)/.034)-.5)*.034);
+        diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.05,.062,.074),vec3(.2,.23,.26),band*.35),abdomen);
+        float sternum=(1.-smoothstep(.0015,.0045,x))*smoothstep(edge,edge+.01,y)*(1.-smoothstep(1.36,1.38,y));
+        float collar=(1.-smoothstep(.0015,.0045,abs(y-(1.35+.2*(.2-x)))))*step(.075,x)*(1.-step(.19,x));
+        float rim=(1.-smoothstep(.002,.006,abs(y-edge-.004)));
+        float flank=(1.-smoothstep(.002,.005,abs(z+.01)))*smoothstep(edge,edge+.01,y)*(1.-smoothstep(1.3,1.33,y));
+        float seam=max(max(sternum,collar),rim)*front+flank;
+        diffuseColor.rgb*=1.-.78*min(seam,1.);
+      `);
+    };
+    add(body, geometry, shell);
   }
-  add(torso, shell, ceramic, 0, 1.25, .09);
-  // Behind each recess: a dark hexagonal mesh with a cyan sensor and an amber lamp at its foot.
-  const hex = hexTexture();
-  const mesh = new T.MeshStandardMaterial({color: 0x56616b, metalness: .7, roughness: .45, map: hex});
-  for (const side of [-1, 1]) {
-    const panel = add(torso, new T.PlaneGeometry(.15, .19), mesh, side * .1, 1.163, .075);
-    panel.rotation.y = side * .2;
-    cyan(torso, new T.SphereGeometry(.005, 8, 6), side * .07, 1.21, .088);
-    oval(torso, amber, side * .1, 1.09, .082, .016, .007, .006).rotation.z = side * .1;
-    // Amber marker strips by the collar, and the fasteners of the shell.
-    const marker = add(torso, plate([[-.03,0],[.02,0],[.031,.009],[-.02,.013]], .004, .002), amber, side * .16, 1.372, .1);
-    marker.rotation.z = -side * .22; marker.rotation.y = side * .3;
-    fastener(torso, side * .108, 1.345, .112, .012);
-    fastener(torso, side * .2, 1.29, .07, .007);
-    // Panel lines over the upper chest.
-    const groove = add(torso, new T.BoxGeometry(.11, .0025, .003), graphite, side * .12, 1.312, .114);
-    groove.rotation.z = side * .12;
+  // At the base of the neck: a recessed sensor with a short cyan line, the only light on the chest.
+  oval(body, graphite, 0, 1.336, .1, .018, .011, .006);
+  cyan(body, new T.BoxGeometry(.016, .0022, .002), 0, 1.336, .106);
 
-    // Shoulders: a rounded ceramic cap with a fastener, a dark joint with a cyan ring, the upper arm.
-    const shoulder = new T.Group();
-    shoulder.position.set(side * .285, 1.322, -.01); shoulder.rotation.z = -side * .12; torso.add(shoulder);
-    oval(shoulder, graphite, -side * .02, -.05, 0, .06, .062, .06);
-    const cap = add(shoulder, new RoundedBoxGeometry(.125, .1, .125, high ? 3 : 1, .026), ceramic, side * .008, .012, 0);
-    cap.rotation.z = side * .08;
-    add(shoulder, new RoundedBoxGeometry(.118, .016, .118, 1, .006), graphite, side * .008, -.042, 0);
-    fastener(shoulder, side * .074, .01, .0, .014).rotation.y = side * Math.PI / 2;
-    add(shoulder, new T.BoxGeometry(.004, .07, .12), graphite, side * .0, -.05, 0).position.x = side * .072;
-    const joint = add(shoulder, new T.TorusGeometry(.03, .005, 7, seg(24)), alloy, side * .062, -.085, .0);
-    joint.rotation.y = Math.PI / 2;
-    const ring = cyan(shoulder, new T.TorusGeometry(.02, .003, 6, seg(24)), side * .066, -.085, 0);
-    ring.rotation.y = Math.PI / 2;
-    add(shoulder, new RoundedBoxGeometry(.095, .19, .095, high ? 3 : 1, .03), ceramic, side * .004, -.21, 0);
-  }
-  // The neck opening glows: a cyan core behind the shell's notch.
-  const core = cyan(torso, new T.CylinderGeometry(.018, .022, .06, seg(16)), 0, 1.355, .03);
-  core.scale.z = .5;
-
-  const neck = new T.Group(); neck.position.set(0, 1.43, 0); neck.scale.set(1.1, .85, 1.1); bot.add(neck);
-  oval(neck, graphite, 0, -.009, -.029, .065, .115, .058);
-  for (let i = 0; i < 5; i++) {
-    const ring = add(neck, new T.TorusGeometry(.046 + Math.abs(i - 2) * .004, .005,
-      7, seg(24)), alloy, 0, -.051 + i * .019, -.008);
-    ring.rotation.x = Math.PI / 2;
-  }
+  // Shoulders stand apart from the chest: a dark ball joint in the gap, a ceramic deltoid, the upper arm.
   for (const side of [-1, 1]) {
-    tube(neck, [[side * .080,-.101,.043],[side * .048,-.057,.049],
-      [side * .051,.012,.040],[side * .044,.081,.029]], .009, alloy);
-    tube(neck, [[side * .10,-.084,.014],[side * .061,-.048,.014],
-      [side * .057,.056,.006]], .009, graphite);
-    const light = cyan(neck, new T.BoxGeometry(.008,.034,.005), side * .048, -.041, .056);
-    light.rotation.z = side * .23;
+    const arm = new T.Group();
+    arm.position.set(side * .262, 1.29, -.008); arm.rotation.z = side * .05; torso.add(arm);
+    oval(arm, graphite, -side * .012, -.03, 0, .05, .05, .05);
+    // The deltoid plate: a flattened shell laid along the slope of the shoulder.
+    const deltoid = oval(arm, ceramic, side * .004, .02, 0, .094, .06, .088);
+    deltoid.rotation.z = -side * .5;
+    add(arm, new T.CylinderGeometry(.049, .047, .014, seg(24)), graphite, 0, -.058, 0);
+    const upper = new T.LatheGeometry([[.001, -.066], [.045, -.068], [.052, -.12], [.053, -.2], [.047, -.3],
+      [.043, -.38]].map(([r, y]) => new T.Vector2(r, y)), seg(28));
+    add(arm, upper, ceramic);
+  }
+
+  // A shorter neck: a dark column, the two ceramic tendons that run from the collar to behind the
+  // ears, and a thin cyan seam either side.
+  const neck = new T.Group(); neck.position.set(0, 1.43, 0); bot.add(neck);
+  add(neck, new T.CylinderGeometry(.05, .06, .15, seg(24)), graphite, 0, .02, -.012);
+  for (const side of [-1, 1]) {
+    tube(neck, [[side * .018, -.02, .06], [side * .034, .03, .048], [side * .052, .08, .01]], .013, ceramic);
+    const light = cyan(neck, new T.BoxGeometry(.003, .05, .003), side * .04, .03, .022);
+    light.rotation.z = side * .25;
   }
 
   const head = new T.Group(); head.position.set(0, 1.505, 0); bot.add(head);
@@ -517,7 +479,7 @@ export async function createPortrait(canvas, signal, {quality = 'high', agents =
     // Breathing: the chest rises a little; the head follows the gaze and the mood.
     const breath = Math.sin(now * 1.6);
     torso.position.y = breath * .003;
-    torso.scale.set(.93 * (1 + breath * .004), 1, 1 + breath * .006);
+    body.scale.set(1 + breath * .004, 1, 1 + breath * .006);
     neck.position.y = 1.43 + breath * .003;
     head.position.y = 1.505 + breath * .003 - bounce * .006;
     head.rotation.set(-(p.y * .32) + d * .22 - bounce * .05, p.x * .5, p.roll + d * .04 + cry * .03 * Math.sin(now * 2.1) - s * .02, 'YXZ');
@@ -626,6 +588,6 @@ export async function createPortrait(canvas, signal, {quality = 'high', agents =
       obj.geometry.dispose();
       for (const mat of [].concat(obj.material)) mat.dispose();
     });
-    hex.dispose(); sky.dispose(); environment.dispose(); composer?.dispose(); renderer.dispose();
+    sky.dispose(); environment.dispose(); composer?.dispose(); renderer.dispose();
   }};
 }
