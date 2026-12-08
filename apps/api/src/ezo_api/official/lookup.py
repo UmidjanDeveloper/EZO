@@ -35,7 +35,8 @@ def lexuz_document_link(text: str) -> tuple[str, str] | None:
 _W = r"[\w'ʻ‘’`ʼ-]+"
 _CODE = re.compile(rf"((?:{_W}\s+){{0,4}}?)(kodeks|кодекс)\w*", re.IGNORECASE)
 _LAW = re.compile(
-    rf"((?:{_W}\s+){{1,7}}?)(to'g'risida|тўғрисида|haqida|ҳақида)\w*\s+(qonun|қонун)\w*",
+    rf"((?:[«\"“„]?{_W}\s+){{1,7}}?)(to'g'risida|тўғрисида|haqida|ҳақида)[»\"”]?\w*\s+"
+    r"(qonun|қонун)\w*",
     re.IGNORECASE,
 )
 _FILLER = frozenset(
@@ -74,7 +75,8 @@ def named_act(text: str) -> NamedAct | None:
         found = pattern.search(norm)
         if not found:
             continue
-        words = [w for w in found.group(1).split() if w.strip("'ʻ‘’`ʼ-") not in _FILLER]
+        words = [w.lstrip('«"“„') for w in found.group(1).split()]
+        words = [w for w in words if w.strip("'ʻ‘’`ʼ-") not in _FILLER]
         words = [w.rstrip(",.:;") for w in words if len(w) > 1]
         if kind == "code" and not words:
             continue
@@ -111,3 +113,41 @@ async def find_act(connector: LexUzConnector, client: Any, act: NamedAct) -> Sea
         if ranked:
             return ranked[0]
     return None
+
+
+# Official numbers as people type them: "O'RQ-682", "ЎРҚ 682", "ЗРУ-682", "PF-60", "ПҚ–5".
+_ACT_NUMBER = re.compile(
+    r"(?<!\w)(o['ʻ‘’`ʼ]?rq|ўрқ|орқ|зру|zru|lru|pf|пф|уп|pq|пқ|пп|vmq|вмқ|пкм)"
+    r"\s*[-–—№]?\s*(\d{1,5}(?:-[ivx]+\b)?)(?!\w)(?!-\d)",
+    re.IGNORECASE,
+)
+# Russian series name the same acts as the Uzbek ones LEX.UZ keeps titles in.
+_SERIES = {"ОРҚ": "ЎРҚ", "ЗРУ": "ЎРҚ", "ЛРУ": "ЎРҚ", "УП": "ПФ", "ПП": "ПҚ", "ПКМ": "ВМҚ"}
+_ARTICLE = re.compile(
+    r"(?<![\d.])(\d{1,4})\s*-?\s*(?:modda|модда)|(?:статья|статьи|статье|статью|ст\.)\s*(\d{1,4})",
+    re.IGNORECASE,
+)
+
+
+def act_number(text: str) -> str | None:
+    """The official number a text names, in one comparable form ("ЎРҚ-682"); None if none."""
+    match = _ACT_NUMBER.search(text or "")
+    if match is None:
+        return None
+    series = to_cyrillic(re.sub(r"['ʻ‘’`ʼ]", "'", match[1])).upper().replace("'", "")
+    return f"{_SERIES.get(series, series)}-{match[2].upper()}"
+
+
+def article_number(text: str) -> int | None:
+    """The article a question asks about ("3-moddasi", "3-модда", "статья 3")."""
+    match = _ARTICLE.search(text or "")
+    if match is None:
+        return None
+    return int(match[1] or match[2])
+
+
+def article_heading(heading: str, article: int) -> bool:
+    """Whether a chunk heading opens that article ("3-модда. …", "Статья 3. …")."""
+    return bool(
+        re.match(rf"\s*(?:{article}\s*-\s*(?:модда|modda)|статья\s+{article})\b", heading, re.I)
+    )
