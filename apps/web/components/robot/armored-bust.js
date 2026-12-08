@@ -248,17 +248,22 @@ export async function createPortrait(canvas, signal, {quality = 'high', agents =
     add(arm, upper, ceramic);
   }
 
-  // A shorter neck: a dark column, the two ceramic tendons that run from the collar to behind the
-  // ears, and a thin cyan seam either side.
+  // The neck: a dark mechanical column, ringed at the back like vertebrae, behind a curved ceramic
+  // throat plate. A thin cyan line glows where the plate meets the column on either side.
   const neck = new T.Group(); neck.position.set(0, 1.43, 0); bot.add(neck);
-  add(neck, new T.CylinderGeometry(.05, .06, .15, seg(24)), graphite, 0, .02, -.012);
+  add(neck, new T.CylinderGeometry(.05, .058, .17, seg(24)), graphite, 0, .025, -.008);
+  for (let i = 0; i < 5; i++) {
+    const ring = add(neck, new T.TorusGeometry(.053 - i * .0012, .0045, 6, seg(24)), alloy, 0, -.02 + i * .024, -.008);
+    ring.rotation.x = Math.PI / 2;
+  }
+  const throat = add(neck, new T.CylinderGeometry(.057, .063, .12, seg(32), 1, true, -.62, 1.24), ceramic, 0, .01, -.004);
+  throat.material = ceramic.clone(); throat.material.side = T.DoubleSide;
   for (const side of [-1, 1]) {
-    tube(neck, [[side * .018, -.02, .06], [side * .034, .03, .048], [side * .052, .08, .01]], .013, ceramic);
-    const light = cyan(neck, new T.BoxGeometry(.003, .05, .003), side * .04, .03, .022);
-    light.rotation.z = side * .25;
+    const light = cyan(neck, new T.BoxGeometry(.0035, .1, .0035), side * .058 * Math.sin(.72), .012, .058 * Math.cos(.72) - .006);
+    light.rotation.z = side * .05;
   }
 
-  const head = new T.Group(); head.position.set(0, 1.505, 0); bot.add(head);
+  const head = new T.Group(); head.position.set(0, 1.52, 0); bot.add(head);
   const skull = new T.Group(); skull.position.set(0, .118, .014); skull.scale.setScalar(.163);
   skull.add(model.scene); head.add(skull);
   const face = model.scene.getObjectByName('head').children[0];
@@ -481,7 +486,7 @@ export async function createPortrait(canvas, signal, {quality = 'high', agents =
     torso.position.y = breath * .003;
     body.scale.set(1 + breath * .004, 1, 1 + breath * .006);
     neck.position.y = 1.43 + breath * .003;
-    head.position.y = 1.505 + breath * .003 - bounce * .006;
+    head.position.y = 1.52 + breath * .003 - bounce * .006;
     head.rotation.set(-(p.y * .32) + d * .22 - bounce * .05, p.x * .5, p.roll + d * .04 + cry * .03 * Math.sin(now * 2.1) - s * .02, 'YXZ');
 
     // Preserve the voice-driven viseme inputs and apply them to the articulated face.
