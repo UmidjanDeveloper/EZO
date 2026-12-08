@@ -50,8 +50,10 @@ from the frame rate (`data-glow`, `data-scale`).
 | Phone (low quality) with agents | 16,454 | 20,000 |
 
 On phones the torso is lofted with fewer rings and the rounded boxes are built lighter. The hexagonal
-mesh is only computed inside the recesses. The first resolution step comes after 6 measured
-frames, not 10, so a slow software renderer drops to half resolution within about two seconds.
+mesh is only computed inside the recesses. A software renderer (no GPU, or a blocklisted one, as on
+many older office PCs: SwiftShader, llvmpipe) starts at half resolution instead of spending its
+first seconds at full size. The first pacing round comes after 6 measured frames and only ever
+lowers the resolution; raising it waits for the later 20-frame rounds.
 
 **Posters**: `public/humanoid/optimus.webp` and `optimus-solo.webp`.
 

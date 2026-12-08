@@ -455,7 +455,13 @@ export async function createPortrait(canvas, signal, {quality = 'high', agents =
   // Bloom is earned: on with a GPU (or when asked), off on slow software rendering.
   let glowOn = bloom === 'on', frames = 0, slow = 0, lastNow = 0;
   // Resolution is earned too: where frames come slowly the canvas draws fewer pixels, down to half.
-  let renderScale = 1, paceLast = 0, paceRounds = 0;
+  // A software renderer (no GPU, or a blocklisted one, as on many older office PCs) starts at half
+  // resolution instead of spending its first seconds at full size before the pacing catches up.
+  const gl = renderer.getContext(), debug = gl.getExtension('WEBGL_debug_renderer_info');
+  const software = /swiftshader|llvmpipe|softpipe|software/i.test(
+    `${gl.getParameter(gl.RENDERER)} ${debug ? gl.getParameter(debug.UNMASKED_RENDERER_WEBGL) : ''}`);
+  let renderScale = software ? .5 : 1, paceLast = 0, paceRounds = 0;
+  canvas.dataset.scale = renderScale.toFixed(2);
   const paces = [];
   const resize = () => {
     const w = Math.max(1, canvas.clientWidth), h = Math.max(1, canvas.clientHeight);
@@ -611,7 +617,10 @@ export async function createPortrait(canvas, signal, {quality = 'high', agents =
       paces.sort((x, y) => x - y);
       const median = paces[paces.length >> 1];
       paces.length = 0;
-      const next = median > 90 ? .5 : median > 45 ? Math.max(.5, renderScale * .75) : median < 20 ? Math.min(1, renderScale / .75) : renderScale;
+      // The first round only ever lowers the resolution: its few frames include the fast ones before
+      // the shaders settle.
+      const next = median > 90 ? .5 : median > 45 ? Math.max(.5, renderScale * .75)
+        : median < 20 && paceRounds > 1 ? Math.min(1, renderScale / .75) : renderScale;
       if (Math.abs(next - renderScale) > .01) { renderScale = next; resize(); }
       canvas.dataset.scale = renderScale.toFixed(2);
     }
