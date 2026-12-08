@@ -7,11 +7,13 @@ CC BY-NC 4.0, Meta Platforms). The clip stores world positions and world quatern
 
 What this writes is not the raw capture: for a calm 10.5 s stretch where the actor stands with
 the hands down, each joint's world rotation relative to its first frame (a delta), with the body's
-slow turning taken out so the actor always faces +Z, resampled to 30 fps and looped with a cross-fade. The web humanoid
-multiplies these deltas onto its own pose, so any body (here Geno) breathes and shifts its
-weight the way the actor did.
+slow turning taken out so the actor always faces +Z, resampled to 30 fps and looped with a
+cross-fade. The web humanoid multiplies these deltas onto its own pose, so any body (here Geno)
+breathes and shifts its weight the way the actor did.
 
-Usage: python scripts/humanoid/extract_idle_motion.py <standing.npz> apps/web/public/humanoid/idle-motion.json
+Usage:
+    python scripts/humanoid/extract_idle_motion.py <standing.npz> \
+        apps/web/public/humanoid/idle-motion.json
 """
 
 from __future__ import annotations
@@ -111,9 +113,7 @@ def main(source: str, target: str) -> None:
     kernel = np.ones(step) / step
     smooth = np.stack(
         [
-            np.apply_along_axis(
-                lambda v: np.convolve(v, kernel, "same"), 0, delta[:, j]
-            )
+            np.apply_along_axis(lambda v: np.convolve(v, kernel, "same"), 0, delta[:, j])
             for j in range(len(index))
         ],
         1,
@@ -146,7 +146,7 @@ def main(source: str, target: str) -> None:
     angles = np.degrees(2 * np.arccos(np.clip(np.abs(looped[..., 3]), 0, 1)))
     print(
         f"{frames} frames at {FPS} fps; max delta per bone (deg):",
-        dict(zip(BONES, np.round(angles.max(0), 1))),
+        dict(zip(BONES, np.round(angles.max(0), 1), strict=True)),
     )
 
 
