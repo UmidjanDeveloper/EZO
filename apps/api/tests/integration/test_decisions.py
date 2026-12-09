@@ -245,3 +245,17 @@ async def test_chat_lists_new_acts_and_reads_a_named_one(
     system = fake_anthropic.requests[-1].system or ""
     assert "Assignments for local hokimiyats:" in system
     assert "• Bandlik xaritasini tuzish [Tuman hokimlari] — 2027-03-01" in system
+
+
+async def test_asking_for_lexuz_news_reads_the_feed(
+    watch: Watch, fake_anthropic: FakeProvider
+) -> None:
+    """The owner's words: "lex.uz dagi eng oxirgi yangiliklar" means the newest acts, read live."""
+    from tests.integration.helpers import stream_chat
+
+    fake_anthropic.replies = ["Mana LEX.UZ dagi yangi hujjatlar."]
+    events = await stream_chat(watch.client, message="lex.uz dagi eng oxirgi yangiliklar")
+    assert events[0][1]["agent"] == "decisions"
+    system = fake_anthropic.requests[-1].system or ""
+    assert "Qaror PQ-500 (03.12.2026): Mahallalarda aholi bandligini" in system
+    assert "https://lex.uz/docs/9000001" in system

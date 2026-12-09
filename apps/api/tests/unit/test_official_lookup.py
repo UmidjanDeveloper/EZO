@@ -4,7 +4,20 @@ from __future__ import annotations
 
 import pytest
 
-from ezo_api.official.lookup import act_number, article_heading, article_number, named_act
+from ezo_api.official.lexuz import SearchHit
+from ezo_api.official.lookup import (
+    act_number,
+    act_year,
+    article_heading,
+    article_number,
+    article_text,
+    clause_number,
+    clause_text,
+    listed_number_is,
+    listed_year,
+    named_act,
+    whole_text,
+)
 
 
 @pytest.mark.parametrize(
@@ -65,3 +78,57 @@ def test_a_quoted_title_names_the_act(text: str) -> None:
         ("normativ-huquqiy", "hujjatlar"),
         ("норматив-ҳуқуқий", "ҳужжатлар"),
     )
+
+
+def _hit(details: str) -> SearchHit:
+    return SearchHit(source_doc_id="1", title="t", status="in_force", details=details)
+
+
+def test_listed_numbers_match_their_series_and_year() -> None:
+    decree = _hit("Ўзбекистон Республикаси Президентининг Фармони, 28.01.2022 йилдаги ПФ-60-сон")
+    assert listed_number_is(decree, "ПФ-60") and listed_year(decree) == 2022
+    assert not listed_number_is(decree, "ПҚ-60")
+    assert not listed_number_is(decree, "ПФ-6")
+    cabinet = _hit("Вазирлар Маҳкамасининг қарори, 16.02.2026 йилдаги 60-сон")
+    assert listed_number_is(cabinet, "ВМҚ-60") and not listed_number_is(cabinet, "ВМҚ-600")
+    assert not listed_number_is(cabinet, "ПФ-60")
+
+
+def test_years_and_clauses_in_questions() -> None:
+    assert act_year("2024 yil 5 martdagi PQ-60") == 2024
+    assert act_year("ПҚ-2005 қарори") is None  # the number, not a year
+    assert clause_number("PF-60 ning 3-bandini ayt") == 3
+    assert clause_number("пункт 4 указа УП-60") == 4
+    assert clause_number("PF-60 nima haqida") is None
+
+
+STORED = """# Qonun
+
+## 1-modda. Maqsad
+
+Birinchi qism; ikkinchi, uchinchi.
+
+## 2-modda. Tamoyillar
+
+Quyidagilar:
+
+1) qonuniylik;
+
+2) ochiqlik.
+
+## 1-bob. Yakuniy qoidalar
+"""
+
+
+def test_article_and_clause_text_are_cut_out_exactly() -> None:
+    assert article_text(STORED, 1) == "1-modda. Maqsad\nBirinchi qism; ikkinchi, uchinchi."
+    assert article_text(STORED, 2) == (
+        "2-modda. Tamoyillar\nQuyidagilar:\n1) qonuniylik;\n2) ochiqlik."
+    )
+    assert article_text(STORED, 3) is None
+    decree = "## FARMON\n\n1. Bir.\n\n2. Ikki:\n\na) uch, to'rt;\n\nb) besh.\n\n3. Olti."
+    assert clause_text(decree, 2) == "2. Ikki:\na) uch, to'rt;\nb) besh."
+    assert clause_text(decree, 3) == "3. Olti."
+    assert clause_text(decree, 9) is None
+    assert whole_text("x" * 20_000) is None
+    assert whole_text(decree) == "FARMON\n1. Bir.\n2. Ikki:\na) uch, to'rt;\nb) besh.\n3. Olti."

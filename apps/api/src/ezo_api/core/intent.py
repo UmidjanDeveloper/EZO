@@ -204,6 +204,18 @@ _SIGNALS: dict[Intent, list[tuple[str, float]]] = {
         (r"\bvideoselektor", 5),
         (r"\b(new|latest)\s+(decrees|resolutions|laws)\b", 7),
         (r"\bнов\w+\s+(указы|постановления|законы|решения)|\bпоручени\w+\s+президент", 7),
+        # "LEX.UZ dagi eng oxirgi yangiliklar", "lex.uz da nima yangi?", "последние новости
+        # lex.uz": what LEX.UZ published lately is its feed, not one act to explain.
+        (
+            r"\blex\.?uz\w*\b.{0,40}(yangilik|nima yangi|yangi\w*\s+nima|новост|что нового"
+            r"|news\b|what'?s new|latest\b)"
+            r"|(yangilik|nima yangi|новост|что нового|news\b|latest\b"
+            r"|последн\w+\s+(документ|новост))\w*.{0,40}\blex\.?uz",
+            7,
+        ),
+        (r"\b(eng\s+)?(oxirgi|so'nggi|yangi|bugun)\s+qabul qilingan", 7),
+        (r"\bпоследн\w+\s+(документы|постановления|указы|законы|принятые)", 7),
+        (r"\b(latest|recent|new)\s+(acts|documents|legislation)\b", 7),
     ],
     Intent.CHANCERY: [
         (r"\bmurojaat", 3),

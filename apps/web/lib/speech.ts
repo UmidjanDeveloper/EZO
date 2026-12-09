@@ -123,6 +123,8 @@ export function listenOnce(language: LanguageCode, handlers: ListenHandlers): ()
 /** Turn Markdown into plain sentences that sound natural when read aloud. */
 export function toSpeakableText(markdown: string): string {
   return markdown
+    // An act's official text (```lexuz) is read out; other code blocks are skipped.
+    .replace(/(`{3,})lexuz\n([\s\S]*?)\n?\1/g, "\n$2\n")
     .replace(/```[\s\S]*?```/g, " ")
     .replace(/`([^`]*)`/g, "$1")
     .replace(/!\[[^\]]*\]\([^)]*\)/g, " ")

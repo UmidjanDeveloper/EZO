@@ -41,10 +41,17 @@ from ezo_api.official.base import OfficialSourceError
 from ezo_api.official.collections import COLLECTIONS
 from ezo_api.official.lookup import (
     act_number,
+    act_year,
     article_number,
+    article_text,
+    clause_number,
+    clause_text,
     find_act,
+    find_by_number,
     lexuz_document_link,
+    listed_year,
     named_act,
+    whole_text,
 )
 from ezo_api.official.sync import official_knowledge_ids
 from ezo_api.tools.official_tools import revision_texts
@@ -88,7 +95,8 @@ LEGAL_INSTRUCTIONS = (
     "not be confirmed and NEVER say the act is currently in force.\n"
     "- Never invent document numbers, dates, articles, quotes or acts. If the sources do not "
     "answer the question, say exactly what is missing.\n"
-    "- Quote article text only from the sources; mark paraphrases as such.\n"
+    "- Quote article text only from the sources, word for word with every comma and period "
+    "as written; mark paraphrases as such.\n"
     "- End with one line: informational help, not legal advice; check https://lex.uz for the "
     "authoritative text."
 )
@@ -100,11 +108,43 @@ NO_SOURCES_NOTE = (
     "(EZO_OFFICIAL_SOURCES=lexuz in .env, after reviewing its terms); then Hamroh reads the core "
     "acts (“hokimiyat uchun asosiy qonunlarni o‘rgan”) and any act a question names."
 )
-UNKNOWN_NUMBER_NOTE = (
-    "The user named the official number {number}. None of the acts Hamroh has read has this "
-    "number, and LEX.UZ cannot be searched by number. Say so plainly, do not guess which act "
-    "it is, and ask for the act's LEX.UZ link or its exact title."
+NO_ACT_NAMED_NOTE = (
+    "LEX.UZ is connected: Hamroh reads acts from it live. This question named no act Hamroh "
+    "could find (no LEX.UZ link, official number or exact title), and no act has been read into "
+    "this installation yet, so no official text was consulted. Say this plainly and do NOT say "
+    "LEX.UZ is unavailable or not connected. Do not state document numbers, dates or article "
+    "contents from memory. Ask which act is meant (its LEX.UZ link or exact title); for the "
+    "newest acts offer «yangi qarorlarni tekshir», and for the hokimiyat's core laws offer "
+    "«hokimiyat uchun asosiy qonunlarni o‘rgan»."
 )
+UNKNOWN_NUMBER_NOTE = (
+    "The user named the official number {number}. Hamroh could not find an act with this number "
+    "(neither among the acts it has read nor in LEX.UZ's search by number). Say so plainly, do "
+    "not guess which act it is, and ask for the act's year, its LEX.UZ link or its exact title."
+)
+VERBATIM_NOTE = (
+    "The exact official text of {part} (from LEX.UZ, unchanged, every period and comma as "
+    "published) is appended automatically below your answer. Do NOT re-type it in full and do "
+    "not present a paraphrase as a quote: write a short answer (the act's title, number, date, "
+    "status and what this part says, with [n] citations) and say that the exact official text "
+    "follows below."
+)
+_WHOLE = re.compile(
+    r"\b(to'liq|to'la|butun|aynan|so'zma-so'z|asl matn|matnini|nuqta|vergul|полн\w+|текст\w*"
+    r"|дословно|слово в слово|full text|verbatim|word for word|exact text|тўлиқ|матни)"
+)
+_LABELS = {
+    "uz": ("Asl matn", "LEX.UZ, o‘zgartirishsiz", "Manba", "modda", "band", "to‘liq matn"),
+    "ru": (
+        "Официальный текст",
+        "LEX.UZ, без изменений",
+        "Источник",
+        "статья",
+        "пункт",
+        "полный текст",
+    ),
+    "en": ("Official text", "LEX.UZ, unchanged", "Source", "article", "clause", "full text"),
+}
 NO_MATCH_NOTE = (
     "The synchronized official documents contain nothing relevant to this question. Say so; do "
     "not answer from memory as if it were official. Suggest synchronizing the relevant act."
@@ -135,6 +175,7 @@ class LegalResearchAgent(Agent):
         norm = normalize(text)
         link = lexuz_document_link(text)
         fresh: set[str] = set()
+        number_reported = False
         if "lexuz" in tools.services.settings.official_sources:
             if wants_collection(text):
                 await self._start_collection(ctx, gathered)
@@ -148,14 +189,20 @@ class LegalResearchAgent(Agent):
                     language=link[1],
                 ):
                     await self._sync_act(ctx, gathered, link[0], link[1], fresh=fresh)
+            elif act_number(text) and await self._fetch_numbered_act(ctx, gathered, fresh):
+                number_reported = True
             else:
                 await self._fetch_named_act(ctx, gathered, fresh)
         elif link:
             gathered.notes.append("LEX.UZ live import is disabled on this server.")
         if not await official_knowledge_ids(tools.session, tools.user_id, include_outdated=True):
             number = act_number(text)
-            if number and "lexuz" in tools.services.settings.official_sources:
-                gathered.notes.append(UNKNOWN_NUMBER_NOTE.format(number=number))
+            lexuz = "lexuz" in tools.services.settings.official_sources
+            if number and lexuz:
+                if not number_reported:
+                    gathered.notes.append(UNKNOWN_NUMBER_NOTE.format(number=number))
+            elif lexuz:
+                gathered.notes.append(NO_ACT_NAMED_NOTE)
             else:
                 gathered.notes.append(NO_SOURCES_NOTE)
             return gathered
@@ -163,7 +210,7 @@ class LegalResearchAgent(Agent):
         # and the named article come from that act and not from whichever act ranks first.
         scope = link or await _stored_act(tools, text)
         number = act_number(text)
-        if scope is None and number and named_act(text) is None:
+        if scope is None and number and named_act(text) is None and not number_reported:
             gathered.notes.append(UNKNOWN_NUMBER_NOTE.format(number=number))
         include_outdated = bool(_HISTORY.search(norm))
         args: dict[str, Any] = {
@@ -178,7 +225,9 @@ class LegalResearchAgent(Agent):
                 args["article"] = article
         sources = await run_tool(gathered, tools, "official_search", args)
         if not sources:
-            gathered.notes.append(NO_MATCH_NOTE)
+            await self._verbatim(ctx, gathered, scope)
+            if not gathered.verbatim:
+                gathered.notes.append(NO_MATCH_NOTE)
             return gathered
 
         changed = False
@@ -234,6 +283,7 @@ class LegalResearchAgent(Agent):
             if note:
                 gathered.notes.append(note)
         gathered.sources = number_sources(sources)
+        await self._verbatim(ctx, gathered, scope)
         return gathered
 
     async def _start_collection(self, ctx: GatherContext, gathered: Gathered) -> None:
@@ -319,6 +369,140 @@ class LegalResearchAgent(Agent):
             {"tool": "lexuz_find", "ok": True, "summary": f"{hit.source_doc_id}", "error": None}
         )
         await self._sync_act(ctx, gathered, hit.source_doc_id, "uz", title=hit.title, fresh=fresh)
+
+    async def _fetch_numbered_act(
+        self, ctx: GatherContext, gathered: Gathered, fresh: set[str]
+    ) -> bool:
+        """The question names an act by its official number ("PF-60", "ПҚ-5 2024 йил"): find it
+        with LEX.UZ's search by number and read it now. Numbers restart each year in some
+        series, so the year the question gives picks the act; without one the newest act is
+        read and the others with the same number are named. True when the outcome (read, or
+        not found) has been reported; False lets the title search try."""
+        tools = ctx.tools
+        text = ctx.turn.text
+        number = act_number(text)
+        if number is None:
+            return False
+        year = act_year(text)
+        if await _stored_act(tools, text) is not None:
+            if year is None:
+                gathered.notes.append(
+                    f"Official numbers like {number} restart each year. The answer is about the "
+                    f"act {number} Hamroh has already read; state its adoption date from the "
+                    "source header, and say the user can name the year if another act is meant."
+                )
+            return True
+        if tools.on_activity is not None:
+            tools.on_activity("searching")
+        try:
+            connector = tools.services.official.connector("lexuz")
+            client = tools.services.official.client(connector, max_requests=4)
+            hit, others = await find_by_number(connector, client, number, year)  # type: ignore[arg-type]
+        except OfficialSourceError as exc:
+            gathered.tool_calls.append(
+                {"tool": "lexuz_number", "ok": False, "summary": "", "error": exc.message}
+            )
+            gathered.notes.append(
+                f"Hamroh tried to find {number} on LEX.UZ but could not ({exc.message}). Say so."
+            )
+            return True
+        listed = "; ".join(f"{h.title} ({h.details})" if h.details else h.title for h in others[:5])
+        if hit is None:
+            gathered.tool_calls.append(
+                {
+                    "tool": "lexuz_number",
+                    "ok": True,
+                    "summary": f"{number}: no match",
+                    "error": None,
+                }
+            )
+            if others and year is not None:
+                gathered.notes.append(
+                    f"LEX.UZ has no act {number} adopted in {year}. Acts with this number in "
+                    f"other years: {listed}. Say so and ask which one is meant."
+                )
+                return True
+            if named_act(text) is not None:
+                return False
+            gathered.notes.append(UNKNOWN_NUMBER_NOTE.format(number=number))
+            return True
+        gathered.tool_calls.append(
+            {
+                "tool": "lexuz_number",
+                "ok": True,
+                "summary": f"{number} {listed_year(hit) or ''}: {hit.source_doc_id}".strip(),
+                "error": None,
+            }
+        )
+        if others:
+            gathered.notes.append(
+                f"Official numbers restart each year: besides the act Hamroh read ({hit.details}), "
+                f"LEX.UZ lists other acts numbered {number}: {listed}. Mention in one line that "
+                "the answer is about the act of that date and the user can name the year for "
+                "another one."
+            )
+        await self._sync_act(ctx, gathered, hit.source_doc_id, "uz", title=hit.title, fresh=fresh)
+        return True
+
+    async def _verbatim(
+        self, ctx: GatherContext, gathered: Gathered, scope: tuple[str, str] | None
+    ) -> None:
+        """The article, clause or whole text the user asked for, exactly as LEX.UZ publishes
+        it, shown under the answer (EzoCore appends it after the model's reply)."""
+        if scope is None or gathered.verbatim:
+            return
+        text = ctx.turn.text
+        article = article_number(text)
+        clause = None if article else clause_number(text)
+        whole = not article and not clause and bool(_WHOLE.search(normalize(text)))
+        if not (article or clause or whole):
+            return
+        tools = ctx.tools
+        legal = await tools.session.scalar(
+            select(LegalDocument).where(
+                LegalDocument.user_id == tools.user_id,
+                LegalDocument.connector == "lexuz",
+                LegalDocument.source_doc_id == scope[0],
+                LegalDocument.language == scope[1],
+                LegalDocument.duplicate_of_id.is_(None),
+            )
+        )
+        if legal is None:
+            return
+        history = await revision_texts(tools, legal)
+        body = history[-1][1] if history else ""
+        title_word, unchanged, source_word, art_word, clause_word, whole_word = _LABELS.get(
+            ctx.turn.language, _LABELS["uz"]
+        )
+        if article:
+            part, label = article_text(body, article), f"{article}-{art_word}"
+        elif clause:
+            part, label = clause_text(body, clause), f"{clause}-{clause_word}"
+        else:
+            part, label = whole_text(body), whole_word
+        if article and ctx.turn.language != "uz":
+            label = f"{art_word} {article}"
+        if clause and ctx.turn.language != "uz":
+            label = f"{clause_word} {clause}"
+        if not part:
+            gathered.notes.append(
+                f"The {label} of {legal.document_number or legal.title} could not be cut out of "
+                "the stored official text as a separate part (it is missing or too long to show "
+                "at once). Say so, quote only what the numbered sources show word for word, and "
+                f"give the official URL {legal.official_url}."
+            )
+            return
+        act = legal.document_number or legal.title
+        dated = f", {legal.adopted_on:%d.%m.%Y}" if legal.adopted_on else ""
+        fence = "```"
+        while fence in part:
+            fence += "`"
+        gathered.verbatim.append(
+            f"**{title_word}: {act}{dated} — {label}** ({unchanged})\n\n"
+            f"{fence}lexuz\n{part}\n{fence}\n\n"
+            f"{source_word}: {legal.official_url}"
+        )
+        gathered.notes.append(VERBATIM_NOTE.format(part=label))
 
     async def _sync_act(
         self,
@@ -410,7 +594,13 @@ async def _stored_act(tools: Any, text: str) -> tuple[str, str] | None:
         )
     ).all()
     if number is not None:
-        by_number = [r for r in rows if act_number(r.document_number or "") == number]
+        year = act_year(text)
+        by_number = [
+            r
+            for r in rows
+            if act_number(r.document_number or "") == number
+            and (year is None or r.adopted_on is None or r.adopted_on.year == year)
+        ]
         if by_number:
             best = min(by_number, key=lambda r: (r.status != "in_force", r.language != "uz"))
             return best.source_doc_id, best.language

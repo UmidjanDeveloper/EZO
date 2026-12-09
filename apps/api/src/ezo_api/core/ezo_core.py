@@ -909,6 +909,13 @@ class EzoCore:
                     f"removed={check.invalid_numbers}"
                 )
             quality["citation_sources"] = [source.to_metadata() for source in check.cited]
+            if gathered.verbatim:
+                # The official text itself, character for character, after every rewrite of
+                # the model's reply: no model or citation step ever touches it.
+                block = "\n\n" + "\n\n".join(gathered.verbatim)
+                reply += block
+                quality["verbatim"] = len(gathered.verbatim)
+                yield CoreDelta(block)
 
             message = await self._finish_success(
                 session, prepared, routed, end, reply, quality, memories, gathered

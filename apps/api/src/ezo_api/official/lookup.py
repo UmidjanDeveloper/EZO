@@ -151,3 +151,123 @@ def article_heading(heading: str, article: int) -> bool:
     return bool(
         re.match(rf"\s*(?:{article}\s*-\s*(?:модда|modda)|статья\s+{article})\b", heading, re.I)
     )
+
+
+_YEAR = re.compile(r"(?<![\d№–—-])(199\d|20\d\d)(?![\d-])")
+_LISTED_DATE = re.compile(r"\b\d{2}\.\d{2}\.(\d{4})\b")
+
+
+def act_year(text: str) -> int | None:
+    """The year a question gives for an act ("2022 yildagi PF-60", "ПҚ-60 от 2024 г.")."""
+    match = _YEAR.search(text or "")
+    return int(match[1]) if match else None
+
+
+def listed_year(hit: SearchHit) -> int | None:
+    """The adoption year LEX.UZ's list shows for an act ("…, 28.01.2022 йилдаги ПФ-60-сон")."""
+    match = _LISTED_DATE.search(hit.details or "")
+    return int(match[1]) if match else None
+
+
+def listed_number_is(hit: SearchHit, number: str) -> bool:
+    """Whether LEX.UZ's list line is the act with this official number ("ПФ-60")."""
+    series, _, digits = number.partition("-")
+    details = (hit.details or "").upper().replace("–", "-").replace("—", "-")
+    if series == "ВМҚ":
+        # The Cabinet's resolutions are listed by their bare number: "… қарори, … 60-сон".
+        return "ВАЗИРЛАР МАҲКАМАСИ" in details and bool(
+            re.search(rf"(?<![\w-]){re.escape(digits)}-СОН", details)
+        )
+    return bool(re.search(rf"(?<![\w-]){re.escape(series)}-{re.escape(digits)}-СОН", details))
+
+
+async def find_by_number(
+    connector: LexUzConnector, client: Any, number: str, year: int | None = None
+) -> tuple[SearchHit | None, list[SearchHit]]:
+    """The act LEX.UZ lists under this official number (in that year, when given), and the
+    other acts that share the number in other years. Numbers restart each year for some
+    series, so without a year the newest act is taken and the others are reported."""
+    digits = re.match(r"\d+", number.partition("-")[2])
+    if digits is None:
+        return None, []
+    hits = [
+        h for h in await connector.search_number(client, digits[0]) if listed_number_is(h, number)
+    ]
+    if year is not None:
+        dated = [h for h in hits if listed_year(h) == year]
+        return (dated[0], []) if dated else (None, hits)
+    return (hits[0], hits[1:]) if hits else (None, [])
+
+
+# Where an article or a numbered clause ends: the next article, chapter, section or clause.
+_NEXT_ARTICLE = re.compile(
+    r"^\s*(?:\d{1,4}(?:\d|-\d+)*\s*-\s*(?:модда|modda)\b|статья\s+\d|\d{1,3}\s*-\s*(?:боб|bob)\b"
+    r"|глава\s+\d|[IVXLC]+\s+(?:бўлим|bo'lim|раздел)|(?:[\dIVXLC]+-)?(?:бўлим|bo'lim)\b)",
+    re.IGNORECASE,
+)
+_CLAUSE = re.compile(
+    r"(?<![\d.])(\d{1,3})\s*-\s*(?:band|банд|bandi|банди)\w*|(?:пункт\w*|п\.)\s*(\d{1,3})\b",
+    re.IGNORECASE,
+)
+MAX_VERBATIM_CHARS = 12_000
+
+
+def clause_number(text: str) -> int | None:
+    """The numbered clause a question asks about ("3-bandi", "3-банд", "пункт 3")."""
+    match = _CLAUSE.search(text or "")
+    if match is None:
+        return None
+    return int(match[1] or match[2])
+
+
+_MARK = re.compile(r"^\s*(?:#{1,6}\s+)+")
+
+
+def _plain_lines(document: str) -> list[str]:
+    """The stored text's paragraphs without Hamroh's own Markdown heading marks ("## "):
+    the official words and punctuation stay exactly as LEX.UZ publishes them."""
+    return [_MARK.sub("", line).strip() for line in (document or "").splitlines() if line.strip()]
+
+
+def _piece(lines: list[str], start: int, end: int) -> str | None:
+    piece = "\n".join(lines[start:end]).strip()
+    return piece if piece and len(piece) <= MAX_VERBATIM_CHARS else None
+
+
+def article_text(document: str, article: int) -> str | None:
+    """One article of an act's official text, exactly as stored: from its heading
+    ("3-модда. …") up to the next article, chapter or section heading."""
+    lines = _plain_lines(document)
+    for start, line in enumerate(lines):
+        if article_heading(line, article):
+            end = start + 1
+            while end < len(lines) and not _NEXT_ARTICLE.match(lines[end]):
+                end += 1
+            return _piece(lines, start, end)
+    return None
+
+
+def clause_text(document: str, clause: int) -> str | None:
+    """One numbered clause of a decree or resolution ("3. …"), exactly as stored, with its
+    sub-items ("а) …") up to the next numbered clause."""
+    lines = _plain_lines(document)
+    opens = re.compile(rf"^{clause}\s*\.\s+\S")
+    nxt = re.compile(r"^\d{1,3}\s*\.\s+\S")
+    for start, line in enumerate(lines):
+        if opens.match(line):
+            end = start + 1
+            while (
+                end < len(lines)
+                and not nxt.match(lines[end])
+                and not _NEXT_ARTICLE.match(lines[end])
+            ):
+                end += 1
+            return _piece(lines, start, end)
+    return None
+
+
+def whole_text(document: str) -> str | None:
+    """An act's whole official text exactly as stored (without Hamroh's heading marks), or
+    None when it is too long to show at once."""
+    lines = _plain_lines(document)
+    return _piece(lines, 0, len(lines))

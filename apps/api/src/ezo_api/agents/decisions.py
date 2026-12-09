@@ -33,7 +33,9 @@ INSTRUCTIONS = (
 _NUMBER = re.compile(
     r"\b(pq|pf|f|пқ|пф|ф|o'rq|ўрқ)\s*[-–]?\s*(\d{1,5})\b|\b(?:vm|vazirlar mahkamasi\w*)\D{0,20}(\d{2,5})\b"
 )
-_CHECK = re.compile(r"\b(tekshir|yangi|bugungi|bugun|oxirgi|so'nggi|new|latest|check|новы|провер)")
+_CHECK = re.compile(
+    r"\b(tekshir|yangi|bugungi|bugun|oxirgi|so'nggi|new|latest|check|новы|новост|нового|последн|провер)"
+)
 _PREFIX = {"пқ": "PQ", "пф": "PF", "ф": "F", "ўрқ": "O‘RQ", "o'rq": "O‘RQ"}
 
 
