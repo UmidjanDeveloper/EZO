@@ -123,31 +123,208 @@ def _records(rows: list[list[Any]]) -> list[Record]:
 
 
 def table_rows(data: bytes, filename: str) -> list[list[Any]]:
-    """The raw rows of an .xlsx (first sheet) or .csv file."""
-    lowered = filename.lower()
-    if lowered.endswith(".xlsx"):
-        from openpyxl import load_workbook
+    """The raw rows of a table file: Excel (.xlsx, old .xls, and the HTML/XML files some
+    systems save with an .xls name), CSV, a Word document's tables or a PDF's tables.
 
-        try:
-            workbook = load_workbook(io.BytesIO(data), read_only=True, data_only=True)
-        except Exception as exc:  # openpyxl raises many types for broken files
-            raise RecordsError("bad_file", "The Excel file could not be read.") from exc
-        sheet = workbook.worksheets[0]
-        rows = [list(r) for r in sheet.iter_rows(values_only=True, max_row=MAX_ROWS + 10)]
-        workbook.close()
-        return rows
-    if lowered.endswith(".csv"):
-        text = data.decode("utf-8-sig", errors="replace")
+    The format is told from the bytes, not the name, because exported lists often carry
+    the wrong extension.
+    """
+    lowered = filename.lower()
+    if data.startswith(b"PK\x03\x04"):
+        if b"word/document.xml" in data[:65536] or lowered.endswith(".docx"):
+            return _docx_rows(data)
+        return _xlsx_rows(data)
+    if data.startswith(b"\xd0\xcf\x11\xe0"):
+        if lowered.endswith(".doc"):
+            raise RecordsError(
+                "unsupported", "Old Word .doc files can't be read; save it as .docx."
+            )
+        return _xls_rows(data)
+    if data.startswith(b"%PDF"):
+        return _pdf_rows(data)
+    head = data[:2048].lstrip(b"\xef\xbb\xbf \t\r\n").lower()
+    if head.startswith((b"<?xml", b"<workbook", b"<ss:workbook")) and b"spreadsheet" in head:
+        return _spreadsheetml_rows(data)
+    if head.startswith((b"<!doctype html", b"<html", b"<table", b"<meta", b"<head")) or (
+        lowered.endswith(".xls") and b"<table" in data[:65536].lower()
+    ):
+        return _html_rows(data)
+    # Some systems save tab- or comma-separated text with an .xls name.
+    if lowered.endswith((".csv", ".tsv", ".txt", ".xls")):
+        return _csv_rows(data)
+    raise RecordsError(
+        "unsupported", "Upload an Excel (.xlsx, .xls), CSV, Word (.docx) or PDF file."
+    )
+
+
+def _xlsx_rows(data: bytes) -> list[list[Any]]:
+    from openpyxl import load_workbook
+
+    try:
+        workbook = load_workbook(io.BytesIO(data), read_only=True, data_only=True)
+    except Exception as exc:  # openpyxl raises many types for broken files
+        raise RecordsError("bad_file", "The Excel file could not be read.") from exc
+    sheet = workbook.worksheets[0]
+    rows = [list(r) for r in sheet.iter_rows(values_only=True, max_row=MAX_ROWS + 10)]
+    workbook.close()
+    return rows
+
+
+def _xls_rows(data: bytes) -> list[list[Any]]:
+    import xlrd
+
+    try:
+        book = xlrd.open_workbook(file_contents=data, on_demand=True)
+        sheet = book.sheet_by_index(0)
+        rows = [sheet.row_values(i) for i in range(min(sheet.nrows, MAX_ROWS + 10))]
+        book.release_resources()
+    except Exception as exc:  # xlrd raises its own and struct errors for broken files
+        raise RecordsError("bad_file", "The Excel (.xls) file could not be read.") from exc
+    return rows
+
+
+def _csv_rows(data: bytes) -> list[list[Any]]:
+    text = data.decode("utf-8-sig", errors="replace")
+    try:
         dialect = csv.Sniffer().sniff(text[:4096], delimiters=",;\t") if text.strip() else None
-        reader = (
-            csv.reader(io.StringIO(text), dialect) if dialect else csv.reader(io.StringIO(text))
+    except csv.Error:
+        dialect = None
+    reader = csv.reader(io.StringIO(text), dialect) if dialect else csv.reader(io.StringIO(text))
+    return [list(row) for _, row in zip(range(MAX_ROWS + 10), reader, strict=False)]
+
+
+def _docx_rows(data: bytes) -> list[list[Any]]:
+    from ezo_api.documents.tables import docx_tables
+
+    try:
+        tables = docx_tables(data)
+    except Exception as exc:  # python-docx raises many types for broken files
+        raise RecordsError("bad_file", "The Word file could not be read.") from exc
+    if not tables:
+        raise RecordsError("no_table", "The Word file has no table; put the list in a table.")
+    # A long list is often split over several tables (one per page): read them in order.
+    return [row for table in tables for row in table.rows][: MAX_ROWS + 10]
+
+
+MAX_PDF_PAGES = 40
+
+
+def _pdf_rows(data: bytes) -> list[list[Any]]:
+    import pypdfium2 as pdfium
+
+    from ezo_api.documents.tables import detect_tables, pdf_words
+
+    try:
+        pdf = pdfium.PdfDocument(data)
+        pages = len(pdf)
+        pdf.close()
+        rows: list[list[Any]] = []
+        for page in range(1, min(pages, MAX_PDF_PAGES) + 1):
+            words, _ = pdf_words(data, page)
+            for table in detect_tables(words, source="pdf_text", page=page):
+                rows.extend(table.rows)
+            if len(rows) > MAX_ROWS:
+                break
+    except Exception as exc:  # PDFium raises its own errors for broken files
+        raise RecordsError("bad_file", "The PDF file could not be read.") from exc
+    if not rows:
+        raise RecordsError(
+            "no_table",
+            "No table was found in the PDF (a scanned PDF has no text to read); "
+            "upload the Excel or Word original if you have it.",
         )
-        return [list(row) for _, row in zip(range(MAX_ROWS + 10), reader, strict=False)]
-    raise RecordsError("unsupported", "Upload an .xlsx or .csv file.")
+    return rows[: MAX_ROWS + 10]
+
+
+def _html_rows(data: bytes) -> list[list[Any]]:
+    """The first table of an HTML page (what many systems export as “.xls”)."""
+    from html.parser import HTMLParser
+
+    class Tables(HTMLParser):
+        def __init__(self) -> None:
+            super().__init__(convert_charrefs=True)
+            self.tables: list[list[list[str]]] = []
+            self.depth = 0
+            self.row: list[str] | None = None
+            self.cell: list[str] | None = None
+
+        def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+            if tag == "table":
+                self.depth += 1
+                if self.depth == 1:
+                    self.tables.append([])
+            elif self.depth == 1 and tag == "tr":
+                self.row = []
+            elif self.depth == 1 and tag in ("td", "th") and self.row is not None:
+                self.cell = []
+            elif tag == "br" and self.cell is not None:
+                self.cell.append(" ")
+
+        def handle_endtag(self, tag: str) -> None:
+            if tag == "table":
+                self.depth = max(0, self.depth - 1)
+            elif self.depth == 1 and tag in ("td", "th") and self.cell is not None:
+                if self.row is not None:
+                    self.row.append(" ".join("".join(self.cell).split()))
+                self.cell = None
+            elif self.depth == 1 and tag == "tr" and self.row is not None:
+                self.tables[-1].append(self.row)
+                self.row = None
+
+        def handle_data(self, text: str) -> None:
+            if self.cell is not None:
+                self.cell.append(text)
+
+    text = _decode(data)
+    parser = Tables()
+    parser.feed(text)
+    parser.close()
+    tables = [t for t in parser.tables if t]
+    if not tables:
+        raise RecordsError("no_table", "The file has no table.")
+    return [list(r) for r in max(tables, key=len)][: MAX_ROWS + 10]
+
+
+def _spreadsheetml_rows(data: bytes) -> list[list[Any]]:
+    """Excel 2003 XML (“XML Spreadsheet”), another format saved with an .xls name."""
+    from defusedxml import ElementTree
+
+    try:
+        root = ElementTree.fromstring(data)
+    except Exception as exc:  # defusedxml/ElementTree raise ParseError and others
+        raise RecordsError("bad_file", "The Excel XML file could not be read.") from exc
+    ns = "{urn:schemas-microsoft-com:office:spreadsheet}"
+    sheet = root.find(f"{ns}Worksheet/{ns}Table")
+    if sheet is None:
+        raise RecordsError("no_table", "The file has no table.")
+    rows: list[list[Any]] = []
+    for row in sheet.findall(f"{ns}Row")[: MAX_ROWS + 10]:
+        values: list[Any] = []
+        for cell in row.findall(f"{ns}Cell"):
+            index = cell.get(f"{ns}Index")
+            if index and index.isdigit():
+                values.extend([""] * (int(index) - 1 - len(values)))
+            item = cell.find(f"{ns}Data")
+            values.append("".join(item.itertext()).strip() if item is not None else "")
+        rows.append(values)
+    return rows
+
+
+def _decode(data: bytes) -> str:
+    head = data[:2048].lower()
+    match = re.search(rb'charset=["\']?([\w-]+)', head)
+    for encoding in [match.group(1).decode() if match else None, "utf-8", "cp1251"]:
+        if not encoding:
+            continue
+        try:
+            return data.decode(encoding.replace("utf8", "utf-8"))
+        except (LookupError, UnicodeDecodeError):
+            continue
+    return data.decode("utf-8", errors="replace")
 
 
 def from_table(data: bytes, filename: str) -> list[Record]:
-    """Records from an .xlsx or .csv file."""
+    """Records from a table file (Excel, CSV, Word or PDF; see `table_rows`)."""
     return _records(table_rows(data, filename))
 
 

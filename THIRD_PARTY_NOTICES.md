@@ -73,6 +73,7 @@ installed package's metadata (2026-10-17).
 | pypdfium2 | 5.14.0 | BSD-3-Clause OR Apache-2.0 (bundles PDFium: BSD-3-Clause / Apache-2.0) — page rendering; PyMuPDF was not used because it is AGPL-3.0 |
 | python-docx | 1.2.0 | MIT |
 | openpyxl | 3.1.5 | MIT |
+| xlrd (reads old Excel .xls staff and progress lists) | 2.0.2 | BSD-3-Clause |
 | trafilatura | 2.3.1 | Apache-2.0 |
 | python-pptx | 1.0.2 | MIT |
 | pillow | 13.0.0 | MIT-CMU (HPND) |
