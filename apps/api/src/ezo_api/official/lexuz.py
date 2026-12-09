@@ -162,6 +162,12 @@ def search_url(title: str, *, exact: bool = False) -> str:
     return "https://lex.uz/search/nat?" + urlencode(params)
 
 
+def number_search_url(digits: str) -> str:
+    """LEX.UZ search by an act's number: the digits only ("60" lists ПҚ-60, ПФ-60, Ф-60 and the
+    Cabinet's 60-сон of every year, newest first; the series is matched by `find_by_number`)."""
+    return "https://lex.uz/search/nat?" + urlencode({"actnum": digits, "lang": "3"})
+
+
 class LexUzConnector(OfficialSourceConnector):
     policy = POLICY
 
@@ -188,6 +194,13 @@ class LexUzConnector(OfficialSourceConnector):
         if len(title.strip()) < 3:
             return []
         page = await client.get(search_url(title, exact=exact))
+        return parse_search(decode_text(page.data))
+
+    async def search_number(self, client: Any, digits: str) -> list[SearchHit]:
+        """Acts whose official number has these digits, newest first (one request)."""
+        if not digits.isdigit() or len(digits) > 6:
+            return []
+        page = await client.get(number_search_url(digits))
         return parse_search(decode_text(page.data))
 
     async def listing_status(self, client: Any, parsed: ParsedLegalDocument) -> str | None:

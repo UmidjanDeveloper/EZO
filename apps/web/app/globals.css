@@ -165,6 +165,15 @@ body {
   padding-left: 0.9em;
   color: var(--ink-muted);
 }
+.prose-ezo blockquote.official-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--ink);
+  background: var(--surface-2);
+  border-left-color: var(--accent);
+  border-radius: 0 10px 10px 0;
+  padding: 0.75em 1em;
+}
 .prose-ezo table {
   width: 100%;
   border-collapse: collapse;

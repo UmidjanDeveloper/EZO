@@ -17,6 +17,11 @@ describe("toSpeakableText", () => {
     expect(toSpeakableText("_Muhim_: ANTHROPIC_API_KEY ni yozing")).toBe("Muhim: ANTHROPIC_API_KEY ni yozing");
   });
 
+  it("reads an act's official text aloud but skips other code", () => {
+    const markdown = "Javob.\n\n```lexuz\n2. Quyidagilar belgilansin:\na) hokimliklar;\n```\n\n```js\nx()\n```";
+    expect(toSpeakableText(markdown)).toBe("Javob. Quyidagilar belgilansin: a) hokimliklar;");
+  });
+
   it("keeps plain sentences unchanged", () => {
     expect(toSpeakableText("Salom! Qalaysiz?")).toBe("Salom! Qalaysiz?");
   });

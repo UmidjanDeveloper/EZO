@@ -321,10 +321,12 @@ async def test_an_official_number_scopes_the_search_and_its_article_comes_first(
 async def test_an_unknown_official_number_is_not_guessed(
     legal: Legal, fake_anthropic: FakeProvider
 ) -> None:
+    legal.site.routes["/search/nat"] = numbered_listing([])
     await stream_chat(legal.client, message="O'RQ-999 qonunining 2-moddasi nima deydi?")
     system = system_of(fake_anthropic)
-    assert "official number ЎРҚ-999" in system and "ask for the act's LEX.UZ link" in system
-    assert legal.site.log == []  # LEX.UZ cannot be searched by number: nothing was fetched
+    assert "official number ЎРҚ-999" in system and "its LEX.UZ link" in system
+    # One search by number on LEX.UZ; nothing matched, so no act page was fetched.
+    assert legal.site.log == ["/robots.txt", "/search/nat"]
 
     await sync(legal, LRU_682)
     await stream_chat(legal.client, message="O'RQ-999 qonunining 2-moddasi nima deydi?")
@@ -343,3 +345,118 @@ async def test_an_act_read_for_this_question_is_not_fetched_twice(
     system = system_of(fake_anthropic)
     assert "read live from LEX.UZ for this question" in system
     assert "live verification FAILED" not in system
+
+
+def numbered_listing(rows: list[tuple[str, str, str]]) -> httpx.Response:
+    """LEX.UZ's list for a search by number: each act's badge names its kind, date and number
+    ("…, 28.01.2022 йилдаги ПФ-60-сон"), as checked live on 2026-12-09."""
+    body = "".join(
+        f'<tr class="dd-table__main-item"><td><i class="fa status_code_y"></i>'
+        f'<a class="lx_link " href="/docs/{doc_id}" target="_blank">{title}</a>'
+        f'<span class="badge badge-pill badge-nine">{details}</span></td></tr>'
+        for doc_id, title, details in rows
+    )
+    return httpx.Response(200, headers={"content-type": "text/html; charset=utf-8"}, text=body)
+
+
+DECREE = """<!doctype html><html lang="uz"><head><meta charset="utf-8">
+<title>PF-60-son 28.01.2022. Sinov farmoni</title></head>
+<body><main><article>
+<h1>Sinov farmoni</h1>
+<p>1. Birinchi band matni (illustrative text).</p>
+<p>2. Quyidagilar belgilansin:</p>
+<p>a) hokimliklar, vazirliklar va idoralar — 1-ilovaga muvofiq;</p>
+<p>b) “Raqamli hokimlik” tizimi 2022-yil 1-martgacha joriy etilsin.</p>
+<p>3. Uchinchi band (illustrative text).</p>
+</article></main></body></html>"""
+
+
+async def test_an_act_is_found_by_its_number_and_its_article_is_shown_verbatim(
+    legal: Legal, fake_anthropic: FakeProvider
+) -> None:
+    """ "O'RQ-682 ning 1-moddasini nuqta-vergulgacha ayt": LEX.UZ's search by number finds the
+    act (other acts with the same digits are skipped), Hamroh reads it, and the article's
+    official text is appended under the answer exactly as stored — the model only explains."""
+    legal.site.routes["/search/nat"] = numbered_listing(
+        [
+            ("777", "Бошқа қарор", "Президент қарори, 01.02.2025 йилдаги ПҚ-682-сон"),
+            (
+                LRU_682,
+                "Норматив-ҳуқуқий ҳужжатлар тўғрисида",
+                "Ўзбекистон Республикасининг Қонуни, 20.04.2021 йилдаги ЎРҚ-682-сон",
+            ),
+        ]
+    )
+    fake_anthropic.reply = "1-modda qonunning maqsadini belgilaydi [1]."
+    events = await stream_chat(
+        legal.client,
+        message="O'RQ-682 qonunining 1-moddasini nuqta vergulgacha aytib ber",
+    )
+    assert f"/docs/{LRU_682}" in legal.site.log and "/docs/777" not in legal.site.log
+    system = system_of(fake_anthropic)
+    assert "appended automatically below your answer" in system
+    message = events[-1][1]["message"]
+    content = message["content"]
+    assert content.startswith("1-modda qonunning maqsadini belgilaydi [1].")
+    official = content.split("```lexuz\n", 1)[1].split("\n```", 1)[0]
+    assert official == (
+        "1-modda. Ushbu Qonunning maqsadi\n"
+        "Ushbu Qonunning maqsadi normativ-huquqiy hujjatlarni ishlab chiqish, qabul qilish va "
+        "eʼlon qilish sohasidagi munosabatlarni tartibga solishdan iborat (illustrative text)."
+    )
+    assert f"https://lex.uz/docs/{LRU_682}" in content.split("```")[-1]
+    streamed = "".join(e[1]["text"] for e in events if e[0] == "delta")
+    assert streamed == content
+
+
+async def test_a_decree_clause_is_shown_verbatim_and_the_year_picks_the_act(
+    legal: Legal, fake_anthropic: FakeProvider
+) -> None:
+    """Numbers restart every year (ПФ-60 of 2022 and of 2024 both exist): the year in the
+    question picks the act, and the clause comes with its sub-items, every comma kept."""
+    legal.site.routes["/search/nat"] = numbered_listing(
+        [
+            ("8001", "Бошқа фармон", "Президент Фармони, 05.03.2024 йилдаги ПФ-60-сон"),
+            ("8000", "Синов фармони", "Президент Фармони, 28.01.2022 йилдаги ПФ-60-сон"),
+        ]
+    )
+    legal.site.routes["/docs/8000"] = html(DECREE)
+    legal.site.routes["/docs/8001"] = html(
+        DECREE.replace("28.01.2022", "05.03.2024")
+        .replace("Sinov", "Boshqa sinov")
+        .replace("Birinchi band", "Boshqa birinchi band")
+    )
+
+    # Without a year the newest act is read and the other one is named.
+    await stream_chat(legal.client, message="PF-60 farmonining 3-bandi nima?")
+    assert "/docs/8001" in legal.site.log and "/docs/8000" not in legal.site.log
+    assert "LEX.UZ lists other acts numbered ПФ-60" in system_of(fake_anthropic)
+
+    fake_anthropic.reply = "2-band muddatlarni belgilaydi [1]."
+    events = await stream_chat(
+        legal.client, message="2022 yildagi PF-60 farmonining 2-bandini so'zma-so'z ayt"
+    )
+    assert "/docs/8000" in legal.site.log
+    content = events[-1][1]["message"]["content"]
+    assert "28.01.2022" in content.split("```lexuz", 1)[0]
+    official = content.split("```lexuz\n", 1)[1].split("\n```", 1)[0]
+    assert official == (
+        "2. Quyidagilar belgilansin:\n"
+        "a) hokimliklar, vazirliklar va idoralar — 1-ilovaga muvofiq;\n"
+        "b) “Raqamli hokimlik” tizimi 2022-yil 1-martgacha joriy etilsin."
+    )
+
+    # Asked again without a year: the act already read is used, and its date is stated.
+    await stream_chat(legal.client, message="PF-60 farmonining 1-bandi nima?")
+    assert "Official numbers like ПФ-60 restart each year" in system_of(fake_anthropic)
+
+
+async def test_a_number_from_another_year_is_not_substituted(
+    legal: Legal, fake_anthropic: FakeProvider
+) -> None:
+    legal.site.routes["/search/nat"] = numbered_listing(
+        [("8001", "Бошқа фармон", "Президент Фармони, 05.03.2024 йилдаги ПФ-60-сон")]
+    )
+    await stream_chat(legal.client, message="2019 yildagi PF-60 farmoni nima haqida?")
+    assert "/docs/8001" not in legal.site.log
+    assert "LEX.UZ has no act ПФ-60 adopted in 2019" in system_of(fake_anthropic)
