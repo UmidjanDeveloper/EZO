@@ -1,11 +1,13 @@
 "use client";
 
 import { Button, Card, TextField } from "@ezo/ui";
+import { ArrowRight } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { api, storedToken } from "@/lib/api";
 import { useI18n } from "@/lib/i18n/context";
-import { HamrohLogo } from "../brand/EzoLogo";
+import { EzoLogo, HamrohLogo } from "../brand/EzoLogo";
+import { SignInArt } from "./SignInArt";
 
 function Frame({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -89,6 +91,36 @@ export function JoinPage() {
   );
 }
 
+function SignInLayout({ title, children }: { title: string; children: React.ReactNode }) {
+  const { m } = useI18n();
+  return (
+    <div className="flex min-h-full flex-col">
+      <main className="grid w-full flex-1 place-items-center px-4 py-6 sm:px-8 sm:py-10">
+        <div className="grid w-full max-w-[940px] gap-3 rounded-[1.55rem] border border-line bg-surface p-2 shadow-[0_20px_70px_-35px_#173a4866] md:grid-cols-[1.08fr_1fr] md:p-3">
+          <header className="relative isolate flex flex-col justify-between overflow-hidden rounded-[1.15rem] bg-[#103638] px-5 pb-5 pt-4 text-[#edf7f1] sm:px-8 md:min-h-[29rem] md:pb-8 md:pt-7">
+            <div aria-hidden="true" className="absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_52%_52%,#287b74_0%,#164d50_41%,#102c30_82%)]" />
+            <div className="flex items-center gap-2.5">
+              <span aria-hidden="true"><EzoLogo size={32} /></span>
+              <span className="text-lg font-semibold tracking-tight">Hamroh</span>
+            </div>
+            <SignInArt />
+            <p className="max-w-[23ch] text-lg font-medium leading-tight tracking-tight sm:text-xl md:text-[1.7rem]">
+              {m.auth.workspaceLead}
+            </p>
+          </header>
+          <section aria-labelledby="hamroh-login-title" className="flex flex-col justify-center px-4 py-5 sm:px-8 md:px-9">
+            <h1 id="hamroh-login-title" className="mb-6 text-2xl font-semibold tracking-tight text-ink">{title}</h1>
+            {children}
+          </section>
+        </div>
+      </main>
+      <footer className="px-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] text-center text-xs font-medium text-ink-muted">
+        made by Umidjon Zoxiddinovich
+      </footer>
+    </div>
+  );
+}
+
 /** /login: everyone (admin, hokim, xodim) signs in with email and password. */
 export function LoginPage() {
   const { m } = useI18n();
@@ -98,11 +130,10 @@ export function LoginPage() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   return (
-    <Frame title={t.loginTitle}>
-      <p className="mb-4 text-sm text-ink-muted">{t.loginLead}</p>
+    <SignInLayout title={t.loginTitle}>
       {error ? <p className="mb-3 text-sm text-danger" role="alert">{error}</p> : null}
       <form
-        className="flex flex-col gap-3"
+        className="flex flex-col gap-4"
         onSubmit={(e) => {
           e.preventDefault();
           setBusy(true);
@@ -114,11 +145,17 @@ export function LoginPage() {
             .finally(() => setBusy(false));
         }}
       >
-        <TextField label={t.email} type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} required data-testid="login-email" />
-        <TextField label={t.loginPassword} type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required data-testid="login-password" />
-        <Button type="submit" disabled={busy} data-testid="login-submit">
+        <TextField label={t.email} type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} required className="h-11 bg-bg" data-testid="login-email" />
+        <TextField label={t.loginPassword} type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required className="h-11 bg-bg" data-testid="login-password" />
+        <button
+          type="submit"
+          disabled={busy}
+          data-testid="login-submit"
+          className="relative mt-1 grid min-h-11 place-items-center rounded-xl bg-[#173654] px-10 text-sm font-semibold text-white transition-colors hover:bg-[#244b72] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#466e99] disabled:cursor-wait disabled:opacity-70"
+        >
           {t.login}
-        </Button>
+          <ArrowRight aria-hidden="true" className="absolute right-4 size-4" />
+        </button>
       </form>
       <Footer>
         <p>
@@ -131,7 +168,7 @@ export function LoginPage() {
           {t.forgot}
         </Link>
       </Footer>
-    </Frame>
+    </SignInLayout>
   );
 }
 

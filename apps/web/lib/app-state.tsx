@@ -55,14 +55,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
   // Initial load; later refreshes are triggered by the screens.
   useEffect(() => {
     let cancelled = false;
-    Promise.allSettled([api.status(), api.listConversations(), api.me()]).then(([statusResult, listResult, meResult]) => {
+    // Resolve authentication independently of the sidebar and status requests.
+    void api.me().then((user) => {
       if (cancelled) return;
-      if (meResult.status === "fulfilled") {
-        setMe(meResult.value);
-        setAuth("signed-in");
-      } else {
-        setAuth(asApiError(meResult.reason).status === 401 ? "signed-out" : "unknown");
-      }
+      setMe(user);
+      setAuth("signed-in");
+    }).catch((error: unknown) => {
+      if (!cancelled) setAuth(asApiError(error).status === 401 ? "signed-out" : "unknown");
+    });
+    void Promise.allSettled([api.status(), api.listConversations()]).then(([statusResult, listResult]) => {
+      if (cancelled) return;
       if (statusResult.status === "fulfilled") setStatus(statusResult.value);
       else setStatusError(asApiError(statusResult.reason));
       if (listResult.status === "fulfilled") setConversations(listResult.value);

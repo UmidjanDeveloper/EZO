@@ -8,6 +8,7 @@ import { storedToken } from "@/lib/api";
 import { isPublicPath } from "@/lib/roles";
 import { useI18n } from "@/lib/i18n/context";
 import { createStoredValue } from "@/lib/stored-value";
+import { Spinner } from "@ezo/ui";
 import { HistoryPanel } from "./HistoryPanel";
 import { ShellContext } from "./shell-context";
 
@@ -48,7 +49,11 @@ function SignedInShell({ children }: { children: ReactNode }) {
   );
 
   if (auth === "checking" || auth === "signed-out") {
-    return <div className="h-dvh bg-bg" aria-busy="true" />;
+    return (
+      <div className="grid h-dvh place-items-center bg-bg" aria-busy="true">
+        <Spinner label={m.common.loading} />
+      </div>
+    );
   }
 
   return (
