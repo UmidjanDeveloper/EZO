@@ -49,7 +49,7 @@ async def test_presentation_generation_and_export(client: AsyncClient) -> None:
                 "layout": "cover",
                 "title": "Demo Taqdimot Sarlavhasi",
                 "summary": "Qisqacha ta'rif",
-                "bullet_hints": ["Muallif: Optimus", "Yil: 2026"],
+                "bullet_hints": ["Muallif: Hamroh", "Yil: 2026"],
             },
             {
                 "slide_number": 2,

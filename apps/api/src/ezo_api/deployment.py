@@ -59,10 +59,10 @@ def validate_production(settings: Settings) -> None:
     if settings.serverless:
         secret = settings.cron_secret.get_secret_value().strip() if settings.cron_secret else ""
         if settings.storage_provider != "supabase":
-            raise DeploymentError("Serverless Optimus keeps files in private remote storage.")
+            raise DeploymentError("Serverless Hamroh keeps files in private remote storage.")
         if len(secret) < 32:
             raise DeploymentError(
-                "Serverless Optimus requires an EZO_CRON_SECRET of 32+ characters."
+                "Serverless Hamroh requires an EZO_CRON_SECRET of 32+ characters."
             )
     if settings.deployment_profile == "free-beta" and settings.storage_provider != "supabase":
         raise DeploymentError("Production free beta requires verified private remote storage.")
@@ -260,7 +260,7 @@ def check_database_role(settings: Settings) -> None:
 
 def check_database(settings: Settings) -> None:
     """After migrations: the vector table exists and the public data API cannot read
-    Optimus's tables (Supabase anon / authenticated roles)."""
+    Hamroh's tables (Supabase anon / authenticated roles)."""
     if settings.environment != "production":
         return
     from sqlalchemy import create_engine, text
@@ -318,7 +318,7 @@ def check_database(settings: Settings) -> None:
             if exposed:
                 raise DeploymentError(
                     "The public Data API roles (anon/authenticated) still have privileges on "
-                    "Optimus tables. Run the migrations again or revoke them."
+                    "Hamroh tables. Run the migrations again or revoke them."
                 )
     finally:
         engine.dispose()
@@ -342,5 +342,5 @@ if __name__ == "__main__":
         main(sys.argv[1:])
     except DeploymentError as exc:
         # The message never contains secret values; no traceback with settings in it.
-        print(f"Optimus startup refused: {exc}", file=sys.stderr)
+        print(f"Hamroh startup refused: {exc}", file=sys.stderr)
         sys.exit(1)

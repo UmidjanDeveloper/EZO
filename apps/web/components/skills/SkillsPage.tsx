@@ -8,7 +8,7 @@ import { api } from "@/lib/api";
 import { useI18n } from "@/lib/i18n/context";
 import { PageFrame } from "../pages/PageFrame";
 
-/** Ko'nikmalar: review the code Optimus wrote for itself and approve exactly that code. */
+/** Ko'nikmalar: review the code Hamroh wrote for itself and approve exactly that code. */
 export function SkillsPage() {
   const { m } = useI18n();
   const t = m.skills;

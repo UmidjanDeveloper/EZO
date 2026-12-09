@@ -119,7 +119,7 @@ DRAFT = (
 @pytest.mark.parametrize(
     "text",
     [
-        # How a live voice passes the owner's "ha" on to Optimus.
+        # How a live voice passes the owner's "ha" on to Hamroh.
         "Umidjonga xabar yuborilsin: ertaga soat 16:00 da Ushun mahallasida yig'ilish.",
         "Umidjonga xabar yetkazilsin",
         "Xabarni yubor",

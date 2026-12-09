@@ -1,20 +1,20 @@
 /**
- * Live speech-to-speech conversation with Optimus — like talking to a person.
+ * Live speech-to-speech conversation with Hamroh — like talking to a person.
  *
  * The provider (the owner's ElevenLabs agent, Gemini Live or OpenAI Realtime) hears the
- * microphone continuously and answers with its own voice. When the user starts talking while Optimus speaks, Optimus stops
+ * microphone continuously and answers with its own voice. When the user starts talking while Hamroh speaks, Hamroh stops
  * at once and listens (barge-in), then answers the new words.
  *
  * Providers are tried in the order the API lists them; if one cannot connect, the next is
  * used with the same microphone (asked for once). The API keys never reach the browser:
  * the server forwards the WebRTC offer (OpenAI) or hands out a short-lived token (ElevenLabs,
  * Gemini).
- * Questions that need Optimus itself (facts, today's data, documents, memory, tasks) go
+ * Questions that need Hamroh itself (facts, today's data, documents, memory, tasks) go
  * through the `ezo` tool, which runs an ordinary chat turn on the server.
  *
  * Cost guards: a session ends after the server's maximum length and after a few minutes
  * in which nobody spoke. It also ends itself when the user closes it ("yo'q, rahmat, hech
- * narsa kerak emas", "xayr"): Optimus says goodbye, then the microphone goes off.
+ * narsa kerak emas", "xayr"): Hamroh says goodbye, then the microphone goes off.
  */
 
 import { closesConversation, GOODBYE_GRACE_MS, isFarewell } from "./farewell";
@@ -63,13 +63,13 @@ function holdAudioSession(): () => void {
   };
 }
 
-/** The server's tool for Optimus itself (apps/api voice/realtime.py TOOL_NAME). */
+/** The server's tool for Hamroh itself (apps/api voice/realtime.py TOOL_NAME). */
 export const PASS_ON_TOOL = "ezo";
 
-/** What the live model hears after Optimus handled an order it had skipped: read it, add nothing. */
+/** What the live model hears after Hamroh handled an order it had skipped: read it, add nothing. */
 export function passOnPrompt(output: string): string {
   return (
-    "[Optimus tizimi javobi — foydalanuvchining oxirgi buyrug'i Optimusga uzatildi. Asbobni qayta " +
+    "[Hamroh tizimi javobi — foydalanuvchining oxirgi buyrug'i Hamrohga uzatildi. Asbobni qayta " +
     "chaqirma. Quyidagini foydalanuvchiga o'z tilida qisqa ayt, o'zingdan hech narsa qo'shma; " +
     `oldingi gapingni takrorlama.] ${output.slice(0, 4_000)}`
   );
@@ -141,8 +141,8 @@ export function startLiveConversation(options: {
   let sayText: ((text: string) => void) | null = null;
   let token = "";
   let conversationId: string | null = options.conversationId ?? null;
-  // The current exchange, reported when Optimus finishes answering (small talk never reaches
-  // Optimus through the tool, so this is how it lands in the chat and in memory).
+  // The current exchange, reported when Hamroh finishes answering (small talk never reaches
+  // Hamroh through the tool, so this is how it lands in the chat and in memory).
   let turnHeard = "";
   let turnSaid = "";
   let turnUsedTool = false;
@@ -152,7 +152,7 @@ export function startLiveConversation(options: {
   let maxTimer: ReturnType<typeof setTimeout> | undefined;
   let idleTimer: ReturnType<typeof setInterval> | undefined;
   let connectTimer: ReturnType<typeof setTimeout> | undefined;
-  // "Yo'q, rahmat": end once Optimus's goodbye has been spoken (or after a short grace).
+  // "Yo'q, rahmat": end once Hamroh's goodbye has been spoken (or after a short grace).
   let phase: LivePhase = "connecting";
   let closing = false;
   let farewell = "";
@@ -223,7 +223,7 @@ export function startLiveConversation(options: {
     turnHeard = "";
     turnSaid = "";
     turnUsedTool = false;
-    // A closing that did not ask Optimus to do anything ("yo'q" to "Yuboraymi?" goes through the
+    // A closing that did not ask Hamroh to do anything ("yo'q" to "Yuboraymi?" goes through the
     // tool and keeps the session open).
     if (!ended && heard && !usedTool && closesConversation(heard, said)) {
       closing = true;
@@ -231,7 +231,7 @@ export function startLiveConversation(options: {
       clearTimeout(goodbyeTimer);
       goodbyeTimer = setTimeout(() => finish("goodbye", null), phase === "listening" ? 1_200 : GOODBYE_GRACE_MS);
     }
-    if (!heard || !token) return; // Optimus spoke first (greeting) or nothing was heard
+    if (!heard || !token) return; // Hamroh spoke first (greeting) or nothing was heard
     const sessionToken = token;
     const verification = identify();
     speakerAudio?.clear();
@@ -255,8 +255,8 @@ export function startLiveConversation(options: {
   };
 
   // "Umiddan so'ra, nega ishlar sust?" is a Telegram order. When the live model answered it
-  // itself (or asked the user instead), Optimus gets the user's own words now and the model
-  // reads Optimus's answer (usually "Umidjonga so'rovni yuboraymi?") back to the user.
+  // itself (or asked the user instead), Hamroh gets the user's own words now and the model
+  // reads Hamroh's answer (usually "Umidjonga so'rovni yuboraymi?") back to the user.
   const passOn = (sessionToken: string, heard: string) => {
     if (ended || sessionToken !== token) return;
     closing = false;
@@ -279,7 +279,7 @@ export function startLiveConversation(options: {
     signal: AbortSignal,
     mark: boolean,
   ) => {
-    // "Ting-ting" while Optimus works, so the wait does not sound like a dropped call.
+    // "Ting-ting" while Hamroh works, so the wait does not sound like a dropped call.
     const stopChime = startThinkingChime(audio, voiceVolume);
     chimes.add(stopChime);
     const quiet = () => {
@@ -302,7 +302,7 @@ export function startLiveConversation(options: {
       } catch (error) {
         const message = error instanceof Error ? error.message : "unknown error";
         events.onPersistenceError?.(message);
-        return `Optimus javob bera olmadi: ${message}. Bajarildi dema; foydalanuvchiga qisqa ayt.`;
+        return `Hamroh javob bera olmadi: ${message}. Bajarildi dema; foydalanuvchiga qisqa ayt.`;
       }
     }).finally(quiet);
   };

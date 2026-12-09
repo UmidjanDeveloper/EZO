@@ -7,7 +7,7 @@ Flow (owner's reference scenario):
       2 document.extract          text of both files (isolated worker for PDF/DOCX/XLSX)
       3 compute.percentages       exact decimal comparison with the previous file
       4 document.convert_pdf      newest file as PDF (isolated worker for Office files)
-      5 document.report_pdf       percentage report PDF (Optimus's own renderer)
+      5 document.report_pdf       percentage report PDF (Hamroh's own renderer)
       6 telegram.send             AFTER the owner approves the exact recipient+files hash
 
 Every external effect (step 6) waits in ``awaiting_authorization`` for an approval bound
@@ -142,7 +142,7 @@ class JarvisService:
         capabilities: list[str],
     ) -> tuple[JarvisDevice, str]:
         """A device proves possession of its key; the returned code is shown ON the device
-        and must be typed by the owner into Optimus to finish pairing."""
+        and must be typed by the owner into Hamroh to finish pairing."""
         try:
             verify_pairing(public_key, signature, name, platform, nonce)
         except ValueError as exc:
@@ -271,7 +271,7 @@ class JarvisService:
             raise JarvisError("code_expired", "The link expired; create a new one.")
         from ezo_api.district.telegram_reports import find_start as inbox_start
 
-        # The bot's inbox first: when Optimus reads the bot's messages in the background, Telegram
+        # The bot's inbox first: when Hamroh reads the bot's messages in the background, Telegram
         # no longer keeps them, and the /start message is stored there.
         stored = await inbox_start(self.session, code)
         if stored is not None:
@@ -311,7 +311,7 @@ class JarvisService:
         if token is None or not token.get_secret_value():
             raise JarvisError(
                 "telegram_not_configured",
-                "Telegram is not configured on this Optimus server (EZO_TELEGRAM_BOT_TOKEN).",
+                "Telegram is not configured on this Hamroh server (EZO_TELEGRAM_BOT_TOKEN).",
                 503,
             )
         return TelegramClient(token.get_secret_value())
@@ -396,7 +396,7 @@ class JarvisService:
         if command.action not in (device.capabilities or []):
             raise JarvisError(
                 "device_cannot",
-                "The paired computer's Optimus app is too old for computer actions; update it and "
+                "The paired computer's Hamroh app is too old for computer actions; update it and "
                 "pair again (or turn on “Kompyuterni boshqarish” in its settings).",
                 422,
             )
@@ -446,8 +446,7 @@ class JarvisService:
         if not devices:
             raise JarvisError(
                 "no_paired_device",
-                "No paired Optimus desktop companion can read the Downloads folder. "
-                "Pair one first.",
+                "No paired Hamroh desktop companion can read the Downloads folder. Pair one first.",
                 422,
             )
         if len(devices) > 1:
@@ -472,7 +471,7 @@ class JarvisService:
             raise JarvisError(
                 "recipient_not_linked",
                 f"“{plan.recipient}” is not a linked Telegram recipient. Link them first "
-                "(they must press Start in Optimus's bot).",
+                "(they must press Start in Hamroh's bot).",
                 422,
             )
         if len(candidates) > 1:
@@ -1045,7 +1044,7 @@ class JarvisService:
                     recipient.chat_id or "",
                     artifact_bytes,
                     document["filename"],
-                    caption="Optimus",
+                    caption="Hamroh",
                 )
                 receipts.append(receipt.to_dict())
                 step.receipt = {

@@ -23,7 +23,7 @@ describe("Gemini Live protocol", () => {
     const events = parseGeminiMessage(
       JSON.stringify({
         serverContent: {
-          inputTranscription: { text: "Salom Optimus", finished: true },
+          inputTranscription: { text: "Salom Hamroh", finished: true },
           modelTurn: { parts: [{ inlineData: { mimeType: "audio/pcm;rate=24000", data: "AAAA" } }, { text: "x", thought: true }] },
           outputTranscription: { text: "Assalomu alaykum" },
           turnComplete: true,
@@ -31,7 +31,7 @@ describe("Gemini Live protocol", () => {
       }),
     );
     expect(events).toEqual([
-      { kind: "heard", text: "Salom Optimus", finished: true },
+      { kind: "heard", text: "Salom Hamroh", finished: true },
       { kind: "audio", data: "AAAA", rate: 24000 },
       { kind: "said", text: "Assalomu alaykum" },
       { kind: "turn-complete" },

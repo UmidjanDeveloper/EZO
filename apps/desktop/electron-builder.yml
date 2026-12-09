@@ -1,8 +1,8 @@
-# Windows installer for the Optimus desktop companion. Unsigned until the owner provides a
+# Windows installer for the Hamroh desktop companion. Unsigned until the owner provides a
 # code-signing certificate (Windows SmartScreen will warn on first run).
 appId: uz.ezo.desktop
-productName: Optimus
-copyright: Optimus
+productName: Hamroh
+copyright: Hamroh
 directories:
   output: release
 files:
@@ -19,8 +19,8 @@ nsis:
   perMachine: false
   allowToChangeInstallationDirectory: true
   createDesktopShortcut: true
-  shortcutName: Optimus
-  artifactName: Optimus-Setup-${version}.${ext}
+  shortcutName: Hamroh
+  artifactName: Hamroh-Setup-${version}.${ext}
 linux:
   target: [dir]
   icon: assets/icon.png

@@ -1,4 +1,4 @@
-"""Employees report progress to Optimus's Telegram bot (fake Telegram, real database)."""
+"""Employees report progress to Hamroh's Telegram bot (fake Telegram, real database)."""
 
 from __future__ import annotations
 

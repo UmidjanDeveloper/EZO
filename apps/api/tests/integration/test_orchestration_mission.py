@@ -1,4 +1,4 @@
-"""A realistic native mission with Optimus's real tools and artifacts (no paid API, no Ruflo).
+"""A realistic native mission with Hamroh's real tools and artifacts (no paid API, no Ruflo).
 
 Research (deterministic stand-in) → DocumentAgent tools write a report from the research
 output → presentation tools build a deck from both structured outputs → QA verifies the

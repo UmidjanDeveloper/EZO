@@ -1,1 +1,1 @@
-"""Images: provider interfaces, safe image handling and Optimus-composed graphics."""
+"""Images: provider interfaces, safe image handling and Hamroh-composed graphics."""

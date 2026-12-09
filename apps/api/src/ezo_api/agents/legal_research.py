@@ -10,7 +10,7 @@ Workflow (each step is a logged tool call):
     → optional revision comparison ("eski va yangi tahrirni solishtir")
     → answer with numbered citations (EzoCore verifies the citation numbers)
 
-Without synchronized official documents Optimus says so and gives general orientation only.
+Without synchronized official documents Hamroh says so and gives general orientation only.
 Laws are never "remembered" from model weights as facts.
 """
 
@@ -82,7 +82,7 @@ LEGAL_INSTRUCTIONS = (
     "Role: legal research assistant for Uzbekistan. Answer ONLY from the numbered official "
     "sources below.\n"
     "- For every act you rely on give: official title, number, adoption date, status, the "
-    "article/section, the date Optimus last retrieved it, and the official URL — exactly as the "
+    "article/section, the date Hamroh last retrieved it, and the official URL — exactly as the "
     "source header states; cite with [n].\n"
     "- Status: repeat the status line exactly. If it is 'not confirmed', say the status could "
     "not be confirmed and NEVER say the act is currently in force.\n"
@@ -93,15 +93,15 @@ LEGAL_INSTRUCTIONS = (
     "authoritative text."
 )
 NO_SOURCES_NOTE = (
-    "No synchronized official legal documents are available in this Optimus installation, so no "
+    "No synchronized official legal documents are available in this Hamroh installation, so no "
     "official text was consulted. Say this plainly. Give only general orientation; do NOT state "
     "document numbers, dates, article contents or whether an act is in force unless you are "
     "certain, and tell the user to verify on https://lex.uz. The owner can enable LEX.UZ "
-    "(EZO_OFFICIAL_SOURCES=lexuz in .env, after reviewing its terms); then Optimus reads the core "
+    "(EZO_OFFICIAL_SOURCES=lexuz in .env, after reviewing its terms); then Hamroh reads the core "
     "acts (“hokimiyat uchun asosiy qonunlarni o‘rgan”) and any act a question names."
 )
 UNKNOWN_NUMBER_NOTE = (
-    "The user named the official number {number}. None of the acts Optimus has read has this "
+    "The user named the official number {number}. None of the acts Hamroh has read has this "
     "number, and LEX.UZ cannot be searched by number. Say so plainly, do not guess which act "
     "it is, and ask for the act's LEX.UZ link or its exact title."
 )
@@ -210,7 +210,7 @@ class LegalResearchAgent(Agent):
             elif state == "changed":
                 changed = True
                 checked.append(
-                    f"{label}: the official text changed; Optimus saved the new revision and "
+                    f"{label}: the official text changed; Hamroh saved the new revision and "
                     "uses it."
                 )
             elif state == "disabled":
@@ -267,10 +267,10 @@ class LegalResearchAgent(Agent):
         minutes = max(1, round(len(collection.items) * 15 / 60))
         titles = "; ".join(i.title for i in collection.items)
         gathered.notes.append(
-            f"Optimus STARTED reading {len(collection.items)} core acts from LEX.UZ in the "
+            f"Hamroh STARTED reading {len(collection.items)} core acts from LEX.UZ in the "
             "background "
             f"(about {minutes} minutes at LEX.UZ's polite pace; nothing is finished yet): "
-            f"{titles}. Tell the user the list in their language, that Optimus reads each act's "
+            f"{titles}. Tell the user the list in their language, that Hamroh reads each act's "
             "full official text and its status from LEX.UZ, and that they can ask questions "
             "about these acts once it is done. Any other act is fetched when a question names "
             "it (e.g. “Oila kodeksi bo‘yicha …”)."
@@ -279,7 +279,7 @@ class LegalResearchAgent(Agent):
     async def _fetch_named_act(
         self, ctx: GatherContext, gathered: Gathered, fresh: set[str]
     ) -> None:
-        """The question names an act Optimus has not read yet: find it on LEX.UZ and read it now
+        """The question names an act Hamroh has not read yet: find it on LEX.UZ and read it now
         (one act per question; about 15–30 s)."""
         tools = ctx.tools
         services = tools.services
@@ -303,7 +303,7 @@ class LegalResearchAgent(Agent):
                 {"tool": "lexuz_find", "ok": False, "summary": "", "error": exc.message}
             )
             gathered.notes.append(
-                f"Optimus tried to find the act on LEX.UZ but could not ({exc.message}). Say so."
+                f"Hamroh tried to find the act on LEX.UZ but could not ({exc.message}). Say so."
             )
             return
         if hit is None:
@@ -311,7 +311,7 @@ class LegalResearchAgent(Agent):
                 {"tool": "lexuz_find", "ok": True, "summary": "no match", "error": None}
             )
             gathered.notes.append(
-                "Optimus searched LEX.UZ for the act the user named and found no matching act. "
+                "Hamroh searched LEX.UZ for the act the user named and found no matching act. "
                 "Say so and ask for its exact title or LEX.UZ number."
             )
             return
@@ -355,7 +355,7 @@ class LegalResearchAgent(Agent):
                     fresh.add(doc_id)
                 label = f"«{title}» (LEX.UZ {doc_id})" if title else f"document {doc_id}"
                 gathered.notes.append(
-                    f"Optimus just read {label} from LEX.UZ for "
+                    f"Hamroh just read {label} from LEX.UZ for "
                     "this question; mention that in one short line."
                 )
 
@@ -370,15 +370,15 @@ class LegalResearchAgent(Agent):
         if len(history) < 2:
             return (
                 f"Only one revision of {legal.document_number or legal.title} has been retrieved "
-                "by Optimus, so no earlier text is available to compare. Say so."
+                "by Hamroh, so no earlier text is available to compare. Say so."
             )
         (old, old_text), (new, new_text) = history[-2], history[-1]
         comparison = compare_texts(old_text, new_text)
         return (
             f"Revision comparison of {legal.document_number or legal.title} "
-            "(Optimus-retrieved texts: "
+            "(Hamroh-retrieved texts: "
             f"revision {old.revision_number} retrieved {old.retrieved_at:%Y-%m-%d} vs revision "
-            f"{new.revision_number} retrieved {new.retrieved_at:%Y-%m-%d}; these are Optimus's "
+            f"{new.revision_number} retrieved {new.retrieved_at:%Y-%m-%d}; these are Hamroh's "
             "retrieval dates, not official amendment dates):\n" + comparison.to_markdown(limit=15)
         )
 
@@ -394,7 +394,7 @@ def _distinct_legal_ids(sources: list[SourceRef]) -> list[str]:
 
 
 async def _stored_act(tools: Any, text: str) -> tuple[str, str] | None:
-    """The LEX.UZ act Optimus has already read that the question names by its official
+    """The LEX.UZ act Hamroh has already read that the question names by its official
     number or its title; None when the question names none (or several match equally)."""
     number = act_number(text)
     act = named_act(text)

@@ -20,9 +20,9 @@ describe("barge-in detector", () => {
     expect(at! - 20 * 50).toBeGreaterThanOrEqual(BARGE_IN.sustainMs);
   });
 
-  it("ignores short clicks and Optimus's own steady echo", () => {
+  it("ignores short clicks and Hamroh's own steady echo", () => {
     expect(run([...Array(20).fill(0.01), 0.3, 0.01, 0.3, ...Array(10).fill(0.01)])).toBeNull();
-    // Optimus's echo is loud from the start: it sets the floor during calibration.
+    // Hamroh's echo is loud from the start: it sets the floor during calibration.
     expect(run(Array(60).fill(0.05))).toBeNull();
   });
 

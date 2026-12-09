@@ -92,11 +92,11 @@ describe("ElevenLabs agent live voice", () => {
     options.onMessage({ message: "Sunny tomorrow.", role: "agent" });
     expect(context.events.onHeard).toHaveBeenCalledWith("What's the weather?");
     expect(context.events.onReply).toHaveBeenCalledWith("Sunny tomorrow.");
-    expect(context.turnDone).toHaveBeenCalledTimes(1); // the exchange is reported to Optimus
+    expect(context.turnDone).toHaveBeenCalledTimes(1); // the exchange is reported to Hamroh
     expect(context.activity).toHaveBeenCalled();
   });
 
-  it("answers the agent's `ezo` client tool through Optimus's signed session", async () => {
+  it("answers the agent's `ezo` client tool through Hamroh's signed session", async () => {
     const context = makeContext();
     startElevenLabsLive(context);
     await flush();

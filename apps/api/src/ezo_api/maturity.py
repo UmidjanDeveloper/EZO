@@ -1,7 +1,7 @@
-"""How finished each Optimus capability is — the single source used by the API and the docs.
+"""How finished each Hamroh capability is — the single source used by the API and the docs.
 
 Labels:
-- ``planned``      not implemented; Optimus says so and never pretends it ran
+- ``planned``      not implemented; Hamroh says so and never pretends it ran
 - ``experimental`` works in tests, interfaces may change, not for real work yet
 - ``alpha``        usable end to end, tested, but young (expect rough edges)
 - ``beta``         used for real work for a while, few known problems
@@ -41,7 +41,7 @@ FEATURES: tuple[Feature, ...] = (
         "K1: registry and secure reading; skills (SkillForge) are not built",
     ),
     Feature("voice_turns", "Turn-by-turn voice (browser / OpenAI / VoiceStudio)", "Voice", "alpha"),
-    Feature("presence", "Optimus orb activity states", "Voice", "alpha"),
+    Feature("presence", "Hamroh orb activity states", "Voice", "alpha"),
     Feature("artifacts", "Artifacts with versions and exports", "Artifacts", "alpha"),
     Feature(
         "story_projects",
@@ -69,11 +69,11 @@ FEATURES: tuple[Feature, ...] = (
         "Images, image edits, diagrams, social graphics, logo concepts, deck visuals",
         "Phase 2",
         "alpha",
-        "generated pictures need an OpenAI or Gemini key; text is always drawn by Optimus",
+        "generated pictures need an OpenAI or Gemini key; text is always drawn by Hamroh",
     ),
     Feature(
         "ezo_office",
-        "OCR + Optimus Office: PDF tools, scans, DOCX fidelity, long documents",
+        "OCR + Hamroh Office: PDF tools, scans, DOCX fidelity, long documents",
         "Phase 3",
         "alpha",
         "OCR needs Tesseract (in the Docker image); summaries and translations need a model; "
@@ -103,7 +103,7 @@ FEATURES: tuple[Feature, ...] = (
         "answer keys, syllabi, rubrics, study plans",
         "Phase 4",
         "alpha",
-        "content needs an AI key (templates work offline); Optimus checks answer keys, timing, "
+        "content needs an AI key (templates work offline); Hamroh checks answer keys, timing, "
         "weights and points but a teacher must review the content",
     ),
     Feature(
@@ -147,7 +147,7 @@ FEATURES: tuple[Feature, ...] = (
         "Phase 11",
         "experimental",
         "Chrome side panel: click / type / scroll one approved step at a time on the tab the "
-        "user invoked Optimus on, each result checked; no navigation, no automatic submit; tested "
+        "user invoked Hamroh on, each result checked; no navigation, no automatic submit; tested "
         "on scripted pages in Chromium, not yet on real sites",
     ),
     Feature("video", "Video / motion studio", "Phase 12", "planned"),

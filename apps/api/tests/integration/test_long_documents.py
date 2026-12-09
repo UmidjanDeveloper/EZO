@@ -75,7 +75,7 @@ async def test_the_whole_long_file_is_summarised_part_by_part(
     combine = fake_anthropic.requests[len(PARTS)].messages[0].content
     assert all(f"Qism {i + 1} xulosasi." in combine for i in range(len(PARTS)))
     system = fake_anthropic.requests[-1].system or ""
-    assert "Optimus read ALL of" in system and f"{len(PARTS)} parts" in system
+    assert "Hamroh read ALL of" in system and f"{len(PARTS)} parts" in system
     assert "Yakuniy xulosa: ijara 7 777 777 so'm." in system
     assert "Only the first" not in system
 

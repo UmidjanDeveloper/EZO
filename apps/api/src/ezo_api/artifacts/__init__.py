@@ -1,1 +1,1 @@
-"""Artifacts: files Optimus creates (documents, presentations, images…) with immutable versions."""
+"""Artifacts: files Hamroh creates (documents, presentations, images…) with immutable versions."""

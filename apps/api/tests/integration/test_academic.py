@@ -1,4 +1,4 @@
-"""Academic assistance through chat and the API: a research plan citing only works Optimus
+"""Academic assistance through chat and the API: a research plan citing only works Hamroh
 found, a literature list without a model, reference formatting that drops invented
 fields, and the deterministic /api/academic endpoints."""
 
@@ -122,7 +122,7 @@ async def test_research_plan_cites_only_found_works(database_url: str) -> None:
             assert "Never invent a work" in (plan_call.system or "")
             version, data = await detail(client, word)
             text = "\n".join(p.text for p in Document(io.BytesIO(data)).paragraphs)
-            # In-text citations in APA, built by Optimus; the bad [7] is removed.
+            # In-text citations in APA, built by Hamroh; the bad [7] is removed.
             assert "Markaziy Osiyoda qabul qilish o'smoqda (Nazarova & Smith, 2021)." in text
             assert "Foydalanilgan adabiyotlar (APA 7)" in text
             assert (

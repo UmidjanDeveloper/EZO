@@ -3,8 +3,8 @@ import { expect, test, type Page } from "@playwright/test";
 /**
  * Live conversation (Gemini Live, after the ElevenLabs agent declines) in a real browser: the API and Google's socket are
  * mocked (no key, no cost), the microphone is a tone whose loudness the test controls.
- * Proves: connect → greet → Optimus speaks → the user talks over it → Optimus stops at once and
- * the user's words stream to Gemini → a tool call runs Optimus on the server → hang-up.
+ * Proves: connect → greet → Hamroh speaks → the user talks over it → Hamroh stops at once and
+ * the user's words stream to Gemini → a tool call runs Hamroh on the server → hang-up.
  */
 
 test.beforeEach(async ({ page }) => {
@@ -45,7 +45,7 @@ async function fakeMicrophone(page: Page) {
   });
 }
 
-test("live voice: Optimus stops as soon as the user talks over it, tools run through Optimus", async ({ page }) => {
+test("live voice: Hamroh stops as soon as the user talks over it, tools run through Hamroh", async ({ page }) => {
   await fakeMicrophone(page);
   await page.route("**/api/voice/status", (route) =>
     route.fulfill({
@@ -107,28 +107,28 @@ test("live voice: Optimus stops as soon as the user talks over it, tools run thr
   await page.getByTestId("mode-voice").click();
   await page.getByTestId("voice-toggle").click();
 
-  // Connected: the locked setup is sent unchanged and Optimus is asked to greet briefly.
+  // Connected: the locked setup is sent unchanged and Hamroh is asked to greet briefly.
   await expect(page.getByTestId("voice-live-badge")).toBeVisible();
   await expect(page.getByTestId("voice-status")).toHaveText("Tinglayapman — bemalol gapiring");
   expect(agentStarts).toBe(1);
   await expect.poll(() => received.some((m) => JSON.stringify(m.setup) === JSON.stringify(setup))).toBe(true);
   await expect.poll(() => received.some((m) => typeof (m.realtimeInput as { text?: string } | undefined)?.text === "string")).toBe(true);
-  // The (quiet) microphone streams 16 kHz PCM while Optimus listens.
+  // The (quiet) microphone streams 16 kHz PCM while Hamroh listens.
   await expect.poll(() => audioAfter(0)).toBeGreaterThan(3);
 
-  // Optimus answers with its voice (6 s) and the words appear as it speaks.
+  // Hamroh answers with its voice (6 s) and the words appear as it speaks.
   serverSays({ serverContent: { modelTurn: { parts: [{ inlineData: { mimeType: "audio/pcm;rate=24000", data: toneBase64(6) } }] } } });
   serverSays({ serverContent: { outputTranscription: { text: "Labbay, eshitaman. Bugun sizga nima kerak?" } } });
   await expect(page.getByTestId("voice-status")).toHaveText("Gapiryapman — istalgan payt gapimni bo‘lishingiz mumkin");
   // Subtitles: only the sentence being spoken stays on screen.
   await expect(page.getByTestId("voice-caption")).toHaveText("Bugun sizga nima kerak?");
-  // While Optimus speaks, its own voice is not streamed back as the user's.
+  // While Hamroh speaks, its own voice is not streamed back as the user's.
   await page.waitForTimeout(400);
   const whileSpeaking = received.length;
   await page.waitForTimeout(600);
   expect(audioAfter(whileSpeaking)).toBe(0);
 
-  // The user talks over Optimus: it stops at once and listens; the user's words go to Gemini.
+  // The user talks over Hamroh: it stops at once and listens; the user's words go to Gemini.
   const before = received.length;
   const cutAt = Date.now();
   await page.evaluate(() => (window as unknown as { __ezoSpeak: (on: boolean) => void }).__ezoSpeak(true));
@@ -144,7 +144,7 @@ test("live voice: Optimus stops as soon as the user talks over it, tools run thr
   await expect(page.getByTestId("voice-heard")).toContainText("Ertaga ob-havo qanday?");
   await page.evaluate(() => (window as unknown as { __ezoSpeak: (on: boolean) => void }).__ezoSpeak(false));
 
-  // Gemini asks Optimus (the `ezo` tool): the server runs it and the answer goes back.
+  // Gemini asks Hamroh (the `ezo` tool): the server runs it and the answer goes back.
   serverSays({ toolCall: { functionCalls: [{ id: "call-1", name: "ezo", args: { request: "Ertaga Xatirchida ob-havo qanday?" } }] } });
   await expect.poll(() => toolBodies.length).toBe(1);
   expect(toolBodies[0]).toMatchObject({ token: "signed.session", name: "ezo", arguments: { request: "Ertaga Xatirchida ob-havo qanday?" } });
@@ -152,7 +152,7 @@ test("live voice: Optimus stops as soon as the user talks over it, tools run thr
     .poll(() => JSON.stringify(received.find((m) => m.toolResponse) ?? null))
     .toContain("quyoshli");
 
-  // The agent that answered lights its brain on the stage while Optimus says the answer,
+  // The agent that answered lights its brain on the stage while Hamroh says the answer,
   // and the face follows the reply's mood (a sad one here).
   const figure = page.getByTestId("voice-stage").getByTestId("ezo-humanoid");
   await expect(figure).toHaveAttribute("data-agent", "research");

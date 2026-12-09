@@ -1,5 +1,5 @@
 /**
- * Voice level (0..1) for the avatar, from a microphone or from Optimus's own voice.
+ * Voice level (0..1) for the avatar, from a microphone or from Hamroh's own voice.
  * Pure helpers plus a tiny Web Audio meter.
  */
 
@@ -21,7 +21,7 @@ export function followLevel(current: number, target: number, dt: number): number
 
 /**
  * When the voice level is unknown (the browser's own speech has no audio tap), a
- * speech-like envelope keeps the face moving while Optimus talks. It is animation only.
+ * speech-like envelope keeps the face moving while Hamroh talks. It is animation only.
  */
 export function syntheticSpeech(time: number): number {
   const syllables = Math.max(0, Math.sin(time * 11.5)) * (0.55 + 0.45 * Math.sin(time * 2.7));
@@ -40,7 +40,7 @@ export interface LevelMeter {
 type CapturableMedia = HTMLMediaElement & { captureStream?: () => MediaStream; mozCaptureStream?: () => MediaStream };
 
 /**
- * Measures a microphone stream, or Optimus's voice playing in a media element.
+ * Measures a microphone stream, or Hamroh's voice playing in a media element.
  *
  * A media element is measured through `captureStream()` so its sound is never rerouted
  * (rerouting through a suspended AudioContext would silence it). Call this once the

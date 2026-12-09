@@ -1,7 +1,7 @@
-# Optimus model routing configuration.
+# Hamroh model routing configuration.
 #
 # Each route is a kind of work. Its candidates are tried top to bottom:
-# Optimus uses the first candidate whose provider has an API key in .env, and if
+# Hamroh uses the first candidate whose provider has an API key in .env, and if
 # that provider fails before answering, it falls back to the next one.
 #
 # Set EZO_PREFERRED_PROVIDER=openai|anthropic|gemini in .env to move that
@@ -125,7 +125,7 @@ model = "gemini-3.1-pro-preview"
 # Embeddings turn text into vectors for semantic search (knowledge base and
 # memory). The first provider with an API key is used for everything.
 # Anthropic has no embeddings API, so add an OpenAI or Gemini key for
-# semantic search; without one Optimus still finds documents by keywords.
+# semantic search; without one Hamroh still finds documents by keywords.
 # If you change the model later, press "Reindex" on the Knowledge page.
 
 [[embeddings.candidates]]

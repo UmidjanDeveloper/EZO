@@ -10,6 +10,6 @@ describe("titleFrom", () => {
 
   it("shortens long titles and never returns an empty one", () => {
     expect(titleFrom("a".repeat(120))).toHaveLength(78);
-    expect(titleFrom("   ")).toBe("Optimus");
+    expect(titleFrom("   ")).toBe("Hamroh");
   });
 });

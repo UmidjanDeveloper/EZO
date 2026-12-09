@@ -1,7 +1,7 @@
 """Authentication abstraction.
 
 `AuthBackend` turns an HTTP request into a `User`. Milestone 1 ships a
-single-owner backend suitable for a personal, locally-run Optimus. Multi-user
+single-owner backend suitable for a personal, locally-run Hamroh. Multi-user
 backends (sessions, OAuth) can be added later without touching routes, which
 only depend on `get_current_user`.
 """

@@ -1,7 +1,7 @@
 """Live weather from MET Norway or Open-Meteo (free, no key): "Bugun ob-havo qanday?",
 "Ertaga Samarqandda yomg'ir yog'adimi?", "Погода в Навои на неделю".
 
-Optimus reads the numbers for the place in the question (Uzbekistan's cities and district centres
+Hamroh reads the numbers for the place in the question (Uzbekistan's cities and district centres
 are built in; other places go through the geocoding adapters) or for EZO_WEATHER_PLACE, and the
 model answers from those numbers only. Nothing is guessed when no source answers. Which source
 is used is decided by `ezo_api.apis` (MET Norway first, then Open-Meteo, as policy allows).
@@ -100,7 +100,7 @@ _ALIASES = re.compile(
     )
 )
 
-# Capitalised words that are not places ("Salom Optimus, Bugun ...").
+# Capitalised words that are not places ("Salom Hamroh, Bugun ...").
 _NOT_PLACES = frozenset(
     "ezo optimus hamroh salom assalomu bugun ertaga indinga hozir menga bizga qanday qanaqa "
     "nima necha "
@@ -131,7 +131,7 @@ def places_in(text: str) -> list[Place]:
 
 
 def place_candidates(text: str) -> list[str]:
-    """Capitalised words that may name a place Optimus does not know ("Moskvada" → "Moskva")."""
+    """Capitalised words that may name a place Hamroh does not know ("Moskvada" → "Moskva")."""
     names: list[str] = []
     for word in _CAPITALISED.findall(text):
         word = word.strip("'‘’ʻ-")
@@ -250,7 +250,7 @@ def condition(code: Any) -> str:
 # ------------------------------------------------------------------------------ chain
 
 Chain = Callable[[list[tuple[str, dict[str, Any]]]], Awaitable["ApiResult"]]
-"""Runs a fallback chain of data adapters (Optimus's tool registry) and returns the first answer,
+"""Runs a fallback chain of data adapters (Hamroh's tool registry) and returns the first answer,
 the last failure, or a POLICY_DISABLED result naming why no adapter is enabled."""
 
 FORECAST_CHAIN = ("weather_met", "weather_open_meteo")
@@ -407,7 +407,7 @@ async def report(
         else:
             if asked:
                 unknown_note = (
-                    f"Optimus could not find the place «{asked[0]}»; the numbers below are for "
+                    f"Hamroh could not find the place «{asked[0]}»; the numbers below are for "
                     f"{default.name}. Say so and ask the user to name a nearby city."
                 )
     places = places or [default]
@@ -442,13 +442,13 @@ async def report(
         failed.append(place.name)
         if result.error_code == "POLICY_DISABLED" or result.error_code == "AUTH_REQUIRED":
             notes.append(
-                f"No live weather source is switched on in this Optimus installation "
+                f"No live weather source is switched on in this Hamroh installation "
                 f"({result.error_message}). Tell the user the weather cannot be read until the "
                 "owner configures it; do NOT guess or estimate any numbers."
             )
         else:
             notes.append(
-                f"Optimus tried to read the live weather for {place.name}, but it failed: "
+                f"Hamroh tried to read the live weather for {place.name}, but it failed: "
                 f"{result.error_message} Say the live weather could not be read right now; do "
                 "NOT guess or estimate any numbers."
             )

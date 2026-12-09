@@ -269,10 +269,10 @@ async def test_chat_learns_a_source_and_lists_what_it_learned(
     )
     assert ("activity", {"stage": "reading"}) in events
     system = fake_anthropic.requests[-1].system or ""
-    assert "Role: Optimus's Knowledge OS" in system
-    assert "Optimus read the source into the library “Asosiy kutubxona”" in system
+    assert "Role: Hamroh's Knowledge OS" in system
+    assert "Hamroh read the source into the library “Asosiy kutubxona”" in system
     assert "status: indexed" in system and "version 1.4.0" in system
-    assert "Never say Optimus installed, activated" in system
+    assert "Never say Hamroh installed, activated" in system
 
     fake_anthropic.replies = ["Mana ro'yxat."]
     await stream_chat(api, message="O'rgangan manbalaringni ko'rsat")
@@ -282,7 +282,7 @@ async def test_chat_learns_a_source_and_lists_what_it_learned(
     fake_anthropic.replies = ["Bloklandi."]
     await stream_chat(api, message="Shu website'ni o'rgan: http://internal.corp/wiki")
     system = fake_anthropic.requests[-1].system or ""
-    assert "Optimus refused to read" in system and "private network" in system
+    assert "Hamroh refused to read" in system and "private network" in system
 
 
 async def test_an_unreachable_documentation_site_makes_the_package_partial(

@@ -3,7 +3,7 @@
  *
  * Only the user's own words are parsed here — never a model reply — and every result
  * maps to a fixed, reviewed implementation in actions.ts. Anything else is a normal
- * conversation sent to the Optimus API. There is no path from text to a shell command.
+ * conversation sent to the Hamroh API. There is no path from text to a shell command.
  */
 
 export type AppId = "calculator" | "notepad" | "paint" | "explorer";

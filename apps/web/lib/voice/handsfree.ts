@@ -1,10 +1,10 @@
 /**
- * Hands-free start: Optimus waits, with one microphone, for a clap, a finger snap or its
- * name ("Optimus"), and then starts a conversation without anyone pressing a button.
+ * Hands-free start: Hamroh waits, with one microphone, for a clap, a finger snap or its
+ * name ("Hamroh"), and then starts a conversation without anyone pressing a button.
  *
  * - Clap and snap: detected on this device (ClapDetector); nothing leaves the device.
- * - "Optimus": only a short phrase (a quarter second to four seconds of speech) is sent to
- *   the server recogniser to check whether it was Optimus's name. Longer talk is ignored,
+ * - "Hamroh": only a short phrase (a quarter second to four seconds of speech) is sent to
+ *   the server recogniser to check whether it was Hamroh's name. Longer talk is ignored,
  *   so a conversation in the room is not uploaded. At most one check runs at a time and
  *   at most WAKE_CHECKS_PER_MINUTE per minute.
  *
@@ -20,27 +20,27 @@ import { pickRecorderType } from "./engine";
 export type HandsFreeTrigger = { kind: "clap" } | { kind: "wake"; rest: string };
 export type HandsFreeStatus = "off" | "starting" | "waiting" | "denied" | "error";
 
-/** On by default: the owner asked for Optimus to answer a clap, a snap or its name. */
+/** On by default: the owner asked for Hamroh to answer a clap, a snap or its name. */
 export const storedHandsFree = createStoredValue<"on" | "off">("ezo-handsfree", "on", (v): v is "on" | "off" => v === "on" || v === "off");
 
-/** What Optimus says when it is called, before it listens. */
+/** What Hamroh says when it is called, before it listens. */
 export const CALLED_REPLY: Readonly<Record<LanguageCode, string>> = {
   uz: "Labbay, eshitaman.",
   en: "Yes, I'm listening.",
   ru: "Да, слушаю.",
 };
 
-// How "Optimus" is written back by a recogniser in Uzbek, Russian or English ("Optimus",
-// "Aptimus", "Optimis", "Оптимус", "Аптимус", …). The assistant's earlier name, "Hamroh"
-// ("Hamro", "Xamrox", "Хамрох", "Гамро", …), still wakes it, so old habits keep working.
-const WAKE = /(?:^|[^\p{L}])([oa]pt[iy]m[uoi]u?s|[оа]пт[иы]м[уюои]с|[hx]a?mro[hx]?|hamrah|humroh|[хгx]амро[хx]?|хамра[хx]?)(?=$|[^\p{L}])/iu;
+// How "Hamroh" is written back by a recogniser in Uzbek, Russian or English ("Hamroh",
+// "Hamro", "Xamrox", "Хамрох", "Гамро", …). The assistant's earlier name, "Hamroh"
+// ("Aptimus", "Optimis", "Оптимус", "Аптимус", …), still wakes it, so old habits keep working.
+const WAKE = /(?:^|[^\p{L}])([hx]a?mro[hx]?|hamrah|humroh|[хгx]амро[хx]?|хамра[хx]?|[oa]pt[iy]m[uoi]u?s|[оа]пт[иы]м[уюои]с)(?=$|[^\p{L}])/iu;
 
-/** Whether a short transcript calls Optimus; returns what was said after the name (may be ""). */
+/** Whether a short transcript calls Hamroh; returns what was said after the name (may be ""). */
 export function matchWakeWord(transcript: string): string | null {
   const text = transcript.normalize("NFC").trim();
   const match = WAKE.exec(text);
   if (!match) return null;
-  // The name must open the phrase (a few words at most before it: "Hey Optimus", "Salom Optimus").
+  // The name must open the phrase (a few words at most before it: "Hey Hamroh", "Salom Hamroh").
   const before = text.slice(0, match.index).trim();
   if (before.split(/\s+/).filter(Boolean).length > 2) return null;
   return text
@@ -208,7 +208,7 @@ export class HandsFreeListener {
     this.recorderStartedAt = performance.now();
   }
 
-  /** Ends the current recording (checking it for "Optimus" when asked) and starts the next. */
+  /** Ends the current recording (checking it for "Hamroh" when asked) and starts the next. */
   private rotateRecorder(check: boolean): void {
     const recorder = this.recorder;
     if (!recorder) return;

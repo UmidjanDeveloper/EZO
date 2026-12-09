@@ -116,7 +116,7 @@ async def test_tracked_changes_on_request(
     [artifact] = created(events)
     body = Document(io.BytesIO(await download(client, artifact["id"]))).element.body
     deleted = body.findall(".//" + qn("w:del"))
-    assert len(deleted) == 1 and deleted[0].get(qn("w:author")) == "Optimus"
+    assert len(deleted) == 1 and deleted[0].get(qn("w:author")) == "Hamroh"
     meta = (await client.get(f"/api/artifacts/{artifact['id']}")).json()["current_version"][
         "generation_metadata"
     ]

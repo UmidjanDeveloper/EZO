@@ -1,6 +1,6 @@
 # EZO's humanoid face and trilingual voice
 
-## Optimus: the ceramic humanoid (2026-12-08, owner request)
+## Hamroh: the ceramic humanoid (2026-12-08, owner request)
 
 The owner wants a **serious** robot for the hokimiyat, not a toy. They chose the look of a
 white ceramic humanoid: a calm human face, a mechanical neck, a broad ceramic chest with dark
@@ -55,7 +55,7 @@ many older office PCs: SwiftShader, llvmpipe) starts at half resolution instead 
 first seconds at full size. The first pacing round comes after 6 measured frames and only ever
 lowers the resolution; raising it waits for the later 20-frame rounds.
 
-**Posters**: `public/humanoid/optimus.webp` and `optimus-solo.webp`.
+**Posters**: `public/humanoid/hamroh.webp` and `hamroh-solo.webp`.
 
 ## Earlier designs
 

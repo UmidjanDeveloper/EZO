@@ -14,10 +14,10 @@ const PILL = path.join(DESKTOP, "dist", "pill.html");
 
 const STRINGS = {
   uz: {
-    idle: "Optimus", idleHint: "{shortcut} — gapiring", listening: "Tinglayapman…", listeningHint: "Tugatish uchun yana bosing",
-    recognizing: "Taniyapman…", recognizingHint: "Eshitganimni matnga aylantiryapman", thinking: "O‘ylayapman…", thinkingHint: "Optimus serveriga so‘rov yuborildi",
+    idle: "Hamroh", idleHint: "{shortcut} — gapiring", listening: "Tinglayapman…", listeningHint: "Tugatish uchun yana bosing",
+    recognizing: "Taniyapman…", recognizingHint: "Eshitganimni matnga aylantiryapman", thinking: "O‘ylayapman…", thinkingHint: "Hamroh serveriga so‘rov yuborildi",
     working: "Bajaryapman…", workingHint: "Kompyuterda amal bajarilmoqda", speaking: "Gapiryapman…", speakingHint: "To‘xtatish uchun ■",
-    success: "Bajarildi", successHint: "", error: "Xatolik", errorHint: "Batafsil pastda", offline: "Optimus oflayn", offlineHint: "Serverga ulanib bo‘lmayapti",
+    success: "Bajarildi", successHint: "", error: "Xatolik", errorHint: "Batafsil pastda", offline: "Hamroh oflayn", offlineHint: "Serverga ulanib bo‘lmayapti",
     stopped: "To‘xtatildi", you: "Siz", history: "Suhbat tarixi", newConversation: "Yangi suhbat", noHistory: "Bu suhbatda hali xabar yo‘q.",
     taskRunning: "JARVIS vazifasi: {step}", taskWaiting: "JARVIS: sizning tasdig‘ingizni kutyapti", cancelTask: "Vazifani bekor qilish",
     talk: "Gapirishni boshlash yoki to‘xtatish", type: "Yozib so‘rash", stop: "To‘xtatish", settings: "Sozlamalar", typePlaceholder: "Masalan: Kalkulyatorni och",
@@ -34,7 +34,7 @@ const STRINGS = {
     clapDenied: "Mikrofonga ruxsat berilmadi — «Qarsakni tinglash»ni qayta bosing.", clapError: "Mikrofon xatosi: {detail}", clapPrivacy: "Faqat qarsak kabi qisqa tovushlar aniqlanadi.",
     clapSettings: "Qarsakni tinglash sozlamalarda o‘chiq — avval u yerda yoqing.", clapUnavailable: "Ovoz provayderi yo‘q — javob aytilmadi.",
   },
-  en: { idle: "Optimus", idleHint: "{shortcut} — speak", thinking: "Thinking…", thinkingHint: "Request sent", offline: "Optimus offline", offlineHint: "Cannot reach the server", stopped: "Stopped", you: "You", talk: "Start or stop talking", type: "Ask by typing", stop: "Stop", settings: "Settings", typePlaceholder: "For example: open the calculator", history: "Conversation history", newConversation: "New conversation", noHistory: "No messages yet.", showHideHint: "Show/hide: Ctrl+Alt+H" },
+  en: { idle: "Hamroh", idleHint: "{shortcut} — speak", thinking: "Thinking…", thinkingHint: "Request sent", offline: "Hamroh offline", offlineHint: "Cannot reach the server", stopped: "Stopped", you: "You", talk: "Start or stop talking", type: "Ask by typing", stop: "Stop", settings: "Settings", typePlaceholder: "For example: open the calculator", history: "Conversation history", newConversation: "New conversation", noHistory: "No messages yet.", showHideHint: "Show/hide: Ctrl+Alt+H" },
 };
 
 interface PillOptions {
@@ -127,11 +127,11 @@ test("desktop pill: words, shortcut and server status come from the main process
   await expect(page.locator("#dot")).toHaveClass(/online/);
   expect(await page.evaluate(() => document.documentElement.lang)).toBe("en");
   // The server goes away: the figure and the words say so, nothing pretends to be connected.
-  await emit(page, "status", { online: false, ai: false, voice: false, text: "Cannot reach the Optimus server" });
+  await emit(page, "status", { online: false, ai: false, voice: false, text: "Cannot reach the Hamroh server" });
   await expect(page.locator("#pill")).toHaveClass(/offline/);
-  await expect(page.locator("#label")).toHaveText("Optimus offline");
+  await expect(page.locator("#label")).toHaveText("Hamroh offline");
   await expect(page.locator("#dot")).toHaveClass(/offline/);
-  await expect(page.locator("#dot")).toHaveAttribute("aria-label", "Cannot reach the Optimus server");
+  await expect(page.locator("#dot")).toHaveAttribute("aria-label", "Cannot reach the Hamroh server");
   await expect(page.locator("#face")).toHaveAttribute("data-state", "offline");
   // A server without an AI provider is amber, not green.
   await emit(page, "status", { online: true, ai: false, voice: false, text: "no ai" });

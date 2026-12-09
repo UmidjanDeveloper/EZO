@@ -102,7 +102,7 @@ export function fillFormFields(items) {
   return { filled, changed };
 }
 
-/** The exact message Optimus receives: labels and the user's own instruction, nothing else. */
+/** The exact message Hamroh receives: labels and the user's own instruction, nothing else. */
 export function buildFormRequest(form, instruction) {
   if (!form || form.ok !== true || !Array.isArray(form.fields) || form.fields.length === 0) return null;
   const wish = String(instruction ?? "").trim().slice(0, MAX_INSTRUCTION_CHARS);
@@ -129,7 +129,7 @@ export function buildFormRequest(form, instruction) {
 
 export function describeFormPreview(preview) {
   return (
-    `${preview.origin} dagi ${preview.count} ta maydon NOMI va sizning ko'rsatmangiz Optimus serveringizga yuboriladi. ` +
+    `${preview.origin} dagi ${preview.count} ta maydon NOMI va sizning ko'rsatmangiz Hamroh serveringizga yuboriladi. ` +
     "Sahifadagi qiymatlar yuborilmaydi." +
     (preview.skipped ? ` ${preview.skipped} ta maxfiy maydon (parol, karta va h.k.) o'qilmadi.` : "")
   );
@@ -161,13 +161,13 @@ function firstJsonObject(text) {
 }
 
 /**
- * Strictly validates Optimus's suggestion against the fields that were actually read. Anything
+ * Strictly validates Hamroh's suggestion against the fields that were actually read. Anything
  * unknown, too long, multi-line for a one-line input, or not one of a select's options is
  * rejected with a reason. Nothing here touches the page.
  */
 export function parseFillReply(reply, form) {
   const object = firstJsonObject(reply);
-  if (!object) return { ok: false, reason: "Optimus javobida to'ldirish uchun JSON topilmadi.", values: [], rejected: [] };
+  if (!object) return { ok: false, reason: "Hamroh javobida to'ldirish uchun JSON topilmadi.", values: [], rejected: [] };
   const byId = new Map(form.fields.map((f) => [f.id, f]));
   const values = [];
   const rejected = [];

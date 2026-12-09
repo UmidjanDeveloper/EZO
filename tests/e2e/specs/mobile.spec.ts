@@ -11,7 +11,7 @@ test("mobile: history drawer and chat work on a phone", async ({ page }) => {
 
 test("mobile: Student upload and reading controls fit the phone", async ({ page }) => {
   await page.goto("/student");
-  await expect(page.getByRole("heading", { name: "Optimus Student" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Hamroh Student" })).toBeVisible();
   await expect(page.getByLabel("Yoki o‘rganish uchun matn")).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBeTruthy();
 });

@@ -1,4 +1,4 @@
-// Optimus’s ceramic humanoid. Voice and agent animation share the existing 3D stage.
+// Hamroh’s ceramic humanoid. Voice and agent animation share the existing 3D stage.
 import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
@@ -124,7 +124,7 @@ function facialBlend(geometry, weights) {
  */
 export async function createPortrait(canvas, signal, {quality = 'high', agents = [], bloom = 'auto'} = {}) {
   const response = await fetch('/humanoid/face-rig.glb', {signal});
-  if (!response.ok) throw new Error('Optimus face rig unavailable');
+  if (!response.ok) throw new Error('Hamroh face rig unavailable');
   const model = await new GLTFLoader().parseAsync(await response.arrayBuffer(), '');
   const high = quality !== 'low';
   signal.throwIfAborted();

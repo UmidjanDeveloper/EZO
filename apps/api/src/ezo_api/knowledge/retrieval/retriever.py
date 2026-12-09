@@ -38,7 +38,7 @@ CANDIDATES = 20
 MAX_PER_DOCUMENT = 3
 CONTEXT_CHAR_BUDGET = 9_000
 
-# Relevance gates. "strict" is used when Optimus searches on its own initiative
+# Relevance gates. "strict" is used when Hamroh searches on its own initiative
 # (ordinary chat); explicit research/document questions use "relaxed".
 STRICT_VECTOR = 0.40
 STRICT_COVERAGE = 0.5
@@ -244,7 +244,7 @@ def _to_source(
 
     # Freshness for the model (English like the rest of the prompt; the reply follows the
     # user's language). Age wins: an old check is stale whatever it found then. "changed"
-    # means Optimus found new content at its last check and re-read it: the text is the new one.
+    # means Hamroh found new content at its last check and re-read it: the text is the new one.
     freshness_status = None
     freshness_note = None
     if learned is not None:
@@ -266,11 +266,11 @@ def _to_source(
             )
         elif checked is None:
             freshness_status = "not_recently_checked"
-            freshness_note = "Optimus's stored copy; when it was last checked is unknown."
+            freshness_note = "Hamroh's stored copy; when it was last checked is unknown."
         elif (utcnow() - checked).total_seconds() > STALE_AFTER_DAYS * 86400:
             freshness_status = "not_recently_checked"
             freshness_note = (
-                f"Optimus's copy was last checked on {day}, more than {STALE_AFTER_DAYS} days ago: "
+                f"Hamroh's copy was last checked on {day}, more than {STALE_AFTER_DAYS} days ago: "
                 "the source may have changed since."
             )
         elif (
@@ -280,12 +280,11 @@ def _to_source(
         ):
             freshness_status = "changed"
             freshness_note = (
-                f"The source had changed when Optimus checked it on {day}; "
-                "this is the updated text."
+                f"The source had changed when Hamroh checked it on {day}; this is the updated text."
             )
         else:
             freshness_status = "current"
-            freshness_note = f"Unchanged when Optimus last checked it on {day}."
+            freshness_note = f"Unchanged when Hamroh last checked it on {day}."
 
     return SourceRef(
         kind="web_page" if document.source_url else "file",

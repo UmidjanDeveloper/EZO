@@ -1,4 +1,4 @@
-"""Authentication for a personal Optimus installation, with owner-managed extra accounts.
+"""Authentication for a personal Hamroh installation, with owner-managed extra accounts.
 
 - mode "local": every request acts as the owner (fine on your own computer). Per-user
   tokens are not used in this mode.

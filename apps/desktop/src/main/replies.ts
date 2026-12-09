@@ -1,5 +1,5 @@
 /**
- * The desktop assistant's own replies in Optimus's three languages. Optimus answers in the
+ * The desktop assistant's own replies in Hamroh's three languages. Hamroh answers in the
  * language you spoke: the language the server heard, or (typed text) a quick guess.
  */
 import type { AppId, VolumeChange } from "./intents";
@@ -28,7 +28,7 @@ const APP_NAMES: Record<Lang, Record<AppId, string>> = {
 
 const TEXT = {
   uz: {
-    needPermission: "Bu amal uchun ruxsat berilmagan. Optimus sozlamalarida yoqing.",
+    needPermission: "Bu amal uchun ruxsat berilmagan. Hamroh sozlamalarida yoqing.",
     opened: (name: string) => `${name} ochildi.`,
     volume: { up: "Ovoz balandlatildi.", down: "Ovoz pasaytirildi.", mute: "Ovoz o‘chirildi/yoqildi." } as Record<VolumeChange, string>,
     typed: "Matn faol oynaga yozildi.",
@@ -38,39 +38,39 @@ const TEXT = {
     searchFirst: "Avval faylni qidiring.",
     outside: "Bu fayl ruxsat berilgan papkalardan tashqarida.",
     fileOpened: (name: string) => `“${name}” ochildi.`,
-    screenConfirm: "Optimus hozir ekraningiz rasmini olib, tahlil uchun Optimus serveriga yuboradi. Davom etilsinmi?",
+    screenConfirm: "Hamroh hozir ekraningiz rasmini olib, tahlil uchun Hamroh serveriga yuboradi. Davom etilsinmi?",
     cancelled: "Bekor qilindi. Ekran rasmi olinmadi.",
     jarvisNotPaired: "Bu kompyuter JARVIS’ga ulanmagan. Sozlamalar → JARVIS bo‘limida ulang va papkani tanlang.",
     jarvisStarted: "Vazifa boshlandi. Fayllarni yuborishdan va Telegram’ga jo‘natishdan oldin sizdan so‘rayman.",
   },
   en: {
-    needPermission: "This action is not allowed yet. Turn it on in Optimus settings.",
+    needPermission: "This action is not allowed yet. Turn it on in Hamroh settings.",
     opened: (name: string) => `${name} is open.`,
     volume: { up: "Volume up.", down: "Volume down.", mute: "Sound muted/unmuted." } as Record<VolumeChange, string>,
     typed: "The text was typed into the active window.",
-    addFolder: "First add a folder Optimus may search, in settings.",
+    addFolder: "First add a folder Hamroh may search, in settings.",
     notFound: (q: string) => `No file named “${q}” in the allowed folders.`,
     found: (n: number, list: string) => `Found ${n} files:\n${list}\nSay “open the first one” to open it.`,
     searchFirst: "Search for a file first.",
     outside: "This file is outside the allowed folders.",
     fileOpened: (name: string) => `Opened “${name}”.`,
-    screenConfirm: "Optimus will take a screenshot now and send it to the Optimus server for analysis. Continue?",
+    screenConfirm: "Hamroh will take a screenshot now and send it to the Hamroh server for analysis. Continue?",
     cancelled: "Cancelled. No screenshot was taken.",
     jarvisNotPaired: "This computer is not paired with JARVIS. Pair it and choose the folder in Settings → JARVIS.",
     jarvisStarted: "Task started. I will ask you before any file is sent and before anything goes to Telegram.",
   },
   ru: {
-    needPermission: "Это действие не разрешено. Включите его в настройках Optimus.",
+    needPermission: "Это действие не разрешено. Включите его в настройках Hamroh.",
     opened: (name: string) => `${name} открыт.`,
     volume: { up: "Громкость увеличена.", down: "Громкость уменьшена.", mute: "Звук выключен/включён." } as Record<VolumeChange, string>,
     typed: "Текст введён в активное окно.",
-    addFolder: "Сначала добавьте в настройках папку, в которой Optimus может искать.",
+    addFolder: "Сначала добавьте в настройках папку, в которой Hamroh может искать.",
     notFound: (q: string) => `Файл «${q}» в разрешённых папках не найден.`,
     found: (n: number, list: string) => `Найдено файлов: ${n}\n${list}\nСкажите «открой первый», чтобы открыть.`,
     searchFirst: "Сначала найдите файл.",
     outside: "Этот файл находится вне разрешённых папок.",
     fileOpened: (name: string) => `Открыт «${name}».`,
-    screenConfirm: "Optimus сделает снимок экрана и отправит его на сервер Optimus для анализа. Продолжить?",
+    screenConfirm: "Hamroh сделает снимок экрана и отправит его на сервер Hamroh для анализа. Продолжить?",
     cancelled: "Отменено. Снимок экрана не сделан.",
     jarvisNotPaired: "Этот компьютер не подключён к JARVIS. Подключите его и выберите папку в Настройки → JARVIS.",
     jarvisStarted: "Задача начата. Я спрошу вас перед отправкой файлов и перед отправкой в Telegram.",

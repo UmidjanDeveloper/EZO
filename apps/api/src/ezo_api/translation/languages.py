@@ -1,5 +1,5 @@
 # ruff: noqa: E501  (rule text is kept on readable lines)
-"""Languages Optimus translates between, and reading them from a request.
+"""Languages Hamroh translates between, and reading them from a request.
 
 Codes: "uz" (Uzbek, Latin script), "uz-cyrl" (Uzbek, Cyrillic script), "ru", "en".
 Uzbek in Cyrillic is produced by translating into Uzbek and converting the script

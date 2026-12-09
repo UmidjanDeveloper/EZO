@@ -84,7 +84,7 @@ async def test_f19_failed_file_tool_cannot_be_reported_as_done(
 
     tools.execute = broken
     try:
-        # The model still claims success; Optimus must append the fixed failure notice.
+        # The model still claims success; Hamroh must append the fixed failure notice.
         fake_anthropic.replies = [TABLE, "Jadval tayyor."]
         events = await stream_chat(client, message="Oylik xarajatlar uchun excel jadval yarat")
     finally:

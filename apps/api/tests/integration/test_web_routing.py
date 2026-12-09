@@ -1,6 +1,6 @@
 """Questions about the world reach web research; chat never does (fixtures, no network).
 
-These prove Optimus's routing and diagnostics with fake providers. They are not evidence that
+These prove Hamroh's routing and diagnostics with fake providers. They are not evidence that
 any live search provider works.
 """
 

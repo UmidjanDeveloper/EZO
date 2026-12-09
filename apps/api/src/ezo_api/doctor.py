@@ -1,4 +1,4 @@
-"""`python -m ezo_api.doctor`: the owner's one-command check of a running Optimus.
+"""`python -m ezo_api.doctor`: the owner's one-command check of a running Hamroh.
 
 Run inside the API container:
 
@@ -22,7 +22,7 @@ from ezo_api.providers.registry import KNOWN_PROVIDERS, key_warnings
 from ezo_api.settings import Settings
 
 _TEXT: dict[str, dict[str, str]] = {
-    "title": {"uz": "Optimus tekshiruvi", "en": "Optimus check"},
+    "title": {"uz": "Hamroh tekshiruvi", "en": "Hamroh check"},
     "keys": {"uz": "AI kalitlari (.env → API)", "en": "AI keys (.env → API)"},
     "missing": {
         "uz": "yo‘q — .env fayli docker-compose.yml yonida bo‘lishi va nomi aynan .env bo‘lishi "
@@ -46,9 +46,9 @@ _TEXT: dict[str, dict[str, str]] = {
     },
     "other": {"uz": "xato: {kind}", "en": "error: {kind}"},
     "none": {
-        "uz": "Hech qanday AI kaliti yo‘q: Optimus oflayn rejimda "
+        "uz": "Hech qanday AI kaliti yo‘q: Hamroh oflayn rejimda "
         "(javoblar, agentlar, tarjima ishlamaydi).",
-        "en": "No AI key at all: Optimus is offline (no answers, agents or translation).",
+        "en": "No AI key at all: Hamroh is offline (no answers, agents or translation).",
     },
     "voice": {"uz": "Ovoz", "en": "Voice"},
     "stt": {"uz": "nutqni tanish", "en": "speech to text"},

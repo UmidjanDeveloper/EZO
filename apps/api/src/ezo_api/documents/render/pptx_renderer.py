@@ -3,7 +3,7 @@
 Everything stays editable in PowerPoint, Keynote and LibreOffice: real text boxes
 with real bullets (no pre-broken lines), native charts and tables, speaker
 notes. Text uses Arial, which is metric-compatible with the Liberation Sans used
-for fitting, so the sizes Optimus chose fit the same way.
+for fitting, so the sizes Hamroh chose fit the same way.
 """
 
 from __future__ import annotations
@@ -252,7 +252,7 @@ def render_pptx(plans: list[SlidePlan], title: str, language: str) -> bytes:
     presentation.slide_width = emu(first.width)
     presentation.slide_height = emu(first.height)
     presentation.core_properties.title = title
-    presentation.core_properties.author = "Optimus"
+    presentation.core_properties.author = "Hamroh"
     presentation.core_properties.language = language
     blank = presentation.slide_layouts[6]
     for plan in plans:

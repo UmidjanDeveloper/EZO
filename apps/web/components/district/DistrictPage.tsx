@@ -45,7 +45,7 @@ function Progress({ percent, expected }: { percent: number | null; expected: num
 
 /**
  * District center: projects, who is behind, warnings. Every number shown comes from the API
- * (official source, imported table or manual entry); warnings leave Optimus only after "Send".
+ * (official source, imported table or manual entry); warnings leave Hamroh only after "Send".
  */
 export function DistrictPage() {
   const { m, f } = useI18n();

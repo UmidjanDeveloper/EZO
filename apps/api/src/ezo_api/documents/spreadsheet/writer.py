@@ -68,7 +68,7 @@ def render_xlsx(sheets: list[Sheet], title: str = "") -> bytes:
     workbook = Workbook()
     workbook.remove(workbook.active)
     workbook.properties.title = title
-    workbook.properties.creator = "Optimus"
+    workbook.properties.creator = "Hamroh"
     header_fill = PatternFill("solid", fgColor="0B7A72")
     used: set[str] = set()
     for sheet in sheets or [Sheet("Sheet", [])]:

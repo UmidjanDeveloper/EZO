@@ -5,7 +5,7 @@ otherwise). Telegram sends the secret back in `X-Telegram-Bot-Api-Secret-Token`;
 without the exact secret is refused, so nobody else can post fake button presses. Every
 accepted update answers 200 (Telegram retries anything else), and errors are logged.
 
-The owner registers the webhook from Optimus (one POST); while it is set, the cron no longer
+The owner registers the webhook from Hamroh (one POST); while it is set, the cron no longer
 reads the bot with getUpdates (Telegram refuses both at once).
 """
 
@@ -78,7 +78,7 @@ async def telegram_webhook(request: Request, services: ServicesDep) -> dict[str,
     given = request.headers.get("x-telegram-bot-api-secret-token", "")
     if not hmac.compare_digest(given.encode(), secret.encode()):
         raise HTTPException(401, detail={"code": "unauthorized", "message": "Unauthorized."})
-    # The edge guard lets this path through without Optimus's API token, so the size limit is
+    # The edge guard lets this path through without Hamroh's API token, so the size limit is
     # enforced here while the body arrives.
     body = bytearray()
     async for chunk in request.stream():

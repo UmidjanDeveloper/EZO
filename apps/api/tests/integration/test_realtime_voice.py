@@ -60,7 +60,7 @@ async def test_openai_session_tool_and_hangup(live) -> None:  # type: ignore[no-
     conversation = result["conversation_id"]
     assert conversation
 
-    # The next question continues the same Optimus conversation.
+    # The next question continues the same Hamroh conversation.
     again = await client.post(
         "/api/voice/realtime/tool",
         json={

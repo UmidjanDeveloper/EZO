@@ -90,7 +90,7 @@ class JarvisTask(UUIDPrimaryKey, Timestamps, Base):
     plan: Mapped[dict[str, Any]] = mapped_column(JSONType, default=dict)
     """The validated, parsed request (never model text) the steps were built from."""
     report: Mapped[str] = mapped_column(Text, default="")
-    """Truthful final summary built by Optimus from step outcomes."""
+    """Truthful final summary built by Hamroh from step outcomes."""
     error_code: Mapped[str | None] = mapped_column(String(40), nullable=True)
     finished_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
 
@@ -145,7 +145,7 @@ RECIPIENT_STATES = ("pending", "requested", "verified", "revoked")
 class TelegramRecipient(UUIDPrimaryKey, Timestamps, Base):
     """A person in the owner's Telegram contacts.
 
-    Telegram bots can only message chats that started them; Optimus never guesses a chat. A
+    Telegram bots can only message chats that started them; Hamroh never guesses a chat. A
     person is linked either by a one-time `/start <code>` link, or through the owner's shared
     invite link by sharing their own phone number (Telegram vouches for it), which must match
     the phone in the imported contact list. A number not on the list becomes "requested"
@@ -192,9 +192,9 @@ class TelegramInvite(UUIDPrimaryKey, Timestamps, Base):
 
 
 class TelegramInboxMessage(UUIDPrimaryKey, Base):
-    """A private text message Optimus's bot received (kept 7 days).
+    """A private text message Hamroh's bot received (kept 7 days).
 
-    Optimus reads the bot's updates once and confirms them to Telegram, so every reader (recipient
+    Hamroh reads the bot's updates once and confirms them to Telegram, so every reader (recipient
     linking, employees' progress reports) works from this table instead of Telegram's queue.
     """
 

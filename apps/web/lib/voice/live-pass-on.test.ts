@@ -70,7 +70,7 @@ afterEach(() => {
 });
 
 describe("a Telegram order the live model skipped", () => {
-  it("goes to Optimus in the user's own words and Optimus's answer is read back", async () => {
+  it("goes to Hamroh in the user's own words and Hamroh's answer is read back", async () => {
     const { ev, context } = await connected();
     const order = "Umiddan so'ra, nimaga bandlik bo'yicha ishlar yaxshi ketmayapti?";
     context.events.onHeard(order);

@@ -38,7 +38,7 @@ Keep every key fact, number, amount, date, name, obligation and deadline exactly
 COMBINE_SYSTEM = """You combine summaries of consecutive parts of ONE document into a single summary of the whole document.
 Use headings that follow the document's own sections. Keep every key fact, number, date and name exactly; remove repetition; never add facts. Write in {language}. Start directly with the summary (no preface)."""
 
-PART_TRANSFORM_SYSTEM = """You are Optimus's document editor. {task}
+PART_TRANSFORM_SYSTEM = """You are Hamroh's document editor. {task}
 You receive ONE part of a long document (part {n} of {total}). Return ONLY the transformed text of this part, in Markdown, keeping its headings, lists and tables. No title of your own, no comments, no "Part" labels. Never add facts; mark unclear places with [?]."""
 
 
@@ -278,7 +278,7 @@ async def transform_long(
 
 def too_long_note(title: str, chars: int) -> str:
     return (
-        f"“{title}” has {chars:,} characters, more than Optimus processes in one request "
+        f"“{title}” has {chars:,} characters, more than Hamroh processes in one request "
         f"({MAX_TOTAL_CHARS:,}). Nothing was cut off and nothing was saved. Suggest naming "
         "the chapters or pages to work on, or splitting the file."
     )

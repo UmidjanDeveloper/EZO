@@ -1,4 +1,4 @@
-"""Skills: Optimus writes code, the owner approves that exact code, a worker runs it in a box."""
+"""Skills: Hamroh writes code, the owner approves that exact code, a worker runs it in a box."""
 
 from __future__ import annotations
 

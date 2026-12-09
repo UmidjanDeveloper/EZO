@@ -1,5 +1,5 @@
 # ruff: noqa: E501  (prompt text is kept on readable lines)
-"""Word documents edited in place (Optimus Office, Phase 3 step 3).
+"""Word documents edited in place (Hamroh Office, Phase 3 step 3).
 
 Translation, proofreading and style changes of a .docx keep the original file's
 formatting: the model only sees and returns paragraph texts (numbered, with ⟦k⟧ markers
@@ -37,7 +37,7 @@ MAX_EDIT_CHARS = 400_000
 """Longest document edited in one request (about 150 pages); longer ones are refused with
 an explanation instead of being cut."""
 
-DOCX_EDIT_SYSTEM = """You are Optimus's Word document editor. Task: {task}
+DOCX_EDIT_SYSTEM = """You are Hamroh's Word document editor. Task: {task}
 The input is the document's paragraphs, one per line: "[[n]] text".
 Reply with ONLY lines of the form "[[n]] new text" — {coverage}.
 Rules:
@@ -123,7 +123,7 @@ async def docx_from_artifact(tools: ToolContext, artifact: Artifact) -> DocxSour
 
 
 async def find_docx(ctx: GatherContext, document: KnowledgeDocument | None) -> DocxSource | None:
-    """The Word file a request is about: attached → the one the agent matched → Optimus's
+    """The Word file a request is about: attached → the one the agent matched → Hamroh's
     latest .docx in this conversation."""
     tools = ctx.tools
     for attached in await attached_files(tools, ctx.turn.attachments):
@@ -244,7 +244,7 @@ async def transform_docx(
     review: Callable[[bytes, bytes], Awaitable[Any]] | None = None,
 ) -> None:
     """Edit `source` in place with the model and store the result (new artifact for an
-    upload, new version for Optimus's own document). `review(original, edited)` may post-process
+    upload, new version for Hamroh's own document). `review(original, edited)` may post-process
     the file and add metadata, warnings, exports and note lines (translation checks)."""
     started = time.monotonic()
     try:
@@ -264,7 +264,7 @@ async def transform_docx(
         return
     if total_chars > MAX_EDIT_CHARS:
         gathered.notes.append(
-            f"The Word file has {total_chars:,} characters of text, more than Optimus edits in one "
+            f"The Word file has {total_chars:,} characters of text, more than Hamroh edits in one "
             f"request ({MAX_EDIT_CHARS:,}). Nothing was changed and nothing was cut off. Suggest "
             "splitting the document or naming the sections to edit."
         )
@@ -374,7 +374,7 @@ async def transform_docx(
     lines_out = [
         f"{label} done IN THE ORIGINAL WORD FILE, saved as {where}.",
         f"- Paragraphs changed: {len(report.changed)} of {len(lines)} sent"
-        + (", recorded as Word tracked changes (author Optimus)" if tracked else "")
+        + (", recorded as Word tracked changes (author Hamroh)" if tracked else "")
         + ".",
         "- Kept as in the original (checked after saving): "
         + ", ".join(p.replace("_", " ") for p in preserved if p != "styles_sha256")

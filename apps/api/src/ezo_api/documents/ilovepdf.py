@@ -3,8 +3,8 @@
 Configuration (server only, never stored in the database, logged or returned by the API):
 EZO_ILOVEPDF_PUBLIC_KEY and EZO_ILOVEPDF_SECRET_KEY, from the iLovePDF developer console.
 
-Optimus never parses PDF/Office files in the API process (see documents/isolation.py). On a
-host without Optimus's isolated document worker (Vercel), iLovePDF does that work on its own
+Hamroh never parses PDF/Office files in the API process (see documents/isolation.py). On a
+host without Hamroh's isolated document worker (Vercel), iLovePDF does that work on its own
 servers instead: the file is sent to iLovePDF, and only the extracted plain text comes back
 and is indexed as a normal text document. Each step uses the account's file credits.
 

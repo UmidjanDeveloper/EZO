@@ -24,22 +24,22 @@ OFFLINE_MODEL = "offline-notice"
 
 _NOTICE = {
     "uz": (
-        "⚠️ Optimus hozir **oflayn rejimda**: hech qanday AI provayder ulanmagan, shuning uchun "
+        "⚠️ Hamroh hozir **oflayn rejimda**: hech qanday AI provayder ulanmagan, shuning uchun "
         "bu javob sun'iy intellektdan emas.\n\n"
         "Ulash uchun loyiha ildizidagi `.env` fayliga `ANTHROPIC_API_KEY`, `OPENAI_API_KEY` "
-        "yoki `GEMINI_API_KEY` dan birini yozing va Optimusni qayta ishga tushiring."
+        "yoki `GEMINI_API_KEY` dan birini yozing va Hamrohni qayta ishga tushiring."
     ),
     "en": (
-        "⚠️ Optimus is running in **offline mode**: no AI provider is connected, so this reply "
+        "⚠️ Hamroh is running in **offline mode**: no AI provider is connected, so this reply "
         "does not come from an AI model.\n\n"
         "To connect one, put `ANTHROPIC_API_KEY`, `OPENAI_API_KEY` or `GEMINI_API_KEY` in the "
-        "`.env` file in the project root and restart Optimus."
+        "`.env` file in the project root and restart Hamroh."
     ),
     "ru": (
-        "⚠️ Optimus работает в **офлайн-режиме**: ни один AI-провайдер не подключён, поэтому "
+        "⚠️ Hamroh работает в **офлайн-режиме**: ни один AI-провайдер не подключён, поэтому "
         "этот ответ не от модели ИИ.\n\n"
         "Чтобы подключить, укажите `ANTHROPIC_API_KEY`, `OPENAI_API_KEY` или `GEMINI_API_KEY` "
-        "в файле `.env` в корне проекта и перезапустите Optimus."
+        "в файле `.env` в корне проекта и перезапустите Hamroh."
     ),
 }
 
@@ -59,21 +59,21 @@ class OfflineProvider(ModelProvider):
         if self._free_beta:
             template = {
                 "uz": (
-                    "Optimus bepul beta: AI ulanmagan. Bu AI javobi emas. Suhbat saqlanadi; "
+                    "Hamroh bepul beta: AI ulanmagan. Bu AI javobi emas. Suhbat saqlanadi; "
                     "manual xotira, loyihalar, maqsadlar, matnli IELTS mashqi "
                     "va kichik Office eksportlari mavjud."
                 ),
                 "en": (
-                    "Optimus free beta: no AI is connected. This is not an AI answer. "
+                    "Hamroh free beta: no AI is connected. This is not an AI answer. "
                     "Chat is saved; manual memory, projects, goals, IELTS text practice "
                     "and lightweight Office exports are available."
                 ),
                 "ru": (
-                    "Optimus бесплатная бета: ИИ не подключён. Это не ответ ИИ. Доступны "
+                    "Hamroh бесплатная бета: ИИ не подключён. Это не ответ ИИ. Доступны "
                     "история чата, ручная память, проекты, цели, текстовая практика IELTS "
                     "и небольшие документы Office."
                 ),
-            }.get(language, "Optimus free beta: no AI is connected. This is not an AI answer.")
+            }.get(language, "Hamroh free beta: no AI is connected. This is not an AI answer.")
         for word in template.split(" "):
             if self._delay:
                 await asyncio.sleep(self._delay)

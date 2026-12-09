@@ -41,7 +41,7 @@ async def percentages(
             422, detail={"code": "undefined_percentage", "message": str(exc)}
         ) from exc
 
-    # OpenJarvis-style tool_call trace/outcome adapted to Optimus's owner-scoped DB.
+    # OpenJarvis-style tool_call trace/outcome adapted to Hamroh's owner-scoped DB.
     # Unlike the upstream rich collector, no prompts, files or values are stored.
     # This proves a calculation, not document extraction or message delivery.
     def digest(value: dict[str, Any]) -> str:
@@ -90,7 +90,7 @@ async def receipt(receipt_id: uuid.UUID, user: CurrentUser, session: SessionDep)
 async def _verified_prerequisites(
     session: Any, user_id: uuid.UUID, services: Any
 ) -> frozenset[str]:
-    """Prerequisites Optimus can actually verify for this owner right now."""
+    """Prerequisites Hamroh can actually verify for this owner right now."""
     from ezo_api.db.models import JarvisDevice, TelegramRecipient
 
     verified: set[str] = set()
@@ -123,7 +123,7 @@ async def capabilities(
     user: CurrentUser, services: ServicesDep, session: SessionDep
 ) -> dict[str, Any]:
     verified = await _verified_prerequisites(session, user.id, services)
-    # EasyTool-style concise instruction cards from Optimus's real code registry.
+    # EasyTool-style concise instruction cards from Hamroh's real code registry.
     # No fetched skill or model can register a tool through this route.
     cards = []
     for name in services.tools.names():
@@ -319,7 +319,7 @@ async def confirm_pairing(
     session: SessionDep,
     services: ServicesDep,
 ) -> dict[str, Any]:
-    """Called from Optimus's own UI by the owner, with the code read from the device screen."""
+    """Called from Hamroh's own UI by the owner, with the code read from the device screen."""
     service = JarvisService(session, services)
     try:
         device = await service.confirm_pairing(user.id, device_id, body.code)

@@ -1,4 +1,4 @@
-"""Knowledge OS: named knowledge libraries and the sources Optimus learned from.
+"""Knowledge OS: named knowledge libraries and the sources Hamroh learned from.
 
 A learned source is registry metadata (what the source is, its version, licence, limits,
 status and what happened while reading it). Its documents are ordinary knowledge

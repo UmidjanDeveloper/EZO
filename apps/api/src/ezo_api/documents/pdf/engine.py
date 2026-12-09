@@ -112,7 +112,7 @@ def open_pdf(data: bytes, *, for_change: bool = True) -> PdfReader:
             if not reader.decrypt(""):
                 raise PdfError(
                     "encrypted",
-                    "The PDF is password-protected. Optimus does not bypass passwords; "
+                    "The PDF is password-protected. Hamroh does not bypass passwords; "
                     "open it with "
                     "its password and save an unprotected copy if you are allowed to.",
                 )

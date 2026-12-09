@@ -1,7 +1,7 @@
 import { DecisionsPage } from "@/components/decisions/DecisionsPage";
 
 export const metadata = {
-  title: "Yangi qarorlar — Optimus",
+  title: "Yangi qarorlar — Hamroh",
   description: "New acts on LEX.UZ and the assignments they give local hokimiyats.",
 };
 

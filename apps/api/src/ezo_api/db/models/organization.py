@@ -1,6 +1,6 @@
 """Organization profiles: who the user writes for (letterhead, contacts, style, terms).
 
-Everything here is entered by the user; Optimus never fills it with guesses. A profile is
+Everything here is entered by the user; Hamroh never fills it with guesses. A profile is
 owned by one user (single-user today; the owner column is what a future workspace
 model will attach to).
 """
@@ -42,7 +42,7 @@ class OrganizationProfile(UUIDPrimaryKey, Timestamps, Base):
     formatting: Mapped[dict[str, Any]] = mapped_column(JSONType, default=dict, nullable=False)
     """Standard formatting: font_name, font_size, margins_cm, line_spacing, indent_cm."""
     logo_key: Mapped[str | None] = mapped_column(String(500), nullable=True)
-    """Storage key of the logo (a clean PNG re-encoded by Optimus)."""
+    """Storage key of the logo (a clean PNG re-encoded by Hamroh)."""
 
 
 class OrganizationAsset(UUIDPrimaryKey, Timestamps, Base):

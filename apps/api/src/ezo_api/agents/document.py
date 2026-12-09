@@ -8,7 +8,7 @@ Actions (chosen from the request, no model call needed):
     analyze      → factual column statistics of a spreadsheet; the model only explains them.
     spreadsheet  → a new XLSX built by the model from the user's data (never invented data).
     transform    → summarize / translate / proofread / rewrite / formalize a file. The result
-                   is a NEW artifact (or a new version of Optimus's own document) with a change
+                   is a NEW artifact (or a new version of Hamroh's own document) with a change
                    summary and diff statistics, so meaning changes are never silent.
     create       → write a new document (report, letter, official document) as DOCX + PDF.
     answer       → questions about the user's files (cited passages), like GeneralAgent.
@@ -185,7 +185,7 @@ TRANSFORM_TASKS: dict[str, str] = {
     "formalize": "Rewrite the document in a formal, official style suitable for Uzbekistan's institutions (rasmiy uslub), as the user asks. Keep every fact, number, date and name, and do not add new claims.",
 }
 TRANSFORM_SYSTEM = (
-    """You are Optimus's document editor. {task}
+    """You are Hamroh's document editor. {task}
 Never add facts that are not in the document. If something is unclear in the original, keep it and mark it with [?].
 
 """
@@ -193,7 +193,7 @@ Never add facts that are not in the document. If something is unclear in the ori
 )
 
 CREATE_SYSTEM = (
-    """You are Optimus's document writer. Write the document the user asks for, in {language}, ready to use.
+    """You are Hamroh's document writer. Write the document the user asks for, in {language}, ready to use.
 - Use a clear structure: title, short introduction, ## sections, lists and tables where they help.
 - Official documents (ariza, xat, bayonnoma, ma'lumotnoma, buyruq…) follow the usual structure used in Uzbekistan: addressee, title, body, date, signature lines. Leave placeholders like [F.I.Sh.], [sana], [manzil] for details the user did not give — never invent names, numbers, dates or document numbers.
 - Use facts only from the numbered sources (cite them like [1]) and well-established general knowledge. Never invent statistics.
@@ -202,14 +202,14 @@ CREATE_SYSTEM = (
     + WRITER_FORMAT
 )
 
-SPREADSHEET_SYSTEM = """You are Optimus's spreadsheet builder. Reply with ONLY one JSON object:
+SPREADSHEET_SYSTEM = """You are Hamroh's spreadsheet builder. Reply with ONLY one JSON object:
 {"title": str, "sheets": [{"name": str, "columns": [str, ...], "rows": [[cell, ...], ...]}]}
 - Cells are strings or numbers (numbers as JSON numbers, without units or thousands separators; put units in the column name).
 - Use ONLY data the user gave or that appears in the numbered sources. If the user wants a template (e.g. a budget or a plan), create the structure with clear column names and leave unknown values empty (null). Never invent figures.
 - At most 500 rows. Write column names in {language}."""
 
 DOCUMENT_INSTRUCTIONS = (
-    "Role: document specialist. Use Optimus's notes below:\n"
+    "Role: document specialist. Use Hamroh's notes below:\n"
     "- If a file was created or edited, say briefly what it is (title, format, length) and, for "
     "edits, what changed (from the notes) — the file appears as a card under your message; do "
     "not paste the whole document and never invent links.\n"
@@ -250,7 +250,7 @@ def no_file(ctx: GatherContext, gathered: Gathered) -> None:
 
 
 OFFLINE_NOTE = (
-    "No AI provider is connected, so Optimus cannot write or rewrite documents now (format "
+    "No AI provider is connected, so Hamroh cannot write or rewrite documents now (format "
     "conversion and comparison still work). Nothing else was created."
 )
 
@@ -375,7 +375,7 @@ def parse_written(raw: str, fallback_title: str) -> tuple[str, str, str]:
 
 @dataclass(slots=True)
 class SourceText:
-    """The text an action works on: an uploaded file or one of Optimus's own documents."""
+    """The text an action works on: an uploaded file or one of Hamroh's own documents."""
 
     title: str
     text: str
@@ -433,7 +433,7 @@ class DocumentAgent(Agent):
         return revision.raw_text if revision is not None and revision.raw_text else source.text
 
     async def _artifact_text(self, tools: ToolContext) -> SourceText | None:
-        """Optimus's latest document in this conversation (its Markdown), for follow-up edits."""
+        """Hamroh's latest document in this conversation (its Markdown), for follow-up edits."""
         artifact = await latest_artifact(
             tools.session, tools.user_id, tools.conversation_id, ("document", "report")
         )
@@ -502,7 +502,7 @@ class DocumentAgent(Agent):
         ):
             # "Excel faylni PDF qilib ber" with a file attached: convert that file.
             request = replace(request, action="convert")
-        # Deterministic Optimus Office operations first: they need no model and no API key.
+        # Deterministic Hamroh Office operations first: they need no model and no API key.
         planner_ok = request.action not in ("convert", "compare", "transform", "analyze")
         if await run_pdf_action(ctx, gathered, allow_planner=planner_ok):
             return gathered
@@ -852,7 +852,7 @@ class DocumentAgent(Agent):
             f"Comparison of “{second.title}” (original) and “{first.title}” (newer): "
             f"{comparison.summary()}."
             + (
-                f"\nPDF page-level comparison (computed by Optimus): {pdf_facts}"
+                f"\nPDF page-level comparison (computed by Hamroh): {pdf_facts}"
                 if pdf_facts
                 else ""
             )
@@ -906,12 +906,12 @@ class DocumentAgent(Agent):
         gathered.sources = [document_source(ref.document, source.text, ANSWER_CHARS)]
         if not source.table_summary:
             gathered.notes.append(
-                f"“{source.title}” is not a spreadsheet Optimus can compute statistics for; answer from "
+                f"“{source.title}” is not a spreadsheet Hamroh can compute statistics for; answer from "
                 "its text (cited) and say that no exact statistics were computed."
             )
             return
         gathered.notes.append(
-            "Spreadsheet facts computed by Optimus (exact; use these numbers, do not recompute):\n"
+            "Spreadsheet facts computed by Hamroh (exact; use these numbers, do not recompute):\n"
             + source.table_summary[:6_000]
         )
 
@@ -1110,7 +1110,7 @@ class DocumentAgent(Agent):
             title=title,
             markdown=markdown,
             fmt=request.target_format or "docx",
-            artifact=source.artifact,  # Optimus's own document → new version; an upload → new artifact
+            artifact=source.artifact,  # Hamroh's own document → new version; an upload → new artifact
             change_summary=summary,
             metadata=metadata,
             provider=completion.provider,
@@ -1169,7 +1169,7 @@ class DocumentAgent(Agent):
             return
         outline_titles = outline(full, 25)
         gathered.notes.append(
-            f"Optimus read ALL of “{source.title}” ({summary.chars:,} characters) in "
+            f"Hamroh read ALL of “{source.title}” ({summary.chars:,} characters) in "
             f"{summary.parts} parts that follow its sections"
             + (f" ({summary.reused} part(s) reused from earlier work)" if summary.reused else "")
             + ", summarised each part and combined them. Present this summary (you may shorten "
@@ -1380,7 +1380,7 @@ class DocumentAgent(Agent):
                 found = await answer_sources(ctx, refs[0].document, ctx.turn.text)
                 gathered.sources = found
                 gathered.notes.append(
-                    f"“{read.title}” is long; Optimus searched the WHOLE file and gives the "
+                    f"“{read.title}” is long; Hamroh searched the WHOLE file and gives the "
                     f"{len(found)} most relevant passages (with their pages/sections). Answer "
                     "only from them and cite them; if they do not contain the answer, say that "
                     "the answer was not found in the file — do not guess."

@@ -3,8 +3,8 @@
 SWOT, pitch — every number labelled as a sourced fact, an estimate or an assumption.
 
 - The owner's own numbers ("narxi 25 000, tannarxi 12 000, oyiga 300 ta, ijara 2 mln") are
-  read by the model into JSON and the unit economics are computed by Optimus.
-- Market facts come only from web search results with citations; without web search Optimus
+  read by the model into JSON and the unit economics are computed by Hamroh.
+- Market facts come only from web search results with citations; without web search Hamroh
   says that live market data is unavailable and invents no statistics.
 - "Biznes reja tuz" also returns a Word document.
 """
@@ -37,8 +37,8 @@ logger = logging.getLogger(__name__)
 
 PLAN_DOC = re.compile(r"(biznes[\s-]?reja|business plan|бизнес[\s-]?план|reja tuz|word|hujjat)")
 
-INSTRUCTIONS = """Role: Optimus's business analyst (idea, market, competitors, pricing, unit economics, SWOT, pitch).
-- Label EVERY number: «[Fakt: n]» for a number from a cited web source [n], «[Hisob]» for Optimus's computed unit economics (use them exactly), «[Taxmin]» for your estimate, «[Faraz]» for an assumption the owner should check.
+INSTRUCTIONS = """Role: Hamroh's business analyst (idea, market, competitors, pricing, unit economics, SWOT, pitch).
+- Label EVERY number: «[Fakt: n]» for a number from a cited web source [n], «[Hisob]» for Hamroh's computed unit economics (use them exactly), «[Taxmin]» for your estimate, «[Faraz]» for an assumption the owner should check.
 - Never invent market statistics, competitors' figures or prices. If live sources are missing, say that market numbers need checking.
 - Structure: short verdict; market & competitors (sourced); customers; pricing; unit economics; SWOT; risks; next 3 steps.
 - Answer in the user's language, practical and concise."""
@@ -87,7 +87,7 @@ class BusinessAgent(Agent):
                 }
             )
             gathered.notes.append(
-                "Unit economics computed by Optimus from the owner's numbers [Hisob]:\n- "
+                "Unit economics computed by Hamroh from the owner's numbers [Hisob]:\n- "
                 + "\n- ".join(facts)
             )
         else:
@@ -125,7 +125,7 @@ class BusinessAgent(Agent):
             completion = await complete(
                 tools.services.router, self.spec.route,
                 system=INSTRUCTIONS + "\nWrite the full business plan in Markdown (headings, bullet lists, one table for unit economics). Cite sources as [n].",
-                messages=[ChatMessage("user", f"{ctx.turn.text}\n\nOptimus's computed unit economics:\n" + "\n".join(facts) + f"\n\nSources:\n{sources or 'none'}")],
+                messages=[ChatMessage("user", f"{ctx.turn.text}\n\nHamroh's computed unit economics:\n" + "\n".join(facts) + f"\n\nSources:\n{sources or 'none'}")],
                 max_output_tokens=6000, language=ctx.turn.language,
             )  # fmt: skip
         except (AllProvidersFailedError, StreamInterruptedError):
@@ -141,5 +141,5 @@ class BusinessAgent(Agent):
         if result.ok:
             gathered.artifacts.append(result.data["artifact"])
             gathered.notes.append(
-                "Optimus also wrote the full business plan as a Word file; mention it."
+                "Hamroh also wrote the full business plan as a Word file; mention it."
             )

@@ -1,4 +1,4 @@
-// Real Android check: the installed Optimus APK on an emulator connects to a real Optimus API
+// Real Android check: the installed Hamroh APK on an emulator connects to a real Hamroh API
 // (token mode, offline AI) and shows a conversation started by another client, then
 // sends a message that the server stores. Drives the app's own WebView over adb.
 //
@@ -30,7 +30,7 @@ try {
   // 1. Another client (like the desktop) starts a conversation on the server.
   const desktop = await apiCall("/api/chat", {
     method: "POST",
-    body: JSON.stringify({ message: "Salom Optimus, bu desktopdan yozilgan xabar." }),
+    body: JSON.stringify({ message: "Salom Hamroh, bu desktopdan yozilgan xabar." }),
   });
   step("desktop conversation created", desktop.conversation_id);
 
@@ -39,7 +39,7 @@ try {
   step("device", `${device.model()} ${device.serial()}`);
   await device.shell("am force-stop uz.ezo.mobile");
   // The microphone is granted up front so the voice stage opens without a system dialog.
-  // The app has no camera permission at all (Optimus does not use camera tracking).
+  // The app has no camera permission at all (Hamroh does not use camera tracking).
   await device.shell("pm grant uz.ezo.mobile android.permission.RECORD_AUDIO").catch(() => {});
   await device.shell("am start -W -n uz.ezo.mobile/.MainActivity");
   const webview = await device.webView({ pkg: "uz.ezo.mobile" }, { timeout: 120_000 });
@@ -68,7 +68,7 @@ try {
   await page.fill("#token", token);
   await tap("saveSettings", "save button");
   await page.locator('[data-tab="chat"]').waitFor({ state: "visible", timeout: 60_000 });
-  step("connected to the Optimus server", (await page.textContent("#status")) ?? "");
+  step("connected to the Hamroh server", (await page.textContent("#status")) ?? "");
   await device.screenshot({ path: path.join(shotsDir, "2-connected.png") });
 
   // 3. The desktop's conversation is listed and opens with its message.

@@ -10,7 +10,7 @@ from ezo_api.core.text import normalize
 
 VisualKind = Literal["image", "hero", "product", "logo", "social", "diagram"]
 COMPOSED_KINDS = frozenset({"logo", "social", "diagram"})
-"""Kinds Optimus lays out itself (text drawn by Optimus, picture optional)."""
+"""Kinds Hamroh lays out itself (text drawn by Hamroh, picture optional)."""
 
 _KIND_RULES: list[tuple[VisualKind, re.Pattern[str]]] = [
     (

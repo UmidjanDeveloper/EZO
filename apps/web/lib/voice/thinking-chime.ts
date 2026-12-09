@@ -1,5 +1,5 @@
 /**
- * A soft "ting-ting" while Optimus works on a request in a live conversation (the Optimus tool can
+ * A soft "ting-ting" while Hamroh works on a request in a live conversation (the Hamroh tool can
  * take several seconds: drafting, sending to Telegram, searching), so the silence does not
  * sound like a dropped call. Quiet on purpose: the microphone's echo cancellation removes it
  * and it must never sound like the user speaking.

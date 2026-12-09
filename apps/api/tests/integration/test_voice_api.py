@@ -108,7 +108,7 @@ async def test_oversized_recording_is_rejected(database_url: str) -> None:
 async def test_speak_returns_audio_and_falls_back(voice_client) -> None:  # type: ignore[no-untyped-def]
     _, client, _, _ = voice_client
     response = await client.post(
-        "/api/voice/speak", json={"text": "Salom, men Optimus.", "language": "uz"}
+        "/api/voice/speak", json={"text": "Salom, men Hamroh.", "language": "uz"}
     )
     assert response.status_code == 200
     assert response.headers["content-type"] == "audio/mpeg"

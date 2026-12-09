@@ -507,7 +507,7 @@ class CreatePresentationTool(Tool[CreatePresentationArgs]):
             images, missing = await slide_images(ctx, deck)
         else:
             # Decoding stored images is untrusted-image processing; outside the isolated
-            # workload slides keep Optimus's abstract visuals and the user is told.
+            # workload slides keep Hamroh's abstract visuals and the user is told.
             missing = sum(1 for slide in deck.slides if slide.image_artifact_id)
             for slide in deck.slides:
                 slide.image_artifact_id = ""

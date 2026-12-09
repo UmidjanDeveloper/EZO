@@ -64,7 +64,7 @@ test("clap (simulated microphone file): off until pressed, a hidden tab stops it
   await row.getByTestId("diagnostics").locator("summary").click();
   await row.getByTestId("diagnostics-copy").click();
   const text = (await row.getByTestId("diagnostics-text").textContent()) ?? "";
-  expect(text).toMatch(/^Optimus web diagnostics/);
+  expect(text).toMatch(/^Hamroh web diagnostics/);
   expect(text).toMatch(/figure\.fps: \d/);
   expect(text).toMatch(/microphone: off/);
   expect(text).not.toMatch(/camera|data:image|base64/);
@@ -73,7 +73,7 @@ test("clap (simulated microphone file): off until pressed, a hidden tab stops it
   expect(errors).toEqual([]);
 });
 
-test("clap (simulated microphone file): separate consent, a clap is heard, Optimus answers with the real TTS route and speaks; no provider = honest notice", async ({ page }) => {
+test("clap (simulated microphone file): separate consent, a clap is heard, Hamroh answers with the real TTS route and speaks; no provider = honest notice", async ({ page }) => {
   let synthesized = 0;
   await page.route("**/api/voice/status", (route) =>
     route.fulfill({ json: { speech_to_text: [], text_to_speech: ["fixture-tts"], realtime: false, max_audio_mb: 10, stores_audio: false, browser_fallback: true } }),
@@ -140,7 +140,7 @@ async function serveFromMemory(page: Page, origin: string, root: string) {
 }
 
 const PILL_STRINGS = {
-  idle: "Optimus", idleHint: "{shortcut} — gapiring", expand: "Kattalashtirish", collapse: "Kichraytirish",
+  idle: "Hamroh", idleHint: "{shortcut} — gapiring", expand: "Kattalashtirish", collapse: "Kichraytirish",
   clapListen: "Qarsakni tinglash", clapStop: "Tinglashni to‘xtatish", clapOff: "Qarsak mikrofoni o‘chiq", clapRequesting: "Mikrofon so‘ralmoqda…", clapActive: "Mikrofon (qarsak) faol", clapPrivacy: "Faqat qarsak.", clapSettings: "Qarsakni tinglash sozlamalarda o‘chiq", clapUnavailable: "Ovoz provayderi yo‘q — javob aytilmadi.",
   clap: "Qarsak eshitildi", micActive: "Mikrofon faol", speaking: "Gapiryapman…", speakingHint: "■", talk: "Gapirish", type: "Yozish", stop: "To‘xtatish", settings: "Sozlamalar", typePlaceholder: "…", history: "Tarix", newConversation: "Yangi", showHideHint: "Ctrl+Alt+H",
 };

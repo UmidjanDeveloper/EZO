@@ -276,7 +276,7 @@ async def upload_document(
 
 
 def _remote_reader(services: Any) -> ILovePdfClient | None:
-    """iLovePDF reads documents only where Optimus cannot read them itself (no isolated
+    """iLovePDF reads documents only where Hamroh cannot read them itself (no isolated
     worker, no trusted fixtures): on Vercel. A local worker keeps files on the server."""
     if native_fixtures_allowed() or services.settings.document_worker:
         return None
@@ -299,7 +299,7 @@ async def _upload_via_ilovepdf(
     project_id: uuid.UUID | None,
 ) -> UploadOut:
     """PDF/Office/image upload on a host without the document worker: iLovePDF extracts
-    the text on its servers and Optimus indexes that text as a normal text document.
+    the text on its servers and Hamroh indexes that text as a normal text document.
 
     The original file is not stored. The same file uploaded again is found by its hash
     and not sent to iLovePDF a second time (each conversion uses the account's credits).
@@ -433,7 +433,7 @@ async def _upload_to_document_worker(
             422,
             detail={
                 "code": "isolation_unavailable",
-                "message": "Reading PDF, DOCX, EPUB and images needs Optimus's isolated document "
+                "message": "Reading PDF, DOCX, EPUB and images needs Hamroh's isolated document "
                 "worker. Add COMPOSE_PROFILES=documents to .env, then run: "
                 "docker compose up -d --build",
             },

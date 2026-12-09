@@ -5,8 +5,8 @@ Every result is a versioned image artifact (PNG) with a small preview and a
 Generation metadata stores provider, model, prompt, dimensions and, for
 placeholders, the fact that no generated picture is inside.
 
-Images are paid provider calls: the VisualService enforces Optimus's limits, and a
-provider's refusal is final (Optimus never retries the request elsewhere).
+Images are paid provider calls: the VisualService enforces Hamroh's limits, and a
+provider's refusal is final (Hamroh never retries the request elsewhere).
 """
 
 from __future__ import annotations
@@ -374,7 +374,7 @@ class CreateGraphicTool(Tool[CreateGraphicArgs]):
     activity: ClassVar[str] = "creating"
     timeout_seconds: ClassVar[float] = 240.0
     description: ClassVar[str] = (
-        "Lay out a diagram, social graphic or logo concept sheet with Optimus's own text "
+        "Lay out a diagram, social graphic or logo concept sheet with Hamroh's own text "
         "rendering; the picture comes from the image provider when one is configured, "
         "otherwise an abstract placeholder is used and recorded as such."
     )

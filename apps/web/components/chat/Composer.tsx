@@ -13,7 +13,7 @@ interface ComposerProps {
   onStop: () => void;
   /** Switch to voice conversation (hidden when not provided). */
   onVoice?: () => void;
-  /** Add files to Optimus's knowledge (hidden when not provided). */
+  /** Add files to Hamroh's knowledge (hidden when not provided). */
   onAttach?: (files: File[]) => void;
   /** Shown above the input, e.g. attached files and their status. */
   above?: ReactNode;
