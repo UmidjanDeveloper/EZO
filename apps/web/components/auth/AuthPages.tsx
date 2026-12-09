@@ -7,6 +7,7 @@ import { useEffect, useState } from "react";
 import { api, storedToken } from "@/lib/api";
 import { useI18n } from "@/lib/i18n/context";
 import { EzoLogo, HamrohLogo } from "../brand/EzoLogo";
+import { SignInArt } from "./SignInArt";
 
 function Frame({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -94,19 +95,21 @@ function SignInLayout({ title, children }: { title: string; children: React.Reac
   const { m } = useI18n();
   return (
     <div className="flex min-h-full flex-col">
-      <main className="relative isolate grid w-full flex-1 place-items-center px-4 py-8 sm:py-12">
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_50%_18%,rgba(63,142,173,.16),transparent_60%)]"
-        />
-        <div className="w-full max-w-[420px]">
-          <header className="mb-6 flex flex-col items-center gap-3 text-center">
-            <span aria-hidden="true"><EzoLogo size={48} /></span>
-            <p className="text-3xl font-semibold tracking-tight text-ink">Hamroh</p>
-            <p className="max-w-[32ch] text-sm leading-relaxed text-ink-muted">{m.auth.workspaceLead}</p>
+      <main className="grid w-full flex-1 place-items-center px-4 py-6 sm:px-8 sm:py-10">
+        <div className="grid w-full max-w-[940px] gap-3 rounded-[1.55rem] border border-line bg-surface p-2 shadow-[0_20px_70px_-35px_#173a4866] md:grid-cols-[1.08fr_1fr] md:p-3">
+          <header className="relative isolate flex flex-col justify-between overflow-hidden rounded-[1.15rem] bg-[#103638] px-5 pb-5 pt-4 text-[#edf7f1] sm:px-8 md:min-h-[29rem] md:pb-8 md:pt-7">
+            <div aria-hidden="true" className="absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_52%_52%,#287b74_0%,#164d50_41%,#102c30_82%)]" />
+            <div className="flex items-center gap-2.5">
+              <span aria-hidden="true"><EzoLogo size={32} /></span>
+              <span className="text-lg font-semibold tracking-tight">Hamroh</span>
+            </div>
+            <SignInArt />
+            <p className="max-w-[23ch] text-lg font-medium leading-tight tracking-tight sm:text-xl md:text-[1.7rem]">
+              {m.auth.workspaceLead}
+            </p>
           </header>
-          <section aria-labelledby="hamroh-login-title" className="rounded-2xl border border-line bg-surface px-5 py-6 shadow-[0_12px_40px_-26px_#12365266] sm:p-8">
-            <h1 id="hamroh-login-title" className="mb-5 text-xl font-semibold tracking-tight text-ink">{title}</h1>
+          <section aria-labelledby="hamroh-login-title" className="flex flex-col justify-center px-4 py-5 sm:px-8 md:px-9">
+            <h1 id="hamroh-login-title" className="mb-6 text-2xl font-semibold tracking-tight text-ink">{title}</h1>
             {children}
           </section>
         </div>
