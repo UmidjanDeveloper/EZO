@@ -110,7 +110,10 @@ export function startLiveConversation(options: {
   let announcedSpeaker = "";
   let verifiedEpoch = -1;
   let verifiedStatus: SpeakerStatus = null;
+  // The voice check is set up while the provider connects; a check waits for it to settle.
+  let speakerReady: Promise<void> = Promise.resolve();
   const identify = async (): Promise<SpeakerStatus> => {
+    await speakerReady;
     const epoch = speakerEpoch;
     if (checkingSpeaker && checkingEpoch === epoch) return checkingSpeaker;
     const sample = speakerAudio?.sample();
@@ -387,9 +390,11 @@ export function startLiveConversation(options: {
           return;
         }
         stream = media;
-        // Only explicitly enrolled accounts send short samples to the local encoder.
+        // Only explicitly enrolled accounts send short samples to the local encoder. This runs
+        // next to the provider connection, so the greeting does not wait for it; tool calls
+        // and turn reports wait in identify() until it has settled.
         const timeout = new Promise<null>((resolve) => setTimeout(() => resolve(null), 1500));
-        void Promise.race([api.speakerStatus().catch(() => null), timeout]).then(async (status) => {
+        speakerReady = Promise.race([api.speakerStatus().catch(() => null), timeout]).then(async (status) => {
           if (ended) return;
           if (status?.enrolled) {
             // Fail closed for personal tool recall when the enrolled encoder is offline.
@@ -402,8 +407,8 @@ export function startLiveConversation(options: {
               } catch { events.onSpeaker?.("uncertain", null); }
             }
           }
-          tryNext(0);
         });
+        tryNext(0);
       })
       .catch((error: unknown) => {
         const name = error instanceof DOMException ? error.name : "";
