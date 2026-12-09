@@ -260,15 +260,20 @@ class ChanceryAgent(Agent):
         return False
 
     async def _is_owner(self, ctx: GatherContext) -> bool:
-        from ezo_api.account.entitlements import unlimited
-
+        """The administrator or the hokim: they write to the staff in the hokimiyat's name."""
         user = await ctx.tools.session.get(User, ctx.tools.user_id)
-        return user is not None and unlimited(user, ctx.tools.services.settings.owner_email)
+        return dispatch.can_send(user, ctx.tools.services.settings.owner_email)
 
     async def _dispatch_draft(self, ctx: GatherContext, gathered: Gathered, on: date) -> None:
         tools = ctx.tools
         db = tools.session
-        contacts = await dispatch.directory(db, tools.user_id)
+        if not await self._is_owner(ctx):
+            gathered.notes.append(
+                "Nothing was prepared: only the administrator or the hokim can send Telegram "
+                "messages to the staff in the hokimiyat's name. Say so politely in one line."
+            )
+            return
+        contacts = await dispatch.directory(db, await dispatch.book_owner(db, tools.user_id))
         if not any(c.linked for c in contacts):
             bot = (
                 ""
@@ -412,7 +417,8 @@ class ChanceryAgent(Agent):
             return
         if not await self._is_owner(ctx):
             gathered.notes.append(
-                "Only the owner account can send Telegram messages; nothing was sent. Say so."
+                "Only the administrator or the hokim can send Telegram messages in the "
+                "hokimiyat's name; nothing was sent. Say so."
             )
             return
         client = dispatch.client_for(tools.services)
@@ -464,7 +470,9 @@ class ChanceryAgent(Agent):
     async def _dispatch_report(self, ctx: GatherContext, gathered: Gathered, latest: Any) -> None:
         tools = ctx.tools
         if not await self._is_owner(ctx):
-            gathered.notes.append("Only the owner account can send reports to Telegram. Say so.")
+            gathered.notes.append(
+                "Only the administrator or the hokim can send reports to Telegram. Say so."
+            )
             return
         client = dispatch.client_for(tools.services)
         if client is None:

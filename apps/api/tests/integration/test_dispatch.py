@@ -633,3 +633,110 @@ async def test_meeting_without_a_place_asks_where_then_reads_back(
     fake_anthropic.replies = ["Yuborildi."]
     await stream_chat(api, message="ha", conversation_id=conversation)
     assert len(bot.of("sendMessage")) == 2
+
+
+async def _chat_as(api: AsyncClient, token: str, message: str, **body: Any) -> Any:
+    from tests.integration.helpers import parse_sse
+
+    reply = await api.post(
+        "/api/chat/stream",
+        json={"message": message, **body},
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    assert reply.status_code == 200, reply.text
+    return parse_sse(reply.text)
+
+
+async def test_the_hokim_sends_to_the_admins_staff_list_and_employees_cannot(
+    database_url: str,
+    providers: dict[str, ModelProvider],
+    bot: FakeBot,
+    tts: FakeVoice,
+    fake_anthropic: FakeProvider,
+) -> None:
+    from tests.integration.test_roles_signup import ADMIN_PASS, STAFF_PASS
+
+    setup_key = "o" * 40
+    settings = make_settings(
+        database_url, EZO_AUTH_MODE="token", EZO_API_TOKEN=setup_key,
+        EZO_TELEGRAM_BOT_TOKEN="123:test", EZO_TELEGRAM_WEBHOOK_SECRET=SECRET,
+    )  # fmt: skip
+    app = create_app(settings, providers=providers)
+    app.state.services.district_telegram = TelegramClient(
+        "123:test", transport=httpx.MockTransport(bot.handler)
+    )
+    app.state.services.voice = VoiceService(tts=[tts])
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://t") as api:
+        admin = await api.post(
+            "/api/auth/owner-setup", json={"setup_key": setup_key, "password": ADMIN_PASS}
+        )
+        admin_headers = {"Authorization": f"Bearer {admin.json()['token']}"}
+        tokens: dict[str, str] = {}
+        for email, name in (("hokim@x.uz", "Hokim Aka"), ("xodim@x.uz", "Oddiy Xodim")):
+            signed = await api.post(
+                "/api/auth/signup",
+                json={"email": email, "display_name": name, "password": STAFF_PASS},
+            )
+            assert signed.status_code == 202, signed.text
+            users = (await api.get("/api/admin/users", headers=admin_headers)).json()
+            user_id = next(u["id"] for u in users if u["email"] == email)
+            change: dict[str, str] = {"status": "active"}
+            if email.startswith("hokim"):
+                change["role"] = "hokim"
+            made = await api.patch(
+                f"/api/admin/users/{user_id}", json=change, headers=admin_headers
+            )
+            assert made.status_code == 200, made.text
+            login = await api.post("/api/auth/login", json={"email": email, "password": STAFF_PASS})
+            tokens[email] = login.json()["token"]
+        # The administrator's staff list (linked people and the hokim's own report chat).
+        async with app.state.services.db.sessionmaker() as session:
+            owner = await session.scalar(select(User).where(User.role == "super_admin"))
+            assert owner is not None
+            for label, chat in (("Madamin", MADAMIN), ("Botir", BOTIR)):
+                session.add(
+                    TelegramRecipient(
+                        user_id=owner.id, label=label, status="verified", chat_id=chat
+                    )
+                )
+            session.add(
+                TelegramRecipient(
+                    user_id=owner.id, label="Hokim (o'zi)", status="verified", chat_id=OWNER,
+                    receives_reports=True,
+                )
+            )  # fmt: skip
+            await session.commit()
+
+        # An employee cannot write in the hokimiyat's name: nothing is drafted or sent.
+        events = await _chat_as(
+            api, tokens["xodim@x.uz"], "Ertaga soat 10 da yig'ilish haqida barchaga xabar ber"
+        )
+        assert "only the administrator or the hokim" in (fake_anthropic.requests[-1].system or "")
+        assert not events[-1][1]["message"]["metadata"].get("dispatches")
+
+        # The hokim drafts to the administrator's list and sends with "ha".
+        fake_anthropic.replies = [meeting_json(), "Yuboraymi?"]
+        events = await _chat_as(
+            api, tokens["hokim@x.uz"], "Ertaga soat 10 da yig'ilish haqida barchaga xabar ber"
+        )
+        [card] = events[-1][1]["message"]["metadata"]["dispatches"]
+        assert sorted(r["label"] for r in card["recipients"]) == ["Botir", "Madamin"]
+        fake_anthropic.replies = ["Yuborildi."]
+        events = await _chat_as(
+            api, tokens["hokim@x.uz"], "Ha, yubor",
+            conversation_id=events[0][1]["conversation_id"],
+        )  # fmt: skip
+        [card] = events[-1][1]["message"]["metadata"]["dispatches"]
+        assert card["status"] == "sent"
+        assert sorted(t["chat_id"] for t in bot.of("sendMessage")) == sorted([MADAMIN, BOTIR])
+
+        # The report goes to the report chat on the shared list; employees see no dispatches.
+        hokim = {"Authorization": f"Bearer {tokens['hokim@x.uz']}"}
+        mine = await api.get("/api/dispatches", headers=hokim)
+        assert [d["id"] for d in mine.json()] == [card["id"]]
+        employee = {"Authorization": f"Bearer {tokens['xodim@x.uz']}"}
+        assert (await api.get("/api/dispatches", headers=employee)).json() == []
+        report = await api.post(f"/api/dispatches/{card['id']}/report", headers=hokim)
+        assert report.status_code == 200, report.text
+        assert bot.of("sendDocument", OWNER) or bot.of("sendMessage", OWNER)
+    await app.state.services.db.dispose()

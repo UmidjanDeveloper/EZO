@@ -30,6 +30,7 @@ from ezo_api.db.models import (
     DistrictMember,
     TelegramInboxMessage,
     TelegramRecipient,
+    User,
 )
 from ezo_api.jarvis.telegram import (
     Buttons,
@@ -104,6 +105,29 @@ class Selection:
     """Group name -> how many people of it are chosen."""
     unclear: list[tuple[str, list[Contact]]] = field(default_factory=list)
     """What the owner said that fits nobody or several people: asked, never guessed."""
+
+
+def can_send(user: User | None, owner_email: str) -> bool:
+    """Who may write to the staff in the hokimiyat's name: the administrator (installation
+    owner) and the hokim. Employees never can."""
+    from ezo_api.account.entitlements import unlimited
+
+    return user is not None and (unlimited(user, owner_email) or user.role == "hokim")
+
+
+async def book_owner(db: AsyncSession, user_id: uuid.UUID) -> uuid.UUID:
+    """Whose contact list a sender uses. There is one staff list, kept by the administrator;
+    the hokim sends to the same people. Everyone else keeps their own."""
+    user = await db.get(User, user_id)
+    if user is None or user.role != "hokim":
+        return user_id
+    admin = await db.scalar(
+        select(User.id)
+        .where(User.role == "super_admin", User.status == "active")
+        .order_by(User.created_at)
+        .limit(1)
+    )
+    return admin or user_id
 
 
 def _tokens(text: str) -> list[str]:
@@ -519,10 +543,12 @@ async def cancel(db: AsyncSession, dispatch: Dispatch) -> Dispatch:
 
 
 async def _report_chats(db: AsyncSession, user_id: uuid.UUID) -> list[TelegramRecipient]:
+    """The chats marked "receives reports" on the staff list the sender uses."""
+    book = await book_owner(db, user_id)
     return list(
         await db.scalars(
             select(TelegramRecipient).where(
-                TelegramRecipient.user_id == user_id,
+                TelegramRecipient.user_id == book,
                 TelegramRecipient.status == "verified",
                 TelegramRecipient.receives_reports.is_(True),
             )
