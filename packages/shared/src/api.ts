@@ -204,9 +204,41 @@ export function createApiClient(options: ApiClientOptions) {
         ...json({ email, password }),
       }),
     logout: () => request<void>("/api/auth/logout", { method: "POST" }),
-    /** Self sign-up: the account waits until the admin or the hokim approves it. */
-    signup: (body: { email: string; display_name: string; password: string; position?: string }) =>
-      request<{ status: "pending"; message: string }>("/api/auth/signup", { method: "POST", ...json(body) }),
+    /**
+     * Self sign-up. "verify_email": a confirmation link went to the address (opening it
+     * activates the account); "pending": the admin or the hokim approves it.
+     */
+    signup: (body: { email: string; first_name: string; last_name?: string; password: string; position?: string }) =>
+      request<{ status: "pending" | "verify_email"; message: string }>("/api/auth/signup", { method: "POST", ...json(body) }),
+    verifyEmail: (code: string) =>
+      request<{ token: string; user: { email: string; display_name: string } }>("/api/auth/verify-email", {
+        method: "POST",
+        ...json({ code }),
+      }),
+    forgotPassword: (email: string) =>
+      request<{ status: "sent"; message: string }>("/api/auth/forgot-password", { method: "POST", ...json({ email }) }),
+    resetPassword: (code: string, password: string) =>
+      request<{ token: string; user: { email: string; display_name: string } }>("/api/auth/reset-password", {
+        method: "POST",
+        ...json({ code, password }),
+      }),
+
+    // Mening profilim
+    updateProfile: (body: { first_name: string; last_name: string }) =>
+      request<User>("/api/me/profile", { method: "PATCH", ...json(body) }),
+    uploadAvatar: (file: Blob, filename: string) => {
+      const form = new FormData();
+      form.append("file", file, filename);
+      return request<User>("/api/me/avatar", { method: "PUT", body: form });
+    },
+    deleteAvatar: () => request<User>("/api/me/avatar", { method: "DELETE" }),
+    /** The photo as a Blob (token auth cannot go in an <img src>). */
+    avatar: async () => (await fetchFile("/api/me/avatar")).blob,
+    changePassword: (currentPassword: string, newPassword: string) =>
+      request<{ status: "changed"; signed_out_elsewhere: number }>("/api/me/password", {
+        method: "POST",
+        ...json({ current_password: currentPassword, new_password: newPassword }),
+      }),
     /** First admin sign-in: the installation key (EZO_API_TOKEN) sets the admin password. */
     ownerSetup: (setupKey: string, password: string) =>
       request<{ token: string; user: { email: string; display_name: string } }>("/api/auth/owner-setup", {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canSee, isPublicPath } from "./roles";
+import { canSee, isPublicPath, showsToolBar } from "./roles";
 
 describe("role menus", () => {
   it("shows the admin everything", () => {
@@ -24,8 +24,16 @@ describe("role menus", () => {
     expect(isPublicPath("/signup")).toBe(true);
     expect(isPublicPath("/setup")).toBe(true);
     expect(isPublicPath("/join")).toBe(true);
+    for (const path of ["/verify", "/forgot", "/reset"]) expect(isPublicPath(path)).toBe(true);
+    expect(isPublicPath("/profile")).toBe(false);
     expect(isPublicPath("/")).toBe(false);
     expect(isPublicPath("/settings")).toBe(false);
     expect(isPublicPath("/loginx")).toBe(false);
+  });
+
+  it("hides the tool row from the hokim only", () => {
+    expect(showsToolBar("hokim")).toBe(false);
+    expect(showsToolBar("super_admin")).toBe(true);
+    expect(showsToolBar("user")).toBe(true);
   });
 });

@@ -27,4 +27,8 @@ def user_out(user: User) -> UserOut:
         display_name=user.display_name,
         role=getattr(user, "role", "user"),
         preferences=Preferences.model_validate(user.preferences or {}),
+        first_name=getattr(user, "first_name", None),
+        last_name=getattr(user, "last_name", None),
+        email_verified=getattr(user, "email_verified_at", None) is not None,
+        avatar_updated_at=getattr(user, "avatar_updated_at", None),
     )

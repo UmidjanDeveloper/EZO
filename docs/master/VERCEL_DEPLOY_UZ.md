@@ -56,17 +56,28 @@ Ikkalasi alohida Vercel loyihasi bo‘ladi, ma'lumotlar bazasi va fayllar esa Su
    API'ni qayta deploy qiling.
 4. API loyihasiga `EZO_ADMIN_PASSWORD` (Secret, kamida 8 belgi) qo‘shing va API'ni qayta
    deploy qiling. Vebda kirish sahifasida `EZO_OWNER_EMAIL` va shu parol bilan kirasiz —
-   ro‘yxatdan o‘tish ham, kalit ham kerak emas. Parolni almashtirish uchun Vercel'da
-   qiymatni o‘zgartirib, API'ni qayta deploy qilasiz.
+   ro‘yxatdan o‘tish ham, kalit ham kerak emas. Kirgach, **Mening profilim** sahifasida
+   o‘zingizga yangi parol qo‘yishingiz mumkin (Vercel'dagi parol ham ishlashda davom etadi).
+5. **Hisob xatlari (ixtiyoriy).** Xodim ro‘yxatdan o‘tganda emailiga tasdiqlash havolasi
+   borishi va «Parolni unutdingizmi?» ishlashi uchun API loyihasiga pochta qutisi
+   sozlamalarini qo‘shing: `EZO_SMTP_HOST`, `EZO_SMTP_PORT` (465 yoki 587),
+   `EZO_SMTP_USER`, `EZO_SMTP_PASSWORD` (Secret) va ixtiyoriy `EZO_EMAIL_FROM`. Masalan,
+   domen hostingida `noreply@987.uz` qutisini ochib, uning SMTP ma'lumotlarini yozasiz.
+   Ular bo‘lmasa, yangi xodimni administrator yoki hokim tasdiqlaydi.
 
 ## Rollar
 
 - **Administrator** — hamma narsani boshqaradi: xodimlar, rollar, texnik sozlamalar.
-- **Hokim** — xodimlarni tasdiqlaydi yoki o‘chiradi, barcha ish bo‘limlarini ko‘radi;
-  texnik sozlamalar (ko‘nikmalar, JARVIS, boshqaruv) unga ko‘rinmaydi.
-- **Xodim** — `/signup` sahifasida o‘zi ro‘yxatdan o‘tadi; administrator yoki hokim
-  tasdiqlagach kiradi. Chat, prezentatsiya, ofis hujjatlari, bilimlar, qarorlar,
-  devonxona va jadvaldan foydalanadi.
+- **Hokim** — barcha imkoniyatlardan Hamroh bilan suhbat orqali foydalanadi; yon
+  menyuning pastidagi asboblar qatori unga ko‘rsatilmaydi. Xodimlarni tasdiqlash
+  **Mening profilim** sahifasidagi havola orqali. Hamroh uni doim «Hurmatli tuman
+  hokimi» deb chaqiradi.
+- **Xodim** — `/signup` sahifasida ism, familiya, email va o‘z parolini yozadi. Hisob
+  xatlari sozlangan bo‘lsa, emailga kelgan havolani bosib hisobni o‘zi faollashtiradi;
+  aks holda administrator yoki hokim tasdiqlaydi. Chat, prezentatsiya, ofis hujjatlari,
+  bilimlar, qarorlar, devonxona va jadvaldan foydalanadi. Hamroh uni ismi bilan chaqiradi.
+- **Mening profilim** (`/profile`) — har kim ism-familiya, profil rasmi va parolini
+  o‘zi almashtiradi.
 - Hokim rolini faqat administrator beradi (**Admin → Hisoblar → Rol**).
 
 ## 4. GitHub: har 10 daqiqalik cron

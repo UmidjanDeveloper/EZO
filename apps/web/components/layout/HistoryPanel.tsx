@@ -28,7 +28,8 @@ import { useState } from "react";
 import { api, storedToken } from "@/lib/api";
 import { useApp } from "@/lib/app-state";
 import { announceNewChat } from "@/lib/new-chat";
-import { canSee } from "@/lib/roles";
+import { initials, useAvatarUrl } from "@/lib/avatar";
+import { canSee, showsToolBar } from "@/lib/roles";
 import { useI18n } from "@/lib/i18n/context";
 import { EzoLogo } from "../brand/EzoLogo";
 import { ConversationItem, type ConversationAction } from "./ConversationItem";
@@ -39,6 +40,7 @@ export function HistoryPanel({ onNavigate, onClose }: { onNavigate?: () => void;
   const pathname = usePathname();
   const router = useRouter();
   const { conversations, refreshConversations, status, me, role } = useApp();
+  const avatar = useAvatarUrl(me);
 
   async function signOut() {
     try {
@@ -204,7 +206,8 @@ export function HistoryPanel({ onNavigate, onClose }: { onNavigate?: () => void;
         </section>
       </div>
 
-      <div className="flex flex-wrap items-center justify-around gap-0.5 border-t border-line pt-2">
+      {showsToolBar(role) ? (
+      <div className="flex flex-wrap items-center justify-around gap-0.5 border-t border-line pt-2" data-testid="tool-bar">
         {footer.map(({ href, label, icon: Icon }) => (
           <Link
             key={href}
@@ -222,13 +225,30 @@ export function HistoryPanel({ onNavigate, onClose }: { onNavigate?: () => void;
           </Link>
         ))}
       </div>
+      ) : null}
 
       {status?.auth_mode === "token" && me ? (
         <div className="flex items-center gap-2 border-t border-line px-1 pt-2" data-testid="signed-in-user">
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-medium">{me.display_name}</p>
-            <p className="truncate text-xs text-ink-faint">{m.auth.roles[role]}</p>
-          </div>
+          <Link
+            href="/profile"
+            onClick={onNavigate}
+            title={m.auth.myProfile}
+            className="flex min-w-0 flex-1 items-center gap-2 rounded-lg p-1 transition-colors hover:bg-surface-2"
+            data-testid="to-profile"
+          >
+            {avatar ? (
+              // eslint-disable-next-line @next/next/no-img-element -- a local object URL, not a remote image
+              <img src={avatar} alt="" className="h-8 w-8 shrink-0 rounded-full object-cover" />
+            ) : (
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-surface-2 text-xs font-semibold text-ink-muted">
+                {initials(me)}
+              </span>
+            )}
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-sm font-medium">{me.display_name}</span>
+              <span className="block truncate text-xs text-ink-faint">{m.auth.roles[role]}</span>
+            </span>
+          </Link>
           <button
             type="button"
             onClick={() => void signOut()}

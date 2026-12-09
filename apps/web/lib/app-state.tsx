@@ -20,6 +20,8 @@ interface AppState {
   auth: "checking" | "signed-in" | "signed-out" | "unknown";
   /** "super_admin" | "hokim" | "user" (menu only; the API enforces roles). */
   role: UserRole;
+  /** After the profile page saves: the account as the API returned it. */
+  updateMe: (user: User) => void;
 }
 
 const AppContext = createContext<AppState | null>(null);
@@ -74,7 +76,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   // still enforces roles on every request; this only decides what the menu shows.
   const role: UserRole = status?.auth_mode === "token" ? (me?.role ?? "user") : "super_admin";
   const value = useMemo(
-    () => ({ status, statusError, conversations, refreshConversations, refreshStatus, showDebug, setShowDebug, me, auth, role }),
+    () => ({ status, statusError, conversations, refreshConversations, refreshStatus, showDebug, setShowDebug, me, auth, role, updateMe: setMe }),
     [status, statusError, conversations, refreshConversations, refreshStatus, showDebug, me, auth, role],
   );
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;

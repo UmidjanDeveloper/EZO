@@ -127,32 +127,38 @@ export function LoginPage() {
             {t.toSignup}
           </Link>
         </p>
+        <Link href="/forgot" className="text-accent hover:underline" data-testid="to-forgot">
+          {t.forgot}
+        </Link>
       </Footer>
     </Frame>
   );
 }
 
-/** /signup: an employee registers; the admin or the hokim approves before the first sign-in. */
+/**
+ * /signup: an employee registers with their own email and password. With account emails
+ * set up, a confirmation link goes to that address; otherwise the admin or the hokim approves.
+ */
 export function SignupPage() {
-  const { m } = useI18n();
+  const { m, f } = useI18n();
   const t = m.auth;
-  const [name, setName] = useState("");
+  const [first, setFirst] = useState("");
+  const [last, setLast] = useState("");
   const [position, setPosition] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [sent, setSent] = useState(false);
+  const [sent, setSent] = useState<"pending" | "verify_email" | null>(null);
   return (
     <Frame title={t.signupTitle}>
       {sent ? (
         <p className="text-sm" role="status" data-testid="signup-done">
-          {t.signupDone}
+          {sent === "verify_email" ? f(t.signupEmailSent, { email: email.trim() }) : t.signupDone}
         </p>
       ) : (
         <>
-          <p className="mb-4 text-sm text-ink-muted">{t.signupSubtitle}</p>
           {error ? <p className="mb-3 text-sm text-danger" role="alert">{error}</p> : null}
           <form
             className="flex flex-col gap-3"
@@ -165,13 +171,22 @@ export function SignupPage() {
               setBusy(true);
               setError(null);
               api
-                .signup({ email, display_name: name.trim(), password, position: position.trim() || undefined })
-                .then(() => setSent(true))
+                .signup({
+                  email: email.trim(),
+                  first_name: first.trim(),
+                  last_name: last.trim() || undefined,
+                  password,
+                  position: position.trim() || undefined,
+                })
+                .then((r) => setSent(r.status))
                 .catch((err: unknown) => setError(message(err)))
                 .finally(() => setBusy(false));
             }}
           >
-            <TextField label={t.fullName} autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} required minLength={2} maxLength={200} data-testid="signup-name" />
+            <div className="grid gap-3 sm:grid-cols-2">
+              <TextField label={t.firstName} autoComplete="given-name" value={first} onChange={(e) => setFirst(e.target.value)} required maxLength={100} data-testid="signup-first" />
+              <TextField label={t.lastName} autoComplete="family-name" value={last} onChange={(e) => setLast(e.target.value)} required maxLength={100} data-testid="signup-last" />
+            </div>
             <TextField label={t.position} autoComplete="organization-title" value={position} onChange={(e) => setPosition(e.target.value)} maxLength={120} data-testid="signup-position" />
             <TextField label={t.email} type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required data-testid="signup-email" />
             <TextField label={t.password} type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} required minLength={8} data-testid="signup-password" />
@@ -189,6 +204,146 @@ export function SignupPage() {
             {t.toLogin}
           </Link>
         </p>
+      </Footer>
+    </Frame>
+  );
+}
+
+/** The one-time code from an emailed link (?code=…), then dropped from the address bar. */
+function useLinkCode(): string | null {
+  const [code, setCode] = useState<string | null>(null);
+  useEffect(() => {
+    const found = new URLSearchParams(window.location.search).get("code") ?? "";
+    if (found) window.history.replaceState(null, "", window.location.pathname);
+    void Promise.resolve().then(() => setCode(found));
+  }, []);
+  return code;
+}
+
+/** /verify?code=…: the confirmation link from the sign-up email. */
+export function VerifyPage() {
+  const { m } = useI18n();
+  const t = m.auth;
+  const code = useLinkCode();
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    if (!code) return;
+    api
+      .verifyEmail(code)
+      .then((r) => done(r.token))
+      .catch((err: unknown) => setError(message(err)));
+  }, [code]);
+  return (
+    <Frame title={t.verifyTitle}>
+      {code === "" ? <p className="text-sm text-danger">{t.noCode}</p> : null}
+      {code && !error ? (
+        <p className="text-sm text-ink-muted" role="status">
+          {t.verifying}
+        </p>
+      ) : null}
+      {error ? (
+        <p className="text-sm text-danger" role="alert" data-testid="verify-error">
+          {error}
+        </p>
+      ) : null}
+      <Footer>
+        <Link href="/login" className="text-accent hover:underline">
+          {t.toLogin}
+        </Link>
+      </Footer>
+    </Frame>
+  );
+}
+
+/** /forgot: ask for a password reset link by email. */
+export function ForgotPage() {
+  const { m } = useI18n();
+  const t = m.auth;
+  const [email, setEmail] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [sent, setSent] = useState(false);
+  return (
+    <Frame title={t.forgotTitle}>
+      {sent ? (
+        <p className="text-sm" role="status" data-testid="forgot-done">
+          {t.forgotSent}
+        </p>
+      ) : (
+        <>
+          <p className="mb-4 text-sm text-ink-muted">{t.forgotLead}</p>
+          {error ? <p className="mb-3 text-sm text-danger" role="alert">{error}</p> : null}
+          <form
+            className="flex flex-col gap-3"
+            onSubmit={(e) => {
+              e.preventDefault();
+              setBusy(true);
+              setError(null);
+              api
+                .forgotPassword(email.trim())
+                .then(() => setSent(true))
+                .catch((err: unknown) => setError(message(err)))
+                .finally(() => setBusy(false));
+            }}
+          >
+            <TextField label={t.email} type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required data-testid="forgot-email" />
+            <Button type="submit" disabled={busy} data-testid="forgot-submit">
+              {t.forgotSend}
+            </Button>
+          </form>
+        </>
+      )}
+      <Footer>
+        <Link href="/login" className="text-accent hover:underline">
+          {t.toLogin}
+        </Link>
+      </Footer>
+    </Frame>
+  );
+}
+
+/** /reset?code=…: a new password from the emailed link. */
+export function ResetPage() {
+  const { m } = useI18n();
+  const t = m.auth;
+  const code = useLinkCode();
+  const [password, setPassword] = useState("");
+  const [confirm, setConfirm] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  return (
+    <Frame title={t.resetTitle}>
+      {code === "" ? <p className="text-sm text-danger">{t.noCode}</p> : null}
+      {error ? <p className="mb-3 text-sm text-danger" role="alert">{error}</p> : null}
+      {code ? (
+        <form
+          className="flex flex-col gap-3"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (password !== confirm) {
+              setError(t.mismatch);
+              return;
+            }
+            setBusy(true);
+            setError(null);
+            api
+              .resetPassword(code, password)
+              .then((r) => done(r.token))
+              .catch((err: unknown) => setError(message(err)))
+              .finally(() => setBusy(false));
+          }}
+        >
+          <TextField label={t.password} type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} required minLength={8} data-testid="reset-password" />
+          <TextField label={t.confirm} type="password" autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} required minLength={8} data-testid="reset-confirm" />
+          <Button type="submit" disabled={busy} data-testid="reset-submit">
+            {t.resetSubmit}
+          </Button>
+        </form>
+      ) : null}
+      <Footer>
+        <Link href="/forgot" className="text-accent hover:underline">
+          {t.forgotTitle}
+        </Link>
       </Footer>
     </Frame>
   );

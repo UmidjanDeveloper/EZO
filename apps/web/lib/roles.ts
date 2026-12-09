@@ -1,7 +1,7 @@
 import type { UserRole } from "@ezo/shared";
 
 /** Pages that work without signing in (the shell shows them without the side menu). */
-export const PUBLIC_PATHS = ["/login", "/signup", "/setup", "/join"] as const;
+export const PUBLIC_PATHS = ["/login", "/signup", "/setup", "/join", "/verify", "/forgot", "/reset"] as const;
 
 export function isPublicPath(pathname: string): boolean {
   return PUBLIC_PATHS.some((path) => pathname === path || pathname.startsWith(`${path}/`));
@@ -23,4 +23,13 @@ const HIDDEN: Record<UserRole, readonly string[]> = {
 
 export function canSee(role: UserRole, href: string): boolean {
   return !HIDDEN[role].some((path) => href === path || href.startsWith(`${path}/`));
+}
+
+/**
+ * The row of tool icons at the bottom of the side menu. The hokim works through the
+ * conversation with Hamroh (every feature is reachable by asking), so the row is hidden;
+ * staff approval stays reachable from "Mening profilim".
+ */
+export function showsToolBar(role: UserRole): boolean {
+  return role !== "hokim";
 }

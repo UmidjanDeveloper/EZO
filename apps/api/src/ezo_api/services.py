@@ -23,6 +23,7 @@ from ezo_api.knowledge.retrieval.rerank import build_reranker
 from ezo_api.knowledge.retrieval.retriever import Retriever
 from ezo_api.knowledge.vectorstores import VectorStoreResolver
 from ezo_api.learning.service import LearningRunner, LearningService
+from ezo_api.mail import Mailer
 from ezo_api.memory.service import MemoryIndex
 from ezo_api.official.sync import OfficialSyncService
 from ezo_api.personality.profile import PersonalityProfile, load_personality
@@ -102,6 +103,14 @@ class Services:
     district_sms: Any = None
     apis: ApiHub | None = None
     """Public data APIs (exchange rates, weather, statistics, papers, ...)."""
+    mailer: Mailer | None = None
+    """Account emails (sign-up confirmation, password reset); built from settings when None.
+    Tests inject a fake here."""
+
+    def mail(self) -> Mailer:
+        if self.mailer is None:
+            self.mailer = Mailer(self.settings)
+        return self.mailer
 
 
 def build_services(
