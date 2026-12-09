@@ -1,6 +1,6 @@
 """Telegram dispatches: list, send (the owner's confirmation), cancel and report.
 
-Only the installation owner may send in the hokimiyat's name, as with district warnings.
+Only the administrator (installation owner) and the hokim may send in the hokimiyat's name.
 """
 
 from __future__ import annotations
@@ -11,7 +11,6 @@ from typing import Any
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
 
-from ezo_api.account.entitlements import unlimited
 from ezo_api.api.deps import CurrentUser, ServicesDep, SessionDep, rate_limit
 from ezo_api.db.models import Dispatch, User
 from ezo_api.dispatch import service as dispatch
@@ -34,10 +33,13 @@ async def _own(session: SessionDep, user_id: uuid.UUID, dispatch_id: uuid.UUID) 
 
 
 def _owner(user: User, services: ServicesDep) -> None:
-    if not unlimited(user, services.settings.owner_email):
+    if not dispatch.can_send(user, services.settings.owner_email):
         raise HTTPException(
             403,
-            detail={"code": "forbidden", "message": "Only the owner account can send messages."},
+            detail={
+                "code": "forbidden",
+                "message": "Only the administrator or the hokim can send messages.",
+            },
         )
 
 

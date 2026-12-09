@@ -71,7 +71,10 @@ Ikkalasi alohida Vercel loyihasi bo‘ladi, ma'lumotlar bazasi va fayllar esa Su
 - **Hokim** — barcha imkoniyatlardan Hamroh bilan suhbat orqali foydalanadi; yon
   menyuning pastidagi asboblar qatori unga ko‘rsatilmaydi. Xodimlarni tasdiqlash
   **Mening profilim** sahifasidagi havola orqali. Hamroh uni doim «Hurmatli tuman
-  hokimi» deb chaqiradi.
+  hokimi» deb chaqiradi. Hokim chatda «Madaminga ayt…» deb xodimlarga Telegram orqali
+  hokim nomidan xabar yuboradi: administrator yuklagan xodimlar ro‘yxati (JARVIS sahifasi)
+  ishlatiladi. Javob va hisobotlar ro‘yxatda «hisobotlar keladi» deb belgilangan
+  chatlarga boradi — hokimning o‘z Telegramini shu belgi bilan qo‘ying.
 - **Xodim** — `/signup` sahifasida ism, familiya, email va o‘z parolini yozadi. Hisob
   xatlari sozlangan bo‘lsa, emailga kelgan havolani bosib hisobni o‘zi faollashtiradi;
   aks holda administrator yoki hokim tasdiqlaydi. Chat, prezentatsiya, ofis hujjatlari,
