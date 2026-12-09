@@ -315,7 +315,7 @@ function ProjectDetail({
             <Upload size={14} /> {t.importTable}
             <input
               type="file"
-              accept=".xlsx,.csv"
+              accept=".xlsx,.xls,.csv,.docx,.pdf"
               className="hidden"
               data-testid="district-import"
               onChange={(e) => {
