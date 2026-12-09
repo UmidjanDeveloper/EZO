@@ -23,6 +23,11 @@ export interface User {
   preferences: Preferences;
   /** "super_admin" (admin), "hokim" or "user" (xodim). */
   role?: UserRole;
+  first_name?: string | null;
+  last_name?: string | null;
+  email_verified?: boolean;
+  /** Set when the person has a profile photo (served by GET /api/me/avatar). */
+  avatar_updated_at?: string | null;
 }
 
 export type UserRole = "user" | "hokim" | "super_admin";

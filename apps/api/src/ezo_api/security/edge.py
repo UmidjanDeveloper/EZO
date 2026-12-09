@@ -43,6 +43,10 @@ PUBLIC_PATHS = frozenset(
         # Self sign-up (creates a pending account only) and the owner's setup-key sign-in.
         "/api/auth/signup",
         "/api/auth/owner-setup",
+        # One-time links from account emails, and asking for one (same reply for any address).
+        "/api/auth/verify-email",
+        "/api/auth/forgot-password",
+        "/api/auth/reset-password",
         # Its own secret (EZO_CRON_SECRET), checked in the route.
         "/api/cron/tick",
         # Telegram cannot send Hamroh's API token; the route checks Telegram's secret header

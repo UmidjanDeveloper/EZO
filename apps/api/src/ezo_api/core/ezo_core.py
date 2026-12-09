@@ -74,7 +74,12 @@ from ezo_api.memory.consent import memory_policy
 from ezo_api.memory.model_extraction import extract_with_model
 from ezo_api.memory.service import MemoryIndex, MemoryService, RetrievedMemory
 from ezo_api.personality.profile import HumorLevel, PersonalityProfile
-from ezo_api.personality.prompt import PromptContext, PromptMemory, build_system_prompt
+from ezo_api.personality.prompt import (
+    PromptContext,
+    PromptMemory,
+    build_system_prompt,
+    first_name,
+)
 from ezo_api.providers.router import (
     AllProvidersFailedError,
     ModelRouter,
@@ -1113,6 +1118,8 @@ class EzoCore:
                     ),
                     notes=tuple(gathered.notes),
                     voice=prepared.channel == "voice",
+                    user_first_name=first_name(prepared.user),
+                    user_role=getattr(prepared.user, "role", "user") or "user",
                 ),
             )
             step.summary = (

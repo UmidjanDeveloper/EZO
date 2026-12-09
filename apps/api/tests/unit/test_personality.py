@@ -1,4 +1,5 @@
 from datetime import datetime
+from types import SimpleNamespace
 from zoneinfo import ZoneInfo
 
 import pytest
@@ -9,7 +10,13 @@ from ezo_api.agents.general import GeneralAgent
 from ezo_api.agents.registry import AgentRegistry
 from ezo_api.core.intent import Intent, classify_intent
 from ezo_api.personality.profile import load_personality
-from ezo_api.personality.prompt import PromptContext, PromptMemory, build_system_prompt
+from ezo_api.personality.prompt import (
+    PromptContext,
+    PromptMemory,
+    addressing,
+    build_system_prompt,
+    first_name,
+)
 from ezo_api.settings import API_DIR
 
 PROFILE = load_personality(API_DIR / "config" / "personality.toml")
@@ -97,3 +104,16 @@ def test_general_agent_routes_deep_requests_to_reasoning() -> None:
 def test_voice_prompt_asks_for_short_spoken_answers() -> None:
     assert "Voice conversation" in build_system_prompt(PROFILE, _ctx(voice=True))
     assert "Voice conversation" not in build_system_prompt(PROFILE, _ctx())
+
+
+def test_people_are_called_by_first_name_and_the_hokim_by_title() -> None:
+    assert first_name(SimpleNamespace(first_name=" Jasur ", display_name="X Y")) == "Jasur"
+    assert first_name(SimpleNamespace(first_name=None, display_name="Dilnoza Aliyeva")) == "Dilnoza"
+    assert first_name(SimpleNamespace(first_name=None, display_name="Owner")) is None
+    assert first_name(SimpleNamespace(first_name="", display_name="a@b.uz")) is None
+
+    assert "The user's name is Jasur." in addressing(_ctx(user_first_name="Jasur"))
+    assert addressing(_ctx()) == ""
+    hokim = addressing(_ctx(user_role="hokim", user_first_name="Jasur", language="ru"))
+    assert "Уважаемый хоким района" in hokim and "Hurmatli tuman hokimi" in hokim
+    assert "Jasur" not in hokim

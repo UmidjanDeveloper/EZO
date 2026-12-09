@@ -72,6 +72,15 @@ class Settings(BaseSettings):
     """With EZO_AUTH_MODE=token: the administrator (EZO_OWNER_EMAIL) signs in on /login with
     this password. No sign-up and no setup key; changing it in the hosting settings resets it."""
 
+    # Account emails (sign-up confirmation, password reset) over SMTP, e.g. a noreply@ mailbox
+    # at the domain's mail host. Unset: sign-ups wait for the administrator's approval instead.
+    smtp_host: str | None = Field(default=None, alias="EZO_SMTP_HOST")
+    smtp_port: int = Field(default=465, ge=1, le=65535, alias="EZO_SMTP_PORT")
+    smtp_user: str | None = Field(default=None, alias="EZO_SMTP_USER")
+    smtp_password: SecretStr | None = Field(default=None, alias="EZO_SMTP_PASSWORD")
+    email_from: str | None = Field(default=None, alias="EZO_EMAIL_FROM")
+    """The sender, e.g. "Hamroh <noreply@987.uz>"; defaults to EZO_SMTP_USER."""
+
     # Model providers. Leave empty to disable a provider.
     openai_api_key: SecretStr | None = Field(default=None, alias="OPENAI_API_KEY")
     openai_base_url: str | None = Field(default=None, alias="OPENAI_BASE_URL")
@@ -411,6 +420,7 @@ class Settings(BaseSettings):
         "gemini_api_key",
         "api_token",
         "admin_password",
+        "smtp_password",
         "tavily_api_key",
         "rerank_api_key",
         "voicestudio_api_key",
@@ -422,7 +432,15 @@ class Settings(BaseSettings):
             return None
         return value
 
-    @field_validator("preferred_provider", "openai_base_url", "voicestudio_url", mode="before")
+    @field_validator(
+        "preferred_provider",
+        "openai_base_url",
+        "voicestudio_url",
+        "smtp_host",
+        "smtp_user",
+        "email_from",
+        mode="before",
+    )
     @classmethod
     def _blank_str_is_none(cls, value: object) -> object:
         if isinstance(value, str) and not value.strip():

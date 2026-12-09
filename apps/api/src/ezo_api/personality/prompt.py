@@ -38,6 +38,49 @@ class PromptContext:
     """Numbered sources with citation rules (empty when nothing was retrieved)."""
     notes: Sequence[str] = ()
     """Facts about how information was gathered (e.g. web search unavailable)."""
+    user_first_name: str | None = None
+    """What the person is called; Hamroh addresses them by it."""
+    user_role: str = "user"
+    """"hokim" is always addressed by title, never by name."""
+
+
+HOKIM_TITLE = {
+    "uz": "Hurmatli tuman hokimi",
+    "ru": "Уважаемый хоким района",
+    "en": "Dear District Hokim",
+}
+
+
+def first_name(user: object) -> str | None:
+    """The first name to call someone by: the one they gave, else the first word of their
+    display name (never a placeholder such as "Owner" or an email address)."""
+    given = (getattr(user, "first_name", None) or "").strip()
+    if given:
+        return given[:100]
+    words = (getattr(user, "display_name", None) or "").split()
+    if not words or "@" in words[0] or words[0].lower() in {"owner", "admin", "user"}:
+        return None
+    return words[0][:100]
+
+
+def addressing(ctx: PromptContext) -> str:
+    """How Hamroh addresses this person."""
+    if ctx.user_role == "hokim":
+        title = HOKIM_TITLE.get(ctx.language, HOKIM_TITLE["uz"])
+        return (
+            "The user is the district hokim (head of the district administration). Whenever "
+            f'you address them directly, always say "{title}" (in Uzbek always '
+            f'"{HOKIM_TITLE["uz"]}"), for example at the start of a reply or a greeting. Never '
+            "call the hokim by a personal name, and stay respectful and concise."
+        )
+    name = (ctx.user_first_name or "").strip()
+    if not name:
+        return ""
+    return (
+        f"The user's name is {name}. Address them by this name when you address them "
+        "directly (for example in a greeting or at the start of a reply), politely with "
+        '"siz" in Uzbek; do not repeat the name in every sentence.'
+    )
 
 
 def build_system_prompt(profile: PersonalityProfile, ctx: PromptContext) -> str:
@@ -64,6 +107,8 @@ def build_system_prompt(profile: PersonalityProfile, ctx: PromptContext) -> str:
             f"The user's last message appears to be in {language_name}. Answer in the language "
             "the user is writing in (Uzbek, English or Russian). If unsure, use Uzbek."
         )
+
+    sections.append(addressing(ctx))
 
     if ctx.voice:
         sections.append(

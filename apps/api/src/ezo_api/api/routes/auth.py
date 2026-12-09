@@ -4,10 +4,15 @@
 - POST /api/auth/accept-invite   {code, password}  → sets the password, signs in
 - POST /api/auth/login           {email, password} → signs in
 - POST /api/auth/logout                            → revokes this sign-in
-- POST /api/auth/signup   {email, display_name, password, position?}
-                                                    → a pending employee account; the admin
-                                                      or the hokim approves it before it can
-                                                      sign in
+- POST /api/auth/signup   {email, first_name, last_name, password, position?}
+                                                    → a pending employee account. With account
+                                                      emails set up (EZO_SMTP_*), a confirmation
+                                                      link goes to that address and opening it
+                                                      activates the account; without them the
+                                                      admin or the hokim approves it
+- POST /api/auth/verify-email    {code}            → confirms the address, signs in
+- POST /api/auth/forgot-password {email}           → a password reset link by email
+- POST /api/auth/reset-password  {code, password}  → sets a new password, signs in
 - POST /api/auth/owner-setup {setup_key, password}  → the installation owner (EZO_OWNER_EMAIL)
                                                       sets their admin password; the setup key
                                                       is EZO_API_TOKEN, which already acts as
@@ -33,7 +38,8 @@ from ezo_api.api.deps import CurrentUser, ServicesDep, SessionDep
 from ezo_api.auth.local import USER_TOKEN_PREFIX, token_hash
 from ezo_api.auth.passwords import PasswordError, check_strength, hash_password, verify_password
 from ezo_api.db.base import utcnow
-from ezo_api.db.models import User, UserInvite, UserToken
+from ezo_api.db.models import EmailCode, User, UserInvite, UserToken
+from ezo_api.mail import Mail, MailError
 from ezo_api.security.audit import audit
 from ezo_api.security.rate_limit import RateLimitExceededError
 
@@ -41,6 +47,8 @@ router = APIRouter(prefix="/api/auth", tags=["auth"])
 
 SESSION_DAYS = 30
 PER_MINUTE = 10
+VERIFY_HOURS = 48
+RESET_MINUTES = 60
 
 
 class CodeIn(BaseModel):
@@ -53,9 +61,20 @@ class AcceptIn(CodeIn):
 
 class SignupIn(BaseModel):
     email: str = Field(min_length=3, max_length=320, pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
-    display_name: str = Field(min_length=2, max_length=200)
+    first_name: str | None = Field(default=None, max_length=100)
+    last_name: str | None = Field(default=None, max_length=100)
+    display_name: str | None = Field(default=None, max_length=200)
+    """Older clients send the whole name here instead of first and last name."""
     password: str = Field(min_length=1, max_length=200)
     position: str | None = Field(default=None, max_length=200)
+
+
+class EmailIn(BaseModel):
+    email: str = Field(min_length=3, max_length=320)
+
+
+class ResetIn(CodeIn):
+    password: str = Field(min_length=1, max_length=200)
 
 
 class OwnerSetupIn(BaseModel):
@@ -179,6 +198,14 @@ async def login(
     ok = verify_password(body.password, user.password_hash if user else None)
     if user is not None and ok and user.status == "pending":
         # Only someone who knows the password learns that the account is still waiting.
+        if services.mail().configured and user.email_verified_at is None:
+            raise HTTPException(
+                403,
+                detail={
+                    "code": "email_not_verified",
+                    "message": "Confirm your email first: open the link we sent to it.",
+                },
+            )
         raise HTTPException(
             403,
             detail={
@@ -228,7 +255,11 @@ def _weak(password: str) -> None:
 async def signup(
     body: SignupIn, request: Request, session: SessionDep, services: ServicesDep
 ) -> dict[str, Any]:
-    """An employee registers; the account stays pending until the admin or hokim approves.
+    """An employee registers with their own email and password.
+
+    With account emails set up, a confirmation link goes to that address and opening it
+    activates the account (the employee role; only the admin makes someone a hokim).
+    Without them the account waits for the admin's or the hokim's approval.
 
     The reply is the same whether or not the email is already taken, so the form cannot be
     used to find out who has an account."""
@@ -236,18 +267,47 @@ async def signup(
     email = body.email.strip().lower()
     _limit(services, request, f"auth-email:{email}")
     _weak(body.password)
-    accepted = {"status": "pending", "message": "Request sent. The administrator will review it."}
+    first = (body.first_name or "").strip()
+    last = (body.last_name or "").strip()
+    name = " ".join(p for p in (first, last) if p) or (body.display_name or "").strip()
+    if len(name) < 2:
+        raise HTTPException(
+            422, detail={"code": "name_required", "message": "Enter your first and last name."}
+        )
+    mailer = services.mail()
+    if mailer.configured:
+        accepted = {
+            "status": "verify_email",
+            "message": "Check your email: open the confirmation link we sent.",
+        }
+    else:
+        accepted = {
+            "status": "pending",
+            "message": "Request sent. The administrator will review it.",
+        }
     if email == services.settings.owner_email.lower():
         return accepted  # the owner account is set up with the setup key, never by sign-up
     existing = await session.scalar(select(User).where(User.email == email))
     if existing is not None:
+        if (
+            mailer.configured
+            and existing.status == "pending"
+            and existing.email_verified_at is None
+        ):
+            # Signed up before and lost the email: a fresh link (the new password wins,
+            # since only the address's owner can open it).
+            existing.password_hash = hash_password(body.password)
+            await _send_code(session, services, request, existing, "verify")
+            await session.commit()
         return accepted
     preferences: dict[str, Any] = {}
     if body.position and body.position.strip():
         preferences["position"] = body.position.strip()
     user = User(
         email=email,
-        display_name=body.display_name.strip(),
+        display_name=name[:200],
+        first_name=first[:100] or None,
+        last_name=last[:100] or None,
         role="user",
         status="pending",
         tier="free",
@@ -261,8 +321,173 @@ async def signup(
         await session.rollback()  # a concurrent sign-up with the same email
         return accepted
     audit(session, user.id, "account.signup", "user", user.id, {})
+    if mailer.configured:
+        await _send_code(session, services, request, user, "verify")
     await session.commit()
     return accepted
+
+
+def _web_origin(request: Request, services: ServicesDep) -> str:
+    """Where links in emails point: the site the request came from when it is one of the
+    allowed web origins, else the first allowed origin."""
+    allowed = [o.rstrip("/") for o in services.settings.cors_origins if o.startswith("http")]
+    origin = (request.headers.get("origin") or "").rstrip("/")
+    if origin in allowed:
+        return origin
+    return allowed[0] if allowed else "http://localhost:3000"
+
+
+_MAIL_TEXT = {
+    "verify": (
+        "Hamroh: emailingizni tasdiqlang",
+        "Assalomu alaykum, {name}!\n\nHamroh'da ro‘yxatdan o‘tishni yakunlash uchun "
+        "havolani oching:\n{link}\n\nHavola {hours} soat amal qiladi. Agar siz ro‘yxatdan "
+        "o‘tmagan bo‘lsangiz, bu xatga e'tibor bermang.\n\n— Hamroh",
+    ),
+    "reset": (
+        "Hamroh: parolni tiklash",
+        "Assalomu alaykum, {name}!\n\nYangi parol qo‘yish uchun havolani oching:\n{link}"
+        "\n\nHavola {minutes} daqiqa amal qiladi. Agar parolni tiklashni so‘ramagan "
+        "bo‘lsangiz, bu xatga e'tibor bermang: parolingiz o‘zgarmaydi.\n\n— Hamroh",
+    ),
+}
+
+
+async def _send_code(
+    session: SessionDep, services: ServicesDep, request: Request, user: User, purpose: str
+) -> None:
+    """Make a one-time link for this person and email it. Earlier unused links of the same
+    kind stop working, so only the newest email counts."""
+    now = utcnow()
+    earlier = await session.scalars(
+        select(EmailCode).where(
+            EmailCode.user_id == user.id,
+            EmailCode.purpose == purpose,
+            EmailCode.used_at.is_(None),
+        )
+    )
+    for row in earlier:
+        row.used_at = now
+    code = secrets.token_urlsafe(32)
+    lifetime = (
+        timedelta(hours=VERIFY_HOURS) if purpose == "verify" else timedelta(minutes=RESET_MINUTES)
+    )
+    session.add(
+        EmailCode(
+            user_id=user.id,
+            purpose=purpose,
+            code_sha256=token_hash(code),
+            expires_at=now + lifetime,
+        )
+    )
+    await session.flush()
+    page = "verify" if purpose == "verify" else "reset"
+    link = f"{_web_origin(request, services)}/{page}?code={code}"
+    subject, text = _MAIL_TEXT[purpose]
+    name = user.first_name or user.display_name.split(" ")[0]
+    try:
+        await services.mail().send(
+            Mail(
+                to=user.email,
+                subject=subject,
+                text=text.format(name=name, link=link, hours=VERIFY_HOURS, minutes=RESET_MINUTES),
+            )
+        )
+    except MailError as exc:
+        audit(
+            session, user.id, f"account.email_failed.{purpose}", "user", user.id, {"kind": exc.kind}
+        )
+        await session.commit()
+        raise HTTPException(
+            503,
+            detail={
+                "code": "email_failed",
+                "message": "The email could not be sent. Try again later or ask the administrator.",
+            },
+        ) from exc
+    audit(session, user.id, f"account.email_sent.{purpose}", "user", user.id, {})
+
+
+async def _use_code(session: SessionDep, code: str, purpose: str) -> tuple[EmailCode, User]:
+    row = await session.scalar(select(EmailCode).where(EmailCode.code_sha256 == token_hash(code)))
+    user = await session.get(User, row.user_id) if row is not None else None
+    if (
+        row is None
+        or user is None
+        or row.purpose != purpose
+        or row.used_at is not None
+        or row.expires_at <= utcnow()
+        or user.status == "disabled"
+    ):
+        raise HTTPException(
+            404,
+            detail={"code": "link_invalid", "message": "The link is invalid or expired."},
+        )
+    row.used_at = utcnow()
+    return row, user
+
+
+@router.post("/verify-email")
+async def verify_email(
+    body: CodeIn, request: Request, session: SessionDep, services: ServicesDep
+) -> dict[str, Any]:
+    """The person opened the confirmation link: the address is theirs, the account is on."""
+    _token_mode(services)
+    _limit(services, request)
+    _, user = await _use_code(session, body.code.strip(), "verify")
+    user.email_verified_at = utcnow()
+    if user.status == "pending":
+        user.status = "active"
+    signed = await _sign_in(session, user, "Veb (parol)")
+    audit(session, user.id, "account.email_verified", "user", user.id, {})
+    await session.commit()
+    return signed
+
+
+@router.post("/forgot-password", status_code=202)
+async def forgot_password(
+    body: EmailIn, request: Request, session: SessionDep, services: ServicesDep
+) -> dict[str, Any]:
+    """A reset link by email. The same reply for every address, so it reveals nobody."""
+    _token_mode(services)
+    email = body.email.strip().lower()
+    _limit(services, request, f"auth-email:{email}")
+    if not services.mail().configured:
+        raise HTTPException(
+            409,
+            detail={
+                "code": "email_not_configured",
+                "message": "Password reset by email is not set up. Ask the administrator.",
+            },
+        )
+    user = await session.scalar(select(User).where(User.email == email))
+    if user is not None and user.status == "active":
+        await _send_code(session, services, request, user, "reset")
+        await session.commit()
+    return {"status": "sent", "message": "If this address has an account, a link was sent."}
+
+
+@router.post("/reset-password")
+async def reset_password(
+    body: ResetIn, request: Request, session: SessionDep, services: ServicesDep
+) -> dict[str, Any]:
+    """A new password from the emailed link. Every earlier sign-in of the account ends."""
+    _token_mode(services)
+    _limit(services, request)
+    _weak(body.password)
+    _, user = await _use_code(session, body.code.strip(), "reset")
+    user.password_hash = hash_password(body.password)
+    user.email_verified_at = user.email_verified_at or utcnow()
+    now = utcnow()
+    tokens = await session.scalars(
+        select(UserToken).where(UserToken.user_id == user.id, UserToken.revoked_at.is_(None))
+    )
+    for token in tokens:
+        token.revoked_at = now
+    signed = await _sign_in(session, user, "Veb (parol)")
+    audit(session, user.id, "account.password_reset", "user", user.id, {})
+    await session.commit()
+    return signed
 
 
 @router.post("/owner-setup")

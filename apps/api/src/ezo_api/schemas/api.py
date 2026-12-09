@@ -48,6 +48,11 @@ class UserOut(BaseModel):
     display_name: str
     role: str = "user"
     preferences: Preferences
+    first_name: str | None = None
+    last_name: str | None = None
+    email_verified: bool = False
+    avatar_updated_at: datetime | None = None
+    """When set, GET /api/me/avatar serves the photo; the time busts the browser cache."""
 
 
 # --- projects --------------------------------------------------------------

@@ -4,7 +4,7 @@ import uuid
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import CheckConstraint, ForeignKey, Index, String
+from sqlalchemy import CheckConstraint, ForeignKey, Index, LargeBinary, String
 from sqlalchemy.orm import Mapped, mapped_column
 
 from ezo_api.db.base import Base, Timestamps, UTCDateTime, UUIDPrimaryKey, utcnow
@@ -28,6 +28,49 @@ class User(UUIDPrimaryKey, Timestamps, Base):
     status: Mapped[str] = mapped_column(String(16), default="active", server_default="active")
     password_hash: Mapped[str | None] = mapped_column(String(200), nullable=True)
     """scrypt hash (`ezo_api.auth.passwords`), set when the person accepts an invite."""
+    first_name: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    last_name: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    email_verified_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    """Set when the person opened the confirmation link sent to this address."""
+    avatar_updated_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    """Set while a profile picture exists (its bytes live in user_avatars)."""
+
+
+class UserAvatar(Base):
+    """A person's profile picture (a small image they uploaded), apart from `users` so the
+    account row that every request loads stays small."""
+
+    __tablename__ = "user_avatars"
+    __table_args__ = (
+        CheckConstraint(
+            "content_type IN ('image/png','image/jpeg','image/webp')", name="content_type"
+        ),
+    )
+
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    content_type: Mapped[str] = mapped_column(String(20))
+    data: Mapped[bytes] = mapped_column(LargeBinary)
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+
+class EmailCode(UUIDPrimaryKey, Base):
+    """A one-time link sent by email: confirming a sign-up or resetting a password. Only its
+    SHA-256 is stored; it expires and works once."""
+
+    __tablename__ = "email_codes"
+    __table_args__ = (
+        CheckConstraint("purpose IN ('verify','reset')", name="purpose"),
+        Index("ix_email_codes_user", "user_id"),
+    )
+
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    purpose: Mapped[str] = mapped_column(String(10))
+    code_sha256: Mapped[str] = mapped_column(String(64), unique=True)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+    expires_at: Mapped[datetime] = mapped_column(UTCDateTime, nullable=False)
+    used_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
 
 
 class UserInvite(UUIDPrimaryKey, Base):
