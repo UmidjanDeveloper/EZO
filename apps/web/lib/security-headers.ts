@@ -1,9 +1,9 @@
 /**
- * Browser security policy for the Optimus web app.
+ * Browser security policy for the Hamroh web app.
  *
  * The owner's API token lives in this origin's storage, so the policy limits what an
  * injected script could do: scripts run only with this request's nonce (Next.js adds it
- * to its own scripts), the page talks only to itself, the Optimus API and the live-voice
+ * to its own scripts), the page talks only to itself, the Hamroh API and the live-voice
  * providers, loads no third-party resources and cannot be framed.
  */
 const ELEVENLABS_ORIGINS = [

@@ -2,7 +2,7 @@
 const uz = {
   paths: {
     title: "O‘quv yo‘llari",
-    note: "Yo‘l — kartochkalardan tuzilgan qadamlar ketma-ketligi. Qadam faqat kartochkalari real takrorlashlarda eslangandagina o‘tilgan hisoblanadi; Optimus o‘zlashtirishni o‘ylab topmaydi.",
+    note: "Yo‘l — kartochkalardan tuzilgan qadamlar ketma-ketligi. Qadam faqat kartochkalari real takrorlashlarda eslangandagina o‘tilgan hisoblanadi; Hamroh o‘zlashtirishni o‘ylab topmaydi.",
     none: "Hali yo‘l yo‘q. Avval kartochkalar saqlang, keyin ulardan yo‘l tuzing.",
     newTitle: "Yangi yo‘l nomi",
     stepTitle: "Qadam nomi",
@@ -35,7 +35,7 @@ const uz = {
   },
   comparison: {
     title: "Hujjatlarni taqqoslash",
-    note: "2–4 ta hujjatni tanlang va savol bering. Javob har bir tanlangan manbaga havola qiladi; raqamlar manbalarga mos kelmasa, Optimus javobni rad etadi.",
+    note: "2–4 ta hujjatni tanlang va savol bering. Javob har bir tanlangan manbaga havola qiladi; raqamlar manbalarga mos kelmasa, Hamroh javobni rad etadi.",
     pick: "Hujjatlar (2–4)",
     question: "Savol",
     placeholder: "Masalan: Ikki hisobotdagi daromad ko‘rsatkichlarini solishtir",
@@ -53,7 +53,7 @@ export type Section = typeof uz;
 const en: Section = {
   paths: {
     title: "Learning paths",
-    note: "A path is a sequence of steps made of your cards. A step counts as passed only when its cards were recalled in real reviews; Optimus never invents mastery.",
+    note: "A path is a sequence of steps made of your cards. A step counts as passed only when its cards were recalled in real reviews; Hamroh never invents mastery.",
     none: "No paths yet. Save some cards first, then build a path from them.",
     newTitle: "New path title",
     stepTitle: "Step title",
@@ -86,7 +86,7 @@ const en: Section = {
   },
   comparison: {
     title: "Compare documents",
-    note: "Pick 2–4 documents and ask a question. The answer cites every selected source; if a number does not match the sources, Optimus rejects the answer.",
+    note: "Pick 2–4 documents and ask a question. The answer cites every selected source; if a number does not match the sources, Hamroh rejects the answer.",
     pick: "Documents (2–4)",
     question: "Question",
     placeholder: "For example: compare the revenue figures in the two reports",
@@ -102,7 +102,7 @@ const en: Section = {
 const ru: Section = {
   paths: {
     title: "Учебные пути",
-    note: "Путь — последовательность шагов из ваших карточек. Шаг считается пройденным только когда его карточки вспомнены в реальных повторениях; Optimus не выдумывает освоение.",
+    note: "Путь — последовательность шагов из ваших карточек. Шаг считается пройденным только когда его карточки вспомнены в реальных повторениях; Hamroh не выдумывает освоение.",
     none: "Путей пока нет. Сначала сохраните карточки, затем соберите из них путь.",
     newTitle: "Название нового пути",
     stepTitle: "Название шага",
@@ -135,7 +135,7 @@ const ru: Section = {
   },
   comparison: {
     title: "Сравнить документы",
-    note: "Выберите 2–4 документа и задайте вопрос. Ответ ссылается на каждый выбранный источник; если число не совпадает с источниками, Optimus отклоняет ответ.",
+    note: "Выберите 2–4 документа и задайте вопрос. Ответ ссылается на каждый выбранный источник; если число не совпадает с источниками, Hamroh отклоняет ответ.",
     pick: "Документы (2–4)",
     question: "Вопрос",
     placeholder: "Например: сравни показатели выручки в двух отчётах",

@@ -1,4 +1,4 @@
-"""Skills API: review the code Optimus wrote, approve exactly that code, follow its runs."""
+"""Skills API: review the code Hamroh wrote, approve exactly that code, follow its runs."""
 
 from __future__ import annotations
 

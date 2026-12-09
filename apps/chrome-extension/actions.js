@@ -1,4 +1,4 @@
-// Approved page actions for the side panel: read the tab → ask Optimus for a short plan →
+// Approved page actions for the side panel: read the tab → ask Hamroh for a short plan →
 // the user approves EACH step → the step runs → the result is checked and reported.
 //
 // Rules this module enforces (and the tests check):
@@ -202,7 +202,7 @@ export function isRiskyClick(element) {
   return Boolean(element && (element.submits || RISKY.test(element.label || "")));
 }
 
-/** The exact message Optimus receives: the user's goal and the read elements, quoted as data. */
+/** The exact message Hamroh receives: the user's goal and the read elements, quoted as data. */
 export function buildActionRequest(snapshot, goal) {
   if (!snapshot || snapshot.ok !== true || !Array.isArray(snapshot.elements)) return null;
   const wish = String(goal ?? "").trim().slice(0, MAX_GOAL_CHARS);
@@ -246,7 +246,7 @@ export function buildActionRequest(snapshot, goal) {
 export function describeActionPreview(preview) {
   return (
     `${preview.origin} dagi ${preview.elements} ta element nomi, ${preview.chars} belgi ko'rinadigan matn va maqsadingiz ` +
-    "Optimus serveringizga yuboriladi. Maydonlarga yozilgan qiymatlar yuborilmaydi." +
+    "Hamroh serveringizga yuboriladi. Maydonlarga yozilgan qiymatlar yuborilmaydi." +
     (preview.skipped ? ` ${preview.skipped} ta maxfiy maydon (parol, karta va h.k.) o'qilmadi.` : "") +
     (preview.aiWarning
       ? " DIQQAT: sahifada sun'iy intellektga qaratilgan ko'rsatma bor — u bajarilmaydi, rejani diqqat bilan tekshiring."
@@ -283,14 +283,14 @@ function firstJsonObject(text) {
 }
 
 /**
- * Strictly validates Optimus's plan against the elements that were read. Unknown actions,
+ * Strictly validates Hamroh's plan against the elements that were read. Unknown actions,
  * unknown refs, typing into something that is not a text field, multi-line text in a
  * one-line input, or too many steps are rejected with a reason. Nothing touches the page.
  */
 export function parseActionPlan(reply, snapshot) {
   const object = firstJsonObject(reply);
   const raw = object && Array.isArray(object.steps) ? object.steps : null;
-  if (!raw) return { ok: false, reason: "Optimus javobida reja (JSON steps) topilmadi.", steps: [], rejected: [] };
+  if (!raw) return { ok: false, reason: "Hamroh javobida reja (JSON steps) topilmadi.", steps: [], rejected: [] };
   const byRef = new Map(snapshot.elements.map((e) => [e.ref, e]));
   const steps = [];
   const rejected = [];
@@ -351,7 +351,7 @@ export function describeVerification(step, result) {
   if (result.navigated)
     return {
       status: "unknown",
-      text: "Sahifa boshqa manzilga o'tdi yoki yangilandi: tekshirish uchun ruxsat tugadi. Optimus belgisini shu tabda yana bosing.",
+      text: "Sahifa boshqa manzilga o'tdi yoki yangilandi: tekshirish uchun ruxsat tugadi. Hamroh belgisini shu tabda yana bosing.",
     };
   if (!result.ok) {
     const reasons = {

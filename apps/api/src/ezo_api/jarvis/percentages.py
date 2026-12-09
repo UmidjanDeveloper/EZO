@@ -1,7 +1,7 @@
 """Labelled percentages from two documents, compared with exact decimal arithmetic.
 
 "Prepare the percentages like the previous file" is implemented literally and
-transparently: Optimus takes the previous file's labelled percentages (its structure and
+transparently: Hamroh takes the previous file's labelled percentages (its structure and
 order), finds the same labels in the newest file and reports each value and the change
 in percentage points. Labels missing from either file are listed, never invented.
 """
@@ -93,7 +93,7 @@ def _fmt(value: Decimal | None) -> str:
 
 
 def report_markdown(comparison: Comparison, previous_name: str, current_name: str) -> str:
-    """The report Optimus renders to PDF. Every number comes from the two files."""
+    """The report Hamroh renders to PDF. Every number comes from the two files."""
     lines = [
         f"Oldingi fayl: **{previous_name}** · Yangi fayl: **{current_name}**",
         "",

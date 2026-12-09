@@ -21,7 +21,7 @@ export interface DesktopSettings {
   lowPower: boolean;
   /** The first-run welcome was read. */
   onboarded: boolean;
-  /** Optimus's voice volume 0..1. */
+  /** Hamroh's voice volume 0..1. */
   voiceVolume: number;
   /** Clap listening consent (separate from the voice microphone); off until switched on. */
   clapListening: boolean;
@@ -33,7 +33,7 @@ export interface DesktopSettings {
   jarvisFolder: string | null;
   /** This computer's paired JARVIS device id (the private key is stored encrypted). */
   jarvisDeviceId: string | null;
-  /** Computer actions Optimus's owner approved (open an app, a file or a site, list a folder).
+  /** Computer actions Hamroh's owner approved (open an app, a file or a site, list a folder).
    * Off until switched on here; each action is still approved one by one. */
   allowPcControl: boolean;
 }

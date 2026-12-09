@@ -1,7 +1,7 @@
 """The ModelProvider interface.
 
 To add a provider: subclass `ModelProvider`, implement `stream_chat`, and
-register it in `providers/registry.py`. Nothing else in Optimus needs to change.
+register it in `providers/registry.py`. Nothing else in Hamroh needs to change.
 """
 
 from __future__ import annotations

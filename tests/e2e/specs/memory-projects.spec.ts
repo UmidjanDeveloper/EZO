@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-test("memory: Optimus remembers explicit facts and the user can delete them", async ({ page }) => {
+test("memory: Hamroh remembers explicit facts and the user can delete them", async ({ page }) => {
   // Consent-first: opt in to explicit memory consent in the Memory hub first
   await page.goto("/memory");
   const consentToggle = page.getByTestId("memory-consent-toggle");
@@ -30,22 +30,22 @@ test("memory: Optimus remembers explicit facts and the user can delete them", as
 
 test("projects: create a project and chat inside it", async ({ page }) => {
   await page.goto("/projects");
-  await page.getByLabel("Nomi").fill("Optimus veb-sayti");
+  await page.getByLabel("Nomi").fill("Hamroh veb-sayti");
   await page.getByLabel("Tavsif").fill("Landing page loyihasi");
   await page.getByRole("button", { name: "Loyiha yaratish" }).click();
 
-  const card = page.getByTestId("project-list").getByRole("link", { name: /Optimus veb-sayti/ });
+  const card = page.getByTestId("project-list").getByRole("link", { name: /Hamroh veb-sayti/ });
   await expect(card).toBeVisible();
   await card.click();
-  await expect(page.getByRole("heading", { name: "Optimus veb-sayti" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Hamroh veb-sayti" })).toBeVisible();
 
   await page.getByTestId("project-new-chat").click();
-  await expect(page.getByText("Optimus veb-sayti").first()).toBeVisible(); // project badge
+  await expect(page.getByText("Hamroh veb-sayti").first()).toBeVisible(); // project badge
   await page.getByTestId("composer-input").fill("Biz to‘q ko‘k rangni tanlashga qaror qildik.");
   await page.keyboard.press("Enter");
   await expect(page.getByTestId("message-assistant")).toContainText("oflayn");
 
   await page.goto("/projects");
-  await page.getByTestId("project-list").getByRole("link", { name: /Optimus veb-sayti/ }).click();
+  await page.getByTestId("project-list").getByRole("link", { name: /Hamroh veb-sayti/ }).click();
   await expect(page.getByText("Biz to‘q ko‘k rangni tanlashga qaror qildik.").first()).toBeVisible();
 });

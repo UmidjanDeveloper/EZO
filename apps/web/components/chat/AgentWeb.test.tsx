@@ -42,6 +42,6 @@ describe("AgentWeb", () => {
   it("shows an empty constellation for a run with no steps or provider", () => {
     const html = renderToStaticMarkup(<AgentWeb run={{ ...run, agent: null, provider: null, steps: [], attempts: [] }} />);
     expect(html).toContain('data-nodes="0"');
-    expect(html).toContain(">Optimus<");
+    expect(html).toContain(">Hamroh<");
   });
 });

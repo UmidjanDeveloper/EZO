@@ -92,7 +92,7 @@ export function AccountsPanel({ manager = "admin" }: { manager?: "admin" | "hoki
   const issue = (account: Account) =>
     call<{ token: string }>(`/api/admin/users/${account.id}/tokens`, {
       method: "POST",
-      body: JSON.stringify({ label: "Optimus" }),
+      body: JSON.stringify({ label: "Hamroh" }),
     })
       .then((r) => {
         setSecret({ email: account.email, token: r.token });

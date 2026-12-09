@@ -1,4 +1,4 @@
-"""Business agent: Optimus computes the unit economics; market numbers only from cited sources."""
+"""Business agent: Hamroh computes the unit economics; market numbers only from cited sources."""
 
 from __future__ import annotations
 

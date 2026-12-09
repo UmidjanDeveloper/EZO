@@ -145,7 +145,7 @@ async def test_personal_memories_export(client: AsyncClient) -> None:
     data = export_res.json()
     assert data["total_memories"] >= 1
     assert "markdown" in data
-    assert "# Optimus OS — Shaxsiy Xotira Eksporti" in data["markdown"]
+    assert "# Hamroh OS — Shaxsiy Xotira Eksporti" in data["markdown"]
     assert "Python va TypeScript dasturchisi" in data["markdown"]
 
     # Also test /api/memories/export endpoint

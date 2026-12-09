@@ -86,7 +86,7 @@ LAYOUT_GUIDE = """Layouts and the fields each one uses:
 - title_subtitle: title, subtitle
 - section: kicker (e.g. "01"), title, subtitle — a chapter divider
 - bullets: title, bullets (3-5 short points, max 6)
-- hero_image: title, body (one sentence), image_prompt (English description of a picture for this slide — subject, setting, style; never text or letters in it; Optimus generates it when an image provider exists, otherwise draws an abstract visual)
+- hero_image: title, body (one sentence), image_prompt (English description of a picture for this slide — subject, setting, style; never text or letters in it; Hamroh generates it when an image provider exists, otherwise draws an abstract visual)
 - big_number: title, metric {value, label}, body
 - kpi: title, metrics [{value, label}] (2-4)
 - quote: quote, author
@@ -102,7 +102,7 @@ LAYOUT_GUIDE = """Layouts and the fields each one uses:
 - financial: title, chart or table, metrics (max 2)
 - closing: title, subtitle, bullets (contacts / next steps, max 3)"""
 
-DECK_SYSTEM = f"""You are Optimus's presentation designer. You plan the narrative and the slides; Optimus's own \
+DECK_SYSTEM = f"""You are Hamroh's presentation designer. You plan the narrative and the slides; Hamroh's own \
 layout engine draws them, so you never describe positions, fonts or colours.
 
 Reply with ONLY one JSON object (no prose, no code fences):
@@ -141,7 +141,7 @@ changed."""
 )
 
 REPAIR_PROMPT = (
-    "Optimus's layout check found problems in your deck:\n{issues}\n\nFix them by shortening text, "
+    "Hamroh's layout check found problems in your deck:\n{issues}\n\nFix them by shortening text, "
     "splitting overloaded slides, or choosing a better layout. Keep facts and source numbers "
     "unchanged. Reply with ONLY the full corrected deck JSON."
 )
@@ -151,7 +151,7 @@ INVALID_PROMPT = (
 )
 
 PRESENTATION_INSTRUCTIONS = (
-    "Role: presentation designer. Optimus's notes below describe the presentation that was just "
+    "Role: presentation designer. Hamroh's notes below describe the presentation that was just "
     "built (or why it could not be built). Reply briefly, in at most 8 short lines:\n"
     "- what was created: title, number of slides, the storyline in one line, the theme;\n"
     "- the quality check: say honestly if any issues remain and which slides;\n"
@@ -164,7 +164,7 @@ PRESENTATION_INSTRUCTIONS = (
     "suggest what to do."
 )
 OFFLINE_NOTE = (
-    "No AI provider is connected, so Optimus cannot write the presentation content. Nothing was "
+    "No AI provider is connected, so Hamroh cannot write the presentation content. Nothing was "
     "created. Tell the user to add an API key in .env to enable presentations."
 )
 

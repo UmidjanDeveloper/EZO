@@ -38,7 +38,7 @@ describe("closesConversation", () => {
     expect(closesConversation("Katta rahmat", "Arzimaydi, Umidjon. Yaxshi ishlang!")).toBe(true);
   });
 
-  it("stays open when Optimus asks something back or the user says more", () => {
+  it("stays open when Hamroh asks something back or the user says more", () => {
     expect(closesConversation("Rahmat", "Arzimaydi! Yana nima yordam beray?")).toBe(false);
     expect(closesConversation("Rahmat, endi ob-havoni ayt", "Ertaga quyoshli.")).toBe(false);
     expect(closesConversation("Yo'q", "Mayli, bekor qildim.")).toBe(false);

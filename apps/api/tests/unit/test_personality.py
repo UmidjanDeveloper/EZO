@@ -29,7 +29,7 @@ def _ctx(**overrides: object) -> PromptContext:
 
 def test_prompt_contains_identity_rules_language_and_date() -> None:
     prompt = build_system_prompt(PROFILE, _ctx())
-    assert "You are Optimus" in prompt
+    assert "You are Hamroh" in prompt
     assert "Great question" in prompt  # the anti-sycophancy rule
     assert "Uzbek" in prompt
     assert "2026-10-17 12:00" in prompt

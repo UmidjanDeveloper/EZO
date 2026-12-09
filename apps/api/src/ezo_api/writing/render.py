@@ -118,7 +118,7 @@ def render_docx(
     props = document.core_properties
     props.title = (draft.title or doc.names["uz"])[:200]
     props.author = (org.name if org and org.name else "")[:200]
-    props.comments = "Prepared with Optimus. Review all facts before use."
+    props.comments = "Prepared with Hamroh. Review all facts before use."
     if doc.draft and draft_label:
         props.category = "Draft"
         header = section.header

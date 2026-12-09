@@ -4,9 +4,9 @@ Inspects previously learned knowledge sources (websites, GitHub repositories,
 Python/npm packages) in a knowledge library to analyze:
 1. What the source provides.
 2. What capabilities are described.
-3. Which of those capabilities Optimus already has (tool and agent registry comparison).
-4. Which capabilities Optimus does not yet have (missing functionality).
-5. Relevance to Optimus's assistant and productivity mission.
+3. Which of those capabilities Hamroh already has (tool and agent registry comparison).
+4. Which capabilities Hamroh does not yet have (missing functionality).
+5. Relevance to Hamroh's assistant and productivity mission.
 6. Required dependencies and execution permissions.
 7. Security and licensing risks.
 8. How it could be implemented in future phases.
@@ -15,7 +15,7 @@ Python/npm packages) in a knowledge library to analyze:
 
 STRICT SECURITY GUARANTEE:
 K3 is strictly READ-ONLY analysis and proposal generation.
-Optimus does not execute code, install packages, create executable tools, or alter runtime.
+Hamroh does not execute code, install packages, create executable tools, or alter runtime.
 All proposed capabilities are marked with status="proposal".
 All documentation is treated as untrusted data strings; prompt injections are flagged,
 never executed.
@@ -75,7 +75,7 @@ class SourceEvidence(BaseModel):
 
 
 class ExistingEquivalent(BaseModel):
-    """Comparison against an existing Optimus tool or agent."""
+    """Comparison against an existing Hamroh tool or agent."""
 
     kind: Literal["tool", "agent"]
     name: str
@@ -103,13 +103,11 @@ class ProposedCapability(BaseModel):
         ),
     )
     relevance: RelevanceLevel = "medium"
-    relevance_reason: str = Field(
-        description="Why this is or is not relevant to Optimus's mission."
-    )
+    relevance_reason: str = Field(description="Why this is or is not relevant to Hamroh's mission.")
     is_already_supported: bool = False
     existing_equivalents: list[ExistingEquivalent] = Field(default_factory=list)
     missing_functionality: str = Field(
-        description="Specific features Optimus currently lacks that this capability would provide."
+        description="Specific features Hamroh currently lacks that this capability would provide."
     )
     required_dependencies: list[str] = Field(
         default_factory=list, description="Third-party packages, libraries, or external binaries."
@@ -168,10 +166,10 @@ class LibraryCapabilityReport(BaseModel):
 
 
 # -----------------------------------------------------------------------------
-# Active Optimus Capabilities Registry Knowledge
+# Active Hamroh Capabilities Registry Knowledge
 # -----------------------------------------------------------------------------
 
-# Ground truth of existing tools in Optimus's ToolRegistry
+# Ground truth of existing tools in Hamroh's ToolRegistry
 EZO_TOOL_PROFILES: dict[str, dict[str, Any]] = {
     "calculate_percentages": {
         "title": "Explicit Decimal Percentage Calculator",
@@ -329,7 +327,7 @@ EZO_TOOL_PROFILES: dict[str, dict[str, Any]] = {
 }
 EZO_TOOL_PROFILES.update(api_tool_profiles())  # the public data API adapters
 
-# Domains of Optimus's agents; availability is read from the live agent catalog (AGENTS), so
+# Domains of Hamroh's agents; availability is read from the live agent catalog (AGENTS), so
 # a planned agent is never reported as existing.
 EZO_AGENT_PROFILES: dict[str, dict[str, Any]] = {
     "general": {"title": "General Companion", "domain": "conversation"},
@@ -372,7 +370,7 @@ def _match_ezo_equivalents(
     keywords: list[str],
     registered_tools: list[str] | None = None,
 ) -> list[ExistingEquivalent]:
-    """Compare a proposed capability against the tools registered in this Optimus instance and
+    """Compare a proposed capability against the tools registered in this Hamroh instance and
     its agents (whole-word matches only). A domain match with an agent is "partial": the
     agent works in that area, which does not mean it has this capability."""
     search_text = f"{name} {description} {' '.join(keywords)}".lower().replace("_", " ")
@@ -394,7 +392,7 @@ def _match_ezo_equivalents(
                     kind="tool",
                     name=tool_name,
                     coverage=coverage,
-                    notes=f"Optimus already includes `{tool_name}`: {profile['description']}",
+                    notes=f"Hamroh already includes `{tool_name}`: {profile['description']}",
                 )
             )
 
@@ -427,7 +425,7 @@ def _match_ezo_equivalents(
 def _assess_license_risk(
     license_name: str | None, profile_review: dict[str, Any] | None
 ) -> tuple[LicenseRisk, str]:
-    """Determine license compatibility and risk for Optimus proposals."""
+    """Determine license compatibility and risk for Hamroh proposals."""
     if not license_name and not profile_review:
         return (
             "unknown",
@@ -447,7 +445,7 @@ def _assess_license_risk(
     if category == "permissive":
         return (
             "safe",
-            f"Permissive license ({license_name or 'standard'}). Compatible with Optimus "
+            f"Permissive license ({license_name or 'standard'}). Compatible with Hamroh "
             "integration.",
         )
     if category == "copyleft":
@@ -632,7 +630,7 @@ class CapabilityAnalyzer:
     ) -> LibraryCapabilityReport:
         """Inspect all learned sources within a knowledge library, aggregate
 
-        proposals, eliminate duplicates, and compare with Optimus's active registry.
+        proposals, eliminate duplicates, and compare with Hamroh's active registry.
         """
         stmt = (
             select(LearnedSource)
@@ -810,7 +808,7 @@ class CapabilityAnalyzer:
                 )
             )
 
-        # Check existing equivalents in Optimus registry
+        # Check existing equivalents in Hamroh registry
         profile = source.profile or {}
         raw_keywords = profile.get("keywords")
         keywords: list[str] = []
@@ -862,8 +860,8 @@ class CapabilityAnalyzer:
             # Written from a template: documentation text never becomes the description
             # (it may contain instructions); the purpose is in the evidence excerpt.
             description=(
-                f"Use the {source.kind} source “{clean_title}” in Optimus. What it does is "
-                "described in its documentation (see the evidence excerpt); Optimus has not "
+                f"Use the {source.kind} source “{clean_title}” in Hamroh. What it does is "
+                "described in its documentation (see the evidence excerpt); Hamroh has not "
                 "verified it."
             ),
             category=category,
@@ -914,7 +912,7 @@ class CapabilityAnalyzer:
                     "and decrypt password-protected files."
                 ),
                 (
-                    "Optimus's current `pdf_tool` and `office_pdf` tools extract pages and text, "
+                    "Hamroh's current `pdf_tool` and `office_pdf` tools extract pages and text, "
                     "but lack interactive form filling and signature verification."
                 ),
             ),
@@ -928,7 +926,7 @@ class CapabilityAnalyzer:
                     "in scanned and native documents."
                 ),
                 (
-                    "Optimus's `extract_tables` tool handles standard tables; this improves "
+                    "Hamroh's `extract_tables` tool handles standard tables; this improves "
                     "recognition for unbordered and irregular data matrices."
                 ),
             ),
@@ -942,7 +940,7 @@ class CapabilityAnalyzer:
                     "code smells without execution."
                 ),
                 (
-                    "Optimus does not currently have static code analysis tools "
+                    "Hamroh does not currently have static code analysis tools "
                     "(Developer Agent is planned for Phase 9)."
                 ),
             ),
@@ -953,7 +951,7 @@ class CapabilityAnalyzer:
                 "media",
                 "Process and transcribe recorded audio files into timestamped text.",
                 (
-                    "Optimus's `VoiceService` handles live conversation audio, "
+                    "Hamroh's `VoiceService` handles live conversation audio, "
                     "but lacks offline audio file batch transcription."
                 ),
             ),
@@ -967,7 +965,7 @@ class CapabilityAnalyzer:
                     "and interactive distributions."
                 ),
                 (
-                    "Optimus's `create_graphic` generates infographics and flowcharts; "
+                    "Hamroh's `create_graphic` generates infographics and flowcharts; "
                     "statistical multi-dimensional plotting would complement it."
                 ),
             ),
@@ -981,7 +979,7 @@ class CapabilityAnalyzer:
                     "for signed documents."
                 ),
                 (
-                    "Optimus has `verify_official_document` for legislation text matching, "
+                    "Hamroh has `verify_official_document` for legislation text matching, "
                     "but no cryptographic digital signature tool."
                 ),
             ),
@@ -1045,7 +1043,7 @@ class CapabilityAnalyzer:
                         if category in ("document", "developer", "media")
                         else "medium",
                         relevance_reason=(
-                            f"Directly extends Optimus's {category} capabilities "
+                            f"Directly extends Hamroh's {category} capabilities "
                             "based on learned documentation."
                         ),
                         is_already_supported=is_supported,
@@ -1122,7 +1120,7 @@ class CapabilityAnalyzer:
         return "data_processing"
 
     def _assess_relevance(self, category: str, text: str) -> RelevanceLevel:
-        # High relevance categories for Optimus
+        # High relevance categories for Hamroh
         if category in ("document", "official", "developer", "media"):
             return "high"
         if category in ("networking", "security", "data_processing"):
@@ -1137,7 +1135,7 @@ class CapabilityAnalyzer:
     def _explain_relevance(self, category: str, relevance: RelevanceLevel) -> str:
         relevance_map = {
             "high": (
-                f"Highly relevant to Optimus: directly enhances core {category} "
+                f"Highly relevant to Hamroh: directly enhances core {category} "
                 "processing and user productivity."
             ),
             "medium": (
@@ -1145,10 +1143,10 @@ class CapabilityAnalyzer:
                 "tasks or data transforms."
             ),
             "low": (
-                "Low relevance: outside Optimus's primary server and browser AI assistant "
+                "Low relevance: outside Hamroh's primary server and browser AI assistant "
                 "architecture."
             ),
-            "irrelevant": "Not relevant to Optimus's mission.",
+            "irrelevant": "Not relevant to Hamroh's mission.",
         }
         return relevance_map.get(relevance, "Relevance based on general utility.")
 
@@ -1161,17 +1159,17 @@ class CapabilityAnalyzer:
     ) -> str:
         if is_already_covered:
             return (
-                f"Optimus already provides standard {category} capabilities via existing tools. "
+                f"Hamroh already provides standard {category} capabilities via existing tools. "
                 "Specific edge-case APIs or higher throughput parsing may be missing."
             )
         if equivalents:
             matched_names = ", ".join(e.name for e in equivalents)
             return (
-                f"Optimus partially supports this domain via `{matched_names}`, "
+                f"Hamroh partially supports this domain via `{matched_names}`, "
                 f"but lacks the specialized, format-specific features provided by {source.title}."
             )
         return (
-            f"Optimus currently does not have a dedicated tool or agent for {category} "
+            f"Hamroh currently does not have a dedicated tool or agent for {category} "
             f"capabilities provided by {source.title}."
         )
 

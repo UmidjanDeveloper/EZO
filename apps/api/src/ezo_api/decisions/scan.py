@@ -1,7 +1,7 @@
 """Acts LEX.UZ first publishes only as a PDF (often a scan with no text layer).
 
 The text layer is used when there is one. Otherwise the first pages are rendered to JPEG so
-a vision-capable AI provider can read them (Optimus's Tesseract worker is not available on
+a vision-capable AI provider can read them (Hamroh's Tesseract worker is not available on
 serverless hosting). Only the first `MAX_PAGES` pages are read; the owner is told so.
 """
 

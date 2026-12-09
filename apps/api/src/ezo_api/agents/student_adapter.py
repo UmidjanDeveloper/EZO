@@ -1,4 +1,4 @@
-"""Student public adapter agent for Optimus.
+"""Student public adapter agent for Hamroh.
 
 Integrates with Codex's Student V1 through the documented public HTTP contract:
   - GET /api/student/status
@@ -105,7 +105,7 @@ class StudentAdapterAgent(Agent):
 
     def plan(self, turn: AgentTurn) -> AgentPlan:
         instructions = (
-            "Siz Optimus OS ning Talaba (Student) ta'lim agentisiz. "
+            "Siz Hamroh OS ning Talaba (Student) ta'lim agentisiz. "
             "Foydalanuvchi kitob yoki darslikni o'rganishni so'raganda "
             "(masalan, 'Python kitobini o'rgan'), "
             "unga o'quv rejasini tuzib bering, asosiy mavzularni tushuntiring va matnni "

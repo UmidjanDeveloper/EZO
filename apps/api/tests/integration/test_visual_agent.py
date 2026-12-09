@@ -125,7 +125,7 @@ async def test_diagram_needs_no_image_provider(
     fake_anthropic.replies = [
         items(
             {
-                "title": "Optimus arxitekturasi",
+                "title": "Hamroh arxitekturasi",
                 "kind": "flow",
                 "nodes": [
                     {"id": "u", "label": "Foydalanuvchi"},
@@ -137,7 +137,7 @@ async def test_diagram_needs_no_image_provider(
         ),
         "Diagramma tayyor.",
     ]
-    events = await stream_chat(client, message="Optimus arxitekturasi diagrammasini chiz")
+    events = await stream_chat(client, message="Hamroh arxitekturasi diagrammasini chiz")
     [card] = artifacts_of(events)
     detail = (await client.get(f"/api/artifacts/{card['id']}")).json()
     meta = detail["current_version"]["generation_metadata"]
@@ -145,7 +145,7 @@ async def test_diagram_needs_no_image_provider(
     svg = await client.get(f"/api/artifacts/{card['id']}/versions/1/exports/svg")
     assert b"EzoCore" in svg.content
     assert svg.headers["content-disposition"].startswith("attachment")  # never inline SVG
-    assert "drawn by Optimus's layout engine" in system_of(fake_anthropic)
+    assert "drawn by Hamroh's layout engine" in system_of(fake_anthropic)
 
 
 async def test_social_graphic_without_provider_is_a_labelled_placeholder(
@@ -184,7 +184,7 @@ async def test_logo_variants_and_text_edit_keep_the_symbol(
     cards = artifacts_of(events)
     assert len(cards) == 3 and len(images.requests) == 3
     assert [r.prompt for r in images.requests] == ["symbol 1", "symbol 2", "symbol 3"]
-    assert "All words were rendered by Optimus" in system_of(fake_anthropic)
+    assert "All words were rendered by Hamroh" in system_of(fake_anthropic)
 
     fake_anthropic.replies = [
         json.dumps(

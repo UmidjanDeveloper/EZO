@@ -62,7 +62,7 @@ describe("createApi", () => {
   });
 });
 
-describe("Optimus Student from the phone", () => {
+describe("Hamroh Student from the phone", () => {
   it("uploads raw bytes as octet-stream with the filename, then reads the real job and summary", async () => {
     const { calls, impl } = fakeFetch(() =>
       Response.json({ id: "j1", document_id: "d1", state: "queued", error_code: null, error_message: null, text: "Xulosa [1]", citations: [{}] }),

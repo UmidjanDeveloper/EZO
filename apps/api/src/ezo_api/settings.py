@@ -96,7 +96,7 @@ class Settings(BaseSettings):
     telegram_poll_seconds: float = Field(
         default=20.0, ge=0, le=3600, alias="EZO_TELEGRAM_POLL_SECONDS"
     )
-    """How often Optimus reads its bot's messages (employees' reports, /start links); 0 = never."""
+    """How often Hamroh reads its bot's messages (employees' reports, /start links); 0 = never."""
     eskiz_email: str | None = Field(default=None, alias="EZO_ESKIZ_EMAIL")
     eskiz_password: SecretStr | None = Field(default=None, alias="EZO_ESKIZ_PASSWORD")
     eskiz_sender: str = Field(default="4546", alias="EZO_ESKIZ_SENDER")
@@ -109,7 +109,7 @@ class Settings(BaseSettings):
         validation_alias=AliasChoices("EZO_ILOVEPDF_SECRET_KEY", "ILOVEPDF_SECRET_KEY"),
     )
     """iLovePDF API keys (developer.ilovepdf.com). With both set, PDF, Word, Excel,
-    PowerPoint and image uploads are read by iLovePDF where Optimus's isolated document worker
+    PowerPoint and image uploads are read by iLovePDF where Hamroh's isolated document worker
     is not running (Vercel). The files are sent to iLovePDF; only their text is kept."""
     district_api_token: SecretStr | None = Field(default=None, alias="EZO_DISTRICT_API_TOKEN")
     district_token_hosts: dict[str, str] = Field(
@@ -161,7 +161,7 @@ class Settings(BaseSettings):
     # Public data APIs (ezo_api.apis). Empty = that source stays off or uses its keyless mode.
     api_contact: str = Field(default="", alias="EZO_API_CONTACT")
     """An email or website providers can reach the operator at; sent in the User-Agent. Several
-    free services (MET Norway, Wikipedia, Crossref, ...) require it. Never invented by Optimus."""
+    free services (MET Norway, Wikipedia, Crossref, ...) require it. Never invented by Hamroh."""
     commercial_mode: bool = Field(default=True, alias="EZO_COMMERCIAL_MODE")
     """True keeps sources whose free tier is non-commercial only (public Open-Meteo, OpenSky)
     switched off. Set false only if this installation is genuinely non-commercial."""

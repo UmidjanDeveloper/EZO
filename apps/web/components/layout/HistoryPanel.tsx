@@ -33,7 +33,7 @@ import { useI18n } from "@/lib/i18n/context";
 import { EzoLogo } from "../brand/EzoLogo";
 import { ConversationItem, type ConversationAction } from "./ConversationItem";
 
-/** Conversation history: the primary navigation for Optimus OS. */
+/** Conversation history: the primary navigation for Hamroh OS. */
 export function HistoryPanel({ onNavigate, onClose }: { onNavigate?: () => void; onClose?: () => void }) {
   const { m } = useI18n();
   const pathname = usePathname();
@@ -112,7 +112,7 @@ export function HistoryPanel({ onNavigate, onClose }: { onNavigate?: () => void;
           className="flex items-center gap-2"
         >
           <EzoLogo size={30} />
-          <span className="text-base font-semibold tracking-[0.25em]">OPTIMUS</span>
+          <span className="text-base font-semibold tracking-[0.25em]">HAMROH</span>
         </Link>
         {onClose ? (
           <button

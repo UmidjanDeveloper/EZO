@@ -1,7 +1,7 @@
 /**
  * Voice engines for the voice stage.
  *
- * - "server": the microphone is recorded in the browser and sent to Optimus's API,
+ * - "server": the microphone is recorded in the browser and sent to Hamroh's API,
  *   which transcribes it with a configured provider (VoiceStudio, OpenAI…);
  *   replies are read with the server voice.
  * - "browser": the Web Speech API (Chrome, Edge, Safari).
@@ -25,7 +25,7 @@ export type EngineKind = "server" | "browser";
 
 /**
  * Start listening; returns a function that cancels (discarding the recording).
- * `language` null means "any of Optimus's languages" (server recognition only).
+ * `language` null means "any of Hamroh's languages" (server recognition only).
  */
 export type Listen = (language: LanguageCode | null, handlers: ListenHandlers) => () => void;
 
@@ -173,7 +173,7 @@ let currentAudio: HTMLAudioElement | null = null;
 
 /**
  * Phones (iOS Safari above all) only let a page play sound that starts inside a tap.
- * Optimus's reply arrives seconds after the tap, so on the first tap one audio element is
+ * Hamroh's reply arrives seconds after the tap, so on the first tap one audio element is
  * "unlocked" with a moment of silence and every server reply is then played through it.
  */
 // 10 ms of 8-bit silence. Played from a blob: URL, which the page's CSP allows for media
@@ -215,7 +215,7 @@ export function unlockVoiceOutput(): void {
   }
 }
 
-/** Optimus's voice volume 0..1 (the stage slider); applied to every server-voice playback. */
+/** Hamroh's voice volume 0..1 (the stage slider); applied to every server-voice playback. */
 export const storedVoiceVolume = createStoredValue<string>("ezo-voice-volume", "1", (value): value is string => /^(0(\.\d+)?|1)$/.test(value));
 export function voiceVolume(): number {
   const value = Number(storedVoiceVolume.get());
@@ -224,7 +224,7 @@ export function voiceVolume(): number {
 let currentRequest: AbortController | null = null;
 let finishCurrent: (() => void) | null = null;
 
-/** Stop whatever Optimus is saying (server or browser voice). */
+/** Stop whatever Hamroh is saying (server or browser voice). */
 export function stopVoice(): void {
   currentRequest?.abort();
   currentRequest = null;
@@ -276,7 +276,7 @@ function playBlob(blob: Blob): Promise<void> {
     let meter: ReturnType<typeof createLevelMeter> = null;
     const mouth = createMouthTracker();
     audio.onplaying = () => {
-      // Optimus's humanoid follows its own voice (where the browser can measure it): loudness
+      // Hamroh's humanoid follows its own voice (where the browser can measure it): loudness
       // for the jaw, the spectrum for the lips' shape.
       meter ??= createLevelMeter(audio);
       const tick = () => {

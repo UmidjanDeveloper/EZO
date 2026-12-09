@@ -1,7 +1,7 @@
 """Super Admin and Governance API routes.
 
 Enforces strict governance constraints:
-- Ordinary users control only their own personal Optimus.
+- Ordinary users control only their own personal Hamroh.
 - Super Admin alone controls platform governance and system diagnostics.
 - Subscription status (pro, enterprise) NEVER escalates to Super Admin.
 - Strict rejection of autonomous code modification, auto-merge, or auto-deployment.

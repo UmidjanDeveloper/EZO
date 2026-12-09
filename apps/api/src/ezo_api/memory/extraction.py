@@ -1,6 +1,6 @@
 """Memory candidate extraction with importance scoring.
 
-Optimus does not store everything. A sentence becomes a memory candidate only when
+Hamroh does not store everything. A sentence becomes a memory candidate only when
 it matches a meaningful pattern (explicit "remember", a preference, a goal, a
 personal fact, a learning difficulty or a decision). Each pattern carries an
 importance and confidence score; candidates below `MIN_IMPORTANCE` are dropped,

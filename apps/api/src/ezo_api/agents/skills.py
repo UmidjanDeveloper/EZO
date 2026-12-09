@@ -1,11 +1,11 @@
 # ruff: noqa: E501  (prompt text is kept as written, one instruction per line)
-"""SkillAgent: Optimus grows new abilities — only with the owner's approval of the exact code.
+"""SkillAgent: Hamroh grows new abilities — only with the owner's approval of the exact code.
 
-"O'zingga kredit kalkulyatori vositasini qo'sh"   → Optimus writes the code (draft); the owner
+"O'zingga kredit kalkulyatori vositasini qo'sh"   → Hamroh writes the code (draft); the owner
                                                     reviews it on the Ko'nikmalar page and
                                                     approves that exact code
 "Kredit kalkulyatori: 50 mln, 24 oy, 22%"         → the approved skill runs in the locked
-                                                    container (skill worker) and Optimus answers
+                                                    container (skill worker) and Hamroh answers
                                                     from its real output
 """
 
@@ -33,12 +33,12 @@ CREATE = re.compile(
     r"(создай|добавь|напиши) (себе )?(новый )?(навык|инструмент))"
 )
 
-INSTRUCTIONS = """Role: Optimus's skills assistant (Optimus writing small tools for itself).
+INSTRUCTIONS = """Role: Hamroh's skills assistant (Hamroh writing small tools for itself).
 - A new skill is only a DRAFT until the owner reviews its code on the “Ko‘nikmalar” page and approves it. Say so clearly; never say it can already be used.
-- When a skill ran, answer ONLY from its real output in Optimus's notes; if it failed or did not run, say so.
+- When a skill ran, answer ONLY from its real output in Hamroh's notes; if it failed or did not run, say so.
 - Answer in the user's language."""
 
-WRITE = """Write ONE small Python tool (a "skill") for Optimus for what the user asks.
+WRITE = """Write ONE small Python tool (a "skill") for Hamroh for what the user asks.
 Reply with ONLY one JSON object: {"name": str (2-5 words in the user's language, e.g. "Kredit kalkulyatori"), "description": str, "input_hint": str (what run(data) expects: the keys, their meaning and one JSON example), "code": str}
 Rules for "code":
 - Define a top-level function run(data: dict) -> dict|list|str|int|float that does the whole job and returns a JSON-serialisable result.
@@ -69,7 +69,7 @@ class SkillAgent(Agent):
         tools = ctx.tools
         if tools.services.router.is_offline:
             gathered.notes.append(
-                "No AI provider is connected, so Optimus cannot write or fill a skill now. Say so."
+                "No AI provider is connected, so Hamroh cannot write or fill a skill now. Say so."
             )
             return gathered
         skill = await skills.find_skill(tools.session, tools.user_id, ctx.turn.text)
@@ -132,7 +132,7 @@ class SkillAgent(Agent):
         )  # fmt: skip
         checks = skill.checks or {}
         gathered.notes.append(
-            f"Optimus wrote a skill DRAFT «{skill.name}»: {skill.description}. It is NOT usable yet: the owner opens the “Ko‘nikmalar” page, reads its code and presses “Ruxsat beraman” for exactly that code. "
+            f"Hamroh wrote a skill DRAFT «{skill.name}»: {skill.description}. It is NOT usable yet: the owner opens the “Ko‘nikmalar” page, reads its code and presses “Ruxsat beraman” for exactly that code. "
             + (
                 "The automatic checks passed."
                 if checks.get("ok")

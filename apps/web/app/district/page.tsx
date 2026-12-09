@@ -1,7 +1,7 @@
 import { DistrictPage } from "@/components/district/DistrictPage";
 
 export const metadata = {
-  title: "Tuman markazi — Optimus",
+  title: "Tuman markazi — Hamroh",
   description: "District projects, progress, who is behind and approved warnings.",
 };
 

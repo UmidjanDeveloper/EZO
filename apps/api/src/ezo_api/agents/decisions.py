@@ -4,7 +4,7 @@ qarorlari", "PQ-411 bo'yicha bizga qanday topshiriqlar bor?".
 
 The words are read without a model. "Tekshir/yangi" checks LEX.UZ's feed now; a named act
 number ("PQ-411", "PF-247", "VM 661") is read for its assignments. Everything shown comes
-from Optimus's notes: act numbers, titles, links and the assignments Optimus read from the act.
+from Hamroh's notes: act numbers, titles, links and the assignments Hamroh read from the act.
 """
 
 from __future__ import annotations
@@ -23,7 +23,7 @@ from ezo_api.decisions.feed import FeedError
 from ezo_api.official.base import OfficialSourceError
 
 INSTRUCTIONS = (
-    "Role: Optimus's new-decisions watch for a district/city hokimiyat. Using ONLY Optimus's notes, "
+    "Role: Hamroh's new-decisions watch for a district/city hokimiyat. Using ONLY Hamroh's notes, "
     "list the acts (type, number, date, title, why it matters, link) and, when given, the "
     "assignments addressed to local hokimiyats with their deadlines. Do not invent acts, "
     "numbers, tasks or dates. Offer to turn assignments into Devonxona tasks on the «Yangi "
@@ -75,7 +75,7 @@ class DecisionsAgent(Agent):
             )
             if decision is None:
                 gathered.notes.append(
-                    f"No act numbered {number} is in Optimus's list of new acts (it lists what "
+                    f"No act numbered {number} is in Hamroh's list of new acts (it lists what "
                     "LEX.UZ published since the watch started). Suggest checking the number or "
                     "pasting the act's text on the «Yangi qarorlar» page."
                 )
@@ -91,7 +91,7 @@ class DecisionsAgent(Agent):
                         {"tool": "read_act", "ok": False, "summary": number, "error": exc.code}
                     )
                     gathered.notes.append(
-                        f"Optimus could not read {number}: {exc.message} Say so plainly; give the "
+                        f"Hamroh could not read {number}: {exc.message} Say so plainly; give the "
                         f"link {decision.url}."
                     )
                     return gathered
@@ -115,7 +115,7 @@ class DecisionsAgent(Agent):
                     {"tool": "check_lexuz", "ok": False, "summary": "", "error": message[:200]}
                 )
                 gathered.notes.append(
-                    f"LEX.UZ could not be checked right now ({message}). Use the acts Optimus already has."
+                    f"LEX.UZ could not be checked right now ({message}). Use the acts Hamroh already has."
                 )
         rows = list(
             await db.scalars(
@@ -131,9 +131,9 @@ class DecisionsAgent(Agent):
         )
         if not rows:
             gathered.notes.append(
-                "Optimus has no important new acts for the owner yet. On the «Yangi qarorlar» page "
+                "Hamroh has no important new acts for the owner yet. On the «Yangi qarorlar» page "
                 "they can set their region and topics (e.g. «Navoiy viloyati, Xatirchi tumani»; "
-                "«bandlik, maktab, suv») so Optimus knows what matters."
+                "«bandlik, maktab, suv») so Hamroh knows what matters."
             )
             return gathered
         lines = [self._line(d) for d in rows]
@@ -160,7 +160,7 @@ class DecisionsAgent(Agent):
 
     @classmethod
     def _act(cls, d: Decision) -> str:
-        parts = [cls._line(d), f"Summary Optimus read: {d.summary or '—'}"]
+        parts = [cls._line(d), f"Summary Hamroh read: {d.summary or '—'}"]
         ours = [a for a in d.assignments if a.get("for_us")]
         others = [a for a in d.assignments if not a.get("for_us")]
         if ours:
@@ -170,7 +170,7 @@ class DecisionsAgent(Agent):
             parts.append(f"Other bodies' assignments ({len(others)}):")
             parts += [cls._task(a) for a in others[:8]]
         if not d.assignments:
-            parts.append("Optimus found no assignments in this act.")
+            parts.append("Hamroh found no assignments in this act.")
         return "\n".join(parts)
 
     @staticmethod

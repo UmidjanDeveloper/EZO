@@ -1,6 +1,6 @@
 """`python -m ezo_api.skills.worker --image sha256:…` — runs queued skill runs.
 
-The only Optimus process that talks to Docker for skills (runs as the `skill-worker` service of
+The only Hamroh process that talks to Docker for skills (runs as the `skill-worker` service of
 the `skills` Compose profile, like the document worker). It re-checks that the run's code
 hash is still the owner-approved one before running it.
 
@@ -141,7 +141,7 @@ async def serve(image: str, worker_id: str, poll_seconds: float = 0.5) -> None:
     loop = asyncio.get_running_loop()
     for sig in (signal.SIGTERM, signal.SIGINT):
         loop.add_signal_handler(sig, stop.set)
-    logger.info("Optimus skill worker %s ready (image %s)", worker_id, image)
+    logger.info("Hamroh skill worker %s ready (image %s)", worker_id, image)
     next_reconcile = 0.0
     try:
         while not stop.is_set():

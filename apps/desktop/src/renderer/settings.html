@@ -3,21 +3,21 @@
   <head>
     <meta charset="utf-8" />
     <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'" />
-    <title data-i18n="title">Optimus sozlamalari</title>
+    <title data-i18n="title">Hamroh sozlamalari</title>
     <link rel="stylesheet" href="settings.css" />
   </head>
   <body>
-    <h1 data-i18n="title">Optimus sozlamalari</h1>
+    <h1 data-i18n="title">Hamroh sozlamalari</h1>
     <section id="welcome" class="welcome" hidden>
       <h2 data-i18n="welcome">Xush kelibsiz!</h2>
-      <p data-i18n="welcomeBody">Optimus — kompyuteringizdagi shaxsiy yordamchi. Uch qadam yetarli:</p>
+      <p data-i18n="welcomeBody">Hamroh — kompyuteringizdagi shaxsiy yordamchi. Uch qadam yetarli:</p>
       <p data-i18n="welcomeStep1">1. Serverni ulang: manzil va token (pastda).</p>
       <p data-i18n="welcomeStep2">2. Ruxsat bering: faqat kerakli ilovalar, papkalar va mikrofon.</p>
       <p id="welcomeStep3"></p>
       <button id="welcomeDone" data-i18n="welcomeDone">Tushundim, boshlaymiz</button>
     </section>
     <section>
-      <h2 data-i18n="server">Optimus serveri</h2>
+      <h2 data-i18n="server">Hamroh serveri</h2>
       <label><span data-i18n="serverUrl">Server manzili</span> <input id="apiUrl" placeholder="https://api.sizning-domen.uz" /></label>
       <label><span data-i18n="token">Kirish tokeni</span> <input id="token" type="password" autocomplete="off" placeholder="EZO_API_TOKEN" /></label>
       <p id="tokenState" class="muted"></p>
@@ -42,7 +42,7 @@
       <label class="check"><input type="checkbox" id="allowScreen" /> <span data-i18n="allowScreen">Ekranni tahlil qilish (har safar alohida so‘raladi)</span></label>
       <label class="check"><input type="checkbox" id="speakReplies" /> <span data-i18n="speakReplies">Javoblarni ovozda o‘qish</span></label>
       <label class="check"><input type="checkbox" id="lowPower" /> <span data-i18n="lowPower">Tejamkor rejim</span></label>
-      <label><span data-i18n="voiceVolume">Optimus ovozi balandligi</span> <input type="range" id="voiceVolume" min="0" max="1" step="0.05" /></label>
+      <label><span data-i18n="voiceVolume">Hamroh ovozi balandligi</span> <input type="range" id="voiceVolume" min="0" max="1" step="0.05" /></label>
       <label class="check"><input type="checkbox" id="clapListening" /> <span data-i18n="clapListening">Qarsakni tinglash</span></label>
       <label class="check"><input type="checkbox" id="clapStartsListening" /> <span data-i18n="clapStartsListening">Qarsakdan keyin tinglashni boshlasin</span></label>
       <label><span data-i18n="shortcut">Tugma</span>
@@ -56,20 +56,20 @@
     </section>
     <section>
       <h2 data-i18n="folders">Qidirish mumkin bo‘lgan papkalar</h2>
-      <p class="muted" data-i18n="foldersNote">Optimus faqat shu papkalardagi fayl NOMLARINI qidiradi va faqat ulardan fayl ocha oladi.</p>
+      <p class="muted" data-i18n="foldersNote">Hamroh faqat shu papkalardagi fayl NOMLARINI qidiradi va faqat ulardan fayl ocha oladi.</p>
       <ul id="folders"></ul>
       <button id="addFolder" class="secondary" data-i18n="addFolder">Papka qo‘shish…</button>
     </section>
     <section>
       <h2 data-i18n="jarvis">JARVIS vazifalari</h2>
-      <p class="muted" data-i18n="jarvisNote">Optimus faqat shu papkadagi eng yangi hujjatlarni o‘qiy oladi.</p>
+      <p class="muted" data-i18n="jarvisNote">Hamroh faqat shu papkadagi eng yangi hujjatlarni o‘qiy oladi.</p>
       <p><span data-i18n="jarvisFolder">Papka:</span> <span id="jarvisFolder"></span></p>
       <div class="row">
         <button id="jarvisChoose" class="secondary" data-i18n="jarvisChoose">Papkani tanlash…</button>
         <button id="jarvisClear" class="secondary" data-i18n="jarvisClear">Ruxsatni olib tashlash</button>
       </div>
       <label class="check"><input type="checkbox" id="allowPcControl" /> <span data-i18n="allowPcControl">Kompyuterni boshqarish (har amal alohida tasdiqlanadi)</span></label>
-      <p class="muted" data-i18n="allowPcControlNote">Optimus faqat ruxsat berilgan dasturni, Yuklamalar/Hujjatlar/Ish stolidagi faylni yoki https saytni ochadi va papka ro‘yxatini ko‘radi. Dasturlar (.exe) va skriptlar hech qachon ochilmaydi.</p>
+      <p class="muted" data-i18n="allowPcControlNote">Hamroh faqat ruxsat berilgan dasturni, Yuklamalar/Hujjatlar/Ish stolidagi faylni yoki https saytni ochadi va papka ro‘yxatini ko‘radi. Dasturlar (.exe) va skriptlar hech qachon ochilmaydi.</p>
       <p id="jarvisState" class="muted"></p>
       <div class="row">
         <button id="jarvisPair" data-i18n="pair">Bu kompyuterni ulash</button>
@@ -79,7 +79,7 @@
     </section>
     <section>
       <h2 data-i18n="conversation">Suhbat</h2>
-      <p class="muted" data-i18n="conversationNote">Desktop suhbati Optimus serverida saqlanadi va telefon/veb ilovada ham ko‘rinadi.</p>
+      <p class="muted" data-i18n="conversationNote">Desktop suhbati Hamroh serverida saqlanadi va telefon/veb ilovada ham ko‘rinadi.</p>
       <button id="newConversation" class="secondary" data-i18n="newConversation">Yangi suhbat boshlash</button>
     </section>
     <details id="diagnostics">

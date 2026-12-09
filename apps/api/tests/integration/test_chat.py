@@ -46,7 +46,7 @@ async def test_history_and_system_prompt_reach_the_provider(
     request = fake_anthropic.requests[-1]
     assert [m.role for m in request.messages] == ["user", "assistant", "user"]
     assert request.messages[-1].content == "Yana bir savol"
-    assert request.system and "You are Optimus" in request.system
+    assert request.system and "You are Hamroh" in request.system
 
 
 async def test_agent_routing_for_unavailable_agent(
@@ -154,7 +154,7 @@ async def test_status_reports_providers_agents_and_routes(client: AsyncClient) -
 async def test_voice_channel_asks_for_spoken_replies(
     client: AsyncClient, fake_anthropic: FakeProvider
 ) -> None:
-    events = await stream_chat(client, message="Salom Optimus", channel="voice")
+    events = await stream_chat(client, message="Salom Hamroh", channel="voice")
     assert "Voice conversation" in (fake_anthropic.requests[-1].system or "")
     conversation_id = events[0][1]["conversation_id"]
     messages = (await client.get(f"/api/conversations/{conversation_id}/messages")).json()
@@ -173,7 +173,7 @@ async def test_unknown_channel_is_rejected(client: AsyncClient) -> None:
 async def test_voice_language_hint_decides_ambiguous_turns(
     client: AsyncClient, fake_anthropic: FakeProvider
 ) -> None:
-    # "2026" carries no language; the recogniser heard Russian, so Optimus answers in Russian.
+    # "2026" carries no language; the recogniser heard Russian, so Hamroh answers in Russian.
     events = await stream_chat(client, message="2026", channel="voice", language_hint="ru")
     assert events[0][1]["language"] == "ru"
     # Clear words win over the hint, and typed text ignores it.

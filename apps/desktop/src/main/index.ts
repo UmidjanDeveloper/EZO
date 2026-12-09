@@ -1,6 +1,6 @@
 /**
- * Optimus desktop: a small always-on-top pill. Ctrl+Alt+Space (by default) starts and stops
- * listening; the recording goes to the Optimus API for speech-to-text, the words are either
+ * Hamroh desktop: a small always-on-top pill. Ctrl+Alt+Space (by default) starts and stops
+ * listening; the recording goes to the Hamroh API for speech-to-text, the words are either
  * a registered local action (only if the owner allowed it) or a normal conversation,
  * and the reply is spoken back. The renderer never sees the API token.
  */
@@ -289,7 +289,7 @@ async function followTasks(): Promise<void> {
   tell("tasks", taskSummaries());
 }
 
-/** Poll the owner's Optimus server for this device's JARVIS work; ask the owner before
+/** Poll the owner's Hamroh server for this device's JARVIS work; ask the owner before
  * any file leaves the computer; sign and return the result. */
 async function pollJarvis(): Promise<void> {
   const deviceId = settings.jarvisDeviceId;
@@ -426,7 +426,7 @@ const assistant = createAssistant({
       buttons: [t().dialogs.allow, t().dialogs.cancel],
       defaultId: 1,
       cancelId: 1,
-      title: "Optimus",
+      title: "Hamroh",
       message,
     });
     return response === 0;
@@ -742,7 +742,7 @@ function registerIpc(): void {
     if (settings.jarvisDeviceId) await api.revokeDevice(settings.jarvisDeviceId).catch(() => undefined);
     const key = generateDeviceKey();
     try {
-      const body = pairingRequest(key, `Optimus — ${process.env.COMPUTERNAME ?? "PC"}`.slice(0, 80), process.platform === "win32" ? "windows" : "linux");
+      const body = pairingRequest(key, `Hamroh — ${process.env.COMPUTERNAME ?? "PC"}`.slice(0, 80), process.platform === "win32" ? "windows" : "linux");
       const paired = await api.requestPairing(body);
       writeDeviceKey(key);
       saveSettings({ ...settings, jarvisDeviceId: paired.device.id });
@@ -779,7 +779,7 @@ function registerIpc(): void {
       await api.health();
       const me = await api.me();
       const status = await refreshStatus();
-      return { ok: true, message: `${format(t().dialogs.connected, { name: me.display_name ?? me.email ?? "Optimus" })} — ${status.text}` };
+      return { ok: true, message: `${format(t().dialogs.connected, { name: me.display_name ?? me.email ?? "Hamroh" })} — ${status.text}` };
     } catch (error) {
       void refreshStatus();
       return { ok: false, message: error instanceof EzoApiError ? error.message : String(error) };
@@ -816,7 +816,7 @@ function createTrayMenu(): void {
 function createTray(): void {
   const icon = nativeImage.createFromPath(path.join(__dirname, "..", "assets", "icon.png")).resize({ width: 16, height: 16 });
   tray = new Tray(icon);
-  tray.setToolTip("Optimus");
+  tray.setToolTip("Hamroh");
   tray.on("click", togglePill);
   createTrayMenu();
 }

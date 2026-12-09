@@ -37,7 +37,7 @@ export function formatTerms(terms: Record<string, string> | undefined): string {
     .join("\n");
 }
 
-/** The organization Optimus writes for: letterhead, contacts and house style. */
+/** The organization Hamroh writes for: letterhead, contacts and house style. */
 export function OrganizationCard() {
   const { m } = useI18n();
   const { data, error } = useApiData(useCallback(() => api.organizations(), []));

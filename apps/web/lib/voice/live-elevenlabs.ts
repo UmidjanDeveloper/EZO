@@ -2,9 +2,9 @@
  * The owner's ElevenLabs Conversational AI agent over WebRTC.
  *
  * The agent's voice, languages, prompt and turn-taking are set in the ElevenLabs
- * dashboard, so Optimus speaks with exactly the voice the owner chose. The server hands out a
+ * dashboard, so Hamroh speaks with exactly the voice the owner chose. The server hands out a
  * short-lived conversation token (the ElevenLabs key never reaches the browser) together
- * with Optimus's signed session token. Questions that need Optimus itself go through the agent's
+ * with Hamroh's signed session token. Questions that need Hamroh itself go through the agent's
  * `ezo` client tool, which runs an ordinary chat turn on the server.
  *
  * The SDK (and LiveKit under it) is loaded only when a live call starts.

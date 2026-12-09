@@ -305,7 +305,7 @@ async def test_connected_platform_answers_why_and_drafts_a_request_letter(
         "key": "xatlov_qamrovi", "name": "Xatlov qamrovi", "value": 7.5, "unit": "foiz"
     }  # fmt: skip
 
-    # The person the hokim will write to is an Optimus contact, not a platform user.
+    # The person the hokim will write to is an Hamroh contact, not a platform user.
     madamin = await api.post(
         "/api/district/members",
         json={"full_name": "Qodirov Madamin Ergashevich", "position": "Bandlik bo'limi boshlig'i",

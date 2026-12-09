@@ -11,7 +11,7 @@ from tests.fakes import FakeProvider
 from tests.files import PNG_1PX, make_docx, make_pdf
 from tests.integration.helpers import count_vectors, stream_chat
 
-FACT = "Optimus loyihasining ichki kod nomi Samarqand-7 bo‘lib, uni Aziz boshqaradi."
+FACT = "Hamroh loyihasining ichki kod nomi Samarqand-7 bo‘lib, uni Aziz boshqaradi."
 
 
 async def upload(client: AsyncClient, name: str, data: bytes, **form: str):  # type: ignore[no-untyped-def]

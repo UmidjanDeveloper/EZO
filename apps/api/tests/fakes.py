@@ -56,7 +56,7 @@ class FakeProvider(ModelProvider):
     """Streams a scripted reply, or fails in a chosen way."""
 
     name: str = "fake"
-    reply: str = "Salom! Men Optimus."
+    reply: str = "Salom! Men Hamroh."
     fail_with: ProviderErrorKind | None = None
     fail_after_chunks: int | None = None
     finish_reason: str | None = "end_turn"
@@ -134,7 +134,7 @@ class FakeVoice(SpeechToTextProvider, TextToSpeechProvider):
     """Voice provider for tests: returns a fixed transcript / audio or fails with `fail_kind`."""
 
     def __init__(
-        self, name: str, transcript: str = "Salom Optimus", fail_kind: str | None = None
+        self, name: str, transcript: str = "Salom Hamroh", fail_kind: str | None = None
     ) -> None:
         self.name = name
         self.transcript = transcript

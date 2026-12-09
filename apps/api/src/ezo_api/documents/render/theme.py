@@ -1,4 +1,4 @@
-"""Optimus presentation themes (original palettes and type scale).
+"""Hamroh presentation themes (original palettes and type scale).
 
 Design rules: strong hierarchy, large type, generous margins, one accent at a
 time, readable contrast. Sizes are in points on a 960×540 pt (16:9) canvas.
@@ -25,7 +25,7 @@ class Theme:
 
 
 THEMES: dict[str, Theme] = {
-    # Samarkand turquoise and lapis on warm white — Optimus's own look.
+    # Samarkand turquoise and lapis on warm white — Hamroh's own look.
     "ezo": Theme(
         "ezo",
         "#F7F5F0",

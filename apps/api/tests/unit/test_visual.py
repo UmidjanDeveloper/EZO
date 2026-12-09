@@ -81,7 +81,7 @@ def test_large_images_are_downscaled_and_cover_fit_matches_the_box() -> None:
     [
         ("Kosmosdagi mushuk rasmini chiz", "image", "1:1", 1),
         ("Nur Academy uchun logo yarat, 3 ta variant", "logo", "1:1", 3),
-        ("Optimus arxitekturasi diagrammasini chiz", "diagram", "16:9", 1),
+        ("Hamroh arxitekturasi diagrammasini chiz", "diagram", "16:9", 1),
         ("Tadbir uchun Instagram story tayyorla", "social", "1:1", 1),
         ("Sayt uchun hero rasm, 16:9", "hero", "16:9", 1),
         ("Mahsulot rasmi kerak, vertikal", "product", "3:4", 1),
@@ -236,7 +236,7 @@ async def test_service_falls_back_but_never_after_a_refusal() -> None:
 
 def test_diagram_has_exact_labels_and_svg() -> None:
     spec = DiagramSpec(
-        title="Optimus oqimi",
+        title="Hamroh oqimi",
         kind="flow",
         nodes=[Node(id="a", label="Foydalanuvchi"), Node(id="b", label="EzoCore")],
         edges=[("a", "b")],

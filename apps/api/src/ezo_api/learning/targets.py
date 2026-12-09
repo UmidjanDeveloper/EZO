@@ -1,4 +1,4 @@
-"""What the user asked Optimus to learn: a website, a GitHub repository or a package.
+"""What the user asked Hamroh to learn: a website, a GitHub repository or a package.
 
 Recognised forms (in a chat message or the API):
 - https://github.com/owner/repo (also /tree/branch…), github:owner/repo

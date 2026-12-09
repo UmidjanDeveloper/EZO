@@ -9,7 +9,7 @@ test.beforeEach(async ({ page }) => {
 
 test("i18n: the Student page speaks English when the UI language is English", async ({ page }) => {
   await page.goto("/student");
-  await expect(page.getByRole("heading", { name: "Optimus Student" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Hamroh Student" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Save text", exact: true })).toBeVisible();
   await expect(page.getByText("No AI provider is connected.", { exact: false })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.lang)).toBe("en");

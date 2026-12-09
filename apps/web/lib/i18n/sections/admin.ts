@@ -1,7 +1,7 @@
 /** Texts of the admin surface. Uzbek is the reference; en and ru must have every key. */
 const uz = {
   title: "Super Admin boshqaruvi",
-  subtitle: "Optimus OS tizim boshqaruvi, xavfsizlik siyosatlari va arxitektura tekshiruvlari",
+  subtitle: "Hamroh OS tizim boshqaruvi, xavfsizlik siyosatlari va arxitektura tekshiruvlari",
   refresh: "Yangilash",
   loading: "Ma'lumotlar yuklanmoqda...",
   forbiddenTitle: "Kirish taqiqlangan (403 Forbidden)",
@@ -50,7 +50,7 @@ const uz = {
 export type Section = typeof uz;
 const en: Section = {
   title: "Super Admin console",
-  subtitle: "Optimus OS system governance, security policies and architecture reviews",
+  subtitle: "Hamroh OS system governance, security policies and architecture reviews",
   refresh: "Refresh",
   loading: "Loading data...",
   forbiddenTitle: "Access denied (403 Forbidden)",
@@ -97,7 +97,7 @@ const en: Section = {
 };
 const ru: Section = {
   title: "Панель Super Admin",
-  subtitle: "Управление системой Optimus OS, политики безопасности и проверки архитектуры",
+  subtitle: "Управление системой Hamroh OS, политики безопасности и проверки архитектуры",
   refresh: "Обновить",
   loading: "Загрузка данных...",
   forbiddenTitle: "Доступ запрещён (403 Forbidden)",

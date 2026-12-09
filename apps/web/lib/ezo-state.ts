@@ -1,5 +1,5 @@
 /**
- * Optimus's visible state: what the user sees Optimus doing.
+ * Hamroh's visible state: what the user sees Hamroh doing.
  *
  * One small state machine shared by text chat and voice. The server reports
  * real tool activity ("searching", "reading", …) through the chat stream; the
@@ -62,7 +62,7 @@ export function nextEzoState(current: EzoState, event: EzoEvent): EzoState {
 
 export type VoicePhase = "idle" | "listening" | "recognizing" | "thinking" | "speaking";
 
-/** Server stages worth showing while Optimus prepares a spoken reply. */
+/** Server stages worth showing while Hamroh prepares a spoken reply. */
 const VOICE_PASS_THROUGH: ReadonlySet<EzoState> = new Set(["searching", "reading", "coding", "creating", "working", "error"]);
 
 /** Combine the voice loop's phase (microphone, speech) with the chat stream's state. */
@@ -72,7 +72,7 @@ export function voicePresence(phase: VoicePhase, session: EzoState): EzoState {
   return session === "error" ? "error" : "idle";
 }
 
-/** How long a finishing state stays visible before Optimus returns to idle. */
+/** How long a finishing state stays visible before Hamroh returns to idle. */
 export const SETTLE_AFTER_MS: Partial<Record<EzoState, number>> = { completed: 1600, error: 6000 };
 
 export type RobotFace = "idle" | "listening" | "thinking" | "speaking";
@@ -85,7 +85,7 @@ export interface PresenceLook {
   tone: Tone;
   /** Ring rotation period in seconds (lower = busier). */
   spin: number;
-  /** True while Optimus is busy (drives aria-busy and the header status). */
+  /** True while Hamroh is busy (drives aria-busy and the header status). */
   busy: boolean;
 }
 

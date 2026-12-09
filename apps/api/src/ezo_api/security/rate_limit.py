@@ -1,6 +1,6 @@
 """In-memory sliding-window rate limiter.
 
-Good for a single API process (the Milestone 1 deployment). When Optimus runs
+Good for a single API process (the Milestone 1 deployment). When Hamroh runs
 several API workers, swap this for a Redis-backed limiter with the same
 `check` method.
 """

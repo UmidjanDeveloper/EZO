@@ -85,7 +85,7 @@ RESEARCH_INSTRUCTIONS = (
     "- Be concise and structured; lead with the answer."
 )
 NO_WEB_NOTE = (
-    "Web search is not configured in this Optimus installation, so no live web results were "
+    "Web search is not configured in this Hamroh installation, so no live web results were "
     "retrieved. Say so briefly, answer from the user's files (if any sources are given) and "
     "general knowledge, and clearly mark what may be outdated. To enable web search the owner "
     "can add TAVILY_API_KEY, use an Anthropic key with web search enabled, or use the Gemini "
@@ -581,12 +581,12 @@ def _label(source: SourceRef, context: QuestionContext) -> None:
         notes.append(OPINION_LABEL)
     if source.kind == "web_page":
         # Three different dates: when it was published, which date its figure refers to,
-        # and when Optimus read it.
+        # and when Hamroh read it.
         dates = [f"published {source.date or 'unknown'}"]
         if source.extra.get("refers_to"):
             dates.append(f"the figure/event refers to {source.extra['refers_to']}")
         if source.extra.get("fetched_at"):
-            dates.append(f"read by Optimus {source.extra['fetched_at'][:16].replace('T', ' ')} UTC")
+            dates.append(f"read by Hamroh {source.extra['fetched_at'][:16].replace('T', ' ')} UTC")
         notes.append(", ".join(dates))
         if source.extra.get("supports") is None:
             notes.append("read, but no passage answers the question directly")

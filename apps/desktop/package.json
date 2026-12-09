@@ -2,8 +2,8 @@
   "name": "@ezo/desktop",
   "version": "0.1.0",
   "private": true,
-  "description": "Optimus \u2014 Windows desktop companion (floating pill, voice, permitted local actions).",
-  "author": "Optimus",
+  "description": "Hamroh \u2014 Windows desktop companion (floating pill, voice, permitted local actions).",
+  "author": "Hamroh",
   "main": "dist/main.js",
   "scripts": {
     "build": "node scripts/build.mjs",

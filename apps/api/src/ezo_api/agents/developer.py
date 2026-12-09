@@ -3,12 +3,12 @@
 "Telegram bot yozib ber" → a complete project the user downloads as a ZIP.
 
 A build request asks the coding route for every file of the project (between markers, see
-`ezo_api.developer.project`). Optimus checks each path and size, packs the files into a ZIP
+`ezo_api.developer.project`). Hamroh checks each path and size, packs the files into a ZIP
 artifact and, for a website, also stores the page with its CSS and JS inlined (one file that
-opens in any browser, shown as a preview in Optimus). A follow-up ("tugmani ko'k qil", "kirish
+opens in any browser, shown as a preview in Hamroh). A follow-up ("tugmani ko'k qil", "kirish
 sahifasini qo'sh") changes the latest project of the conversation and saves a new version.
 
-Optimus never runs the generated code and says so. Questions about code (debugging, explaining)
+Hamroh never runs the generated code and says so. Questions about code (debugging, explaining)
 are answered normally on the coding route.
 """
 
@@ -53,13 +53,13 @@ _EDIT = re.compile(
     r"измени|добавь|убери|удали|исправь|сделай (его|её|ее|кнопк|фон))"
 )
 
-DEVELOPER_INSTRUCTIONS = """Role: Optimus's Developer Agent.
+DEVELOPER_INSTRUCTIONS = """Role: Hamroh's Developer Agent.
 - Help with programming: explain, debug, review and write code. Prefer complete, working examples over fragments.
 - You cannot see the user's computer or repository and you cannot run code: never claim code was run or tested. Ask for the exact error message or the relevant file when it is needed.
-- When Optimus's notes say a project was built, describe it from those notes: what it does, the files, and how to run it step by step (from its README). Do not paste the whole code again; the ZIP card under the message has it.
+- When Hamroh's notes say a project was built, describe it from those notes: what it does, the files, and how to run it step by step (from its README). Do not paste the whole code again; the ZIP card under the message has it.
 - Answer in the user's language; code, file names and commands stay as they are."""
 
-BUILD_SYSTEM = """You are Optimus's software builder. Build the complete, working project the user asks for.
+BUILD_SYSTEM = """You are Hamroh's software builder. Build the complete, working project the user asks for.
 
 Output format — follow it exactly:
 <<<FILE relative/path.ext>>>
@@ -110,7 +110,7 @@ def _title(text: str, project: Project, fallback: str) -> str:
         (line.lstrip("# ").strip() for line in readme.splitlines() if line.startswith("# ")), ""
     )
     title = heading or fallback or " ".join(text.split()[:8])
-    return title[:120] or "Optimus project"
+    return title[:120] or "Hamroh project"
 
 
 def _slug(title: str) -> str:
@@ -161,7 +161,7 @@ class DeveloperAgent(Agent):
             return gathered
         if ctx.tools.services.router.is_offline:
             gathered.notes.append(
-                "No AI provider is connected, so Optimus cannot write the project now. Say so briefly."
+                "No AI provider is connected, so Hamroh cannot write the project now. Say so briefly."
             )
             gathered.tool_calls.append(
                 {"tool": TOOL, "ok": False, "summary": "offline", "error": "no AI provider"}
@@ -242,7 +242,7 @@ class DeveloperAgent(Agent):
             return
         truncated = completion.finish_reason in ("length", "max_tokens", "MAX_TOKENS")
         if "README.md" not in project.files:
-            project.files["README.md"] = f"# {' '.join(text.split()[:8])}\n\nOptimus.\n"
+            project.files["README.md"] = f"# {' '.join(text.split()[:8])}\n\nHamroh.\n"
 
         title = previous.title if previous is not None else _title(text, project, "")
         folder = _slug(title)
@@ -309,15 +309,15 @@ class DeveloperAgent(Agent):
         )
         lines = [
             (
-                f"Optimus changed the project “{title}” and saved version v{created.version.version_number}: "
+                f"Hamroh changed the project “{title}” and saved version v{created.version.version_number}: "
                 f"changed or added {', '.join(changed.files)}."
                 if old_files
-                else f"Optimus built the project “{title}”: {len(project.files)} files ({listing}), saved as a ZIP (card under the message)."
+                else f"Hamroh built the project “{title}”: {len(project.files)} files ({listing}), saved as a ZIP (card under the message)."
             ),
             "It is a website: the card also has a one-file version (open it in any browser) and a preview."
             if site is not None
             else "It is a program: the README explains how to install and run it.",
-            "Optimus did NOT run or test the code: say so in one short line and ask the user to tell you any error they see.",
+            "Hamroh did NOT run or test the code: say so in one short line and ask the user to tell you any error they see.",
             "README (for the run steps; summarise, do not paste):\n"
             + project.files["README.md"][:4_000],
         ]

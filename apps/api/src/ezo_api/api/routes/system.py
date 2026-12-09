@@ -257,7 +257,7 @@ DOCUMENT_READER_PROBE_PER_DAY = 10
 
 @router.get("/status/documents", dependencies=limited)
 async def documents_status(services: ServicesDep, user: CurrentUser) -> dict[str, object]:
-    """Who reads PDF/Office/image uploads here: Optimus's isolated worker, iLovePDF, or nobody.
+    """Who reads PDF/Office/image uploads here: Hamroh's isolated worker, iLovePDF, or nobody.
     Calls nothing (free); owner only. Only whether each key is set, never its value."""
     _require_owner(services, user, "see document reader diagnostics")
     settings = services.settings

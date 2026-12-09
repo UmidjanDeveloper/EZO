@@ -85,8 +85,8 @@ async def load_glossary(tools: ToolContext, source: str, target: str) -> list[gl
 def quality_note(report: QualityReport) -> str:
     lines = report.lines()
     if not lines:
-        return "Optimus's checks found no problem (numbers, dates, links, names, glossary terms, paragraphs)."
-    return "Optimus's checks (tell the user; these need a human look):\n" + "\n".join(
+        return "Hamroh's checks found no problem (numbers, dates, links, names, glossary terms, paragraphs)."
+    return "Hamroh's checks (tell the user; these need a human look):\n" + "\n".join(
         f"- {line}" for line in lines
     )
 
@@ -106,7 +106,7 @@ async def run_glossary_action(ctx: GatherContext, gathered: Gathered) -> bool:
     if source == target:
         gathered.notes.append(
             f"The user wants to save the glossary pair “{source_term}” → “{target_term}”, but "
-            "Optimus cannot tell the two languages apart. Nothing was saved. Ask them to name the "
+            "Hamroh cannot tell the two languages apart. Nothing was saved. Ask them to name the "
             "target language, e.g. “Glossariyga qo'sh (inglizcha): «…» → «…»”."
         )
         return True
@@ -148,7 +148,7 @@ async def run_glossary_action(ctx: GatherContext, gathered: Gathered) -> bool:
     )
     gathered.notes.append(
         f"Saved in the user's glossary ({NAMES[source]} → {NAMES[target]}): “{source_term}” → "
-        f"“{target_term}”{' (updated)' if existing else ''}. Optimus will use it in translations "
+        f"“{target_term}”{' (updated)' if existing else ''}. Hamroh will use it in translations "
         "between these languages and check that it was used. It can be edited on the "
         "Translation page."
     )
@@ -175,7 +175,7 @@ async def _document_text(tools: ToolContext, document: KnowledgeDocument) -> str
 
 
 async def _input(ctx: GatherContext) -> _Input | None:
-    """What a script conversion works on: text in the message, an attached file, or Optimus's
+    """What a script conversion works on: text in the message, an attached file, or Hamroh's
     latest Word document in this conversation."""
     text = inline_text(ctx.turn.text)
     if text is not None and not ctx.turn.attachments:
@@ -254,7 +254,7 @@ async def run_translit_action(ctx: GatherContext, gathered: Gathered) -> bool:
             "fidelity": "in_place",
             "script": to,
             "paragraphs_changed": changed,
-            "engine": "Optimus transliteration rules (no AI model)",
+            "engine": "Hamroh transliteration rules (no AI model)",
             "inputs": [source.docx.provenance()],
             "translation_quality": report.summary(),
         }
@@ -290,7 +290,7 @@ async def run_translit_action(ctx: GatherContext, gathered: Gathered) -> bool:
             )
         gathered.artifacts.append(artifact_entry(created))
         gathered.notes.append(
-            f"Optimus converted “{source.title}” to {'Cyrillic' if to == 'cyrillic' else 'Latin'} "
+            f"Hamroh converted “{source.title}” to {'Cyrillic' if to == 'cyrillic' else 'Latin'} "
             f"script IN THE ORIGINAL WORD FILE ({changed} paragraphs; formatting, tables, "
             "headers and footers kept), locally by fixed rules without an AI model. Loanwords "
             "with ц and the soft sign follow a small built-in list; ask the user to proofread "
@@ -312,7 +312,7 @@ async def run_translit_action(ctx: GatherContext, gathered: Gathered) -> bool:
         generation_metadata={
             "action": "transliterate",
             "script": to,
-            "engine": "Optimus transliteration rules (no AI model)",
+            "engine": "Hamroh transliteration rules (no AI model)",
             "layout_kept": False,
         },
         source_references=source.references,
@@ -321,7 +321,7 @@ async def run_translit_action(ctx: GatherContext, gathered: Gathered) -> bool:
     gathered.artifacts.append(artifact_entry(created))
     shown = converted[:NOTE_CHARS]
     gathered.notes.append(
-        f"Optimus converted the text to {'Cyrillic' if to == 'cyrillic' else 'Latin'} script "
+        f"Hamroh converted the text to {'Cyrillic' if to == 'cyrillic' else 'Latin'} script "
         "locally by fixed rules (no AI model) and saved it as a .txt file"
         + (" (the file's layout is not kept: only its text)" if source.document else "")
         + ". Show the result exactly as below, without changing a letter"
@@ -345,7 +345,7 @@ async def run_inline_translation(ctx: GatherContext, gathered: Gathered) -> bool
     plan = translation_plan(ctx.turn.text, text, ctx.turn.language)
     if tools.services.router.is_offline:
         gathered.notes.append(
-            "No AI provider is connected, so Optimus cannot translate now (Uzbek Latin ↔ Cyrillic "
+            "No AI provider is connected, so Hamroh cannot translate now (Uzbek Latin ↔ Cyrillic "
             "conversion still works without one). Nothing was translated; say so plainly."
         )
         return True
@@ -396,7 +396,7 @@ async def run_inline_translation(ctx: GatherContext, gathered: Gathered) -> bool
         gathered.artifacts.append(artifact_entry(created))
     shown = result.text[:NOTE_CHARS]
     gathered.notes.append(
-        f"Optimus translated the user's text from {NAMES.get(plan.source)} into "
+        f"Hamroh translated the user's text from {NAMES.get(plan.source)} into "
         f"{NAMES.get(plan.target)} ({plan.domain} style"
         + (f"; {len(result.terms)} glossary term(s) applied" if result.terms else "")
         + "). Give the translation exactly as below"

@@ -146,7 +146,7 @@ async def list_artifacts(
 async def create_text_artifact(
     body: ArtifactCreateIn, session: SessionDep, user: CurrentUser, services: ServicesDep
 ) -> ArtifactOut:
-    """Save text (for example one of Optimus's answers) as a document artifact."""
+    """Save text (for example one of Hamroh's answers) as a document artifact."""
     project_id, conversation_id = body.project_id, body.conversation_id
     sources: list[dict[str, Any]] = []
     message: Message | None = None

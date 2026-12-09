@@ -6,7 +6,7 @@ import re
 
 from ezo_api.core.text import normalize
 
-# Words ending in -ga that are not people ("menga ayt" is a question to Optimus itself).
+# Words ending in -ga that are not people ("menga ayt" is a question to Hamroh itself).
 _NOT_PEOPLE = (
     "menga|senga|kimga|bizga|sizga|o'zimga|bunga|shunga|nimaga|qachonga|qayerga|ertaga|indinga|"
     "bugunga|keyinga|oxiriga|telegramga|o'zbekchaga|inglizchaga|ruschaga|tiliga|hisobotga"

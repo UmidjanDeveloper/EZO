@@ -241,7 +241,7 @@ void init();
 
 /** Plain-text report: one key per line, nested objects flattened; nothing but numbers and words. */
 function diagnosticsReport(report: Record<string, unknown>): string {
-  const lines: string[] = ["Optimus Windows diagnostics"];
+  const lines: string[] = ["Hamroh Windows diagnostics"];
   const walk = (prefix: string, value: unknown) => {
     if (value && typeof value === "object" && !Array.isArray(value)) {
       for (const [key, inner] of Object.entries(value as Record<string, unknown>)) walk(prefix ? `${prefix}.${key}` : key, inner);

@@ -1,6 +1,6 @@
 """Slide layouts: SlideSpec + Theme → fitted primitives.
 
-Original Optimus layouts. Principles: one message per slide, large type, generous
+Original Hamroh layouts. Principles: one message per slide, large type, generous
 margins (56 pt), a consistent title position, one accent colour at a time,
 minimal text, no decorative clutter. Every text box is fitted with real font
 metrics; anything that still does not fit is flagged for QA, never hidden.
