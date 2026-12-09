@@ -389,7 +389,7 @@ export function VoiceStage({
               : uiLanguage === "uz" ? (status === "unknown" ? "Ovoz tanilmadi — boshqa odam bo‘lishi mumkin." : "Ovozni aniq ajrata olmadim. Yana bir necha soniya gapiring.")
               : uiLanguage === "ru" ? "Не удалось уверенно узнать голос." : "Could not confidently recognize the voice.");
           },
-          onPersistenceError: () => { if (isCurrent()) setProblem(uiLanguage === "uz" ? "Suhbatni saqlab bo‘lmadi. Ulanishni tekshiring; xotiraga yozilganini tasdiqlay olmayman." : uiLanguage === "ru" ? "Не удалось сохранить разговор. Проверьте подключение." : "Could not save the conversation. Check your connection."); },
+          onPersistenceError: (kind) => { if (isCurrent()) setProblem((uiLanguage === "uz" ? "Suhbatni saqlab bo‘lmadi. Ulanishni tekshiring; xotiraga yozilganini tasdiqlay olmayman." : uiLanguage === "ru" ? "Не удалось сохранить разговор. Проверьте подключение." : "Could not save the conversation. Check your connection.") + (kind ? ` (${kind})` : "")); },
           onEnd: (reason, failure, detail) => {
             if (!isCurrent()) return;
             liveRef.current = null;

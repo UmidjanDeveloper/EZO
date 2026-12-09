@@ -97,3 +97,26 @@ export function classifyStartError(error: unknown): { failure: LiveFailure; retr
   if (error instanceof DOMException && error.name === "AbortError") return { failure: "connect-failed", retryable: false };
   return { failure: "connect-failed", retryable: true, detail: error instanceof Error ? error.message : undefined };
 }
+
+/** A save that failed before the server could have written it (busy database, network blip). */
+export function transientSaveError(error: unknown): boolean {
+  if (error instanceof ApiError) return error.status === 429 || error.status === 500 || error.status === 502 || error.status === 503;
+  return error instanceof TypeError; // fetch could not reach the server
+}
+
+/** The kind of a failed save, for the stage notice: never the server's text or any value. */
+export function saveErrorKind(error: unknown): string {
+  if (error instanceof ApiError) return `HTTP ${error.status}`;
+  return error instanceof TypeError ? "network" : "error";
+}
+
+/** Runs a background save, retrying once after a short pause when the failure was transient. */
+export async function saveWithRetry<T>(work: () => Promise<T>, stillWanted: () => boolean, pauseMs = 1_500): Promise<T> {
+  try {
+    return await work();
+  } catch (error) {
+    if (!transientSaveError(error) || !stillWanted()) throw error;
+    await new Promise((resolve) => setTimeout(resolve, pauseMs));
+    return work();
+  }
+}

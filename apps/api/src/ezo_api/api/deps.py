@@ -30,7 +30,13 @@ SessionDep = Annotated[AsyncSession, Depends(get_session)]
 
 
 async def get_current_user(request: Request, services: ServicesDep, session: SessionDep) -> User:
-    return await services.auth.authenticate(request, session)
+    user = await services.auth.authenticate(request, session)
+    # End the sign-in read now: an open transaction keeps its pooled connection checked out
+    # for the whole request, including slow model calls. The serverless pool is tiny, so
+    # one live-voice tool call could hold every connection and time out the next request.
+    if session.in_transaction():
+        await session.commit()
+    return user
 
 
 CurrentUser = Annotated[User, Depends(get_current_user)]

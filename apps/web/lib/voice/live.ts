@@ -28,6 +28,8 @@ import {
   CONNECT_TIMEOUT_MS,
   IDLE_LIMIT_MS,
   providerSupported,
+  saveErrorKind,
+  saveWithRetry,
   type LiveEndReason,
   type LiveEvents,
   type LiveFailure,
@@ -237,21 +239,25 @@ export function startLiveConversation(options: {
     speakerAudio?.clear();
     void queueWork.run(async () => {
         const identity = await verification;
-        return api.realtimeTurn({
-          token: sessionToken,
-          heard,
-          said,
-          tool_used: usedTool,
-          conversation_id: conversationId,
-          language: options.language,
-          speaker_status: identity,
-        });
+        return saveWithRetry(
+          () =>
+            api.realtimeTurn({
+              token: sessionToken,
+              heard,
+              said,
+              tool_used: usedTool,
+              conversation_id: conversationId,
+              language: options.language,
+              speaker_status: identity,
+            }),
+          () => !ended,
+        );
       })
       .then((result) => {
         follow(result.conversation_id);
         if (result.pass_to_tool) passOn(sessionToken, heard);
       })
-      .catch((error) => events.onPersistenceError?.(error instanceof Error ? error.message : String(error)));
+      .catch((error) => events.onPersistenceError?.(saveErrorKind(error)));
   };
 
   // "Umiddan so'ra, nega ishlar sust?" is a Telegram order. When the live model answered it
@@ -301,7 +307,7 @@ export function startLiveConversation(options: {
         return result.output;
       } catch (error) {
         const message = error instanceof Error ? error.message : "unknown error";
-        events.onPersistenceError?.(message);
+        if (!signal.aborted) events.onPersistenceError?.(saveErrorKind(error));
         return `Hamroh javob bera olmadi: ${message}. Bajarildi dema; foydalanuvchiga qisqa ayt.`;
       }
     }).finally(quiet);
