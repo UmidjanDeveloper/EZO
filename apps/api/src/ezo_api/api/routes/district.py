@@ -11,11 +11,12 @@ import uuid
 from datetime import date
 from typing import Any
 
-from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, HTTPException, Response, UploadFile
 from pydantic import BaseModel, Field
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from ezo_api.account import workspace
 from ezo_api.api.deps import CurrentUser, ServicesDep, SessionDep, rate_limit
 from ezo_api.db.models import (
     DistrictAssignment,
@@ -39,6 +40,24 @@ MAX_TABLE_BYTES = 5 * 1024 * 1024
 
 def _fail(exc: district.DistrictError) -> HTTPException:
     return HTTPException(exc.status, detail={"code": exc.code, "message": exc.message})
+
+
+async def _space(session: AsyncSession, user: User) -> uuid.UUID:
+    """Whose projects this user works on (the hokim: the administrator's)."""
+    return await workspace.owner_id(session, user.id)
+
+
+def _manager(user: User) -> None:
+    """Setting projects and their people up is the administrator's job; the hokim reads,
+    asks, warns and sends, but does not reconfigure the hokimiyat's projects."""
+    if workspace.reads_shared(user):
+        raise HTTPException(
+            403,
+            detail={
+                "code": "admin_only",
+                "message": "Projects and their people are set up by the administrator.",
+            },
+        )
 
 
 class ProjectIn(BaseModel):
@@ -175,15 +194,18 @@ async def _validated_source(
 
 @router.get("/channels")
 async def channels(user: CurrentUser, services: ServicesDep) -> dict[str, Any]:
-    """Which delivery channels the server is configured for (no secret is returned)."""
-    from ezo_api.account.entitlements import unlimited
+    """Which delivery channels the server is configured for (no secret is returned), and
+    what this user may do: send warnings (administrator, hokim), set projects up
+    (everyone but the hokim, who works on the administrator's projects)."""
+    from ezo_api.dispatch.service import can_send
 
     settings = services.settings
     return {
         "telegram": bool(settings.telegram_bot_token),
         "sms": bool(settings.eskiz_email and settings.eskiz_password),
         "sms_sender": settings.eskiz_sender if settings.eskiz_email else None,
-        "can_send": unlimited(user, settings.owner_email),
+        "can_send": can_send(user, settings.owner_email),
+        "can_manage": not workspace.reads_shared(user),
     }
 
 
@@ -192,7 +214,7 @@ async def list_projects(
     user: CurrentUser, session: SessionDep, services: ServicesDep
 ) -> list[dict[str, Any]]:
     out = []
-    for row in await district.projects(session, user.id):
+    for row in await district.projects(session, await _space(session, user)):
         summary = await _status_out(session, services, row)
         summary.pop("people")
         out.append({**_project_out(row), "summary": summary})
@@ -203,6 +225,7 @@ async def list_projects(
 async def create_project(
     body: ProjectIn, user: CurrentUser, session: SessionDep, services: ServicesDep
 ) -> dict[str, Any]:
+    _manager(user)
     existing = await session.scalar(
         select(DistrictProject).where(
             DistrictProject.user_id == user.id, DistrictProject.name == body.name.strip()
@@ -238,7 +261,7 @@ async def get_project(
     project_id: uuid.UUID, user: CurrentUser, session: SessionDep, services: ServicesDep
 ) -> dict[str, Any]:
     try:
-        row = await district.project(session, user.id, project_id)
+        row = await district.project(session, await _space(session, user), project_id)
     except district.DistrictError as exc:
         raise _fail(exc) from exc
     progress = await _status_out(session, services, row)
@@ -259,6 +282,7 @@ async def patch_project(
     session: SessionDep,
     services: ServicesDep,
 ) -> dict[str, Any]:
+    _manager(user)
     try:
         row = await district.project(session, user.id, project_id)
     except district.DistrictError as exc:
@@ -278,6 +302,7 @@ async def patch_project(
 
 @router.delete("/projects/{project_id}", status_code=204)
 async def delete_project(project_id: uuid.UUID, user: CurrentUser, session: SessionDep) -> None:
+    _manager(user)
     try:
         row = await district.project(session, user.id, project_id)
     except district.DistrictError as exc:
@@ -294,6 +319,7 @@ async def import_table(
     session: SessionDep,
     file: UploadFile = File(...),  # noqa: B008 (FastAPI dependency declaration)
 ) -> dict[str, Any]:
+    _manager(user)
     try:
         row = await district.project(session, user.id, project_id)
     except district.DistrictError as exc:
@@ -328,7 +354,7 @@ async def sync_project(
     project_id: uuid.UUID, user: CurrentUser, session: SessionDep, services: ServicesDep
 ) -> dict[str, Any]:
     try:
-        row = await district.project(session, user.id, project_id)
+        row = await district.project(session, await _space(session, user), project_id)
     except district.DistrictError as exc:
         raise _fail(exc) from exc
     if row.source_kind != "api":
@@ -346,6 +372,57 @@ async def sync_project(
     }
 
 
+DOCX_MIME = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+
+
+async def _report_file(
+    session: AsyncSession, services: ServicesDep, space: uuid.UUID, rows: list[DistrictProject]
+) -> Response:
+    import asyncio
+    from urllib.parse import quote
+
+    from ezo_api.district import report as project_report
+
+    settings = services.settings
+    title = district.report_title(rows)
+    report = project_report.Report(
+        title=title,
+        sender=await district.organization_name(session, space),
+        today=district.today(settings),
+        parts=await district.report_parts(session, rows, settings),
+    )
+    data = await asyncio.to_thread(project_report.render, report)
+    name = f"{rows[0].name if len(rows) == 1 else 'Loyihalar'} - hisobot.docx"
+    return Response(
+        content=data,
+        media_type=DOCX_MIME,
+        headers={"Content-Disposition": f"attachment; filename*=UTF-8''{quote(name)}"},
+    )
+
+
+@router.get("/report")
+async def report_all(user: CurrentUser, session: SessionDep, services: ServicesDep) -> Response:
+    """A Word report with charts on every active project (numbers as Hamroh holds them)."""
+    space = await _space(session, user)
+    rows = [r for r in await district.projects(session, space) if r.status == "active"]
+    if not rows:
+        raise HTTPException(404, detail={"code": "no_projects", "message": "No active projects."})
+    return await _report_file(session, services, space, rows[:12])
+
+
+@router.get("/projects/{project_id}/report")
+async def report_one(
+    project_id: uuid.UUID, user: CurrentUser, session: SessionDep, services: ServicesDep
+) -> Response:
+    """A Word report with charts on one project."""
+    space = await _space(session, user)
+    try:
+        row = await district.project(session, space, project_id)
+    except district.DistrictError as exc:
+        raise _fail(exc) from exc
+    return await _report_file(session, services, space, [row])
+
+
 @router.put("/projects/{project_id}/progress/{member_id}")
 async def set_progress(
     project_id: uuid.UUID,
@@ -354,6 +431,7 @@ async def set_progress(
     user: CurrentUser,
     session: SessionDep,
 ) -> dict[str, Any]:
+    _manager(user)
     try:
         row = await district.project(session, user.id, project_id)
         person = await district.member(session, user.id, member_id)
@@ -383,7 +461,7 @@ async def set_progress(
 async def list_members(user: CurrentUser, session: SessionDep) -> list[dict[str, Any]]:
     rows = await session.scalars(
         select(DistrictMember)
-        .where(DistrictMember.user_id == user.id)
+        .where(DistrictMember.user_id == await _space(session, user))
         .order_by(DistrictMember.full_name)
     )
     return [_member_out(r) for r in rows]
@@ -403,6 +481,7 @@ async def _check_recipient(
 
 @router.post("/members", status_code=201)
 async def create_member(body: MemberIn, user: CurrentUser, session: SessionDep) -> dict[str, Any]:
+    _manager(user)
     phone = phone_of(body.phone) if body.phone else None
     if body.phone and phone is None:
         raise HTTPException(
@@ -427,6 +506,7 @@ async def create_member(body: MemberIn, user: CurrentUser, session: SessionDep) 
 async def patch_member(
     member_id: uuid.UUID, body: MemberIn, user: CurrentUser, session: SessionDep
 ) -> dict[str, Any]:
+    _manager(user)
     try:
         row = await district.member(session, user.id, member_id)
     except district.DistrictError as exc:
@@ -447,6 +527,7 @@ async def patch_member(
 
 @router.delete("/members/{member_id}", status_code=204)
 async def delete_member(member_id: uuid.UUID, user: CurrentUser, session: SessionDep) -> None:
+    _manager(user)
     try:
         row = await district.member(session, user.id, member_id)
     except district.DistrictError as exc:
@@ -460,7 +541,7 @@ async def delete_member(member_id: uuid.UUID, user: CurrentUser, session: Sessio
 async def list_notices(user: CurrentUser, session: SessionDep) -> list[dict[str, Any]]:
     rows = await session.scalars(
         select(DistrictNotice)
-        .where(DistrictNotice.user_id == user.id)
+        .where(DistrictNotice.user_id == await _space(session, user))
         .order_by(DistrictNotice.created_at.desc())
         .limit(200)
     )
@@ -472,8 +553,9 @@ async def create_notice(
     body: NoticeIn, user: CurrentUser, session: SessionDep, services: ServicesDep
 ) -> dict[str, Any]:
     try:
-        row = await district.project(session, user.id, body.project_id)
-        person = await district.member(session, user.id, body.member_id)
+        space = await _space(session, user)
+        row = await district.project(session, space, body.project_id)
+        person = await district.member(session, space, body.member_id)
     except district.DistrictError as exc:
         raise _fail(exc) from exc
     assignment = await session.scalar(
@@ -505,15 +587,18 @@ async def send_notice(
     session: SessionDep,
     services: ServicesDep,
 ) -> dict[str, Any]:
-    """The approval: only the installation owner may send in the hokimiyat's name."""
-    from ezo_api.account.entitlements import unlimited
+    """The approval: only the administrator or the hokim send in the hokimiyat's name."""
+    from ezo_api.dispatch.service import can_send
 
-    if not unlimited(user, services.settings.owner_email):
+    if not can_send(user, services.settings.owner_email):
         raise HTTPException(
             403,
-            detail={"code": "forbidden", "message": "Only the owner account can send warnings."},
+            detail={
+                "code": "forbidden",
+                "message": "Only the administrator or the hokim can send warnings.",
+            },
         )
-    notice = await _own_notice(session, user.id, notice_id)
+    notice = await _own_notice(session, await _space(session, user), notice_id)
     try:
         await district.send(
             session,
@@ -546,7 +631,7 @@ async def send_notice(
 async def cancel_notice(
     notice_id: uuid.UUID, user: CurrentUser, session: SessionDep
 ) -> dict[str, Any]:
-    notice = await _own_notice(session, user.id, notice_id)
+    notice = await _own_notice(session, await _space(session, user), notice_id)
     if notice.status != "draft":
         raise HTTPException(
             409, detail={"code": "already_handled", "message": f"Already {notice.status}."}

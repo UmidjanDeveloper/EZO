@@ -292,9 +292,12 @@ async def _wants_data_analysis(session: AsyncSession, user_id: uuid.UUID, turn: 
 
 
 async def _names_district_project(session: AsyncSession, user_id: uuid.UUID, text: str) -> bool:
+    from ezo_api.account.workspace import owner_id
+
+    space = await owner_id(session, user_id)  # the hokim asks about the hokimiyat's projects
     names = list(
         await session.scalars(
-            select(DistrictProject.name).where(DistrictProject.user_id == user_id).limit(200)
+            select(DistrictProject.name).where(DistrictProject.user_id == space).limit(200)
         )
     )
     return bool(names) and wants_district(text, names)

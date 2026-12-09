@@ -11,9 +11,10 @@ import type {
   DistrictSummary,
 } from "@ezo/shared";
 import { Button, Card, cn, SelectField, Spinner, TextField } from "@ezo/ui";
-import { AlertTriangle, CheckCircle2, Plus, RefreshCw, Trash2, Upload } from "lucide-react";
+import { AlertTriangle, CheckCircle2, FileText, Plus, RefreshCw, Trash2, Upload } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { api } from "@/lib/api";
+import { saveBlob } from "@/lib/download";
 import { jarvisCall } from "@/lib/jarvis-api";
 import { useI18n } from "@/lib/i18n/context";
 import { PageFrame } from "../pages/PageFrame";
@@ -72,11 +73,22 @@ export function DistrictPage() {
     void Promise.resolve().then(reload);
   }, [reload]);
 
+  const canManage = channels?.can_manage ?? true;
+
   return (
     <PageFrame title={t.title} subtitle={t.subtitle}>
       {error ? <p className="mb-4 text-sm text-danger">{error}</p> : null}
       {channels ? <Channels channels={channels} /> : null}
-      <NewProject onCreated={(id) => { setSelected(id); void reload(); }} />
+      {canManage ? (
+        <NewProject onCreated={(id) => { setSelected(id); void reload(); }} />
+      ) : (
+        <p className="mt-4 text-sm text-ink-muted" data-testid="district-shared">{t.sharedHint}</p>
+      )}
+      {projects && projects.length > 1 ? (
+        <div className="mt-4">
+          <ReportButton label={t.reportAll} />
+        </div>
+      ) : null}
       {projects === null ? (
         <Spinner label={m.common.loading} />
       ) : projects.length === 0 ? (
@@ -119,6 +131,7 @@ export function DistrictPage() {
               key={selected}
               id={selected}
               canSend={channels?.can_send ?? false}
+              canManage={canManage}
               onChanged={() => void reload()}
               onDeleted={() => { setSelected(null); void reload(); }}
             />
@@ -211,14 +224,45 @@ function NewProject({ onCreated }: { onCreated: (id: string) => void }) {
   );
 }
 
+/** Downloads a Word report with charts (one project, or every active one without an id). */
+function ReportButton({ id, label }: { id?: string; label: string }) {
+  const { m } = useI18n();
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState<string | null>(null);
+  return (
+    <span className="inline-flex items-center gap-2">
+      <Button
+        size="sm"
+        variant="secondary"
+        disabled={busy}
+        data-testid="district-report"
+        onClick={() => {
+          setBusy(true);
+          setFailed(null);
+          void api
+            .districtReport(id)
+            .then(({ blob, filename }) => saveBlob(blob, filename))
+            .catch((e: unknown) => setFailed(e instanceof Error ? e.message : String(e)))
+            .finally(() => setBusy(false));
+        }}
+      >
+        <FileText size={14} /> {busy ? m.district.reportBusy : label}
+      </Button>
+      {failed ? <span className="text-xs text-danger">{failed}</span> : null}
+    </span>
+  );
+}
+
 function ProjectDetail({
   id,
   canSend,
+  canManage,
   onChanged,
   onDeleted,
 }: {
   id: string;
   canSend: boolean;
+  canManage: boolean;
   onChanged: () => void;
   onDeleted: () => void;
 }) {
@@ -265,6 +309,8 @@ function ProjectDetail({
           )}
         </div>
         <div className="flex flex-wrap gap-2">
+          <ReportButton id={id} label={t.report} />
+          {canManage ? (
           <label className={cn("inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-line px-3 py-1.5 text-sm hover:bg-surface-2", busy && "opacity-50")} title={t.importHint}>
             <Upload size={14} /> {t.importTable}
             <input
@@ -283,6 +329,7 @@ function ProjectDetail({
               }}
             />
           </label>
+          ) : null}
           {project.source_kind === "api" ? (
             <Button
               size="sm"
@@ -299,17 +346,19 @@ function ProjectDetail({
               <RefreshCw size={14} /> {t.sync}
             </Button>
           ) : null}
-          <Button
-            size="sm"
-            variant="ghost"
-            className="text-danger"
-            onClick={() => {
-              if (!window.confirm(f(t.confirmDelete, { name: project.name }))) return;
-              void api.deleteDistrictProject(id).then(onDeleted);
-            }}
-          >
-            <Trash2 size={14} /> {t.delete}
-          </Button>
+          {canManage ? (
+            <Button
+              size="sm"
+              variant="ghost"
+              className="text-danger"
+              onClick={() => {
+                if (!window.confirm(f(t.confirmDelete, { name: project.name }))) return;
+                void api.deleteDistrictProject(id).then(onDeleted);
+              }}
+            >
+              <Trash2 size={14} /> {t.delete}
+            </Button>
+          ) : null}
         </div>
       </div>
       {project.last_sync_error ? (
@@ -371,8 +420,12 @@ function ProjectDetail({
       {drafts.map((n) => (
         <NoticeCard key={n.id} notice={n} canSend={canSend} onChanged={onChanged} />
       ))}
-      <SourceForm project={project} onSaved={(text) => { setMessage(text); load(); onChanged(); }} />
-      <Contacts onSaved={() => onChanged()} />
+      {canManage ? (
+        <>
+          <SourceForm project={project} onSaved={(text) => { setMessage(text); load(); onChanged(); }} />
+          <Contacts onSaved={() => onChanged()} />
+        </>
+      ) : null}
     </Card>
   );
 }

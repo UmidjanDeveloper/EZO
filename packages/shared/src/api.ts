@@ -303,6 +303,9 @@ export function createApiClient(options: ApiClientOptions) {
     // District center (Tuman markazi)
     districtChannels: () => request<DistrictChannels>("/api/district/channels"),
     districtProjects: () => request<DistrictProject[]>("/api/district/projects"),
+    /** A Word report with charts: one project, or every active project without an id. */
+    districtReport: (id?: string) =>
+      fetchFile(id ? `/api/district/projects/${id}/report` : "/api/district/report"),
     districtProject: (id: string) =>
       request<{ project: DistrictProject; summary: DistrictSummary; people: DistrictPerson[]; snapshot?: DistrictSnapshot | null }>(
         `/api/district/projects/${id}`,
