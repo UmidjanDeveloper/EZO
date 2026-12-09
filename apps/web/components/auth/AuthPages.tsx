@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { api, storedToken } from "@/lib/api";
 import { useI18n } from "@/lib/i18n/context";
-import { HamrohLogo } from "../brand/EzoLogo";
+import { EzoLogo, HamrohLogo } from "../brand/EzoLogo";
 
 function Frame({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -89,6 +89,35 @@ export function JoinPage() {
   );
 }
 
+function SignInLayout({ title, children }: { title: string; children: React.ReactNode }) {
+  const { m } = useI18n();
+  return (
+    <div className="flex min-h-full flex-col">
+      <main className="mx-auto grid w-full max-w-5xl flex-1 items-center px-4 py-8 sm:px-8 sm:py-14">
+        <div className="grid overflow-hidden rounded-2xl border border-line bg-surface shadow-[0_18px_60px_-38px_#0c274766] md:grid-cols-[1.1fr_1fr]">
+          <div className="flex flex-col justify-between gap-7 bg-[#12273f] px-6 py-6 text-white sm:px-9 md:min-h-[26rem] md:gap-12 md:px-11 md:py-10">
+            <div className="flex items-center gap-3">
+              <span aria-hidden="true"><EzoLogo size={40} /></span>
+              <span className="text-xl font-semibold tracking-tight">Hamroh</span>
+            </div>
+            <p className="max-w-xs text-lg font-medium leading-snug text-[#dbe7f3] md:text-3xl">
+              {m.auth.workspaceLead}
+            </p>
+            <div className="hidden h-px bg-white/15 md:block" aria-hidden="true" />
+          </div>
+          <div className="flex flex-col justify-center px-6 py-7 sm:px-9 md:px-11 md:py-10">
+            <h1 className="mb-6 text-2xl font-semibold tracking-tight text-ink">{title}</h1>
+            {children}
+          </div>
+        </div>
+      </main>
+      <footer className="px-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] text-center text-xs font-medium text-ink-muted">
+        made by Umidjon Zoxiddinovich
+      </footer>
+    </div>
+  );
+}
+
 /** /login: everyone (admin, hokim, xodim) signs in with email and password. */
 export function LoginPage() {
   const { m } = useI18n();
@@ -98,11 +127,10 @@ export function LoginPage() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   return (
-    <Frame title={t.loginTitle}>
-      <p className="mb-4 text-sm text-ink-muted">{t.loginLead}</p>
+    <SignInLayout title={t.loginTitle}>
       {error ? <p className="mb-3 text-sm text-danger" role="alert">{error}</p> : null}
       <form
-        className="flex flex-col gap-3"
+        className="flex flex-col gap-4"
         onSubmit={(e) => {
           e.preventDefault();
           setBusy(true);
@@ -116,9 +144,14 @@ export function LoginPage() {
       >
         <TextField label={t.email} type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} required data-testid="login-email" />
         <TextField label={t.loginPassword} type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required data-testid="login-password" />
-        <Button type="submit" disabled={busy} data-testid="login-submit">
+        <button
+          type="submit"
+          disabled={busy}
+          data-testid="login-submit"
+          className="mt-1 min-h-11 rounded-lg bg-[#183454] px-4 text-sm font-semibold text-white transition-colors hover:bg-[#244b72] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#466e99] disabled:cursor-wait disabled:opacity-70"
+        >
           {t.login}
-        </Button>
+        </button>
       </form>
       <Footer>
         <p>
@@ -131,7 +164,7 @@ export function LoginPage() {
           {t.forgot}
         </Link>
       </Footer>
-    </Frame>
+    </SignInLayout>
   );
 }
 
