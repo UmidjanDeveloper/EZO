@@ -10,7 +10,7 @@ import { useI18n } from "@/lib/i18n/context";
 import { jarvisCall, type JarvisRecipient } from "@/lib/jarvis-api";
 import { PageFrame } from "../pages/PageFrame";
 
-const KINDS: ScheduleKind[] = ["weekly_report", "monthly_report", "deadline_digest", "district_sync", "lexuz_recheck"];
+const KINDS: ScheduleKind[] = ["morning_brief", "weekly_report", "monthly_report", "deadline_digest", "district_sync", "lexuz_recheck"];
 
 const stamp = (iso: string | null) => (iso ? new Date(iso).toLocaleString(undefined, { dateStyle: "short", timeStyle: "short" }) : "—");
 

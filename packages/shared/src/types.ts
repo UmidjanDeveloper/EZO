@@ -1022,6 +1022,8 @@ export interface DistrictChannels {
   sms: boolean;
   sms_sender: string | null;
   can_send: boolean;
+  /** False for the hokim: projects are set up by the administrator. */
+  can_manage?: boolean;
 }
 
 // --- Devonxona (office) -----------------------------------------------------------------
@@ -1142,7 +1144,7 @@ export interface DecisionWatchInfo {
   last_error: string;
 }
 
-export type ScheduleKind = "weekly_report" | "monthly_report" | "deadline_digest" | "district_sync" | "lexuz_recheck";
+export type ScheduleKind = "weekly_report" | "monthly_report" | "deadline_digest" | "district_sync" | "lexuz_recheck" | "morning_brief";
 
 export interface ScheduledJobInfo {
   id: string;

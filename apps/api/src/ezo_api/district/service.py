@@ -390,6 +390,19 @@ async def sender_name(db: AsyncSession, user_id: uuid.UUID) -> str:
     return "Tuman hokimligi"
 
 
+async def organization_name(db: AsyncSession, user_id: uuid.UUID) -> str:
+    """The organisation's own name for a document heading ("Xatirchi tumani hokimligi")."""
+    profile = await db.scalar(
+        select(OrganizationProfile)
+        .where(OrganizationProfile.user_id == user_id)
+        .order_by(OrganizationProfile.is_default.desc(), OrganizationProfile.created_at)
+        .limit(1)
+    )
+    if profile is not None and profile.name:
+        return profile.name[:160]
+    return "Tuman hokimligi"
+
+
 def notice_text(
     *,
     name: str,
@@ -555,3 +568,37 @@ def notice_out(notice: DistrictNotice) -> dict[str, Any]:
         "results": notice.results,
         "created_at": notice.created_at.astimezone(UTC).isoformat() if notice.created_at else None,
     }
+
+
+# --- Word report ---------------------------------------------------------------------------
+
+
+async def report_parts(
+    db: AsyncSession, rows: list[DistrictProject], settings: Settings
+) -> list[Any]:
+    """Each project's numbers for the Word report (read times in the district's time zone)."""
+    from ezo_api.district.report import ProjectPart
+
+    zone = ZoneInfo(settings.timezone)
+    parts = []
+    for row in rows:
+        plan = None if row.snapshot is not None else await status(db, row, settings)
+        parts.append(
+            ProjectPart(
+                name=row.name,
+                responsible_org=row.responsible_org,
+                deadline=row.deadline,
+                read_at=row.last_sync_at.astimezone(zone) if row.last_sync_at else None,
+                read_error=row.last_sync_error,
+                snapshot=row.snapshot,
+                status=plan,
+                unit=row.unit,
+            )
+        )
+    return parts
+
+
+def report_title(rows: list[DistrictProject]) -> str:
+    if len(rows) == 1:
+        return f"«{rows[0].name}» loyihasi bo'yicha hisobot"
+    return "Hokimiyat loyihalari bo'yicha hisobot"

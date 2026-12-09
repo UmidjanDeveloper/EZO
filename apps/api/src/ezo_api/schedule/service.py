@@ -7,6 +7,9 @@ What a job does is fixed per kind; none of them messages other people.
 - deadline_digest — appeals and tasks that are overdue or due within 3 days
 - district_sync — read every district project that has an official API, then the totals
 - lexuz_recheck — re-read the hokimiyat set of laws on LEX.UZ (in the background)
+- morning_brief — every hokimiyat project in a few lines, sent to the hokim's report chat
+
+Jobs a hokim creates read the administrator's projects (one hokimiyat, one workspace).
 """
 
 from __future__ import annotations
@@ -33,6 +36,7 @@ KIND_TITLES = {
     "deadline_digest": "Muddatlar bo‘yicha eslatma",
     "district_sync": "Tuman loyihalarini yangilash",
     "lexuz_recheck": "LEX.UZ hujjatlarini qayta tekshirish",
+    "morning_brief": "Ertalabki xulosa",
 }
 
 
@@ -67,8 +71,11 @@ async def create_job(
     if kind not in KIND_TITLES:
         raise ScheduleError("bad_kind", "Unknown job kind.")
     if notify_recipient_id is not None:
+        from ezo_api.account.workspace import owner_id
+
         recipient = await db.get(TelegramRecipient, notify_recipient_id)
-        if recipient is None or recipient.user_id != user_id or recipient.status != "verified":
+        books = {user_id, await owner_id(db, user_id)}
+        if recipient is None or recipient.user_id not in books or recipient.status != "verified":
             raise ScheduleError("recipient_not_linked", "That Telegram chat is not linked.")
     existing = await db.scalar(
         select(ScheduledJob).where(
@@ -156,6 +163,21 @@ async def claim_due(db: AsyncSession, now: datetime, limit: int = 5) -> list[uui
     return claimed
 
 
+async def _space(db: AsyncSession, job: ScheduledJob) -> uuid.UUID:
+    from ezo_api.account.workspace import owner_id
+
+    return await owner_id(db, job.user_id)
+
+
+async def _brief(db: AsyncSession, services: Any, job: ScheduledJob) -> Outcome:
+    from ezo_api.district.brief import compose
+
+    params = dict(job.params or {})
+    brief = await compose(db, services, await _space(db, job), previous=params.get("last"))
+    job.params = {**params, "last": brief.values}  # tomorrow's "what changed"
+    return Outcome(brief.text)
+
+
 async def _report(db: AsyncSession, services: Any, job: ScheduledJob, monthly: bool) -> Outcome:
     from ezo_api.chancery import service as office
     from ezo_api.district import service as district
@@ -164,7 +186,7 @@ async def _report(db: AsyncSession, services: Any, job: ScheduledJob, monthly: b
     on = office.today(services.settings.timezone)
     start = on - timedelta(days=30 if monthly else 7)
     lines = []
-    for project in await district.projects(db, job.user_id):
+    for project in await district.projects(db, await _space(db, job)):
         if project.status != "active":
             continue
         status = await district.status(db, project, services.settings)
@@ -230,7 +252,7 @@ async def _district_sync(db: AsyncSession, services: Any, job: ScheduledJob) -> 
     from ezo_api.district import service as district
 
     lines: list[str] = []
-    for project in await district.projects(db, job.user_id):
+    for project in await district.projects(db, await _space(db, job)):
         if project.status != "active":
             continue
         note = ""
@@ -276,26 +298,49 @@ async def execute(db: AsyncSession, services: Any, job: ScheduledJob) -> Outcome
         return await _digest(db, services, job)
     if job.kind == "district_sync":
         return await _district_sync(db, services, job)
+    if job.kind == "morning_brief":
+        return await _brief(db, services, job)
     return await _lexuz(db, services, job)
 
 
+async def _chats(db: AsyncSession, job: ScheduledJob) -> list[str]:
+    """Where a job's result goes: its chosen chat; a morning brief without one goes to the
+    chats marked "receives reports" (the hokim's own) on the hokimiyat's staff list."""
+    if job.notify_recipient_id is not None:
+        recipient = await db.get(TelegramRecipient, job.notify_recipient_id)
+        ok = recipient is not None and recipient.status == "verified" and recipient.chat_id
+        return [recipient.chat_id] if ok and recipient and recipient.chat_id else []
+    if job.kind != "morning_brief":
+        return []
+    rows = await db.scalars(
+        select(TelegramRecipient).where(
+            TelegramRecipient.user_id == await _space(db, job),
+            TelegramRecipient.status == "verified",
+            TelegramRecipient.receives_reports.is_(True),
+        )
+    )
+    return [r.chat_id for r in rows if r.chat_id]
+
+
 async def _notify(db: AsyncSession, services: Any, job: ScheduledJob, text: str) -> bool:
-    if job.notify_recipient_id is None or services.settings.telegram_bot_token is None:
+    if services.settings.telegram_bot_token is None:
         return False
-    recipient = await db.get(TelegramRecipient, job.notify_recipient_id)
-    if recipient is None or recipient.status != "verified" or not recipient.chat_id:
+    chats = await _chats(db, job)
+    if not chats:
         return False
     from ezo_api.jarvis.telegram import TelegramClient, TelegramError, send_text
 
     client = getattr(services, "district_telegram", None) or TelegramClient(
         services.settings.telegram_bot_token.get_secret_value()
     )
-    try:
-        await send_text(client, recipient.chat_id, f"Hamroh — {job.title}\n\n{text}")
-    except TelegramError as exc:
-        logger.warning("Scheduled job %s: Telegram delivery failed: %s", job.id, exc.message)
-        return False
-    return True
+    sent = False
+    for chat_id in chats:
+        try:
+            await send_text(client, chat_id, f"Hamroh — {job.title}\n\n{text}")
+            sent = True
+        except TelegramError as exc:
+            logger.warning("Scheduled job %s: Telegram delivery failed: %s", job.id, exc.message)
+    return sent
 
 
 async def run_job(services: Any, job_id: uuid.UUID, *, manual: bool = False) -> ScheduledRun | None:

@@ -20,7 +20,12 @@ router = APIRouter(
 )
 
 Kind = Literal[
-    "weekly_report", "monthly_report", "deadline_digest", "district_sync", "lexuz_recheck"
+    "weekly_report",
+    "monthly_report",
+    "deadline_digest",
+    "district_sync",
+    "lexuz_recheck",
+    "morning_brief",
 ]
 
 

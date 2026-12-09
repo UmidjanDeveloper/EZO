@@ -118,16 +118,9 @@ def can_send(user: User | None, owner_email: str) -> bool:
 async def book_owner(db: AsyncSession, user_id: uuid.UUID) -> uuid.UUID:
     """Whose contact list a sender uses. There is one staff list, kept by the administrator;
     the hokim sends to the same people. Everyone else keeps their own."""
-    user = await db.get(User, user_id)
-    if user is None or user.role != "hokim":
-        return user_id
-    admin = await db.scalar(
-        select(User.id)
-        .where(User.role == "super_admin", User.status == "active")
-        .order_by(User.created_at)
-        .limit(1)
-    )
-    return admin or user_id
+    from ezo_api.account.workspace import owner_id
+
+    return await owner_id(db, user_id)
 
 
 def _tokens(text: str) -> list[str]:

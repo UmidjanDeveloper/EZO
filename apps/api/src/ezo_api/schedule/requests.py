@@ -35,6 +35,11 @@ LIST = re.compile(
 STOP = re.compile(r"(to'xtat|o'chir|bekor\s+qil|stop|cancel|disable|отключи|останови|отмени)")
 _KINDS: tuple[tuple[str, str], ...] = (
     (
+        "morning_brief",
+        r"ertalabki\s+(xulosa|brif|ma'lumot|hisobot)|(kunlik|har\s+kuni\s+ertalab).{0,60}xulosa|"
+        r"morning\s+brief|daily\s+brief|утренн\w*\s+(сводк|брифинг|отч)",
+    ),
+    (
         "monthly_report",
         r"oylik\s+hisobot|monthly\s+report|месячн\w*\s+отч[её]т|ежемесячн\w*\s+отч[её]т",
     ),

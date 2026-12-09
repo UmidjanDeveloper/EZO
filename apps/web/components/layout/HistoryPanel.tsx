@@ -142,6 +142,23 @@ export function HistoryPanel({ onNavigate, onClose }: { onNavigate?: () => void;
         {m.common.newChat}
       </Link>
 
+      {!showsToolBar(role) && canSee(role, "/district") ? (
+        // The hokim has no tool row: the hokimiyat's projects stay one click away.
+        <Link
+          href="/district"
+          onClick={onNavigate}
+          aria-current={pathname.startsWith("/district") ? "page" : undefined}
+          className={cn(
+            "flex h-10 items-center gap-2 rounded-xl border border-line bg-surface px-3 text-sm font-medium transition-colors hover:border-accent/50",
+            pathname.startsWith("/district") && "border-accent/50",
+          )}
+          data-testid="hokim-projects"
+        >
+          <Landmark size={16} className="text-accent" />
+          {m.nav.district}
+        </Link>
+      ) : null}
+
       <div className="min-h-0 flex-1 overflow-y-auto">
         {conversations.length === 0 ? (
           <>
