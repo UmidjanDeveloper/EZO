@@ -1,6 +1,7 @@
 "use client";
 
 import { Button, Card, TextField } from "@ezo/ui";
+import { ArrowRight } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { api, storedToken } from "@/lib/api";
@@ -93,22 +94,21 @@ function SignInLayout({ title, children }: { title: string; children: React.Reac
   const { m } = useI18n();
   return (
     <div className="flex min-h-full flex-col">
-      <main className="mx-auto grid w-full max-w-5xl flex-1 items-center px-4 py-8 sm:px-8 sm:py-14">
-        <div className="grid overflow-hidden rounded-2xl border border-line bg-surface shadow-[0_18px_60px_-38px_#0c274766] md:grid-cols-[1.1fr_1fr]">
-          <div className="flex flex-col justify-between gap-7 bg-[#12273f] px-6 py-6 text-white sm:px-9 md:min-h-[26rem] md:gap-12 md:px-11 md:py-10">
-            <div className="flex items-center gap-3">
-              <span aria-hidden="true"><EzoLogo size={40} /></span>
-              <span className="text-xl font-semibold tracking-tight">Hamroh</span>
-            </div>
-            <p className="max-w-xs text-lg font-medium leading-snug text-[#dbe7f3] md:text-3xl">
-              {m.auth.workspaceLead}
-            </p>
-            <div className="hidden h-px bg-white/15 md:block" aria-hidden="true" />
-          </div>
-          <div className="flex flex-col justify-center px-6 py-7 sm:px-9 md:px-11 md:py-10">
-            <h1 className="mb-6 text-2xl font-semibold tracking-tight text-ink">{title}</h1>
+      <main className="relative isolate grid w-full flex-1 place-items-center px-4 py-8 sm:py-12">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_50%_18%,rgba(63,142,173,.16),transparent_60%)]"
+        />
+        <div className="w-full max-w-[420px]">
+          <header className="mb-6 flex flex-col items-center gap-3 text-center">
+            <span aria-hidden="true"><EzoLogo size={48} /></span>
+            <p className="text-3xl font-semibold tracking-tight text-ink">Hamroh</p>
+            <p className="max-w-[32ch] text-sm leading-relaxed text-ink-muted">{m.auth.workspaceLead}</p>
+          </header>
+          <section aria-labelledby="hamroh-login-title" className="rounded-2xl border border-line bg-surface px-5 py-6 shadow-[0_12px_40px_-26px_#12365266] sm:p-8">
+            <h1 id="hamroh-login-title" className="mb-5 text-xl font-semibold tracking-tight text-ink">{title}</h1>
             {children}
-          </div>
+          </section>
         </div>
       </main>
       <footer className="px-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] text-center text-xs font-medium text-ink-muted">
@@ -142,15 +142,16 @@ export function LoginPage() {
             .finally(() => setBusy(false));
         }}
       >
-        <TextField label={t.email} type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} required data-testid="login-email" />
-        <TextField label={t.loginPassword} type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required data-testid="login-password" />
+        <TextField label={t.email} type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} required className="h-11 bg-bg" data-testid="login-email" />
+        <TextField label={t.loginPassword} type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required className="h-11 bg-bg" data-testid="login-password" />
         <button
           type="submit"
           disabled={busy}
           data-testid="login-submit"
-          className="mt-1 min-h-11 rounded-lg bg-[#183454] px-4 text-sm font-semibold text-white transition-colors hover:bg-[#244b72] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#466e99] disabled:cursor-wait disabled:opacity-70"
+          className="relative mt-1 grid min-h-11 place-items-center rounded-xl bg-[#173654] px-10 text-sm font-semibold text-white transition-colors hover:bg-[#244b72] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#466e99] disabled:cursor-wait disabled:opacity-70"
         >
           {t.login}
+          <ArrowRight aria-hidden="true" className="absolute right-4 size-4" />
         </button>
       </form>
       <Footer>
