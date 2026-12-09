@@ -100,6 +100,15 @@ NO_SOURCES_NOTE = (
     "(EZO_OFFICIAL_SOURCES=lexuz in .env, after reviewing its terms); then Hamroh reads the core "
     "acts (“hokimiyat uchun asosiy qonunlarni o‘rgan”) and any act a question names."
 )
+NO_ACT_NAMED_NOTE = (
+    "LEX.UZ is connected: Hamroh reads acts from it live. This question named no act Hamroh "
+    "could find (no LEX.UZ link, official number or exact title), and no act has been read into "
+    "this installation yet, so no official text was consulted. Say this plainly and do NOT say "
+    "LEX.UZ is unavailable or not connected. Do not state document numbers, dates or article "
+    "contents from memory. Ask which act is meant (its LEX.UZ link or exact title); for the "
+    "newest acts offer «yangi qarorlarni tekshir», and for the hokimiyat's core laws offer "
+    "«hokimiyat uchun asosiy qonunlarni o‘rgan»."
+)
 UNKNOWN_NUMBER_NOTE = (
     "The user named the official number {number}. None of the acts Hamroh has read has this "
     "number, and LEX.UZ cannot be searched by number. Say so plainly, do not guess which act "
@@ -154,8 +163,11 @@ class LegalResearchAgent(Agent):
             gathered.notes.append("LEX.UZ live import is disabled on this server.")
         if not await official_knowledge_ids(tools.session, tools.user_id, include_outdated=True):
             number = act_number(text)
-            if number and "lexuz" in tools.services.settings.official_sources:
+            lexuz = "lexuz" in tools.services.settings.official_sources
+            if number and lexuz:
                 gathered.notes.append(UNKNOWN_NUMBER_NOTE.format(number=number))
+            elif lexuz:
+                gathered.notes.append(NO_ACT_NAMED_NOTE)
             else:
                 gathered.notes.append(NO_SOURCES_NOTE)
             return gathered

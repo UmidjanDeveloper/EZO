@@ -72,7 +72,9 @@ async def test_without_official_documents_ezo_says_so(
     events = await stream_chat(legal.client, message="Mehnat kodeksida taʼtil necha kun?")
     meta = events[0][1]
     assert meta["agent"] == "legal_research" and meta["requested_agent_available"] is True
-    assert "No synchronized official legal documents" in system_of(fake_anthropic)
+    # LEX.UZ is on here: Hamroh must not claim it is unavailable, only that no act was read.
+    assert "LEX.UZ is connected" in system_of(fake_anthropic)
+    assert "No synchronized official legal documents" not in system_of(fake_anthropic)
     # The question names a code, so Hamroh looked for it on LEX.UZ (found nothing here) —
     # one search, never a crawl.
     assert legal.site.log == ["/robots.txt", "/search/nat"]
