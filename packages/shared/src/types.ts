@@ -1144,7 +1144,7 @@ export interface DecisionWatchInfo {
   last_error: string;
 }
 
-export type ScheduleKind = "weekly_report" | "monthly_report" | "deadline_digest" | "district_sync" | "lexuz_recheck";
+export type ScheduleKind = "weekly_report" | "monthly_report" | "deadline_digest" | "district_sync" | "lexuz_recheck" | "morning_brief";
 
 export interface ScheduledJobInfo {
   id: string;

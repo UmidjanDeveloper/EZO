@@ -4,8 +4,11 @@ gets a Word report with charts; setting projects up stays with the administrator
 from __future__ import annotations
 
 import io
+import time
 from typing import Any
+from urllib.parse import unquote_plus
 
+import httpx
 import pytest
 from docx import Document
 from httpx import ASGITransport, AsyncClient
@@ -63,14 +66,50 @@ def test_each_table_gets_the_chart_that_fits_it() -> None:
     assert report.table_chart({"name": "Bo'sh", "columns": ["A"], "rows": []}) is None
 
 
+async def _accounts(api: AsyncClient, setup_key: str) -> tuple[dict[str, str], dict[str, str]]:
+    """The administrator (owner setup) and an approved hokim, each with a bearer header."""
+    from tests.integration.test_roles_signup import ADMIN_PASS, STAFF_PASS
+
+    admin = await api.post(
+        "/api/auth/owner-setup", json={"setup_key": setup_key, "password": ADMIN_PASS}
+    )
+    as_admin = {"Authorization": f"Bearer {admin.json()['token']}"}
+    await api.post(
+        "/api/auth/signup",
+        json={"email": "hokim@x.uz", "display_name": "Hokim Aka", "password": STAFF_PASS},
+    )
+    users = (await api.get("/api/admin/users", headers=as_admin)).json()
+    hokim_id = next(u["id"] for u in users if u["email"] == "hokim@x.uz")
+    made = await api.patch(
+        f"/api/admin/users/{hokim_id}", json={"status": "active", "role": "hokim"},
+        headers=as_admin,
+    )  # fmt: skip
+    assert made.status_code == 200, made.text
+    login = await api.post("/api/auth/login", json={"email": "hokim@x.uz", "password": STAFF_PASS})
+    return as_admin, {"Authorization": f"Bearer {login.json()['token']}"}
+
+
+async def _connect(api: AsyncClient, as_admin: dict[str, str]) -> dict[str, Any]:
+    """The administrator connects the platform once and reads it."""
+    created = await api.post(
+        "/api/district/projects",
+        json={"name": "Xatirchi bandlik", "aliases": ["bandlik"], "source_kind": "api",
+              "source": SOURCE},
+        headers=as_admin,
+    )  # fmt: skip
+    assert created.status_code == 201, created.text
+    project: dict[str, Any] = created.json()
+    synced = await api.post(f"/api/district/projects/{project['id']}/sync", headers=as_admin)
+    assert synced.json()["ok"] is True
+    return project
+
+
 async def test_the_hokim_sees_asks_and_gets_a_word_report_but_cannot_set_up(
     database_url: str,
     providers: dict[str, ModelProvider],
     fake_anthropic: FakeProvider,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from tests.integration.test_roles_signup import ADMIN_PASS, STAFF_PASS
-
     monkeypatch.setenv("EZO_DISTRICT_API_TOKEN_XATIRCHI", "platform-key-456")
     web = FakeWeb()
     stats = {**PLATFORM_STATS, "jadvallar": [*PLATFORM_STATS["jadvallar"], DAILY, SHARES]}
@@ -79,38 +118,8 @@ async def test_the_hokim_sees_asks_and_gets_a_word_report_but_cannot_set_up(
     settings = make_settings(database_url, EZO_AUTH_MODE="token", EZO_API_TOKEN=setup_key)
     app = create_app(settings, providers=providers, fetcher=web.fetcher())
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://t") as api:
-        admin = await api.post(
-            "/api/auth/owner-setup", json={"setup_key": setup_key, "password": ADMIN_PASS}
-        )
-        as_admin = {"Authorization": f"Bearer {admin.json()['token']}"}
-        await api.post(
-            "/api/auth/signup",
-            json={"email": "hokim@x.uz", "display_name": "Hokim Aka", "password": STAFF_PASS},
-        )
-        users = (await api.get("/api/admin/users", headers=as_admin)).json()
-        hokim_id = next(u["id"] for u in users if u["email"] == "hokim@x.uz")
-        made = await api.patch(
-            f"/api/admin/users/{hokim_id}",
-            json={"status": "active", "role": "hokim"},
-            headers=as_admin,
-        )
-        assert made.status_code == 200, made.text
-        login = await api.post(
-            "/api/auth/login", json={"email": "hokim@x.uz", "password": STAFF_PASS}
-        )
-        as_hokim = {"Authorization": f"Bearer {login.json()['token']}"}
-
-        # The administrator connects the platform once.
-        created = await api.post(
-            "/api/district/projects",
-            json={"name": "Xatirchi bandlik", "aliases": ["bandlik"], "source_kind": "api",
-                  "source": SOURCE},
-            headers=as_admin,
-        )  # fmt: skip
-        assert created.status_code == 201, created.text
-        project = created.json()
-        synced = await api.post(f"/api/district/projects/{project['id']}/sync", headers=as_admin)
-        assert synced.json()["ok"] is True
+        as_admin, as_hokim = await _accounts(api, setup_key)
+        project = await _connect(api, as_admin)
 
         # The hokim sees the same project and its numbers ...
         listed = (await api.get("/api/district/projects", headers=as_hokim)).json()
@@ -178,4 +187,84 @@ async def test_the_hokim_sees_asks_and_gets_a_word_report_but_cannot_set_up(
         ).content
         assert data[:2] == b"PK"
         assert "Qisqacha tahlil" in "\n".join(p.text for p in Document(io.BytesIO(data)).paragraphs)
+    await app.state.services.db.dispose()
+
+
+def test_a_morning_brief_is_asked_for_in_plain_words() -> None:
+    from ezo_api.schedule.requests import parse, wants_schedule
+
+    asked = parse("Har kuni ertalab soat 8 da loyihalar bo'yicha xulosa yubor")
+    assert (asked.kind, asked.weekdays, asked.at_time) == ("morning_brief", "", "08:00")
+    assert parse("Ish kunlari ertalabki xulosani telegramga yubor").kind == "morning_brief"
+    assert wants_schedule("Har kuni ertalab loyihalar bo'yicha xulosa yubor")
+
+
+async def test_the_morning_brief_reaches_the_hokims_chat_with_what_changed(
+    database_url: str,
+    providers: dict[str, ModelProvider],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from sqlalchemy import select
+
+    from ezo_api.db.models import TelegramRecipient, User
+    from ezo_api.jarvis.telegram import TelegramClient
+
+    monkeypatch.setenv("EZO_DISTRICT_API_TOKEN_XATIRCHI", "platform-key-456")
+    web = FakeWeb()
+    web.add(PLATFORM, PLATFORM_STATS, content_type="application/json")
+    setup_key = "b" * 40
+    settings = make_settings(
+        database_url, EZO_AUTH_MODE="token", EZO_API_TOKEN=setup_key,
+        EZO_TELEGRAM_BOT_TOKEN="123:test",
+    )  # fmt: skip
+    app = create_app(settings, providers=providers, fetcher=web.fetcher())
+    sent: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        sent.append(unquote_plus(request.content.decode()))
+        return httpx.Response(200, json={"ok": True, "result": {
+            "message_id": 7, "date": int(time.time()), "chat": {"id": 777, "type": "private"},
+        }})  # fmt: skip
+
+    app.state.services.district_telegram = TelegramClient(
+        "123:test", transport=httpx.MockTransport(handler)
+    )
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://t") as api:
+        as_admin, as_hokim = await _accounts(api, setup_key)
+        await _connect(api, as_admin)
+        # The hokim's own report chat sits on the administrator's staff list.
+        async with app.state.services.db.sessionmaker() as session:
+            owner = await session.scalar(select(User).where(User.role == "super_admin"))
+            assert owner is not None
+            session.add(
+                TelegramRecipient(
+                    user_id=owner.id, label="Hokim (o'zi)", status="verified", chat_id="777",
+                    receives_reports=True,
+                )
+            )  # fmt: skip
+            await session.commit()
+
+        made = await api.post(
+            "/api/schedule", json={"kind": "morning_brief", "at_time": "08:00"}, headers=as_hokim
+        )
+        assert made.status_code == 201, made.text
+        url = f"/api/schedule/{made.json()['id']}/run"
+        first = (await api.post(url, headers=as_hokim)).json()
+        assert first["status"] == "completed" and first["notified"] is True, first
+        summary = first["summary"]
+        assert "▪ Xatirchi bandlik" in summary
+        assert "Xatlovdan o'tgan xonadonlar: 38 ta" in summary
+        assert "Xatlov qamrovi: 7,5%" in summary
+        assert len(sent) == 1 and "777" in sent[0] and "Ertalabki xulosa" in sent[0]
+
+        # The next morning: what changed since the last brief, and a failed connection.
+        indicators = [dict(i) for i in PLATFORM_STATS["korsatkichlar"]]
+        indicators[3]["qiymat"] = 41
+        web.add(PLATFORM, {**PLATFORM_STATS, "korsatkichlar": indicators})
+        second = (await api.post(url, headers=as_hokim)).json()
+        assert "Xatlovdan o'tgan xonadonlar: 41 ta (+3)" in second["summary"]
+        assert "Mahallalar (MFY) soni: 70 ta\n" in second["summary"]  # unchanged: no mark
+        web.add(PLATFORM, "down", status=503)
+        third = (await api.post(url, headers=as_hokim)).json()
+        assert "Ulanishda muammo:" in third["summary"]
     await app.state.services.db.dispose()
