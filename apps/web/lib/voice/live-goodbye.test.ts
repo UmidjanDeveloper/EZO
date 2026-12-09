@@ -70,6 +70,15 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+describe("live conversation start", () => {
+  it("connects the provider without waiting for the voice check", async () => {
+    server.speakerStatus.mockImplementationOnce(() => new Promise(() => undefined)); // never answers
+    startLiveConversation({ providers: ["gemini"], language: "uz", maxSeconds: 900, events: events() });
+    await flush();
+    expect(provider.context).not.toBeNull();
+  });
+});
+
 describe("live conversation goodbye", () => {
   it("ends itself after Hamroh says goodbye to 'Yo'q, rahmat'", async () => {
     const { ev, context } = await connected();

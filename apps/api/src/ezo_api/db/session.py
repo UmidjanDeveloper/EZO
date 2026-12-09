@@ -45,7 +45,9 @@ class Database:
         async_url = to_async_url(url)
         kwargs: dict[str, Any] = {"pool_pre_ping": True}
         if small_pool and not async_url.startswith("sqlite"):
-            kwargs.update(pool_size=2, max_overflow=0, pool_timeout=10)
+            # Two idle connections per instance; up to three more while requests overlap
+            # (live voice saves a turn while a tool call runs). Overflow is closed on return.
+            kwargs.update(pool_size=2, max_overflow=3, pool_timeout=10)
         self.engine: AsyncEngine = create_async_engine(async_url, **kwargs)
         if async_url.startswith("sqlite"):
             event.listen(self.engine.sync_engine, "connect", _enable_sqlite_foreign_keys)

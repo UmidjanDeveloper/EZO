@@ -30,6 +30,7 @@ import { ClapRow, useClap } from "./ClapControls";
 import { CALLED_REPLY, type HandsFreeTrigger } from "@/lib/voice/handsfree";
 import { useHandsFree } from "@/lib/voice/use-hands-free";
 import { liveVoiceSupported, startLiveConversation, type LiveFailure, type LiveHandle, type LivePhase } from "@/lib/voice/live";
+import { loadElevenLabs } from "@/lib/voice/live-elevenlabs";
 import { bargeInAllowed, watchForBargeIn } from "@/lib/voice/barge-in";
 import { publishMouthShape, publishVoiceLevel } from "@/lib/voice/level";
 import { currentSubtitle, subtitleAt } from "@/lib/voice/subtitle";
@@ -180,6 +181,11 @@ export function VoiceStage({
     : subtitleAt(spokenText, timed && played.text === caption ? played.ms : 0);
   const hybridRequired = liveSetting === "on" && voiceStatus?.realtime_output_voice === "elevenlabs" && !interp;
   const canLive = hybridRequired || (liveSetting === "on" && liveSupported && liveProviders.length > 0 && !liveFailed && !interp);
+  // The ElevenLabs SDK downloads while the stage is open, not after the first tap.
+  const firstLive = liveProviders[0];
+  useEffect(() => {
+    if (canLive && firstLive === "elevenlabs") void loadElevenLabs().catch(() => undefined);
+  }, [canLive, firstLive]);
 
   const errorNotice = useCallback(
     (error: string) => {
@@ -389,7 +395,7 @@ export function VoiceStage({
               : uiLanguage === "uz" ? (status === "unknown" ? "Ovoz tanilmadi — boshqa odam bo‘lishi mumkin." : "Ovozni aniq ajrata olmadim. Yana bir necha soniya gapiring.")
               : uiLanguage === "ru" ? "Не удалось уверенно узнать голос." : "Could not confidently recognize the voice.");
           },
-          onPersistenceError: () => { if (isCurrent()) setProblem(uiLanguage === "uz" ? "Suhbatni saqlab bo‘lmadi. Ulanishni tekshiring; xotiraga yozilganini tasdiqlay olmayman." : uiLanguage === "ru" ? "Не удалось сохранить разговор. Проверьте подключение." : "Could not save the conversation. Check your connection."); },
+          onPersistenceError: (kind) => { if (isCurrent()) setProblem((uiLanguage === "uz" ? "Suhbatni saqlab bo‘lmadi. Ulanishni tekshiring; xotiraga yozilganini tasdiqlay olmayman." : uiLanguage === "ru" ? "Не удалось сохранить разговор. Проверьте подключение." : "Could not save the conversation. Check your connection.") + (kind ? ` (${kind})` : "")); },
           onEnd: (reason, failure, detail) => {
             if (!isCurrent()) return;
             liveRef.current = null;

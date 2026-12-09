@@ -7,7 +7,8 @@
  * with Hamroh's signed session token. Questions that need Hamroh itself go through the agent's
  * `ezo` client tool, which runs an ordinary chat turn on the server.
  *
- * The SDK (and LiveKit under it) is loaded only when a live call starts.
+ * The SDK (and LiveKit under it) is loaded only for live calls: the voice stage starts the
+ * download when it opens, so the first tap does not wait for it.
  */
 
 import { api } from "../api";
@@ -23,6 +24,20 @@ type VoiceSession = {
   getOutputByteFrequencyData?(): Uint8Array;
   setVolume(options: { volume: number }): void;
 };
+
+let elevenLabsSdk: Promise<typeof import("@elevenlabs/client")> | null = null;
+
+/** Starts the SDK download once (a failed download is tried again on the next call). */
+export function loadElevenLabs(): Promise<typeof import("@elevenlabs/client")> {
+  if (!elevenLabsSdk) {
+    const loading = import("@elevenlabs/client");
+    elevenLabsSdk = loading;
+    loading.catch(() => {
+      if (elevenLabsSdk === loading) elevenLabsSdk = null;
+    });
+  }
+  return elevenLabsSdk;
+}
 
 export function startElevenLabsLive(context: ProviderContext): ProviderSession {
   const { events } = context;
@@ -83,6 +98,8 @@ export function startElevenLabsLive(context: ProviderContext): ProviderSession {
 
   void (async () => {
     let session: { conversation_token: string; token: string; conversation_id?: string | null; context?: string };
+    // The SDK downloads while the server fetches the session token, not after it.
+    const sdk = loadElevenLabs();
     try {
       session = await api.realtimeElevenLabs(context.language, abort.signal, context.conversationId?.() ?? null);
     } catch (error) {
@@ -94,7 +111,7 @@ export function startElevenLabsLive(context: ProviderContext): ProviderSession {
     token = session.token;
       chatId = session.conversation_id ?? null;
     try {
-      const { Conversation } = await import("@elevenlabs/client");
+      const { Conversation } = await sdk;
       const deviceId = context.stream.getAudioTracks()[0]?.getSettings().deviceId;
       const started = (await Conversation.startSession({
         conversationToken: session.conversation_token,

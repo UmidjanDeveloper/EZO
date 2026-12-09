@@ -442,14 +442,7 @@ async def realtime_turn(
     heard = " ".join(body.heard.split())[: services.settings.max_message_chars]
     said = body.said.strip()[:MAX_TOOL_OUTPUT]
 
-    conversation: Conversation | None = None
     conversation_id = _bound_conversation(claims, body.conversation_id)
-    if conversation_id is not None:
-        conversation = await session.get(Conversation, conversation_id)
-        if conversation is None or conversation.user_id != current.id:
-            raise HTTPException(
-                404, detail={"code": "conversation_not_found", "message": "Not found."}
-            )
 
     # "Umiddan so'ra, nega ishlar sust?" is a Telegram order, never a question for the user
     # himself. When the live model answered it on its own, that wrong exchange is not kept
@@ -463,6 +456,26 @@ async def realtime_turn(
             or route_web(heard).kind in ("web_search", "time_dependent")
         )
     )
+
+    # The model read runs before any database work, so no pooled connection waits on it.
+    policy = memory_policy(current.preferences)
+    found = (
+        await extract_with_model(services.router, heard)
+        if heard
+        and not pass_to_tool
+        and policy.capture
+        and services.settings.deployment_profile != "free-beta"
+        and body.speaker_status not in ("unknown", "uncertain")
+        else None
+    )
+
+    conversation: Conversation | None = None
+    if conversation_id is not None:
+        conversation = await session.get(Conversation, conversation_id)
+        if conversation is None or conversation.user_id != current.id:
+            raise HTTPException(
+                404, detail={"code": "conversation_not_found", "message": "Not found."}
+            )
 
     saved = False
     if heard and said and not body.tool_used and not pass_to_tool:
@@ -496,15 +509,7 @@ async def realtime_turn(
         saved = True
 
     created = 0
-    policy = memory_policy(current.preferences)
-    if (
-        heard
-        and not pass_to_tool
-        and policy.capture
-        and services.settings.deployment_profile != "free-beta"
-        and body.speaker_status not in ("unknown", "uncertain")
-    ):
-        found = await extract_with_model(services.router, heard)
+    if found is not None:
         capture = await MemoryService(session, services.memory_index).capture_from_message(
             current.id,
             heard,
