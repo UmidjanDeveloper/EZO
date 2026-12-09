@@ -300,7 +300,24 @@ async def _names_district_project(session: AsyncSession, user_id: uuid.UUID, tex
             select(DistrictProject.name).where(DistrictProject.user_id == space).limit(200)
         )
     )
-    return bool(names) and wants_district(text, names)
+    if not names:
+        return False
+    if wants_district(text, names):
+        return True
+    from ezo_api.district import ask
+
+    if not ask.WHY.search(normalize(text)):
+        return False
+    # "Uyshun mahallasi nega ishlamayapti?": a mahalla the hokimiyat's platforms list.
+    rows = list(
+        await session.scalars(
+            select(DistrictProject).where(
+                DistrictProject.user_id == space, DistrictProject.snapshot.is_not(None)
+            )
+        )
+    )
+    found = ask.asked_about(text, rows)
+    return found is not None and found.project is not None
 
 
 async def _follows_weather(session: AsyncSession, conversation_id: uuid.UUID, text: str) -> bool:

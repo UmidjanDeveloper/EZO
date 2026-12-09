@@ -268,3 +268,92 @@ async def test_the_morning_brief_reaches_the_hokims_chat_with_what_changed(
         third = (await api.post(url, headers=as_hokim)).json()
         assert "Ulanishda muammo:" in third["summary"]
     await app.state.services.db.dispose()
+
+
+async def test_why_a_mahalla_lags_goes_to_its_hokim_yordamchisi_after_the_hokims_yes(
+    database_url: str,
+    providers: dict[str, ModelProvider],
+    fake_anthropic: FakeProvider,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from sqlalchemy import select
+
+    from ezo_api.db.models import TelegramRecipient, User
+    from ezo_api.jarvis.telegram import TelegramClient
+
+    monkeypatch.setenv("EZO_DISTRICT_API_TOKEN_XATIRCHI", "platform-key-456")
+    web = FakeWeb()
+    web.add(PLATFORM, PLATFORM_STATS, content_type="application/json")
+    setup_key = "m" * 40
+    settings = make_settings(
+        database_url, EZO_AUTH_MODE="token", EZO_API_TOKEN=setup_key,
+        EZO_TELEGRAM_BOT_TOKEN="123:test",
+    )  # fmt: skip
+    app = create_app(settings, providers=providers, fetcher=web.fetcher())
+    sent: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        sent.append(unquote_plus(request.content.decode(errors="replace")))
+        return httpx.Response(200, json={"ok": True, "result": {
+            "message_id": 9, "date": int(time.time()), "chat": {"id": 501, "type": "private"},
+        }})  # fmt: skip
+
+    app.state.services.district_telegram = TelegramClient(
+        "123:test", transport=httpx.MockTransport(handler)
+    )
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://t") as api:
+        as_admin, as_hokim = await _accounts(api, setup_key)
+        await _connect(api, as_admin)
+        async with app.state.services.db.sessionmaker() as session:
+            owner = await session.scalar(select(User).where(User.role == "super_admin"))
+            assert owner is not None
+            session.add_all([
+                TelegramRecipient(
+                    user_id=owner.id, label="Karimov Jasur", status="verified", chat_id="501",
+                    position="Uyshun MFY hokim yordamchisi", groups=["Hokim yordamchilari"],
+                ),
+                TelegramRecipient(
+                    user_id=owner.id, label="Aliyev Botir", status="verified", chat_id="502",
+                    position="Uyshun MFY yoshlar yetakchisi",
+                ),
+                TelegramRecipient(
+                    user_id=owner.id, label="Sobirov Anvar", status="verified", chat_id="503",
+                    position="Navbahor MFY hokim yordamchisi",
+                ),
+            ])  # fmt: skip
+            await session.commit()
+
+        async def chat(message: str, **body: Any) -> list[tuple[str, dict[str, Any]]]:
+            reply = await api.post(
+                "/api/chat/stream", json={"message": message, **body}, headers=as_hokim
+            )
+            assert reply.status_code == 200, reply.text
+            return parse_sse(reply.text)
+
+        # No project word: the mahalla alone brings the question to the District Center.
+        fake_anthropic.reply = "Uyshunda xatlov qamrovi 0%. Karimov Jasurdan so'raymi?"
+        events = await chat("Uyshun mahallasi nega ishlamayapti?")
+        assert events[0][1]["agent"] == "district"
+        system = fake_anthropic.requests[-1].system or ""
+        assert "Xatlov qamrovi (foiz): 0" in system
+        [card] = events[-1][1]["message"]["metadata"]["dispatches"]
+        assert card["kind"] == "question" and card["status"] == "draft"
+        assert [d["label"] for d in card["recipients"]] == ["Karimov Jasur"]  # the yordamchi
+        assert (
+            "Uyshun mahallasida" in card["text"] and "Xonadonlar (svod jadvali): 40" in card["text"]
+        )
+        assert not sent  # nothing goes before the hokim's "ha"
+
+        fake_anthropic.reply = "Yuborildi."
+        events = await chat("ha", conversation_id=events[0][1]["conversation_id"])
+        assert events[0][1]["agent"] == "chancery"
+        assert len(sent) == 1 and "chat_id=501" in sent[0] and "Uyshun" in sent[0]
+
+        # A mahalla nobody on the list is marked for: said plainly, nothing drafted.
+        fake_anthropic.reply = "Ro'yxatda Chechakota uchun hech kim yo'q."
+        events = await chat("Chechakota mahallasida nega xatlov ketmayapti?")
+        assert "Nobody on the Telegram staff list is marked for Chechakota" in (
+            fake_anthropic.requests[-1].system or ""
+        )
+        assert not events[-1][1]["message"]["metadata"].get("dispatches")
+    await app.state.services.db.dispose()

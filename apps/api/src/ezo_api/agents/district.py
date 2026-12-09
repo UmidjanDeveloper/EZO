@@ -9,6 +9,10 @@
                                             card; nothing is sent until the owner presses
                                             "Yuborish" (Telegram and/or SMS)
     "Orqada qolganlarni ogohlantir"        → one draft per person who is behind (max 20)
+    "Uyshun mahallasi nega ishlamayapti?"   → that mahalla's numbers, and a Telegram question
+                                            DRAFT to its hokim yordamchisi (staff list); it
+                                            goes only after the hokim's “ha”, and the answer
+                                            comes back to the hokim's report chat
 
 Numbers come only from the database; the model never invents them.
 """
@@ -29,6 +33,7 @@ from ezo_api.agents.llm import complete
 from ezo_api.core.intent import Intent
 from ezo_api.core.text import normalize
 from ezo_api.db.models import DistrictAssignment, DistrictMember, DistrictProject
+from ezo_api.district import ask as mahalla_ask
 from ezo_api.district import report as project_report
 from ezo_api.district import service as district
 from ezo_api.district.progress import describe
@@ -147,10 +152,15 @@ class DistrictAgent(Agent):
             gathered.notes.append("No project was named, so all active projects are summarised.")
         wants_file = bool(REPORT_FILE.search(normalize(text)))
         warn = bool(WARN.search(normalize(text))) and not wants_file
+        asked = None if (warn or wants_file) else mahalla_ask.asked_about(text, rows)
+        if asked is not None and asked.project is not None:
+            matched = [asked.project]
         for row in matched[:5]:
             await self._project(ctx, gathered, row, warn=warn and len(matched) == 1)
         if wants_file:
             await self._report(ctx, gathered, matched[:8], space)
+        if asked is not None:
+            await self._ask_mahalla(ctx, gathered, asked)
         if warn and len(matched) > 1:
             gathered.notes.append(
                 "Several projects match, so no warning was drafted: ask which project (names: "
@@ -235,6 +245,68 @@ class DistrictAgent(Agent):
             f"Hamroh made the Word report «{title}» with {report.charts} chart(s); it is attached "
             "under this message as a file. Say so in one line, then give the 3–5 most important "
             "points from the numbers above. Do not paste the whole report into the answer."
+        )
+
+    async def _ask_mahalla(
+        self, ctx: GatherContext, gathered: Gathered, asked: mahalla_ask.Asked
+    ) -> None:
+        """A Telegram question DRAFT to the mahalla's hokim yordamchisi, with its numbers."""
+        from ezo_api.db.models import User
+        from ezo_api.dispatch import service as dispatch
+
+        tools = ctx.tools
+        db = tools.session
+        if asked.facts:
+            gathered.notes.append(
+                f"{asked.mahalla} mahallasi in the platform's tables (facts):\n"
+                + "\n".join(f"- {line}" for line in asked.facts)
+            )
+        user = await db.get(User, tools.user_id)
+        if not dispatch.can_send(user, tools.services.settings.owner_email):
+            return
+        contacts = await dispatch.directory(db, await dispatch.book_owner(db, tools.user_id))
+        people = mahalla_ask.people_of(contacts, asked.mahalla)
+        linked = [c.person for c in people if c.linked]
+        if not linked:
+            gathered.notes.append(
+                (
+                    f"{asked.mahalla} mahallasi's person is on the Telegram staff list but NOT linked: "
+                    + ", ".join(c.person.label for c in people)
+                    + ". Nothing was prepared; say they must open the invite link from the JARVIS page."
+                )
+                if people
+                else f"Nobody on the Telegram staff list is marked for {asked.mahalla} mahallasi, so no "
+                "question was prepared. Say so in one line: the administrator can add the mahalla to "
+                "the person's position (e.g. “Uyshun MFY hokim yordamchisi”) on the JARVIS page."
+            )
+            return
+        if tools.conversation_id:
+            old = await dispatch.latest_draft(db, tools.user_id, tools.conversation_id)
+            if old is not None:
+                await dispatch.cancel(db, old)
+        project = f": {asked.project.name}" if asked.project else ""
+        draft = await dispatch.create_draft(
+            db, tools.user_id, conversation_id=tools.conversation_id, kind="question",
+            title=f"{asked.mahalla} mahallasi{project}"[:200], text=mahalla_ask.question_text(asked),
+            when_text="", recipients=linked[:3],
+        )  # fmt: skip
+        rows = await dispatch.deliveries(db, draft.id)
+        gathered.dispatches.append(dispatch.dispatch_out(draft, rows))
+        gathered.tool_calls.append(
+            {
+                "tool": "dispatch_draft",
+                "ok": True,
+                "summary": f"mahalla question: {len(rows)} recipient(s)",
+                "error": None,
+            }
+        )
+        who = dispatch.names_line([d.label for d in rows])
+        gathered.notes.append(
+            "First answer the hokim's question briefly from the numbers. Then: a Telegram question "
+            f"DRAFT to {who} ({asked.mahalla} mahallasi) was prepared; NOTHING is sent yet. The card "
+            "below shows its full text, so do not repeat it. End with exactly this one short question "
+            f"(in the user's language): “{who}dan Telegram orqali so'raymi?” The hokim confirms with "
+            "“ha” or the “Yuborish” button; the written answer will come to the hokim's Telegram."
         )
 
     async def _project(
