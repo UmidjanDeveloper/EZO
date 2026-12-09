@@ -293,7 +293,7 @@ function Contacts({ recipients, act }: { recipients: JarvisRecipient[]; act: Act
           <Upload className="h-3.5 w-3.5" aria-hidden /> {t.importFile}
           <input
             type="file"
-            accept=".xlsx,.csv"
+            accept=".xlsx,.xls,.csv,.docx,.pdf"
             className="sr-only"
             data-testid="jarvis-contacts-file"
             onChange={(e) => {
