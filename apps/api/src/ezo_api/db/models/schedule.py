@@ -13,7 +13,10 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from ezo_api.db.base import Base, Timestamps, UTCDateTime, UUIDPrimaryKey
 
-JOB_KINDS = ("weekly_report", "monthly_report", "deadline_digest", "district_sync", "lexuz_recheck")
+JOB_KINDS = (
+    "weekly_report", "monthly_report", "deadline_digest", "district_sync", "lexuz_recheck",
+    "morning_brief",
+)  # fmt: skip
 RUN_STATUSES = ("running", "completed", "failed")
 
 

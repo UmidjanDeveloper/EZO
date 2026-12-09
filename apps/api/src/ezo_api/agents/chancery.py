@@ -30,6 +30,7 @@ from typing import Any
 
 from sqlalchemy import select
 
+from ezo_api.account import workspace
 from ezo_api.agents.base import Agent, AgentPlan, AgentTurn, GatherContext, Gathered, call_tool
 from ezo_api.agents.catalog import AGENTS
 from ezo_api.agents.llm import complete, extract_json
@@ -762,7 +763,8 @@ class ChanceryAgent(Agent):
         tools = ctx.tools
         start = on - timedelta(days=30 if monthly else 7)
         district_lines = []
-        for project in await district.projects(tools.session, tools.user_id):
+        space = await workspace.owner_id(tools.session, tools.user_id)
+        for project in await district.projects(tools.session, space):
             if project.status != "active":
                 continue
             status = await district.status(tools.session, project, tools.services.settings)
