@@ -196,7 +196,7 @@ export function EzoHumanoid({ state, framing = "bust", showAgents = false, activ
     >
       {/* One accessible image: the wrapper names Hamroh and the state; the canvas stays decorative. */}
       {/* The poster (a still of the same stage) shows until the first drawn frame, or instead of it without a canvas. */}
-      <div className="absolute inset-0 bg-cover bg-no-repeat" style={{ backgroundImage: "url(/humanoid/office-poster.webp)", backgroundPosition: showAgents ? "50% 30%" : "51% 38%" }} />
+      <div className="absolute inset-0 bg-[#050608] bg-cover bg-no-repeat [@media(min-aspect-ratio:3/2)]:bg-contain" style={{ backgroundImage: "url(/humanoid/office-poster.webp)", backgroundPosition: showAgents ? "50% 30%" : "51% 38%" }} />
       <canvas ref={canvasRef} className="absolute inset-0 h-full w-full opacity-0 transition-opacity duration-700" aria-hidden="true" />
       {showAgents && <NeuralAgents active={activeAgent} language={language} labels={agentLabels} live={live} />}
       {frame ? <div ref={frameRef} className="pointer-events-none absolute inset-0" data-testid="voice-frame" /> : null}

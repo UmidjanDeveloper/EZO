@@ -48,6 +48,13 @@ until the first frame.
 the real voice stage in the end-to-end setup, offline mode). These are renders, not photos of a
 device.
 
+**Wide screens (2026-12-10, owner feedback).** On a desktop the stage used to fill the width, which
+cropped the scene to a close-up: no desk, no laptop, no emblem on the chest. Landscape layouts now fit
+the whole scene down to the desk's front edge, and the room continues to the sides from
+`office-left.webp` / `office-right.webp` (640 px each: the slatted wall, cabinet and desk continued,
+the cut-off laptop finished, fading into shadow). They load only when a layout leaves room beside the
+picture; phones are unchanged. The brains are a little larger on wide screens.
+
 ## Hamroh: the ceramic humanoid (2026-12-08, replaced 2026-12-10)
 
 The owner wants a **serious** robot for the hokimiyat, not a toy. They chose the look of a
