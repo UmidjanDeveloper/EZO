@@ -29,6 +29,11 @@ export interface Portrait {
 
 /** The stage picture and its measured landmarks (pixels of /humanoid/office.webp). */
 const STAGE = { width: 1672, height: 1241 } as const;
+/**
+ * The room continued to the left and right (the slatted wall, the cabinet, the desk and the rest of
+ * the laptop), fading into shadow: a wide screen shows the whole desk instead of a cropped close-up.
+ */
+const SIDES = { left: "/humanoid/office-left.webp", right: "/humanoid/office-right.webp", width: 640 } as const;
 /** The room without the head, the head as its own cut-out, and the blue lights of each. */
 const GLOW = { src: "/humanoid/office-glow.webp", x: 455, y: 471 } as const;
 const HEAD_LAYER = { src: "/humanoid/office-head.webp", x: 683, y: 338 } as const;
@@ -41,7 +46,8 @@ const MOUTH = { x: 847, y: 591, width: 62 } as const;
 const HEAD = { x: 846, y: 535, top: 355, forehead: 424 } as const;
 /** What each layout keeps in view: the whole desk scene with the brains, or the robot alone. */
 const FOCUS = {
-  agents: { x0: 330, x1: 1360, y0: 60, y1: 1160, top: true },
+  /** Down to the desk's front edge: the chest's emblem, the hands, the notebook and the laptop. */
+  agents: { x0: 330, x1: 1360, y0: 60, y1: 1241, top: true },
   /** A phone held upright: the robot fills the width (the elbows may touch the edges). */
   upright: { x0: 425, x1: 1267, y0: 60, y1: 1160, top: true },
   solo: { x0: 560, x1: 1130, y0: 330, y1: 1000 },
@@ -155,14 +161,14 @@ function tinted(sprite: HTMLCanvasElement, color: string): HTMLCanvasElement {
 }
 
 /**
- * Where the picture goes: the focus area always fits, the picture always spans the width, and any
- * space left above or below is filled by continuing the wall and the desk.
+ * Where the picture goes: the focus area always fits. Space left above or below is filled by
+ * continuing the wall and the desk; on a wide screen the room continues to the sides.
  */
 function layoutFor(width: number, height: number, focus: { x0: number; x1: number; y0: number; y1: number; top?: boolean }): Layout {
   const fw = focus.x1 - focus.x0, fh = focus.y1 - focus.y0;
-  const scale = Math.max(width / STAGE.width, Math.min(width / fw, height / fh));
+  const scale = Math.min(width / fw, height / fh);
   let x = width / 2 - scale * (focus.x0 + focus.x1) / 2;
-  x = clamp(x, width - scale * STAGE.width, 0);
+  if (scale * STAGE.width >= width) x = clamp(x, width - scale * STAGE.width, 0);
   const tall = scale * STAGE.height;
   let y: number;
   // Too tall for the screen: the agents' stage keeps its top (the brains need the room over the
@@ -208,6 +214,26 @@ export async function createPortrait(
     return { x: head.px + head.dx * head.scale + x * cos - y * sin, y: head.py + head.dy * head.scale + x * sin + y * cos };
   };
   let disposed = false;
+  // The side panels are only needed on wide screens: fetched in the background, and joined with the
+  // picture into one wider plate the first time a layout leaves room beside it.
+  let sides: Promise<HTMLImageElement[]> | null = null;
+  let wide: HTMLCanvasElement | null = null;
+  function wideStage(): HTMLCanvasElement | null {
+    if (wide) return wide;
+    sides ??= Promise.all([load(SIDES.left, signal), load(SIDES.right, signal)]);
+    sides.then(([left, right]) => {
+      if (wide || disposed) return;
+      const plate = document.createElement("canvas");
+      plate.width = STAGE.width + 2 * SIDES.width; plate.height = STAGE.height;
+      const c = plate.getContext("2d");
+      if (!c) return;
+      c.drawImage(left, 0, 0);
+      c.drawImage(stage, SIDES.width, 0);
+      c.drawImage(right, SIDES.width + STAGE.width, 0);
+      wide = plate;
+    }, () => { /* without the panels the room just fades to the background */ });
+    return null;
+  }
 
   function size(): number {
     const dpr = Math.min(window.devicePixelRatio || 1, low ? 1.5 : 2);
@@ -218,10 +244,14 @@ export async function createPortrait(
 
   /** The picture, plus the wall continued upward and the desk downward where the screen is taller. */
   function drawStage(view: Layout) {
-    const { scale, x, y } = view;
-    const w = STAGE.width * scale, h = STAGE.height * scale;
+    const { scale, y } = view;
+    // (A few pixels of gap are only the camera's drift: no need for the wide plate on a phone.)
+    const plate = view.x > 4 || view.x + STAGE.width * scale < view.width - 4 ? wideStage() : null;
+    const source = plate ?? stage;
+    const x = plate ? view.x - SIDES.width * scale : view.x;
+    const w = source.width * scale, h = STAGE.height * scale;
     if (y > 0) {
-      ctx!.drawImage(stage, 0, 0, STAGE.width, 2, x, 0, w, y + 1);
+      ctx!.drawImage(source, 0, 0, source.width, 2, x, 0, w, y + 1);
       const shade = ctx!.createLinearGradient(0, 0, 0, y + 1);
       shade.addColorStop(0, "rgba(4,6,9,.94)");
       shade.addColorStop(1, "rgba(4,6,9,.18)");
@@ -230,14 +260,14 @@ export async function createPortrait(
     }
     const bottom = y + h;
     if (bottom < view.height) {
-      ctx!.drawImage(stage, 0, STAGE.height - 2, STAGE.width, 2, x, bottom - 1, w, view.height - bottom + 1);
+      ctx!.drawImage(source, 0, STAGE.height - 2, source.width, 2, x, bottom - 1, w, view.height - bottom + 1);
       const shade = ctx!.createLinearGradient(0, bottom, 0, view.height);
       shade.addColorStop(0, "rgba(3,4,6,.25)");
       shade.addColorStop(1, "rgba(3,4,6,.9)");
       ctx!.fillStyle = shade;
       ctx!.fillRect(0, bottom - 1, view.width, view.height - bottom + 1);
     }
-    ctx!.drawImage(stage, x, y, w, h);
+    ctx!.drawImage(source, x, y, w, h);
     // Soften the seams where the picture meets the continued wall and desk.
     if (bottom < view.height) {
       const seam = ctx!.createLinearGradient(0, bottom - 70 * scale, 0, bottom);
@@ -386,7 +416,9 @@ export async function createPortrait(
     // Leave the stage's own header (name and status on the left, close and settings on the right)
     // clear: on a narrow screen it spans the width; on a wide one the brains fit between.
     const header = view.width < 900 ? clamp(view.height * .15, 34, 130) : 40;
-    const size = clamp(Math.min(132 * view.scale * (view.height > view.width * 1.2 ? 1.3 : 1), view.width / 5.6), 44, 130);
+    // Larger on an upright phone, and on a wide screen where the whole desk makes the room small.
+    const boost = view.height > view.width * 1.2 ? 1.3 : view.width > view.height * 1.3 ? 1.2 : 1;
+    const size = clamp(Math.min(132 * view.scale * boost, view.width / 5.6), 44, 130);
     const rx = () => Math.min(480 * view.scale, view.width / 2 - size * .62);
     // Even indices on the left, odd on the right (the order the labels and head turns expect).
     const side = (i: number) => (i % 2 ? 1 : -1), rank = (i: number) => Math.min(2, Math.floor(i / 2));
