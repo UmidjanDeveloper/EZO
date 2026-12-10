@@ -29,13 +29,16 @@ export interface Portrait {
 
 /** The stage picture and its measured landmarks (pixels of /humanoid/office.webp). */
 const STAGE = { width: 1672, height: 1241 } as const;
-const GLOW = { src: "/humanoid/office-glow.webp", x: 455, y: 413 } as const;
+/** The room without the head, the head as its own cut-out, and the blue lights of each. */
+const GLOW = { src: "/humanoid/office-glow.webp", x: 455, y: 471 } as const;
+const HEAD_LAYER = { src: "/humanoid/office-head.webp", x: 683, y: 338 } as const;
+const HEAD_GLOW = { src: "/humanoid/office-head-glow.webp", x: 683, y: 413 } as const;
+/** The head turns and nods about the top of the neck, just under the chin. */
+const PIVOT = { x: 846, y: 640 } as const;
 const EYES = [{ x: 791.6, y: 527 }, { x: 904, y: 527 }] as const;
 const EYE = { width: 51, height: 19, stroke: 5.6 } as const;
 const MOUTH = { x: 847, y: 591, width: 62 } as const;
 const HEAD = { x: 846, y: 535, top: 355, forehead: 424 } as const;
-/** The gold hokimiyat emblem on the wall (with its flag). */
-const EMBLEM = { x0: 1068, y0: 352, x1: 1262, y1: 528 } as const;
 /** What each layout keeps in view: the whole desk scene with the brains, or the robot alone. */
 const FOCUS = {
   agents: { x0: 330, x1: 1360, y0: 60, y1: 1160, top: true },
@@ -177,7 +180,9 @@ export async function createPortrait(
 ): Promise<Portrait> {
   const ctx = canvas.getContext("2d", { alpha: false });
   if (!ctx) throw new Error("2d canvas unavailable");
-  const [stage, glow] = await Promise.all([load("/humanoid/office.webp", signal), load(GLOW.src, signal)]);
+  const [stage, glow, headImage, headGlow] = await Promise.all([
+    load("/humanoid/office.webp", signal), load(GLOW.src, signal), load(HEAD_LAYER.src, signal), load(HEAD_GLOW.src, signal),
+  ]);
   const agents = options.agents ?? [];
   const low = options.quality === "low";
   const halo = haloSprite();
@@ -194,6 +199,14 @@ export async function createPortrait(
   const dustRandom = random(5);
   const dust = Array.from({ length: low ? 14 : 28 }, () => ({ x: dustRandom(), y: dustRandom() * .75, r: .6 + dustRandom() * 1.4, s: dustRandom() }));
   const anchors = agents.map(() => ({ x: .5, y: .1 }));
+  /** Where the head is this frame (its offset in picture pixels and its tilt about the pivot). */
+  const head = { dx: 0, dy: 0, angle: 0, px: 0, py: 0, scale: 1 };
+  /** A screen point on the still picture's head, carried to where the head is now. */
+  const onHead = (p: Point): Point => {
+    const cos = Math.cos(head.angle), sin = Math.sin(head.angle);
+    const x = p.x - head.px, y = p.y - head.py;
+    return { x: head.px + head.dx * head.scale + x * cos - y * sin, y: head.py + head.dy * head.scale + x * sin + y * cos };
+  };
   let disposed = false;
 
   function size(): number {
@@ -373,7 +386,7 @@ export async function createPortrait(
     // Leave the stage's own header (name and status on the left, close and settings on the right)
     // clear: on a narrow screen it spans the width; on a wide one the brains fit between.
     const header = view.width < 900 ? clamp(view.height * .15, 34, 130) : 40;
-    let size = clamp(Math.min(132 * view.scale * (view.height > view.width * 1.2 ? 1.3 : 1), view.width / 5.6), 44, 130);
+    const size = clamp(Math.min(132 * view.scale * (view.height > view.width * 1.2 ? 1.3 : 1), view.width / 5.6), 44, 130);
     const rx = () => Math.min(480 * view.scale, view.width / 2 - size * .62);
     // Even indices on the left, odd on the right (the order the labels and head turns expect).
     const side = (i: number) => (i % 2 ? 1 : -1), rank = (i: number) => Math.min(2, Math.floor(i / 2));
@@ -385,20 +398,7 @@ export async function createPortrait(
       const angle = [.28, .82, 1.32][rank(i)];
       return { x: head.x + side(i) * rx() * Math.sin(angle), y: cy - ry * Math.cos(angle) };
     });
-    // The gold emblem on the wall must stay clear: where a brain (or its name) would cover it,
-    // the brains form a crown above the emblem instead, smaller if the room is tight.
-    const e0 = at(view, EMBLEM.x0, EMBLEM.y0), e1 = at(view, EMBLEM.x1, EMBLEM.y1);
-    // A brain covers the emblem (its name may sit just above the flag).
-    const covers = arc.some(p => p.x + size * .45 > e0.x && p.x - size * .45 < e1.x && p.y + size * .3 > e0.y && p.y - size * .3 < e1.y);
-    const crown = clamp(Math.min(size, (e0.y - header - 60) / 2), 0, size);
-    if (!covers || crown < 56) return { spots: arc.map((p, i) => ({ x: p.x, y: p.y + bob(i) })), size };
-    size = crown;
-    const yTop = header + size * .36, yBottom = e0.y - size * .42 - 30;
-    const spots = Array.from({ length: n }, (_, i) => ({
-      x: head.x + side(i) * rx() * [.26, .66, .97][rank(i)],
-      y: yBottom - (yBottom - yTop) * [1, .55, 0][rank(i)] + bob(i),
-    }));
-    return { spots, size };
+    return { spots: arc.map((p, i) => ({ x: p.x, y: p.y + bob(i) })), size };
   }
 
   /** A floating glass brain; brighter, bigger and sparking with a sweeping wave when its agent answers. */
@@ -442,7 +442,7 @@ export async function createPortrait(
   /** The stream from a brain into the head: a faint thread, flowing with light when it answers. */
   function stream(view: Layout, index: number, from: Point, size: number, time: number, flow: number) {
     const b = brains[index];
-    const to = at(view, HEAD.x, HEAD.forehead);
+    const to = onHead(at(view, HEAD.x, HEAD.forehead));
     const start = { x: from.x, y: from.y + size * .32 };
     const control = { x: mix(start.x, to.x, .7), y: Math.min(start.y, to.y) - 40 * view.scale };
     const curve = (t: number): Point => ({
@@ -490,7 +490,8 @@ export async function createPortrait(
     // The armour's blue lights breathe, brighten with the voice and pulse while thinking.
     ctx!.save();
     ctx!.globalCompositeOperation = "lighter";
-    ctx!.globalAlpha = clamp(.12 + .1 * Math.sin(pose.time * 1.7) + .55 * speaking + .25 * flow * (.5 + .5 * Math.sin(pose.time * 5)), 0, 1);
+    const glowAlpha = clamp(.12 + .1 * Math.sin(pose.time * 1.7) + .55 * speaking + .25 * flow * (.5 + .5 * Math.sin(pose.time * 5)), 0, 1);
+    ctx!.globalAlpha = glowAlpha;
     ctx!.drawImage(glow, view.x + GLOW.x * view.scale, view.y + GLOW.y * view.scale, glow.width * view.scale, glow.height * view.scale);
     ctx!.restore();
 
@@ -506,13 +507,33 @@ export async function createPortrait(
     }
     ctx!.restore();
 
-    // Eyes and mouth on the visor: the gaze slides within it (eyeY > 0 looks down), a laugh makes the face bounce.
-    const shift = { x: clamp(pose.eyeX * 11 + pose.x * 3, -14, 14), y: clamp(pose.eyeY * 7 + pose.y * 2, -9, 7) };
-    const bounce = clamp(pose.laugh, 0, 1) * 2.2 * Math.abs(Math.sin(pose.time * 11));
-    eye(view, 0, pose, shift, bounce);
-    eye(view, 1, pose, shift, bounce);
+    // The head moves on its own: it sways at rest, turns and lifts towards the pointer or the brain
+    // that answers, tilts as it listens, nods a little with its words and shakes when it laughs.
+    const t = pose.time, laugh = clamp(pose.laugh, 0, 1);
+    const turn = clamp(pose.x, -1.2, 1.2), lift = clamp(pose.y, -1.2, 1.2);
+    const bounce = laugh * Math.abs(Math.sin(t * 11));
+    head.dx = turn * 9 + 1.8 * Math.sin(t * .47);
+    head.dy = lift * 4 + speaking * 1.6 * Math.sin(t * 7.5) - bounce * 3 + .8 * Math.sin(t * .9);
+    head.angle = clamp(turn * .042 + (pose.roll ?? 0) + .014 * Math.sin(t * .33) + laugh * .02 * Math.sin(t * 5.5) - clamp(pose.cry, 0, 1) * .03, -.09, .09);
+    const pivot = at(view, PIVOT.x, PIVOT.y);
+    head.px = pivot.x; head.py = pivot.y; head.scale = view.scale;
+    ctx!.save();
+    ctx!.translate(pivot.x + head.dx * view.scale, pivot.y + head.dy * view.scale);
+    ctx!.rotate(head.angle);
+    ctx!.translate(-pivot.x, -pivot.y);
+    ctx!.drawImage(headImage, view.x + HEAD_LAYER.x * view.scale, view.y + HEAD_LAYER.y * view.scale, headImage.width * view.scale, headImage.height * view.scale);
+    ctx!.globalCompositeOperation = "lighter";
+    ctx!.globalAlpha = glowAlpha;
+    ctx!.drawImage(headGlow, view.x + HEAD_GLOW.x * view.scale, view.y + HEAD_GLOW.y * view.scale, headGlow.width * view.scale, headGlow.height * view.scale);
+    ctx!.globalCompositeOperation = "source-over";
+    ctx!.globalAlpha = 1;
+    // Eyes and mouth on the visor: the gaze slides within it (eyeY > 0 looks down).
+    const shift = { x: clamp(pose.eyeX * 9 + turn * 1.5, -12, 12), y: clamp(pose.eyeY * 6 + lift, -8, 6) };
+    eye(view, 0, pose, shift, 0);
+    eye(view, 1, pose, shift, 0);
     tears(view, pose, shift);
-    mouth(view, pose, shift, bounce);
+    mouth(view, pose, shift, 0);
+    ctx!.restore();
 
     if (brains.length) {
       const { spots, size: brainSize } = brainSpots(view, pose.time);

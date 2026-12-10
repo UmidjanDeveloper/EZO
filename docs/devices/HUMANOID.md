@@ -5,16 +5,23 @@
 The owner sent four pictures of the look they want: a friendly white robot with a black glossy
 visor, glowing blue ^^ eyes and a faint smile, blue ear lights, white armour with blue light
 strips and the hokimiyat building glowing on its chest, sitting in a black leather chair at a
-dark desk, with the Uzbek flag, a dark wall with gold strips and the gold building emblem behind
-it. "Exactly this look, background, clothes, eyes and colours." This replaces the ceramic bust
+dark desk, with the Uzbek flag and a dark wall with gold strips behind it. "Exactly this look, background, clothes, eyes and colours." This replaces the ceramic bust
 below.
 
 Drawn by `apps/web/components/robot/office-portrait.ts` on a 2D canvas (same `createPortrait`
 interface as before, so `EzoHumanoid` and the voice controller did not change).
 
-**The picture** (`public/humanoid/office.webp`) is the owner's front picture with the eyes and
-smile painted out of the visor, and the wall continued upward so the brains have room. It never
-warps: only a very slow camera drift moves it. Where the screen is taller than the picture (a
+**The picture** is the owner's front picture, split in two:
+- `public/humanoid/office.webp`: the room and the body, without the head. The gold emblem on the
+  wall is painted out too (the owner: the same emblem is already on the chest). The wall
+  continues upward so the brains have room.
+- `public/humanoid/office-head.webp`: the head as its own cut-out, with the eyes and smile
+  painted out of the visor.
+
+The picture itself never warps. The head moves on the neck: it sways at rest, turns and lifts
+towards the pointer or the brain that answers, tilts as it listens, nods a little with its
+words, shakes when it laughs and droops when it cries (a few pixels and at most about 5°). A very
+slow camera drift moves the whole room. Where the screen is taller than the picture (a
 phone held upright), the wall continues above it and the desk below it.
 
 **Drawn live on top**
@@ -23,16 +30,15 @@ phone held upright), the wall continues above it and the desk below it.
   when laughing, drooping lines when sad, and glowing tears when crying.
 - The mouth: the picture's faint smile at rest; while Hamroh speaks it opens and glows with the
   measured lip shapes from `apps/web/lib/voice/mouth.ts` (the loudness without them).
-- The armour's blue lights (`public/humanoid/office-glow.webp`, only the blue lights of the
-  robot) breathe at rest, brighten with the voice and pulse while Hamroh thinks or works.
+- The armour's blue lights (`office-glow.webp` for the body, `office-head-glow.webp` for the
+  head, only the blue lights of the robot) breathe at rest, brighten with the voice and pulse while Hamroh thinks or works.
 - A few slow dust motes in the light.
 
 **The six agents' brains** float over the head as glass brains (the drawing of
 `public/humanoid/brain.svg`) in each agent's colour, with sparks inside and a thin stream into
 the forehead light. When an agent answers its brain brightens, grows a little, sparks with a
 sweeping wave and sends pulses of light down its stream, and Hamroh looks towards it. They form
-an arc over the head; where the arc would cover the gold emblem on the wall (a tablet held
-upright), they form a crown above it instead. On narrow screens they stay below the stage's
+an arc over the head. On narrow screens they stay below the stage's
 header, and every name stays on screen.
 
 **Poster**: `public/humanoid/office-poster.webp` (the same picture with the face drawn in) shows
