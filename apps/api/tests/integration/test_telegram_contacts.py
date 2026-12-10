@@ -94,7 +94,13 @@ async def import_and_join(api: AsyncClient, bot: FakeBot) -> None:
         files={"file": ("xodimlar.xlsx", staff_xlsx(), "application/octet-stream")},
     )
     assert imported.status_code == 200, imported.text
-    assert imported.json() == {"rows": 5, "created": 5, "updated": 0}
+    assert imported.json() == {
+        "rows": 5,
+        "created": 5,
+        "updated": 0,
+        "with_phone": 5,
+        "without_phone": 0,
+    }
     assert (await api.get("/api/jarvis/telegram/invite")).json() == {"link": None}
     link = (await api.post("/api/jarvis/telegram/invite", json={})).json()["link"]
     assert link.startswith("https://t.me/ezo_test_bot?start=j")
@@ -152,7 +158,13 @@ async def test_import_invite_and_join_by_own_phone_number(
         "/api/jarvis/telegram/contacts/import",
         files={"file": ("xodimlar.xlsx", staff_xlsx(), "application/octet-stream")},
     )
-    assert again.json() == {"rows": 5, "created": 0, "updated": 5}
+    assert again.json() == {
+        "rows": 5,
+        "created": 0,
+        "updated": 5,
+        "with_phone": 5,
+        "without_phone": 0,
+    }
 
     # A renewed link replaces the old one.
     old = await invite_payload(api)

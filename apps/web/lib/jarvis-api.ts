@@ -150,6 +150,9 @@ export interface JarvisRecipient {
 export interface ContactsImport {
   rows: number;
   created: number;
+  /** People with a valid mobile number (they can join through the invite link). */
+  with_phone?: number;
+  without_phone?: number;
   updated: number;
 }
 
