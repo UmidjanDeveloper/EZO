@@ -8,7 +8,7 @@ import { useI18n } from "@/lib/i18n/context";
 import { subscribeMouthShape, subscribeVoiceLevel } from "@/lib/voice/level";
 import type { MouthShape } from "@/lib/voice/mouth";
 import { NeuralAgents, STAGE_AGENTS } from "./NeuralAgents";
-import type { Portrait } from "./armored-bust";
+import type { Portrait } from "./office-portrait";
 import type { Mood } from "./stage";
 
 interface EzoHumanoidProps {
@@ -34,9 +34,10 @@ interface EzoHumanoidProps {
 }
 
 /**
- * Hamroh's future humanoid (a three.js stage: glass body with a glowing nervous system, a brain
- * under a glass cranium, real motion-capture breathing) driven by the voice controller in chat and
- * live talk. On the voice stage the agents' brains float around it and feed its brain.
+ * Hamroh at its hokimiyat desk: the white robot with the black visor, drawn from the owner's chosen
+ * picture on a 2D canvas, with live eyes and mouth, armour lights that breathe with the voice, and
+ * (on the voice stage) the six agents' brains above its head, lit when that agent answers. The
+ * voice controller drives it in chat and live talk.
  */
 export function EzoHumanoid({ state, framing = "bust", showAgents = false, activeAgent, mood, className, label, frame = false, followPointer = false, onPointerGaze, onAvatar }: EzoHumanoidProps) {
   const { m, language } = useI18n();
@@ -89,7 +90,7 @@ export function EzoHumanoid({ state, framing = "bust", showAgents = false, activ
 
     async function mount(element: HTMLCanvasElement) {
       try {
-        const { createPortrait } = await import("./armored-bust");
+        const { createPortrait } = await import("./office-portrait");
         if (abort.signal.aborted) return;
         // The same rule as the avatar's "auto" quality: small views and dense phone screens get the light build.
         const rect = element.getBoundingClientRect();
@@ -105,9 +106,10 @@ export function EzoHumanoid({ state, framing = "bust", showAgents = false, activ
         renderPortrait: ({ face, look, yaw, pitch, time }) => {
           if (!surface) return;
           const index = agentRef.current;
-          // Hamroh turns towards the brain that is answering (left or right column, upper rows look up).
-          const toX = index < 0 ? yaw * 1.7 : (index % 2 ? .9 : -.9);
-          const toY = index < 0 ? -pitch * 2.3 : (Math.floor(index / 2) - .6) * .3;
+          // Hamroh looks towards the brain that is answering: even ones float on the left, odd ones on
+          // the right, the first pair highest over the head and the last pair beside it.
+          const toX = index < 0 ? yaw * 1.7 : (index % 2 ? 1 : -1) * [.45, .8, 1][Math.min(2, Math.floor(index / 2))];
+          const toY = index < 0 ? -pitch * 2.3 : [-1, -.7, -.25][Math.min(2, Math.floor(index / 2))];
           const ease = element.dataset.motion === "reduced" ? 1 : 1 - Math.exp(-Math.min(.12, Math.max(0, time - lastTime)) * 9);
           lastTime = time;
           targetX += (toX - targetX) * ease;
@@ -128,7 +130,10 @@ export function EzoHumanoid({ state, framing = "bust", showAgents = false, activ
             const label = agentLabels.current[i];
             if (!label) return;
             if (label.style.left !== "0px") { label.style.left = "0px"; label.style.top = "0px"; }
-            label.style.transform = `translate3d(${(anchor.x * size.width).toFixed(1)}px, ${(anchor.y * size.height).toFixed(1)}px, 0)`;
+            // Keep the whole name on screen (the outer brains sit near the edges on a phone).
+            const half = label.offsetWidth / 2 + 6;
+            const x = Math.min(size.width - half, Math.max(half, anchor.x * size.width));
+            label.style.transform = `translate3d(${x.toFixed(1)}px, ${(anchor.y * size.height).toFixed(1)}px, 0)`;
           });
           element.style.opacity = "1";
           poster.hidden = true;
@@ -190,8 +195,8 @@ export function EzoHumanoid({ state, framing = "bust", showAgents = false, activ
       onPointerLeave={onLeave}
     >
       {/* One accessible image: the wrapper names Hamroh and the state; the canvas stays decorative. */}
-      {/* The poster (a still of the same stage) shows until the first 3D frame, or instead of it without WebGL. */}
-      <div className="absolute inset-0 bg-cover bg-top bg-no-repeat" style={{ backgroundImage: `url(/humanoid/${showAgents ? "hamroh" : "hamroh-solo"}.webp)` }} />
+      {/* The poster (a still of the same stage) shows until the first drawn frame, or instead of it without a canvas. */}
+      <div className="absolute inset-0 bg-cover bg-no-repeat" style={{ backgroundImage: "url(/humanoid/office-poster.webp)", backgroundPosition: showAgents ? "50% 30%" : "51% 38%" }} />
       <canvas ref={canvasRef} className="absolute inset-0 h-full w-full opacity-0 transition-opacity duration-700" aria-hidden="true" />
       {showAgents && <NeuralAgents active={activeAgent} language={language} labels={agentLabels} live={live} />}
       {frame ? <div ref={frameRef} className="pointer-events-none absolute inset-0" data-testid="voice-frame" /> : null}
