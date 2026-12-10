@@ -41,7 +41,8 @@ async function measure(browser: Browser, profile: (typeof PROFILES)[number]): Pr
   await expect(canvas).toHaveAttribute("data-ezo-avatar", "webgl");
   await page.waitForTimeout(1000); // let the first frames and shader compilation settle
   const sample = await canvas.evaluate(async (el: HTMLCanvasElement) => {
-    const gl = el.getContext("webgl2") as WebGL2RenderingContext;
+    // The stage draws on a 2D canvas now; a WebGL figure (if one comes back) is flushed too.
+    const gl = el.getContext("webgl2") as WebGL2RenderingContext | null;
     const intervals: number[] = [];
     const draws: number[] = [];
     let last = 0;
@@ -49,7 +50,7 @@ async function measure(browser: Browser, profile: (typeof PROFILES)[number]): Pr
     await new Promise<void>((resolve) => {
       const tick = (t: number) => {
         // The avatar's own rAF callback for this frame ran first; finish() waits for its GPU work.
-        gl.finish();
+        gl?.finish();
         draws.push(performance.now() - t);
         if (last) intervals.push(t - last);
         last = t;

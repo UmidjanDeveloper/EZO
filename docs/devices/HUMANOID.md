@@ -1,6 +1,54 @@
 # EZO's humanoid face and trilingual voice
 
-## Hamroh: the ceramic humanoid (2026-12-08, owner request)
+## Hamroh at its desk (2026-12-10, owner request)
+
+The owner sent four pictures of the look they want: a friendly white robot with a black glossy
+visor, glowing blue ^^ eyes and a faint smile, blue ear lights, white armour with blue light
+strips and the hokimiyat building glowing on its chest, sitting in a black leather chair at a
+dark desk, with the Uzbek flag and a dark wall with gold strips behind it. "Exactly this look, background, clothes, eyes and colours." This replaces the ceramic bust
+below.
+
+Drawn by `apps/web/components/robot/office-portrait.ts` on a 2D canvas (same `createPortrait`
+interface as before, so `EzoHumanoid` and the voice controller did not change).
+
+**The picture** is the owner's front picture, split in two:
+- `public/humanoid/office.webp`: the room and the body, without the head. The gold emblem on the
+  wall is painted out too (the owner: the same emblem is already on the chest). The wall
+  continues upward so the brains have room.
+- `public/humanoid/office-head.webp`: the head as its own cut-out, with the eyes and smile
+  painted out of the visor.
+
+The picture itself never warps. The head moves on the neck: it sways at rest, turns and lifts
+towards the pointer or the brain that answers, tilts as it listens, nods a little with its
+words, shakes when it laughs and droops when it cries (a few pixels and at most about 5°). A very
+slow camera drift moves the whole room. Where the screen is taller than the picture (a
+phone held upright), the wall continues above it and the desk below it.
+
+**Drawn live on top**
+- The eyes: glowing arcs placed and sized from the picture (measured on it), with blinks, the
+  gaze sliding within the visor (towards the pointer, or the brain that answers), a taller bounce
+  when laughing, drooping lines when sad, and glowing tears when crying.
+- The mouth: the picture's faint smile at rest; while Hamroh speaks it opens and glows with the
+  measured lip shapes from `apps/web/lib/voice/mouth.ts` (the loudness without them).
+- The armour's blue lights (`office-glow.webp` for the body, `office-head-glow.webp` for the
+  head, only the blue lights of the robot) breathe at rest, brighten with the voice and pulse while Hamroh thinks or works.
+- A few slow dust motes in the light.
+
+**The six agents' brains** float over the head as glass brains (the drawing of
+`public/humanoid/brain.svg`) in each agent's colour, with sparks inside and a thin stream into
+the forehead light. When an agent answers its brain brightens, grows a little, sparks with a
+sweeping wave and sends pulses of light down its stream, and Hamroh looks towards it. They form
+an arc over the head. On narrow screens they stay below the stage's
+header, and every name stays on screen.
+
+**Poster**: `public/humanoid/office-poster.webp` (the same picture with the face drawn in) shows
+until the first frame.
+
+**Checked** in Chromium at 390×844, 820×1180, 1280×720, 1440×900 and 1920×1080 (screenshots of
+the real voice stage in the end-to-end setup, offline mode). These are renders, not photos of a
+device.
+
+## Hamroh: the ceramic humanoid (2026-12-08, replaced 2026-12-10)
 
 The owner wants a **serious** robot for the hokimiyat, not a toy. They chose the look of a
 white ceramic humanoid: a calm human face, a mechanical neck, a broad ceramic chest with dark
@@ -8,7 +56,7 @@ mesh panels, and shoulder caps over the arms. This replaces the armoured knight 
 earlier the same day, and a blue-and-red film-robot copy in a draft (PR #165) that was not
 merged.
 
-Drawn by `apps/web/components/robot/armored-bust.js` (same `createPortrait` interface).
+Was drawn by `armored-bust.js` (removed with its face rig and posters on 2026-12-10).
 
 **Head**
 - The ARKit face rig (`public/humanoid/face-rig.glb`, the rig approved in #156) as a white
@@ -55,7 +103,7 @@ many older office PCs: SwiftShader, llvmpipe) starts at half resolution instead 
 first seconds at full size. The first pacing round comes after 6 measured frames and only ever
 lowers the resolution; raising it waits for the later 20-frame rounds.
 
-**Posters**: `public/humanoid/hamroh.webp` and `hamroh-solo.webp`.
+**Posters** were `hamroh.webp` and `hamroh-solo.webp` (removed).
 
 ## Earlier designs
 
