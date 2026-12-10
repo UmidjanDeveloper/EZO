@@ -304,7 +304,8 @@ function Contacts({ recipients, act }: { recipients: JarvisRecipient[]; act: Act
               body.append("file", file);
               void act(async () => {
                 const r = await jarvisCall<ContactsImport>("/api/jarvis/telegram/contacts/import", { method: "POST", body });
-                setNote(f(t.imported, { rows: r.rows, created: r.created, updated: r.updated }));
+                const phones = r.with_phone === undefined ? "" : ` ${f(t.importedPhones, { withPhone: r.with_phone, withoutPhone: r.without_phone ?? 0 })}`;
+                setNote(f(t.imported, { rows: r.rows, created: r.created, updated: r.updated }) + phones);
               });
             }}
           />

@@ -84,6 +84,66 @@ def _phone_cell(value: Any) -> Any:
     return value
 
 
+_SERIAL = re.compile(r"^\d{1,5}(\.0+)?$")
+
+
+def _looks_like_person(value: Any) -> bool:
+    """ "Eshmurodov Jo'rabek Rustamovich": two to six words of letters, no digits."""
+    text = _clean(value)
+    words = text.split()
+    return (
+        2 <= len(words) <= 6
+        and not any(ch.isdigit() for ch in text)
+        and all(any(ch.isalpha() for ch in word) for word in words)
+    )
+
+
+def _looks_like_phone(value: Any) -> bool:
+    return phone_of(_phone_cell(value)) is not None
+
+
+def _plain_text(value: Any) -> bool:
+    text = _clean(value)
+    return bool(text) and not any(ch.isdigit() for ch in text)
+
+
+def _share(rows: list[list[Any]], column: int, test: Any) -> float:
+    cells = [row[column] for row in rows if column < len(row) and _clean(row[column])]
+    return sum(1 for cell in cells if test(cell)) / len(cells) if cells else 0.0
+
+
+def _by_content(rows: list[list[Any]], mapping: dict[int, str]) -> dict[int, str]:
+    """Header cells sometimes stand over the wrong columns (a list where every title is shifted
+    by one: "F.I.Sh." over the row numbers, "Telefon" over the names). The values decide: the
+    column of phone numbers is the phone, the column of full names is the name."""
+    sample = rows[:200]
+    width = max((len(row) for row in sample), default=0)
+    fixed = dict(mapping)
+    phones = {i: _share(sample, i, _looks_like_phone) for i in range(width)}
+    phone_at = next((i for i, f in fixed.items() if f == "phone"), None)
+    if width and (phone_at is None or phones[phone_at] < 0.5):
+        best = max(range(width), key=lambda i: phones[i])
+        if phones[best] >= 0.5:
+            fixed = {i: f for i, f in fixed.items() if f != "phone" and i != best}
+            fixed[best] = "phone"
+    people = {i: _share(sample, i, _looks_like_person) for i in range(width)}
+    name_at = next((i for i, f in fixed.items() if f == "name"), None)
+    if width and (name_at is None or people[name_at] < 0.5):
+        others = [i for i in range(width) if fixed.get(i) != "phone"]
+        person = max(others, key=lambda i: people[i]) if others else None
+        if person is not None and people[person] >= 0.5:
+            fixed = {i: f for i, f in fixed.items() if f != "name" and i != person}
+            fixed[person] = "name"
+    # A titled-wrong column of words ("Avoqli", "Bog'chakalon": the mahalla) is kept as the
+    # person's area when nothing else says what they do.
+    if not {"position", "area"} & set(fixed.values()):
+        for i in range(width):
+            if i not in fixed and _share(sample, i, _plain_text) >= 0.8:
+                fixed[i] = "area"
+                break
+    return dict(sorted(fixed.items()))
+
+
 def split_groups(value: Any) -> list[str]:
     out: list[str] = []
     for part in re.split(r"[,;/\n]+", str(value or "")):
@@ -105,10 +165,16 @@ def parse_contacts(data: bytes, filename: str) -> list[ContactRow]:
             header_at, mapping = index, found
             break
     if header_at < 0:
-        raise ContactsError(
-            "no_header",
-            "The table needs a header row: F.I.Sh. and at least one of Lavozim, Guruh, Telefon.",
-        )
+        # No header at all: a plain list of names and numbers still reads by its values.
+        mapping = _by_content(rows, {})
+        if not {"name", "phone"} <= set(mapping.values()):
+            raise ContactsError(
+                "no_header",
+                "The table needs a header row: F.I.Sh. and at least one of Lavozim, Guruh, "
+                "Telefon.",
+            )
+    else:
+        mapping = _by_content(rows[header_at + 1 :], mapping)
     out: list[ContactRow] = []
     for row in rows[header_at + 1 : header_at + 1 + MAX_CONTACTS]:
         values: dict[str, Any] = {}
@@ -128,6 +194,12 @@ def parse_contacts(data: bytes, filename: str) -> list[ContactRow]:
                 groups=split_groups(values.get("groups")),
                 phone=phone_of(_phone_cell(values.get("phone"))),
             )
+        )
+    if out and sum(1 for row in out if _SERIAL.match(row.name)) * 2 > len(out):
+        # Row numbers are never names: refuse rather than fill the list with "1.0", "2.0"...
+        raise ContactsError(
+            "bad_columns",
+            "The F.I.Sh. column holds row numbers, not names. Check the column titles.",
         )
     return out
 
@@ -180,7 +252,14 @@ async def import_contacts(
     await db.flush()
     audit(db, user_id, "telegram.contacts_import", "telegram", None,
           {"rows": len(rows), "created": created, "updated": updated})  # fmt: skip
-    return {"rows": len(rows), "created": created, "updated": updated}
+    with_phone = sum(1 for row in rows if row.phone)
+    return {
+        "rows": len(rows),
+        "created": created,
+        "updated": updated,
+        "with_phone": with_phone,
+        "without_phone": len(rows) - with_phone,
+    }
 
 
 async def invite_code(
