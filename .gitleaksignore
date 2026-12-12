@@ -1,2 +1,4 @@
 # Fake token used as input by the secret-redaction test (test_secret_redaction), not a credential.
 b4221dab394ee3792101b476bb5a7585640c3471:apps/api/tests/unit/test_orchestration.py:github-pat:325
+# RFC 6238 published TOTP test vector (base32 of "12345678901234567890") used by test_configured_owner_requires_fresh_totp; not a secret.
+d6f17835087ef142c155e12bf3876af7b30ef6bd:apps/api/tests/integration/test_roles_signup.py:generic-api-key:267
