@@ -228,7 +228,7 @@ export function EzoHumanoid({ daily, state, framing = "bust", showAgents = false
           event.currentTarget.dataset.turn = String(((event.clientX - rect.left) / rect.width - .5) * 2.4);
         }} className="absolute inset-0 h-full w-full opacity-0 transition-opacity duration-700" aria-hidden="true" />
       {rig && !daily && <button type="button" aria-pressed={full} className="absolute left-4 top-24 z-10 rounded-xl border border-white/20 bg-slate-950/85 px-3 py-2 text-xs text-white" onClick={() => setFull(value => !value)}>
-        {full ? {uz:"Kabinet",ru:"Кабинет",en:"Office"}[language] : "3D"}
+        {full ? {uz:"Kabinet",ru:"Кабинет",en:"Office"}[language] : {uz:"To‘liq tana",en:"Full body",ru:"В полный рост"}[language]}
       </button>}
       {councilMode && activeAgent && <CouncilOverlay daily={daily} language={language} active={activeAgent} reply={reply} spoken={spoken} citations={citations} sourceAnswer={sourceAnswer} />}
       {showAgents && !councilMode && <NeuralAgents active={activeAgent} language={language} labels={agentLabels} live={live} />}

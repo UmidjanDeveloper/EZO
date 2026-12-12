@@ -781,6 +781,9 @@ export function VoiceStage({
           Kirganda brifingni ochish
           <input type="checkbox" checked={auto==="on"} onChange={e=>autoBrief.set(e.target.checked?"on":"off")}/>
         </label>}
+        <a className="block rounded-lg border border-cyan-200/30 p-3 text-sm text-cyan-200" href="/hamroh-demo" target="_blank" rel="noopener noreferrer">
+          {{uz:"3D taqdimot · namuna",en:"3D presentation · demo",ru:"3D-презентация · демо"}[uiLanguage]} ↗
+        </a>
         <FaceTracking language={uiLanguage} look={followFace}/>
         <VoiceMemoryControls language={uiLanguage} stop={() => { stopLive(); stopListeningRef.current?.(); stopVoice(); stopStreaming(); turnRef.current++; setPhase("idle"); }} />
         <button type="button" disabled={phase!=="idle" || Boolean(interp) || Boolean(livePhase) || !voiceStatus || session.streaming}

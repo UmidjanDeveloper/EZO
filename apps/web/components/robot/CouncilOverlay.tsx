@@ -159,7 +159,8 @@ function District({ reply, spoken, measures }: { reply: string; spoken?: string;
                   aria-pressed={row.name === focus}
                   onClick={() => setSelected(row.name)}
                 >
-                  {row.name} · {row.percent}%<i style={{ width: Math.min(100, row.percent) + "%" }} />
+                  {row.name} · {row.percent}%
+                  <i style={{ width: Math.min(100, row.percent) + "%" }} />
                 </button>
               ))
             : reply}
@@ -170,6 +171,7 @@ function District({ reply, spoken, measures }: { reply: string; spoken?: string;
 }
 
 export function CouncilOverlay({
+  demoBrief,
   daily,
   active,
   language,
@@ -179,6 +181,7 @@ export function CouncilOverlay({
   sourceAnswer,
   spoken,
 }: {
+  demoBrief?: (map: (rows: Measurement[]) => React.ReactNode) => React.ReactNode;
   daily?: (text: string) => void;
   active?: string;
   language: LanguageCode;
@@ -192,7 +195,7 @@ export function CouncilOverlay({
   const district = active === "district" && /xatirchi|хатирчи|khatirchi/i.test(reply + " " + (sourceAnswer ?? ""));
   const current = STAGE_AGENTS.find((a) => a.id === active);
   const documentMode = active === "document" || active === "chancery";
-  const briefing = Boolean(daily || (reply && (district || articles.length || documentMode)));
+  const briefing = Boolean(demoBrief || daily || (reply && (district || articles.length || documentMode)));
   return (
     <div className={styles.overlay} data-briefing={briefing}>
       {briefing && (
@@ -220,9 +223,11 @@ export function CouncilOverlay({
           </button>
         ))}
       </div>
-      {current && (daily || reply) && (
+      {current && (demoBrief || daily || reply) && (
         <section className={styles.holo} data-model={district || articles.length > 0} key={active}>
-          {daily ? (
+          {demoBrief ? (
+            demoBrief((rows) => <District reply="" measures={rows} />)
+          ) : daily ? (
             <Briefing read={daily} map={(rows) => <District reply="" measures={rows} />} />
           ) : articles.length ? (
             <ArticleDeck items={articles} spoken={spoken ?? reply} />
