@@ -3,6 +3,7 @@ import type { LanguageCode } from "@ezo/shared";
 import villages from "../../lib/geo/xatirchi-villages.json";
 import { STAGE_AGENTS } from "./NeuralAgents";
 import { articlesFor, articleNumbers, type Article, type StageCitation } from "./articles";
+import { Briefing } from "./Briefing";
 import styles from "./council.module.css";
 
 function normalize(text: string) {
@@ -109,7 +110,7 @@ function ArticleDeck({ items, spoken }: { items: Article[]; spoken: string }) {
   );
 }
 
-function District({ reply, spoken }: { reply: string; spoken?: string }) {
+function District({ reply, spoken, measures }: { reply: string; spoken?: string; measures?: Measurement[] }) {
   const [selected, setSelected] = useState("");
   const text = normalize(reply);
   const mentioned = useMemo(() => villages.filter((v) => text.includes(normalize(v.name))), [text]);
@@ -117,9 +118,10 @@ function District({ reply, spoken }: { reply: string; spoken?: string }) {
   const lastNamed = mentioned
     .filter((v) => spokenText.includes(normalize(v.name)))
     .sort((a, b) => spokenText.lastIndexOf(normalize(b.name)) - spokenText.lastIndexOf(normalize(a.name)))[0];
-  const focus = selected || lastNamed?.name || mentioned[0]?.name;
+  const focus = selected || measures?.[0]?.name || lastNamed?.name || mentioned[0]?.name;
   const values = useMemo(
     () =>
+      measures ??
       mentioned
         .flatMap((v) => {
           const row = reply.split(/\n|;/).find((line) => normalize(line).includes(normalize(v.name)));
@@ -131,7 +133,7 @@ function District({ reply, spoken }: { reply: string; spoken?: string }) {
           return percent <= 100 ? [{ name: v.name, percent }] : [];
         })
         .sort((a, b) => b.percent - a.percent),
-    [mentioned, reply],
+    [mentioned, reply, measures],
   );
   return (
     <>
@@ -157,7 +159,7 @@ function District({ reply, spoken }: { reply: string; spoken?: string }) {
                   aria-pressed={row.name === focus}
                   onClick={() => setSelected(row.name)}
                 >
-                  {row.name} · {row.percent}%<i style={{ width: row.percent + "%" }} />
+                  {row.name} · {row.percent}%<i style={{ width: Math.min(100, row.percent) + "%" }} />
                 </button>
               ))
             : reply}
@@ -168,6 +170,7 @@ function District({ reply, spoken }: { reply: string; spoken?: string }) {
 }
 
 export function CouncilOverlay({
+  daily,
   active,
   language,
   reply,
@@ -176,6 +179,7 @@ export function CouncilOverlay({
   sourceAnswer,
   spoken,
 }: {
+  daily?: (text: string) => void;
   active?: string;
   language: LanguageCode;
   reply: string;
@@ -188,7 +192,7 @@ export function CouncilOverlay({
   const district = active === "district" && /xatirchi|хатирчи|khatirchi/i.test(reply + " " + (sourceAnswer ?? ""));
   const current = STAGE_AGENTS.find((a) => a.id === active);
   const documentMode = active === "document" || active === "chancery";
-  const briefing = Boolean(reply && (district || articles.length || documentMode));
+  const briefing = Boolean(daily || (reply && (district || articles.length || documentMode)));
   return (
     <div className={styles.overlay} data-briefing={briefing}>
       {briefing && (
@@ -216,9 +220,11 @@ export function CouncilOverlay({
           </button>
         ))}
       </div>
-      {current && reply && (
+      {current && (daily || reply) && (
         <section className={styles.holo} data-model={district || articles.length > 0} key={active}>
-          {articles.length ? (
+          {daily ? (
+            <Briefing read={daily} map={(rows) => <District reply="" measures={rows} />} />
+          ) : articles.length ? (
             <ArticleDeck items={articles} spoken={spoken ?? reply} />
           ) : district ? (
             <District reply={reply} spoken={spoken} />

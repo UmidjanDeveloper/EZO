@@ -9,8 +9,11 @@ function lexLink(value: string | null) {
     const url = new URL(value);
     if (
       url.protocol === "https:" &&
+      !url.username &&
+      !url.password &&
+      !url.port &&
       ["lex.uz", "www.lex.uz"].includes(url.hostname) &&
-      /\/docs\/-?\d+/.test(url.pathname)
+      /^\/(?:[a-z]{2}\/)?docs\/-?\d+\/?$/i.test(url.pathname)
     )
       return url.href;
   } catch {
@@ -34,7 +37,7 @@ export function articlesFor(answer: string, citations: StageCitation[]): Article
   for (const match of answer.matchAll(blocks)) {
     const url = lexLink(match[4]);
     const number = articleNumbers(match[1]).at(-1);
-    if (url && number)
+    if (url && number && !citations.some((c) => lexLink(c.url) && c.excerpt) && match[3].trim())
       result.push({ url, title: match[1].split(" — ")[0], heading: number + "-modda", text: match[3] });
   }
   if (result.length) return result;

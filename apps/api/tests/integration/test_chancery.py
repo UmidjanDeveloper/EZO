@@ -136,3 +136,54 @@ async def test_overview_is_honest_when_empty(
     fake_anthropic.reply = "Hali hech narsa yo'q."
     await stream_chat(client, message="Topshiriqlar holati qanday?")
     assert "The devonxona register is empty" in (fake_anthropic.requests[-1].system or "")
+
+
+async def test_local_minutes_create_only_reviewed_tasks(
+    client: AsyncClient, fake_anthropic: FakeProvider
+) -> None:
+    response = await client.post(
+        "/api/chancery/meetings/local",
+        json={
+            "notes": "Bandlik haqida",
+            "tasks": [{"title": "Hisobot tuzish", "assignee": "Aliyev", "due_on": "2027-02-10"}],
+        },
+    )
+    assert response.status_code == 201, response.text
+    result = response.json()
+    text = await docx_text(client, result["minutes_artifact_id"])
+    assert "Bandlik haqida" in text and "Aliyev" in text
+    pdf = await client.get(
+        "/api/artifacts/" + result["minutes_artifact_id"] + "/versions/1/exports/pdf"
+    )
+    assert pdf.content.startswith(b"%PDF")
+    assert not fake_anthropic.requests
+    [task] = (await client.get("/api/chancery/tasks")).json()
+    assert task["meeting_id"] == result["id"]
+    assert task["due_on"] == "2027-02-10"
+
+
+async def test_task_notice_requires_review(client: AsyncClient) -> None:
+    await add_person(client, "Aliyev Botir", "+998901112233")
+    task = (
+        await client.post(
+            "/api/chancery/tasks", json={"title": "Hisobot tayyorlash", "assignee": "Aliyev Botir"}
+        )
+    ).json()
+    path = "/api/chancery/tasks/" + task["id"]
+    draft = await client.post(path + "/notice")
+    assert draft.status_code == 201, draft.text
+    assert draft.json()["status"] == "draft" and draft.json()["recipient_name"] == "Aliyev Botir"
+    await client.patch(path, json={"status": "done"})
+    assert (await client.post(path + "/notice")).status_code == 409
+
+
+async def test_brief_counts_open_and_completed_separately(client: AsyncClient) -> None:
+    task = (
+        await client.post(
+            "/api/chancery/tasks", json={"title": "Hisobot", "due_on": today().isoformat()}
+        )
+    ).json()
+    assert (await client.get("/api/chancery/brief")).json()["due"] == 1
+    await client.patch("/api/chancery/tasks/" + task["id"], json={"status": "done"})
+    totals = (await client.get("/api/chancery/brief")).json()
+    assert totals["due"] == 0 and totals["current"] == 1

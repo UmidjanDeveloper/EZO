@@ -147,7 +147,14 @@ export const listenWithServer = (
         const result = await api.transcribe(blob, `speech.${extensionFor(mime)}`, language);
         if (cancelled) return;
         const text = result.text.trim();
-        if (text) handlers.onFinal(text, { speechSeconds: speakingSeconds(vad), language: asLanguage(result.language) });
+        let speaker: string | undefined;
+        if (text && handlers.verifySpeaker) {
+          const match = await api.verifySpeaker(blob).catch(() => null);
+          if (cancelled) return;
+          speaker = match?.status === "recognized" && match.name ? match.name :
+            match?.status === "unknown" ? "Boshqa ovoz" : "Ovoz aniqlanmadi";
+        }
+        if (text) handlers.onFinal(text, { speaker, speechSeconds: speakingSeconds(vad), language: asLanguage(result.language) });
         end(text ? null : "no-speech");
       } catch (error) {
         if (cancelled) return;

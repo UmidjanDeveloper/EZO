@@ -34,3 +34,9 @@ describe("voice article display", () => {
     expect(articlesFor(block, [])[0]).toMatchObject({ text: source.excerpt, url: source.url, heading: "4-modda" });
   });
 });
+
+it("keeps a supplied citation over a conflicting generated quotation", () => {
+  const block = "**Konstitutsiya — 4-modda**\n\n```lexuz\nBoshqa matn\n```\nManba: " + source.url;
+  expect(articlesFor(block, [source])[0].text).toBe(source.excerpt);
+  expect(articlesFor("", [{ ...source, url: "https://lex.uz/docs/123fake" }])).toEqual([]);
+});

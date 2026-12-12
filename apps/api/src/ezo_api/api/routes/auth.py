@@ -31,14 +31,16 @@ from typing import Any
 
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
 
 from ezo_api.api.deps import CurrentUser, ServicesDep, SessionDep
 from ezo_api.auth.local import USER_TOKEN_PREFIX, token_hash
 from ezo_api.auth.passwords import PasswordError, check_strength, hash_password, verify_password
+from ezo_api.auth.totp import code as totp_code
 from ezo_api.db.base import utcnow
 from ezo_api.db.models import EmailCode, User, UserInvite, UserToken
+from ezo_api.db.models.user import UsedTotp
 from ezo_api.mail import Mail, MailError
 from ezo_api.security.audit import audit
 from ezo_api.security.rate_limit import RateLimitExceededError
@@ -52,6 +54,7 @@ RESET_MINUTES = 60
 
 
 class CodeIn(BaseModel):
+    otp: str = Field(default="", max_length=6)
     code: str = Field(min_length=10, max_length=200)
 
 
@@ -78,11 +81,13 @@ class ResetIn(CodeIn):
 
 
 class OwnerSetupIn(BaseModel):
+    otp: str = Field(default="", max_length=6)
     setup_key: str = Field(min_length=16, max_length=500)
     password: str = Field(min_length=1, max_length=200)
 
 
 class LoginIn(BaseModel):
+    otp: str = Field(default="", max_length=6)
     email: str = Field(min_length=3, max_length=320)
     password: str = Field(min_length=1, max_length=200)
 
@@ -126,7 +131,38 @@ async def _invite(session: SessionDep, code: str) -> UserInvite:
     return invite
 
 
-async def _sign_in(session: SessionDep, user: User, label: str) -> dict[str, Any]:
+async def _sign_in(
+    session: SessionDep, user: User, label: str, services: ServicesDep, otp: str
+) -> dict[str, Any]:
+    key = services.settings.totp_keys.get(user.email.strip().lower())
+    if key is not None:
+        invalid = HTTPException(
+            401, detail={"code": "otp_required", "message": "TOTP · 6 raqamli yangi kod kiriting."}
+        )
+        now = int(utcnow().timestamp()) // 30
+        if not otp.isascii() or not otp.isdigit():
+            raise invalid
+        counter = next(
+            (
+                n
+                for n in (now, now - 1, now + 1)
+                if hmac.compare_digest(otp, totp_code(key.get_secret_value(), n))
+            ),
+            None,
+        )
+        if counter is None:
+            raise invalid
+        await session.execute(
+            delete(UsedTotp).where(UsedTotp.user_id == user.id, UsedTotp.counter < now - 1)
+        )
+        session.add(UsedTotp(user_id=user.id, counter=counter))
+        try:
+            await session.flush()
+        except IntegrityError as exc:
+            await session.rollback()
+            raise invalid from exc
+        audit(session, user.id, "account.totp_verified", "user", user.id, {})
+
     secret = USER_TOKEN_PREFIX + secrets.token_urlsafe(32)
     session.add(
         UserToken(
@@ -178,7 +214,7 @@ async def accept_invite(
         )
     invite.used_at = utcnow()
     user.password_hash = hash_password(body.password)
-    signed = await _sign_in(session, user, "Veb (taklif)")
+    signed = await _sign_in(session, user, "Veb (taklif)", services, body.otp)
     audit(session, user.id, "account.invite_accepted", "user", user.id, {})
     await session.commit()
     return signed
@@ -191,7 +227,7 @@ async def login(
     _token_mode(services)
     email = body.email.strip().lower()
     _limit(services, request, f"auth-email:{email}")
-    admin = await _admin_login(body.password, email, session, services)
+    admin = await _admin_login(body.password, email, session, services, body.otp)
     if admin is not None:
         return admin
     user = await session.scalar(select(User).where(User.email == email))
@@ -217,14 +253,14 @@ async def login(
         raise HTTPException(
             401, detail={"code": "login_failed", "message": "Wrong email or password."}
         )
-    signed = await _sign_in(session, user, "Veb (parol)")
+    signed = await _sign_in(session, user, "Veb (parol)", services, body.otp)
     audit(session, user.id, "account.login", "user", user.id, {})
     await session.commit()
     return signed
 
 
 async def _admin_login(
-    password: str, email: str, session: SessionDep, services: ServicesDep
+    password: str, email: str, session: SessionDep, services: ServicesDep, otp: str
 ) -> dict[str, Any] | None:
     """The administrator signs in with EZO_OWNER_EMAIL and EZO_ADMIN_PASSWORD, both set by
     the owner in the hosting settings. Nothing to sign up for or approve. Returns None when
@@ -238,7 +274,7 @@ async def _admin_login(
     owner = await services.auth.ensure_owner(session)
     owner.role = "super_admin"
     owner.status = "active"
-    signed = await _sign_in(session, owner, "Veb (admin)")
+    signed = await _sign_in(session, owner, "Veb (admin)", services, otp)
     audit(session, owner.id, "account.admin_login", "user", owner.id, {})
     await session.commit()
     return signed
@@ -438,7 +474,7 @@ async def verify_email(
     user.email_verified_at = utcnow()
     if user.status == "pending":
         user.status = "active"
-    signed = await _sign_in(session, user, "Veb (parol)")
+    signed = await _sign_in(session, user, "Veb (parol)", services, body.otp)
     audit(session, user.id, "account.email_verified", "user", user.id, {})
     await session.commit()
     return signed
@@ -484,7 +520,7 @@ async def reset_password(
     )
     for token in tokens:
         token.revoked_at = now
-    signed = await _sign_in(session, user, "Veb (parol)")
+    signed = await _sign_in(session, user, "Veb (parol)", services, body.otp)
     audit(session, user.id, "account.password_reset", "user", user.id, {})
     await session.commit()
     return signed
@@ -510,7 +546,7 @@ async def owner_setup(
     owner.password_hash = hash_password(body.password)
     owner.role = "super_admin"
     owner.status = "active"
-    signed = await _sign_in(session, owner, "Veb (admin)")
+    signed = await _sign_in(session, owner, "Veb (admin)", services, body.otp)
     audit(session, owner.id, "account.owner_setup", "user", owner.id, {})
     await session.commit()
     return signed

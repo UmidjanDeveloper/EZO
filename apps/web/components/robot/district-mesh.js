@@ -134,10 +134,17 @@ export function mountDistrict(canvas, choose) {
       const from = areas.map((a) => a.mesh.scale.z);
       // Use a common base for every reported percentage. Selection changes colour only.
       const heights = areas.map(({ mesh }) =>
-        measurements.size ? 1 + (measurements.get(mesh.name) ?? 0) * 0.022 : mesh.name === name ? 2.6 : 1,
+        measurements.size
+          ? 1 + Math.min(100, measurements.get(mesh.name) ?? 0) * 0.022
+          : mesh.name === name
+            ? 2.6
+            : 1,
       );
       for (const { mesh, face, color } of areas) {
-        face.color.setHex(mesh.name === name ? 0xffc764 : color);
+        const value = measurements.get(mesh.name);
+        if (mesh.name === name) face.color.setHex(0xffc764);
+        else if (value != null) face.color.setHSL(0.62 - 0.17 * Math.min(1, value / 100), 0.83, 0.42);
+        else face.color.setHex(measurements.size ? 0x24445c : color);
       }
       const startTime = performance.now();
       function rise() {

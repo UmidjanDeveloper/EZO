@@ -4,6 +4,7 @@ import type { LanguageCode, SourceCitation } from "@ezo/shared";
 import { cn } from "@ezo/ui";
 import { Languages, Mic, Radio, Square, X, Settings2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { LocalMeeting } from "../robot/LocalMeeting";
 import { api } from "@/lib/api";
 import { useI18n } from "@/lib/i18n/context";
 import { hasVoiceFor, speechRecognitionSupported, toSpeakableText } from "@/lib/speech";
@@ -50,6 +51,7 @@ const storedVoiceLanguage = createStoredValue<VoiceLanguage | "">(
   (value): value is VoiceLanguage | "" => value === "" || value === "auto" || value === "uz" || value === "en" || value === "ru",
 );
 /** Hamroh greets aloud when the voice stage opens (once per page load); the owner can turn it off. */
+const autoBrief = createStoredValue<"on" | "off">("hamroh-auto-brief", "off", (value): value is "on" | "off" => value === "on" || value === "off");
 const professionalMode = createStoredValue<"on" | "off">("hamroh-professional", "on", (value): value is "on" | "off" => value === "on" || value === "off");
 const storedGreeting = createStoredValue<"on" | "off">("ezo-voice-greeting", "on", (value): value is "on" | "off" => value === "on" || value === "off");
 let greetedThisPage = false;
@@ -125,7 +127,11 @@ export function VoiceStage({
   const stopListeningRef = useRef<(() => void) | null>(null);
   const [avatar, setAvatar] = useState<EzoAvatar | null>(null);
   const professional = professionalMode.useValue() === "on";
+  const [privateMeeting,setPrivateMeeting] = useState(false);
+  const auto = autoBrief.useValue();
+  const [daily,setDaily] = useState(()=>!called && uiLanguage==="uz" && autoBrief.get()==="on");
   const [meeting,setMeeting] = useState(false);
+  const [identify,setIdentify] = useState(false);
   const [notes,setNotes] = useState("");
   const minutesError = {uz:"Bayonnomani yaratib bo‘lmadi. Qaydlar shu oynada turibdi.",en:"Could not create minutes. Your notes are still here.",ru:"Не удалось создать протокол. Заметки остались в окне."}[uiLanguage];
   const minutes = {
@@ -264,6 +270,7 @@ export function VoiceStage({
           ? null
           : (lastHeardRef.current ?? uiLanguage);
     stopListeningRef.current = listenFn(listenLanguage, {
+      verifySpeaker: meeting && identify,
       onInterim: (text) => turn === turnRef.current && setHeard(text),
       onRecognizing: () => turn === turnRef.current && setPhase("recognizing"),
       onFinal: (text, info) => {
@@ -272,7 +279,8 @@ export function VoiceStage({
         setPinned(false);
         setHeard(text);
         if (meeting) {
-          setNotes(previous => previous ? previous + "\n" + text : text);
+          const line = info?.speaker ? info.speaker + ": " + text : text;
+          setNotes(previous => previous ? previous + "\n" + line : line);
           // Start a new utterance after the recognizer releases the microphone.
           window.setTimeout(() => {
             if (mountedRef.current && turn === turnRef.current) listenRef.current();
@@ -300,7 +308,7 @@ export function VoiceStage({
       },
     });
 
-  }, [choice, errorNotice, meeting, m.voice, uiLanguage, voiceStatus]);
+  }, [choice, errorNotice, identify, meeting, m.voice, uiLanguage, voiceStatus]);
 
 
   /** Hamroh answers what was heard (or interprets it), speaks, then listens again. */
@@ -493,7 +501,7 @@ export function VoiceStage({
     [canLive, choice, startLive, uiLanguage, voiceStatus],
   );
   const handsFree = useHandsFree(
-    supported && phase === "idle" && !called && !meeting,
+    supported && phase === "idle" && !called && !meeting && !privateMeeting && !daily,
     (trigger) => void answerCall(trigger),
     (voiceStatus?.speech_to_text.length ?? 0) > 0,
   );
@@ -508,9 +516,15 @@ export function VoiceStage({
 
   /** One button for everything: start, stop listening, stop thinking, interrupt speaking. */
   const toggle = useCallback(() => {
-    if (!supported) return;
+    if (privateMeeting || (!supported && !daily)) return;
     if (liveRef.current) {
       stopLive();
+      return;
+    }
+    if (daily) {
+      ++turnRef.current;
+      stopVoice();
+      setPhase("idle");
       return;
     }
     if (phase === "idle" && canLive && !meeting) {
@@ -529,14 +543,14 @@ export function VoiceStage({
       stopVoice();
       setPhase("idle");
     }
-  }, [canLive, engine, listen, meeting, phase, startLive, stopLive, stopStreaming, supported]);
+  }, [canLive, daily, engine, listen, meeting, privateMeeting, phase, startLive, stopLive, stopStreaming, supported]);
 
   useEffect(() => {
     // Only when the owner switched it on: after the spoken acknowledgement Hamroh starts listening.
     listenAfterAckRef.current = () => {
-      if (!meeting && clap.startsListening && supported) listen();
+      if (!privateMeeting && !daily && !meeting && clap.startsListening && supported) listen();
     };
-  }, [clap.startsListening, listen, meeting, supported]);
+  }, [clap.startsListening, daily, listen, meeting, privateMeeting, supported]);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -555,7 +569,7 @@ export function VoiceStage({
   const greeting = storedGreeting.useValue();
   useEffect(() => {
     // Wait for the voice status so the greeting uses the server voice when there is one.
-    if (greeting === "off" || greetedThisPage || called || (!voiceStatus && !voiceStatusError)) return;
+    if (privateMeeting || daily || meeting || greeting === "off" || greetedThisPage || called || (!voiceStatus && !voiceStatusError)) return;
     greetedThisPage = true;
     if (canLive) {
       // The live voice greets by itself and keeps listening.
@@ -574,13 +588,13 @@ export function VoiceStage({
       .finally(() => {
         if (mountedRef.current && turn === turnRef.current) setPhase("idle");
       });
-  }, [called, canLive, greeting, m.voice.greeting.line, startLive, uiLanguage, voiceStatus, voiceStatusError]);
+  }, [called, canLive, daily, privateMeeting, meeting, greeting, m.voice.greeting.line, startLive, uiLanguage, voiceStatus, voiceStatusError]);
 
   // Turn-by-turn mode: talking over Hamroh stops it and listens (where the device allows it).
   useEffect(() => {
-    if (phase !== "speaking" || livePhase || ackRef.current || !engine || !bargeInAllowed()) return;
+    if (daily || privateMeeting || phase !== "speaking" || livePhase || ackRef.current || !engine || !bargeInAllowed()) return;
     return watchForBargeIn(() => listenRef.current());
-  }, [engine, livePhase, phase]);
+  }, [daily, privateMeeting, engine, livePhase, phase]);
 
   // Switching live conversation off in the settings ends a running one.
   useEffect(() => {
@@ -662,7 +676,11 @@ export function VoiceStage({
         </div>
         <button type="button" data-testid="mode-text" onClick={onExit} aria-label={m.voice.modeText} className="pointer-events-auto flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-sky-100/20 bg-slate-950/60 hover:bg-slate-800"><X size={20} /></button>
       </div>
-      {!meeting && <details className="absolute right-4 top-20 z-40 max-h-[65dvh] w-auto open:w-[min(24rem,calc(100%-2rem))] overflow-y-auto rounded-2xl border border-sky-100/10 bg-slate-950/80 p-2 backdrop-blur-xl" data-testid="voice-settings">
+      {uiLanguage==="uz" && !privateMeeting && !meeting && !interp && !livePhase && !transcript && !pinned && (daily || phase==="idle") &&
+        <button type="button" className="absolute bottom-7 left-3 z-30 rounded-full md:bottom-auto md:left-auto md:right-20 md:top-20 border border-cyan-300/40 bg-slate-950/90 px-3 py-2 text-sm"
+          onClick={()=>{if(daily && phase==="speaking") toggle();greetedThisPage=true;setDaily(!daily)}}>{daily?"Yopish":"Brifing"}</button>}
+      {privateMeeting && <LocalMeeting close={()=>setPrivateMeeting(false)}/>}
+      {!privateMeeting && !daily && !meeting && <details className="absolute right-4 top-20 z-40 max-h-[65dvh] w-auto open:w-[min(24rem,calc(100%-2rem))] overflow-y-auto rounded-2xl border border-sky-100/10 bg-slate-950/80 p-2 backdrop-blur-xl" data-testid="voice-settings">
         <summary className="flex min-h-7 min-w-7 cursor-pointer items-center justify-end gap-2 text-xs text-sky-100"><Settings2 size={18} /><span className="sr-only">{m.voice.volume} / {m.voice.language}</span></summary>
       <div className="flex w-full items-center justify-between gap-2 py-4">
         <input
@@ -759,6 +777,10 @@ export function VoiceStage({
           {{uz:"Rasmiy rejim",en:"Professional mode",ru:"Деловой режим"}[uiLanguage]}
           <input type="checkbox" checked={professional} onChange={e=>professionalMode.set(e.target.checked?"on":"off")} />
         </label>
+        {uiLanguage==="uz" && <label className="flex items-center justify-between p-2 text-xs">
+          Kirganda brifingni ochish
+          <input type="checkbox" checked={auto==="on"} onChange={e=>autoBrief.set(e.target.checked?"on":"off")}/>
+        </label>}
         <FaceTracking language={uiLanguage} look={followFace}/>
         <VoiceMemoryControls language={uiLanguage} stop={() => { stopLive(); stopListeningRef.current?.(); stopVoice(); stopStreaming(); turnRef.current++; setPhase("idle"); }} />
         <button type="button" disabled={phase!=="idle" || Boolean(interp) || Boolean(livePhase) || !voiceStatus || session.streaming}
@@ -769,15 +791,21 @@ export function VoiceStage({
             setPinned(false);
             setMeeting(true);
           }}>{minutes[0]}</button>
+        {uiLanguage==="uz" && <button type="button" disabled={phase!=="idle" || Boolean(interp) || Boolean(livePhase) || session.streaming || clap.running}
+          className="mt-2 w-full rounded-lg border border-sky-200/30 p-3 disabled:opacity-40"
+          onClick={()=>{greetedThisPage=true;setTranscript(false);setPinned(false);setPrivateMeeting(true)}}>Yopiq yig‘ilish · qo‘lda</button>}
     </details>}
       {meeting && <section className="absolute inset-x-4 bottom-28 z-30 mx-auto max-w-lg rounded-2xl border border-sky-300/40 bg-slate-950/95 p-4">
         <label className="text-sm">{minutes[1]}
           <textarea className="my-2 block h-[20dvh] w-full rounded-lg bg-slate-900 p-3" value={notes}
             onChange={e=>setNotes(e.target.value)} />
         </label>
+        {uiLanguage==="uz" && engine==="server" &&
+          <label className="mb-3 flex gap-2 text-xs"><input type="checkbox" checked={identify} disabled={phase!=="idle"}
+            onChange={e=>setIdentify(e.target.checked)}/>Rozilik bilan ovozni serverda saqlangan profilga solishtirish</label>}
         {phase==="listening" && <p className="text-xs text-sky-200">{heard}</p>}
         <div className="flex items-center justify-between gap-3 text-sm">
-          <button type="button" disabled={phase!=="idle"} onClick={()=>setMeeting(false)}>{minutes[3]}</button>
+          <button type="button" disabled={phase!=="idle"} onClick={()=>{setIdentify(false);setMeeting(false)}}>{minutes[3]}</button>
           <button type="button" className="rounded-lg bg-sky-200 px-3 py-2 text-slate-950 disabled:opacity-40"
             disabled={!notes.trim()||phase!=="idle"||session.streaming}
             onClick={async()=>{
@@ -786,7 +814,7 @@ export function VoiceStage({
               try{
                 const result=await send(minutes[4]+": "+notes.trim(),"voice",{languageHint:uiLanguage});
                 if(turn!==turnRef.current)return;
-                if(result&&!result.error){setNotes("");setMeeting(false);setLiveUsed(false);setTranscript(true)}
+                if(result&&!result.error){setNotes("");setIdentify(false);setMeeting(false);setLiveUsed(false);setTranscript(true)}
                 else setProblem(result?.error?.message || minutesError);
               } catch {
                 if(turn===turnRef.current)setProblem(minutesError);
@@ -797,12 +825,20 @@ export function VoiceStage({
       <div className="absolute inset-0" data-testid="voice-scene"
         onPointerMove={(event) => { const r = event.currentTarget.getBoundingClientRect(); avatar?.setGaze({ yaw: (event.clientX-r.left)/r.width*2-1, pitch: (1-(event.clientY-r.top)/r.height*2)*0.6 }); }}
         onPointerLeave={() => avatar?.setGaze(null)}>
-        <EzoHumanoid state={visible} framing="bust" showAgents activeAgent={stageAgent}
+        <EzoHumanoid state={visible} framing="bust" showAgents activeAgent={daily ? "chancery" : stageAgent}
+          daily={daily ? async line=>{
+            if(phase!=="idle") return;
+            const turn=++turnRef.current;
+            setPhase("speaking");
+            try { await speakReply(line,"uz",voiceStatus??null) }
+            catch { setProblem("Ovozli brifingni o‘qib bo‘lmadi.") }
+            finally { if(turn===turnRef.current)setPhase("idle") }
+          }:undefined}
           citations={citations} spoken={liveUsed ? caption : subtitle.text}
           sourceAnswer={sourceAnswer}
           councilMode mood={professional ? undefined : stageMood} reply={presenting ? caption : ""} label={status} onAvatar={setAvatar} className="absolute inset-0" />
 
-        {phase==="idle" && supported && !meeting && !pinned && !transcript && (
+        {phase==="idle" && supported && !privateMeeting && !daily && !meeting && !pinned && !transcript && (
           <button type="button" aria-label={m.voice.start} onClick={toggle}
             className="absolute left-1/2 top-[24%] h-[24%] w-[18%] -translate-x-1/2 rounded-full focus-visible:outline-2 focus-visible:outline-sky-300" />
         )}
@@ -831,19 +867,20 @@ export function VoiceStage({
         ) : null}
       </div>
 
-      <div className="pointer-events-none absolute bottom-10 right-[calc(50%+42px)] z-20 max-w-[23vw] rounded bg-slate-950/75 px-2 py-1 text-right text-xs text-sky-100">{status}</div>
-      {!meeting && !interp && caption && (hasDistrict || hasLaw) && (
+      <div hidden={daily || privateMeeting} className="pointer-events-none absolute bottom-10 right-[calc(50%+42px)] z-20 max-w-[23vw] max-md:bottom-20 max-md:right-3 rounded bg-slate-950/75 px-2 py-1 text-right text-xs text-sky-100">{status}</div>
+      {!privateMeeting && !daily && !meeting && !interp && caption && (hasDistrict || hasLaw) && (
         <button type="button" className="absolute bottom-[5.25rem] left-3 z-20 rounded-full border border-sky-200/40 bg-slate-950/90 px-3 py-2 text-xs text-sky-100"
           aria-pressed={pinned}
           onClick={() => {setTranscript(false);setPinned(!pinned)}}>
           {pinned ? {uz:"Avto",en:"Auto",ru:"Авто"}[uiLanguage] : {uz:"Ekranda saqlash",en:"Keep on screen",ru:"Закрепить"}[uiLanguage]}
         </button>
       )}
-      {!meeting && !interp && caption && <button className="absolute bottom-7 left-[calc(50%+42px)] z-20 rounded-full border border-sky-200/40 bg-slate-950/80 px-3 py-2 text-sm" aria-pressed={transcript} onClick={()=>{setPinned(false);setTranscript(!transcript)}}>{{uz:"Matn",en:"Text",ru:"Текст"}[uiLanguage]}</button>}
+      {!privateMeeting && !daily && !meeting && !interp && caption && <button className="absolute bottom-7 left-[calc(50%+42px)] z-20 rounded-full border border-sky-200/40 bg-slate-950/80 px-3 py-2 text-sm" aria-pressed={transcript} onClick={()=>{setPinned(false);setTranscript(!transcript)}}>{{uz:"Matn",en:"Text",ru:"Текст"}[uiLanguage]}</button>}
       <button
         type="button"
         onClick={toggle}
-        disabled={!supported}
+        hidden={privateMeeting || (daily && phase==="idle")}
+        disabled={privateMeeting || (daily ? phase==="idle" : !supported)}
         data-testid="voice-toggle"
         aria-label={phase === "idle" ? m.voice.start : livePhase ? m.voice.live.stop : m.voice.stop}
         className={cn(

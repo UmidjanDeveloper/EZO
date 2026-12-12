@@ -558,3 +558,84 @@
     max-height: 21dvh;
   }
 }
+.brief {
+  text-align: left;
+  font-size: clamp(12px, 1.1vw, 16px);
+  color: #dbf5ff;
+}
+.brief header,
+.brief nav,
+.metrics {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.brief header button {
+  margin-left: auto;
+}
+.brief nav button,
+.brief header button,
+.project {
+  border: 1px solid #9bdcff40;
+  padding: 6px 10px;
+  border-radius: 14px;
+  cursor: pointer;
+}
+.brief nav button[aria-pressed="true"],
+.brief button:hover {
+  background: #134259;
+  color: #99f6ff;
+}
+.metrics div {
+  flex: 1;
+  background: #083048;
+  border-radius: 10px;
+  padding: 10px;
+}
+.metrics b {
+  display: block;
+  font-size: 1.8em;
+  font-variant-numeric: tabular-nums;
+}
+.metrics div:first-child b {
+  color: #ffcd87;
+}
+.brief section {
+  border-top: 1px solid #c3efff20;
+  padding: 10px 0;
+  overflow-wrap: anywhere;
+}
+.brief time {
+  float: right;
+  margin-left: 10px;
+  color: #ffcf80;
+}
+.brief small {
+  display: block;
+  color: #a6c9dc;
+  margin: 4px 0;
+}
+.brief select {
+  max-width: 100%;
+}
+.project {
+  display: block;
+  width: 100%;
+  text-align: left;
+  margin: 8px 0;
+}
+.project i {
+  display: block;
+  height: 4px;
+  margin-top: 6px;
+  background: linear-gradient(90deg, #2885fa, #66ffe6);
+  animation: fillBar 0.7s ease-out;
+  transform-origin: left;
+}
+@keyframes fillBar {
+  from {
+    transform: scaleX(0);
+  }
+}
