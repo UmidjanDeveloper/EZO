@@ -2,8 +2,9 @@ import { useState } from "react";
 import type { DistrictNotice } from "@ezo/shared";
 import { api } from "@/lib/api";
 import { NoticeCard } from "../district/NoticeCard";
+import type { CouncilText } from "./council-text";
 
-export function Reminder({ id }: { id: string }) {
+export function Reminder({ id, t }: { id: string; t: CouncilText }) {
   const [draft, setDraft] = useState<DistrictNotice | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
@@ -16,9 +17,7 @@ export function Reminder({ id }: { id: string }) {
         disabled={busy}
         onClick={async () => {
           if (
-            !window.confirm(
-              "Topshiriq matni va mas’ulni umumiy xabarnomalar bo‘limiga qoralama sifatida saqlaysizmi?",
-            )
+            !window.confirm(t.actions.confirmDraft)
           )
             return;
           setBusy(true);
@@ -31,24 +30,24 @@ export function Reminder({ id }: { id: string }) {
           }
         }}
       >
-        Xabar qoralamasini yaratish
+        {t.actions.createDraft}
       </button>
       {error && (
-        <small>Qoralama yaratilmadi. Vakolat, mas’ulning to‘liq ismi va topshiriq holatini tekshiring.</small>
+        <small>{t.actions.draftFailed}</small>
       )}
     </div>
   );
 }
 
-export function Correction() {
+export function Correction({ t }: { t: CouncilText }) {
   const [text, setText] = useState("");
   const [status, setStatus] = useState("");
   const [busy, setBusy] = useState(false);
   return (
     <details>
-      <summary>Tuzatishni xotiraga yozish</summary>
+      <summary>{t.actions.correction}</summary>
       <label>
-        Keyingi javoblarda hisobga olinadigan izoh
+        {t.actions.correctionLabel}
         <textarea
           className="block w-full rounded-lg bg-slate-900 p-2"
           value={text}
@@ -69,15 +68,15 @@ export function Correction() {
           try {
             await api.createMemory({ content: text.trim(), memory_type: "profile", category: "learning" });
             setText("");
-            setStatus("Profil xotirasiga saqlandi.");
+            setStatus(t.actions.saved);
           } catch {
-            setStatus("Saqlanmadi. Izohni tekshiring.");
+            setStatus(t.actions.notSaved);
           } finally {
             setBusy(false);
           }
         }}
       >
-        Profilga saqlash
+        {t.actions.saveProfile}
       </button>
       <small role="status">{status}</small>
     </details>

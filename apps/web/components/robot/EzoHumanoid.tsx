@@ -54,6 +54,8 @@ export function EzoHumanoid({ daily, state, framing = "bust", showAgents = false
   const moodRef = useRef(mood);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const frameRef = useRef<HTMLDivElement>(null);
+  /** The 3D stage draws the agents' brains on this 2D layer over its WebGL canvas. */
+  const brainRef = useRef<HTMLCanvasElement>(null);
   const avatarRef = useRef<EzoAvatar | null>(null);
   const stateRef = useRef(state);
   const onAvatarRef = useRef(onAvatar);
@@ -108,14 +110,16 @@ export function EzoHumanoid({ daily, state, framing = "bust", showAgents = false
         if (councilMode) {
           const { createOfficeRig } = await import("./office-rig");
           if (abort.signal.aborted) return;
-          surface = await createOfficeRig(element, abort.signal);
+          const layer = brainRef.current;
+          surface = await createOfficeRig(element, abort.signal,
+            showAgents && layer ? { brains: { layer, agents: STAGE_AGENTS, low } } : undefined);
           if (abort.signal.aborted) { surface?.dispose(); return; }
           setRig(Boolean(surface));
         }
         surface ??= await createPortrait(element, abort.signal, {
           quality: low ? "low" : "high",
           council: councilMode,
-          agents: showAgents && !councilMode ? STAGE_AGENTS : [],
+          agents: showAgents ? STAGE_AGENTS : [],
         });
       } catch {
         // The poster remains visible, and the voice control surface still mounts.
@@ -153,6 +157,9 @@ export function EzoHumanoid({ daily, state, framing = "bust", showAgents = false
           surface.anchors.forEach((anchor, i) => {
             const label = agentLabels.current[i];
             if (!label) return;
+            // The brains rest while the 3D stage shows the full body or presents a panel.
+            const hidden = "hidden" in anchor && anchor.hidden ? "hidden" : "";
+            if (label.style.visibility !== hidden) label.style.visibility = hidden;
             if (label.style.left !== "0px") { label.style.left = "0px"; label.style.top = "0px"; }
             // Keep the whole name on screen (the outer brains sit near the edges on a phone).
             const half = label.offsetWidth / 2 + 6;
@@ -226,14 +233,15 @@ export function EzoHumanoid({ daily, state, framing = "bust", showAgents = false
           const rect = event.currentTarget.getBoundingClientRect();
           event.currentTarget.dataset.turn = String(((event.clientX - rect.left) / rect.width - .5) * 2.4);
         }} className="absolute inset-0 h-full w-full opacity-0 transition-opacity duration-700" aria-hidden="true" />
-      {showAgents && !councilMode && <NeuralAgents active={activeAgent} language={language} labels={agentLabels} live={live} />}
+      {councilMode && showAgents && <canvas ref={brainRef} className="pointer-events-none absolute inset-0 h-full w-full" aria-hidden="true" />}
+      {showAgents && (!councilMode || live) && <NeuralAgents active={activeAgent} language={language} labels={agentLabels} live={live} />}
       {frame ? <div ref={frameRef} className="pointer-events-none absolute inset-0" data-testid="voice-frame" /> : null}
     </div>
       {/* Controls and evidence panels sit beside the image, not inside it: an image's children are presentational. */}
       {rig && !daily && <button type="button" aria-pressed={full} className="absolute left-4 top-24 z-20 rounded-xl border border-white/20 bg-slate-950/85 px-3 py-2 text-xs text-white" onClick={() => setFull(value => !value)}>
         {full ? {uz:"Kabinet",ru:"Кабинет",en:"Office"}[language] : {uz:"To‘liq tana",en:"Full body",ru:"В полный рост"}[language]}
       </button>}
-      {councilMode && activeAgent && <CouncilOverlay daily={daily} language={language} active={activeAgent} reply={reply} spoken={spoken} citations={citations} sourceAnswer={sourceAnswer} />}
+      {councilMode && activeAgent && <CouncilOverlay brains={showAgents && live} daily={daily} language={language} active={activeAgent} reply={reply} spoken={spoken} citations={citations} sourceAnswer={sourceAnswer} />}
     </div>
   );
 }

@@ -1,4 +1,5 @@
 import * as T from "three";
+import { createBrains, drawBrains } from "./brain-layer";
 
 // Rings describe the silhouette and depth of each armour plate. The front UVs
 // are in the original office camera's coordinates. The rear is brushed metal.
@@ -68,17 +69,24 @@ function flag(texture) {
   return { mesh, wave };
 }
 
-export async function createOfficeRig(canvas, signal) {
+/**
+ * @param {HTMLCanvasElement} canvas
+ * @param {AbortSignal} signal
+ * @param {{ brains?: { layer: HTMLCanvasElement, agents: readonly { id: string, color: string }[], low?: boolean } }} [options]
+ *   With `brains`, the agents' brains float in an arc over the head on that 2D layer (above the
+ *   WebGL canvas) in the desk view, lit and streaming into the head when their agent answers.
+ */
+export async function createOfficeRig(canvas, signal, options = {}) {
   const loader = new T.TextureLoader();
   const textures = await Promise.all(
-    ["council", "office"].map((name) => loader.loadAsync("/humanoid/" + name + ".webp")),
+    ["council", "office", "office-left", "office-right"].map((name) => loader.loadAsync("/humanoid/" + name + ".webp")),
   );
   if (signal.aborted) {
     textures.forEach((t) => t.dispose());
     return;
   }
   for (const tex of textures) tex.colorSpace = T.SRGBColorSpace;
-  const [reference, room] = textures;
+  const [reference, room, roomLeft, roomRight] = textures;
   const gl = canvas.getContext("webgl2", { antialias: true, alpha: false });
   if (!gl) {
     textures.forEach((t) => t.dispose());
@@ -118,6 +126,9 @@ export async function createOfficeRig(canvas, signal) {
   add(scene, new T.DirectionalLight(0x68bfff, 3.2), 700, 300, -300);
   const office = node(scene);
   add(office, new T.Mesh(new T.PlaneGeometry(1672, 1241), new T.MeshBasicMaterial({ map: room })), 836, -320.5, -400);
+  // The room continued to both sides (fading into shadow), so a wide screen shows no empty bars.
+  add(office, new T.Mesh(new T.PlaneGeometry(640, 1241), new T.MeshBasicMaterial({ map: roomLeft })), -320, -320.5, -400);
+  add(office, new T.Mesh(new T.PlaneGeometry(640, 1241), new T.MeshBasicMaterial({ map: roomRight })), 1992, -320.5, -400);
   // No wall emblem: the owner asked for the room without the gold relief.
   const cloth = flag(reference);
   add(office, cloth.mesh, 0, 0, -300);
@@ -476,6 +487,39 @@ export async function createOfficeRig(canvas, signal) {
   });
   add(studio, new T.Mesh(new T.PlaneGeometry(18000, 9000), backdrop), 846, -720, -750);
   const pointer = new T.Vector3();
+  // The agents' brains, drawn in 2D over the WebGL picture (the same glass brains as the 2D stage).
+  const brainLayer = options.brains?.layer ?? null;
+  const brainContext = brainLayer?.getContext("2d") ?? null;
+  const brains = brainContext ? createBrains(options.brains.agents, Boolean(options.brains.low)) : [];
+  const anchors = brains.map(() => ({ x: 0.5, y: 0.5, hidden: true }));
+  const probe = new T.Vector3();
+  /** A point of the office picture (its pixels) on the screen, in CSS pixels. */
+  function onScreen(x, y, w, h) {
+    probe.set(x, 300 - y, 0).project(camera);
+    return { x: ((probe.x + 1) * w) / 2, y: ((1 - probe.y) * h) / 2 };
+  }
+  function drawBrainLayer(p, w, h, show) {
+    if (!brainContext) return;
+    const ratio = Math.min(devicePixelRatio || 1, options.brains.low ? 1.5 : 2);
+    const width = Math.round(w * ratio),
+      height = Math.round(h * ratio);
+    if (brainLayer.width !== width || brainLayer.height !== height) {
+      brainLayer.width = width;
+      brainLayer.height = height;
+    }
+    brainContext.setTransform(1, 0, 0, 1, 0, 0);
+    brainContext.clearRect(0, 0, width, height);
+    anchors.forEach((anchor) => (anchor.hidden = !show));
+    if (!show) return;
+    brainContext.setTransform(ratio, 0, 0, ratio, 0, 0);
+    const view = { width: w, height: h, scale: w / (camera.right - camera.left) };
+    const { spots, size } = drawBrains(brainContext, brains, view, onScreen(846, 535, w, h), onScreen(846, 355, w, h),
+      onScreen(846, 424, w, h), p.time, p.agent ?? -1, p.flow ?? 0);
+    spots.forEach((spot, i) => {
+      anchors[i].x = spot.x / w;
+      anchors[i].y = (spot.y + size * 0.42) / h;
+    });
+  }
   let previousTime = 0,
     gesture = 0,
     aim = 0,
@@ -626,10 +670,11 @@ export async function createOfficeRig(canvas, signal) {
     }
     if (!full) cloth.wave(t);
     renderer.render(scene, camera);
+    drawBrainLayer(p, w, h, !full);
   }
   return {
     draw,
-    anchors: [],
+    anchors,
     vertices: cloth.mesh.geometry.attributes.position.count,
     dispose() {
       const materials = new Set();
@@ -642,6 +687,7 @@ export async function createOfficeRig(canvas, signal) {
       materials.forEach((m) => m.dispose());
       textures.forEach((t) => t.dispose());
       renderer.dispose();
+      brainContext?.clearRect(0, 0, brainLayer.width, brainLayer.height);
     },
   };
 }

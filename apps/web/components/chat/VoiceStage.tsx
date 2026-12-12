@@ -5,6 +5,7 @@ import { cn } from "@ezo/ui";
 import { Languages, Mic, Radio, Square, X, Settings2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { LocalMeeting } from "../robot/LocalMeeting";
+import { councilText } from "../robot/council-text";
 import { api } from "@/lib/api";
 import { useI18n } from "@/lib/i18n/context";
 import { hasVoiceFor, speechRecognitionSupported, toSpeakableText } from "@/lib/speech";
@@ -130,7 +131,8 @@ export function VoiceStage({
   const professional = professionalMode.useValue() === "on";
   const [privateMeeting,setPrivateMeeting] = useState(false);
   const auto = autoBrief.useValue();
-  const [daily,setDaily] = useState(()=>!called && uiLanguage==="uz" && autoBrief.get()==="on");
+  const [daily,setDaily] = useState(()=>!called && autoBrief.get()==="on");
+  const council = councilText(uiLanguage);
   const [meeting,setMeeting] = useState(false);
   const [identify,setIdentify] = useState(false);
   const [notes,setNotes] = useState("");
@@ -677,10 +679,10 @@ export function VoiceStage({
         </div>
         <button type="button" data-testid="mode-text" onClick={onExit} aria-label={m.voice.modeText} className="pointer-events-auto flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-sky-100/20 bg-slate-950/60 hover:bg-slate-800"><X size={20} /></button>
       </div>
-      {uiLanguage==="uz" && !privateMeeting && !meeting && !interp && !livePhase && !transcript && !pinned && (daily || phase==="idle") &&
+      {!privateMeeting && !meeting && !interp && !livePhase && !transcript && !pinned && (daily || phase==="idle") &&
         <button type="button" className="absolute bottom-7 left-3 z-30 rounded-full md:bottom-auto md:left-auto md:right-20 md:top-20 border border-cyan-300/40 bg-slate-950/90 px-3 py-2 text-sm"
-          onClick={()=>{if(daily && phase==="speaking") toggle();greetedThisPage=true;setDaily(!daily)}}>{daily?"Yopish":"Brifing"}</button>}
-      {privateMeeting && <LocalMeeting close={()=>setPrivateMeeting(false)}/>}
+          onClick={()=>{if(daily && phase==="speaking") toggle();greetedThisPage=true;setDaily(!daily)}}>{daily?council.stage.close:council.stage.briefing}</button>}
+      {privateMeeting && <LocalMeeting t={council} close={()=>setPrivateMeeting(false)}/>}
       {!privateMeeting && !daily && !meeting && <details className="absolute right-4 top-20 z-40 max-h-[65dvh] w-auto open:w-[min(24rem,calc(100%-2rem))] overflow-y-auto rounded-2xl border border-sky-100/10 bg-slate-950/80 p-2 backdrop-blur-xl" data-testid="voice-settings">
         <summary className="flex min-h-7 min-w-7 cursor-pointer items-center justify-end gap-2 text-xs text-sky-100"><Settings2 size={18} /><span className="sr-only">{m.voice.volume} / {m.voice.language}</span></summary>
       <div className="flex w-full items-center justify-between gap-2 py-4">
@@ -778,10 +780,10 @@ export function VoiceStage({
           {{uz:"Rasmiy rejim",en:"Professional mode",ru:"Деловой режим"}[uiLanguage]}
           <input type="checkbox" checked={professional} onChange={e=>professionalMode.set(e.target.checked?"on":"off")} />
         </label>
-        {uiLanguage==="uz" && <label className="flex items-center justify-between p-2 text-xs">
-          Kirganda brifingni ochish
+        <label className="flex items-center justify-between p-2 text-xs">
+          {council.stage.autoBrief}
           <input type="checkbox" checked={auto==="on"} onChange={e=>autoBrief.set(e.target.checked?"on":"off")}/>
-        </label>}
+        </label>
         <a className="block rounded-lg border border-cyan-200/30 p-3 text-sm text-cyan-200" href="/hamroh-demo" target="_blank" rel="noopener noreferrer">
           {{uz:"3D taqdimot · namuna",en:"3D presentation · demo",ru:"3D-презентация · демо"}[uiLanguage]} ↗
         </a>
@@ -795,18 +797,18 @@ export function VoiceStage({
             setPinned(false);
             setMeeting(true);
           }}>{minutes[0]}</button>
-        {uiLanguage==="uz" && <button type="button" disabled={phase!=="idle" || Boolean(interp) || Boolean(livePhase) || session.streaming || clap.running}
+        <button type="button" disabled={phase!=="idle" || Boolean(interp) || Boolean(livePhase) || session.streaming || clap.running}
           className="mt-2 w-full rounded-lg border border-sky-200/30 p-3 disabled:opacity-40"
-          onClick={()=>{greetedThisPage=true;setTranscript(false);setPinned(false);setPrivateMeeting(true)}}>Yopiq yig‘ilish · qo‘lda</button>}
+          onClick={()=>{greetedThisPage=true;setTranscript(false);setPinned(false);setPrivateMeeting(true)}}>{council.stage.privateMeeting}</button>
     </details>}
       {meeting && <section className="absolute inset-x-4 bottom-28 z-30 mx-auto max-w-lg rounded-2xl border border-sky-300/40 bg-slate-950/95 p-4">
         <label className="text-sm">{minutes[1]}
           <textarea className="my-2 block h-[20dvh] w-full rounded-lg bg-slate-900 p-3" value={notes}
             onChange={e=>setNotes(e.target.value)} />
         </label>
-        {uiLanguage==="uz" && engine==="server" &&
+        {engine==="server" &&
           <label className="mb-3 flex gap-2 text-xs"><input type="checkbox" checked={identify} disabled={phase!=="idle"}
-            onChange={e=>setIdentify(e.target.checked)}/>Rozilik bilan ovozni serverda saqlangan profilga solishtirish</label>}
+            onChange={e=>setIdentify(e.target.checked)}/>{council.stage.verifyConsent}</label>}
         {phase==="listening" && <p className="text-xs text-sky-200">{heard}</p>}
         <div className="flex items-center justify-between gap-3 text-sm">
           <button type="button" disabled={phase!=="idle"} onClick={()=>{setIdentify(false);setMeeting(false)}}>{minutes[3]}</button>
@@ -834,8 +836,8 @@ export function VoiceStage({
             if(phase!=="idle") return;
             const turn=++turnRef.current;
             setPhase("speaking");
-            try { await speakReply(line,"uz",voiceStatus??null) }
-            catch { setProblem("Ovozli brifingni o‘qib bo‘lmadi.") }
+            try { await speakReply(line,uiLanguage,voiceStatus??null) }
+            catch { setProblem(council.stage.readError) }
             finally { if(turn===turnRef.current)setPhase("idle") }
           }:undefined}
           citations={citations} spoken={liveUsed ? caption : subtitle.text}
@@ -877,7 +879,7 @@ export function VoiceStage({
         ) : null}
       </div>
 
-      <div hidden={daily || privateMeeting} className="pointer-events-none absolute bottom-10 right-[calc(50%+42px)] z-20 max-w-[23vw] max-md:bottom-20 max-md:right-3 rounded bg-slate-950/75 px-2 py-1 text-right text-xs text-sky-100">{status}</div>
+      <div hidden={daily || privateMeeting} className="pointer-events-none absolute bottom-10 right-[calc(50%+42px)] z-20 max-w-[23vw] max-md:bottom-20 max-md:right-3 max-md:max-w-[55vw] rounded bg-slate-950/75 px-2 py-1 text-right text-xs text-sky-100">{status}</div>
       {!privateMeeting && !daily && !meeting && !interp && caption && (hasDistrict || hasLaw) && (
         <button type="button" className="absolute bottom-[5.25rem] left-3 z-20 rounded-full border border-sky-200/40 bg-slate-950/90 px-3 py-2 text-xs text-sky-100"
           aria-pressed={pinned}

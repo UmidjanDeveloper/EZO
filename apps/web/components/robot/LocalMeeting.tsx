@@ -2,8 +2,9 @@ import { useState } from "react";
 import { api } from "@/lib/api";
 import { saveBlob } from "@/lib/download";
 import { parseTasks } from "./brief";
+import type { CouncilText } from "./council-text";
 
-export function Downloads({ id }: { id: string }) {
+export function Downloads({ id, t }: { id: string; t: CouncilText }) {
   const [error, setError] = useState(false);
   const download = async (pdf: boolean) => {
     setError(false);
@@ -22,12 +23,12 @@ export function Downloads({ id }: { id: string }) {
       <button type="button" onClick={() => void download(true)}>
         ↓ PDF
       </button>
-      {error && <span role="alert">Yuklab bo‘lmadi</span>}
+      {error && <span role="alert">{t.meeting.downloadFailed}</span>}
     </div>
   );
 }
 
-export function LocalMeeting({ close }: { close: () => void }) {
+export function LocalMeeting({ close, t }: { close: () => void; t: CouncilText }) {
   const [notes, setNotes] = useState("");
   const [lines, setLines] = useState("");
   const [saved, setSaved] = useState("");
@@ -37,19 +38,19 @@ export function LocalMeeting({ close }: { close: () => void }) {
   return (
     <section className="absolute inset-x-4 top-[12%] z-40 mx-auto max-h-[75dvh] max-w-lg overflow-auto rounded-2xl border border-sky-300/40 bg-slate-950 p-5 text-sm">
       <button type="button" disabled={busy} className="float-right" onClick={close}>
-        Yopish
+        {t.meeting.close}
       </button>
-      <h2 className="mb-3 text-lg">Yopiq yig‘ilish</h2>
+      <h2 className="mb-3 text-lg">{t.meeting.title}</h2>
       {saved ? (
         <>
-          <p>Bayonnoma saqlandi. Telegramga yuborilmadi.</p>
-          <Downloads id={saved} />
+          <p>{t.meeting.saved}</p>
+          <Downloads id={saved} t={t} />
         </>
       ) : (
         <>
-          <p>Qo‘lda kiritilgan matn Hamroh serverida saqlanadi. AI va ovoz xizmatlariga yuborilmaydi.</p>
+          <p>{t.meeting.privacy}</p>
           <label>
-            Bayonnoma
+            {t.meeting.minutes}
             <textarea
               disabled={busy}
               maxLength={30000}
@@ -59,17 +60,17 @@ export function LocalMeeting({ close }: { close: () => void }) {
             />
           </label>
           <label>
-            Har qatorda bitta topshiriq · vazifa | mas’ul | YYYY-MM-DD
+            {t.meeting.tasks}
             <textarea
               disabled={busy}
               value={lines}
               onChange={(e) => setLines(e.target.value)}
               className="my-2 block w-full rounded-xl bg-slate-900 p-3"
-              placeholder="Hisobot tayyorlash | Aliyev | 2027-01-15"
+              placeholder={t.meeting.example}
             />
           </label>
-          {!tasks && <p>Qatorlar va sanalarni tekshiring. Ko‘pi bilan 30 ta topshiriq.</p>}
-          {error && <p role="alert">Natija tasdiqlanmadi. Qayta urinishdan oldin brifingni tekshiring.</p>}
+          {!tasks && <p>{t.meeting.checkLines}</p>}
+          {error && <p role="alert">{t.meeting.notConfirmed}</p>}
           <button
             type="button"
             disabled={busy || !notes.trim() || !tasks}
@@ -86,7 +87,7 @@ export function LocalMeeting({ close }: { close: () => void }) {
               }
             }}
           >
-            Bayonnoma va {tasks?.length ?? 0} ta topshiriqni saqlash
+            {t.meeting.save(tasks?.length ?? 0)}
           </button>
         </>
       )}

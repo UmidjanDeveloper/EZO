@@ -4,6 +4,7 @@ import villages from "../../lib/geo/xatirchi-villages.json";
 import { STAGE_AGENTS } from "./NeuralAgents";
 import { articlesFor, articleNumbers, type Article, type StageCitation } from "./articles";
 import { Briefing } from "./Briefing";
+import { councilText } from "./council-text";
 import styles from "./council.module.css";
 
 function normalize(text: string) {
@@ -171,6 +172,7 @@ function District({ reply, spoken, measures }: { reply: string; spoken?: string;
 }
 
 export function CouncilOverlay({
+  brains,
   demoBrief,
   daily,
   active,
@@ -181,6 +183,8 @@ export function CouncilOverlay({
   sourceAnswer,
   spoken,
 }: {
+  /** The stage already floats the agents' brains with their names: no second list of agents. */
+  brains?: boolean;
   demoBrief?: (map: (rows: Measurement[]) => React.ReactNode) => React.ReactNode;
   daily?: (text: string) => void;
   active?: string;
@@ -207,7 +211,7 @@ export function CouncilOverlay({
           </g>
         </svg>
       )}
-      <div className={styles.agents}>
+      {(!brains || briefing) && <div className={styles.agents}>
         {STAGE_AGENTS.map((agent) => (
           <button
             key={agent.id}
@@ -222,13 +226,13 @@ export function CouncilOverlay({
             {agent[language]}
           </button>
         ))}
-      </div>
+      </div>}
       {current && (demoBrief || daily || reply) && (
         <section className={styles.holo} data-model={district || articles.length > 0} key={active}>
           {demoBrief ? (
             demoBrief((rows) => <District reply="" measures={rows} />)
           ) : daily ? (
-            <Briefing read={daily} map={(rows) => <District reply="" measures={rows} />} />
+            <Briefing read={daily} t={councilText(language)} map={(rows) => <District reply="" measures={rows} />} />
           ) : articles.length ? (
             <ArticleDeck items={articles} spoken={spoken ?? reply} />
           ) : district ? (

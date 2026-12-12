@@ -5,6 +5,7 @@ import { Reminder, Correction } from "./BriefActions";
 import { Downloads } from "./LocalMeeting";
 import { compareYears, localDate, priorities, progress } from "./brief";
 import styles from "./council.module.css";
+import type { CouncilText } from "./council-text";
 
 async function load() {
   const [tasks, appeals, laws, projects, meetings, totals] = await Promise.allSettled([
@@ -26,24 +27,24 @@ async function load() {
 }
 
 type Measures = ReturnType<typeof progress>;
-type Props = { map: (values: Measures) => React.ReactNode; read: (line: string) => void };
+type Props = { map: (values: Measures) => React.ReactNode; read: (line: string) => void; t: CouncilText };
 
-function Project({ id, map }: Pick<Props, "map"> & { id: string }) {
+function Project({ id, map, t }: Pick<Props, "map" | "t"> & { id: string }) {
   const { data, error } = useApiData(useCallback(() => api.districtProject(id), [id]));
-  if (!data) return <div>{error ? "Loyiha ochilmadi" : "Yuklanmoqda…"}</div>;
+  if (!data) return <div>{error ? t.brief.projectFailed : t.brief.projectLoading}</div>;
   const rows = progress(data.people);
   return (
     <>
       <small>
-        {data.project.last_sync_error ? "Sinxronlashda xato · " : ""}
+        {data.project.last_sync_error ? t.brief.syncError : ""}
         {data.project.last_sync_at
-          ? new Date(data.project.last_sync_at).toLocaleString("uz-UZ")
+          ? new Date(data.project.last_sync_at).toLocaleString(t.locale)
           : data.project.source_kind}
       </small>
-      {rows.length ? map(rows) : <div>Mahalla kesimidagi reja va ijro topilmadi.</div>}
+      {rows.length ? map(rows) : <div>{t.brief.noMahallaRows}</div>}
       {data.snapshot?.indicators.map((i) => (
         <div className={styles.project} key={i.key}>
-          {i.name} · {i.value.toLocaleString("uz-UZ")} {i.unit}
+          {i.name} · {i.value.toLocaleString(t.locale)} {i.unit}
           {["foiz", "%"].includes(i.unit) && <i style={{ width: Math.min(100, Math.max(0, i.value)) + "%" }} />}
         </div>
       ))}
@@ -51,22 +52,22 @@ function Project({ id, map }: Pick<Props, "map"> & { id: string }) {
   );
 }
 
-export function Briefing({ map, read }: Props) {
+export function Briefing({ map, read, t }: Props) {
   const { data, error } = useApiData(load);
   const [project, setProject] = useState("");
   const [tab, setTab] = useState(0);
-  if (!data) return <div>{error ? "Brifing ochilmadi" : "Ma’lumotlar tekshirilmoqda…"}</div>;
+  if (!data) return <div>{error ? t.brief.failed : t.brief.loading}</div>;
   const day = data.totals?.day ?? localDate();
   const tasks = data.tasks && priorities(data.tasks, day);
-  const overdue = data.totals?.overdue ?? tasks?.filter((t) => t.due_on! < day).length;
-  const due = data.totals?.due ?? tasks?.filter((t) => t.due_on === day).length;
+  const overdue = data.totals?.overdue ?? tasks?.filter((task) => task.due_on! < day).length;
+  const due = data.totals?.due ?? tasks?.filter((task) => task.due_on === day).length;
   const appeals = data.totals?.appeals ?? data.appeals?.length;
   const report = [
-    !data.totals && "Umumiy hisob ochilmadi, faqat yuklangan ro‘yxat bo‘yicha.",
-    overdue != null && "Muddati o‘tgan topshiriqlar " + overdue + " ta. Bugun muddati tugaydiganlar " + due + " ta.",
-    appeals != null && "Kechikkan murojaatlar " + appeals + " ta.",
-    data.laws && "Yangi muhim hujjatlar " + data.laws.length + " ta.",
-    data.projects && "Faol loyihalar " + data.projects.length + " ta.",
+    !data.totals && t.brief.report.noTotals,
+    overdue != null && t.brief.report.tasks(overdue, due),
+    appeals != null && t.brief.report.appeals(appeals),
+    data.laws && t.brief.report.laws(data.laws.length),
+    data.projects && t.brief.report.projects(data.projects.length),
   ]
     .filter(Boolean)
     .join(" ");
@@ -79,16 +80,16 @@ export function Briefing({ map, read }: Props) {
     : data.tasks
       ? compareYears(data.tasks, day)
       : [];
-  const tabs = ["Ijro", "Loyihalar", "Lex.uz", "Yig‘ilishlar"];
+  const tabs = t.brief.tabs;
   return (
     <div className={styles.brief}>
       <header>
         <strong data-aim="" data-aim-x="0" data-aim-y="-0.2">
-          Kunlik brifing
+          {t.brief.title}
         </strong>{" "}
         {day}
         <button type="button" disabled={!report} onClick={() => read(report)}>
-          ▶ Tinglash
+          {t.brief.listen}
         </button>
       </header>
       <nav>
@@ -99,15 +100,15 @@ export function Briefing({ map, read }: Props) {
         ))}
       </nav>
       {Object.values(data).includes(null) && (
-        <small>Ba’zi manbalar ochilmadi. Faqat olingan natijalar ko‘rsatilgan.</small>
+        <small>{t.brief.partial}</small>
       )}
       {tab === 0 && (
         <>
           <div className={styles.metrics}>
             {[
-              ["Kechikkan", overdue],
-              ["Bugun", due],
-              ["Murojaat · kech", appeals],
+              [t.brief.overdue, overdue],
+              [t.brief.today, due],
+              [t.brief.lateAppeals, appeals],
             ].map(([label, n]) => (
               <div key={label}>
                 {label}
@@ -117,35 +118,35 @@ export function Briefing({ map, read }: Props) {
           </div>
           {years.length > 0 && (
             <details>
-              <summary>Yil boshidan bajarilganlar · bir xil davr</summary>
+              <summary>{t.brief.sinceJanuary}</summary>
               {years.map((y) => (
                 <div className={styles.project} key={y.year}>
-                  {y.year} · {y.total} ta
+                  {y.year} · {t.brief.count(y.total)}
                   <i style={{ width: (100 * y.total) / Math.max(1, ...years.map((x) => x.total)) + "%" }} />
                 </div>
               ))}
             </details>
           )}
-          {tasks?.map((t) => (
-            <section key={t.id}>
-              <time>{t.due_on}</time>
-              {t.number} · {t.title}
-              <small>{t.assignee || "Mas’ul belgilanmagan"}</small>
-              {t.assignee && <Reminder id={t.id} />}
+          {tasks?.map((task) => (
+            <section key={task.id}>
+              <time>{task.due_on}</time>
+              {task.number} · {task.title}
+              <small>{task.assignee || t.brief.noAssignee}</small>
+              {task.assignee && <Reminder id={task.id} t={t} />}
             </section>
           ))}
-          {data.tasks?.length === 500 && <small>Ro‘yxatda dastlabki 500 ta yozuv ko‘rsatilgan.</small>}
+          {data.tasks?.length === 500 && <small>{t.brief.first500}</small>}
           {data.appeals?.map((a) => (
             <section key={a.id}>
-              <time>{a.due_on}</time>Murojaat {a.number} · {a.assignee}
+              <time>{a.due_on}</time>{t.brief.appeal} {a.number} · {a.assignee}
             </section>
           ))}
         </>
       )}
       {tab === 1 && (
         <>
-          <select aria-label="Loyiha" value={project} onChange={(e) => setProject(e.target.value)}>
-            <option value="">Faol loyihalar · {data.projects?.length ?? "—"}</option>
+          <select aria-label={t.brief.project} value={project} onChange={(e) => setProject(e.target.value)}>
+            <option value="">{t.brief.activeProjects} · {data.projects?.length ?? "—"}</option>
             {data.projects?.map((p) => (
               <option key={p.id} value={p.id}>
                 {p.name}
@@ -153,7 +154,7 @@ export function Briefing({ map, read }: Props) {
             ))}
           </select>
           {project ? (
-            <Project key={project} id={project} map={map} />
+            <Project key={project} id={project} map={map} t={t} />
           ) : (
             data.projects?.map((p) => (
               <button type="button" className={styles.project} key={p.id} onClick={() => setProject(p.id)}>
@@ -166,7 +167,7 @@ export function Briefing({ map, read }: Props) {
       )}
       {tab === 2 &&
         (data.laws?.length === 0
-          ? "Yangi muhim hujjat yo‘q"
+          ? t.brief.noLaws
           : data.laws?.map((l) => (
               <section key={l.id}>
                 {/^https:\/\/(www\.)?lex\.uz\//i.test(l.url) ? (
@@ -183,24 +184,24 @@ export function Briefing({ map, read }: Props) {
             )))}
       {tab === 3 &&
         (data.meetings?.length === 0
-          ? "Bayonnoma topilmadi"
+          ? t.brief.noMinutes
           : data.meetings?.map((m) => (
               <section key={m.id}>
                 <time>{m.held_on}</time>
                 {m.title}
-                {m.minutes_artifact_id && <Downloads id={m.minutes_artifact_id} />}
+                {m.minutes_artifact_id && <Downloads id={m.minutes_artifact_id} t={t} />}
                 {data.tasks
-                  ?.filter((t) => t.meeting_id === m.id)
-                  .map((t) => (
-                    <div key={t.id}>
-                      {t.status === "done" ? "✓" : t.status === "cancelled" ? "×" : "○"} {t.title} · {t.assignee}{" "}
-                      {t.due_on}
-                      {t.status === "open" && t.assignee && <Reminder id={t.id} />}
+                  ?.filter((task) => task.meeting_id === m.id)
+                  .map((task) => (
+                    <div key={task.id}>
+                      {task.status === "done" ? "✓" : task.status === "cancelled" ? "×" : "○"} {task.title} · {task.assignee}{" "}
+                      {task.due_on}
+                      {task.status === "open" && task.assignee && <Reminder id={task.id} t={t} />}
                     </div>
                   ))}
               </section>
             )))}
-      <Correction />
+      <Correction t={t} />
     </div>
   );
 }
