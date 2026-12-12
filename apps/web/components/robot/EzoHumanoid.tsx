@@ -8,7 +8,6 @@ import { useI18n } from "@/lib/i18n/context";
 import { subscribeMouthShape, subscribeVoiceLevel } from "@/lib/voice/level";
 import type { MouthShape } from "@/lib/voice/mouth";
 import { CouncilOverlay } from "./CouncilOverlay";
-import styles from "./council.module.css";
 import { NeuralAgents, STAGE_AGENTS } from "./NeuralAgents";
 import type { Portrait } from "./office-portrait";
 import type { Mood } from "./stage";
@@ -56,7 +55,6 @@ export function EzoHumanoid({ state, framing = "bust", showAgents = false, counc
   const onPointerGazeRef = useRef(onPointerGaze);
   const labels = useMemo(() => words(m), [m]);
   const agentLabels = useRef<(HTMLDivElement | null)[]>([]);
-  const [studio, setStudio] = useState(false);
   const [live, setLive] = useState(false);
   useEffect(() => { agentRef.current = agentIndex; }, [agentIndex]);
   useEffect(() => { moodRef.current = mood; }, [mood]);
@@ -100,13 +98,11 @@ export function EzoHumanoid({ state, framing = "bust", showAgents = false, counc
         // The same rule as the avatar's "auto" quality: small views and dense phone screens get the light build.
         const rect = element.getBoundingClientRect();
         const low = (rect.width > 0 && Math.max(rect.width, rect.height) < 260) || (window.devicePixelRatio ?? 1) > 2.5;
-        if (councilMode) {
-          const { council } = await import("./council");
-          if (abort.signal.aborted) return;
-          surface = council(element);
-        }
-        setStudio(Boolean(surface));
-        surface ??= await createPortrait(element, abort.signal, { quality: low ? "low" : "high", agents: showAgents ? STAGE_AGENTS : [] });
+        surface = await createPortrait(element, abort.signal, {
+          quality: low ? "low" : "high",
+          council: councilMode,
+          agents: showAgents && !councilMode ? STAGE_AGENTS : [],
+        });
       } catch {
         // The poster remains visible, and the voice control surface still mounts.
       }
@@ -196,14 +192,14 @@ export function EzoHumanoid({ state, framing = "bust", showAgents = false, counc
 
   return (
     <div
-      className={cn("overflow-hidden ezo-night", className, studio && styles.studio)}
+      className={cn("overflow-hidden ezo-night", className)}
       data-testid="ezo-humanoid"
       data-state={state}
       data-style="neural"
       data-scene={showAgents ? "agents" : undefined}
       data-agent={showAgents ? activeAgent : undefined}
       data-mood={mood}
-      role={studio ? "group" : "img"}
+      role={councilMode ? "group" : "img"}
       aria-label={`Hamroh — ${label ?? labels[toAvatarState(state)]}`}
       onPointerMove={onPointer}
       onPointerLeave={onLeave}
@@ -212,8 +208,8 @@ export function EzoHumanoid({ state, framing = "bust", showAgents = false, counc
       {/* The poster (a still of the same stage) shows until the first drawn frame, or instead of it without a canvas. */}
       <div className="absolute inset-0 bg-[#050608] bg-cover bg-no-repeat [@media(min-aspect-ratio:3/2)]:bg-contain" style={{ backgroundImage: "url(/humanoid/office-poster.webp)", backgroundPosition: showAgents ? "50% 30%" : "51% 38%" }} />
       <canvas ref={canvasRef} className="absolute inset-0 h-full w-full opacity-0 transition-opacity duration-700" aria-hidden="true" />
-      {studio && <CouncilOverlay language={language} active={activeAgent} reply={reply} />}
-      {showAgents && !studio && <NeuralAgents active={activeAgent} language={language} labels={agentLabels} live={live} />}
+      {councilMode && activeAgent && <CouncilOverlay language={language} active={activeAgent} reply={reply} />}
+      {showAgents && !councilMode && <NeuralAgents active={activeAgent} language={language} labels={agentLabels} live={live} />}
       {frame ? <div ref={frameRef} className="pointer-events-none absolute inset-0" data-testid="voice-frame" /> : null}
     </div>
   );

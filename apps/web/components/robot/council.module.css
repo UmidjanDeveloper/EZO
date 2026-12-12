@@ -1,14 +1,3 @@
-.studio {
-  background: radial-gradient(ellipse at 50% 42%, #194569 0%, #0a1d36 36%, #040b18 78%);
-  isolation: isolate;
-}
-.studio:before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: repeating-linear-gradient(90deg, transparent 0 14px, #79cced20 15px, #010714 18px);
-  mask-image: linear-gradient(90deg, black, transparent 29% 71%, black);
-}
 .overlay {
   position: absolute;
   inset: 0;
@@ -29,11 +18,13 @@
   display: grid;
   justify-items: center;
   gap: 7px;
-  background: none;
+  background: rgb(4 9 16 / 84%);
+  border-radius: 12px;
+  padding: 7px;
   border: none;
   font: inherit;
   letter-spacing: 0.02em;
-  opacity: 0.78;
+  opacity: 0.94;
   width: 130px;
   text-shadow: 0 1px 4px #020715;
 }
