@@ -233,11 +233,12 @@ export function EzoHumanoid({ daily, state, framing = "bust", showAgents = false
           const rect = event.currentTarget.getBoundingClientRect();
           event.currentTarget.dataset.turn = String(((event.clientX - rect.left) / rect.width - .5) * 2.4);
         }} className="absolute inset-0 h-full w-full opacity-0 transition-opacity duration-700" aria-hidden="true" />
-      {councilMode && showAgents && <canvas ref={brainRef} className="pointer-events-none absolute inset-0 h-full w-full" aria-hidden="true" />}
       {showAgents && (!councilMode || live) && <NeuralAgents active={activeAgent} language={language} labels={agentLabels} live={live} />}
       {frame ? <div ref={frameRef} className="pointer-events-none absolute inset-0" data-testid="voice-frame" /> : null}
     </div>
       {/* Controls and evidence panels sit beside the image, not inside it: an image's children are presentational. */}
+      {/* The 3D stage's brains: a decorative layer of its own over the picture. */}
+      {councilMode && showAgents && <canvas ref={brainRef} className="pointer-events-none absolute inset-0 h-full w-full" aria-hidden="true" />}
       {rig && !daily && <button type="button" aria-pressed={full} className="absolute left-4 top-24 z-20 rounded-xl border border-white/20 bg-slate-950/85 px-3 py-2 text-xs text-white" onClick={() => setFull(value => !value)}>
         {full ? {uz:"Kabinet",ru:"Кабинет",en:"Office"}[language] : {uz:"To‘liq tana",en:"Full body",ru:"В полный рост"}[language]}
       </button>}
