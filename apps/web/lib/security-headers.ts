@@ -18,7 +18,7 @@ export function contentSecurityPolicy(nonce: string, apiOrigin: string, dev = fa
   const directives = [
     "default-src 'self'",
     // blob: lets the clap AudioWorklet load its module (made by the page itself, never fetched).
-    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic' blob:${dev ? " 'unsafe-eval'" : ""}`,
+    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic' blob: 'wasm-unsafe-eval'${dev ? " 'unsafe-eval'" : ""}`,
     // React sets style attributes (animations, sizes); styles cannot run code.
     "style-src 'self' 'unsafe-inline'",
     `img-src 'self' blob: data:${api}`,
@@ -40,6 +40,6 @@ export const STATIC_SECURITY_HEADERS: Readonly<Record<string, string>> = {
   "X-Frame-Options": "DENY",
   "X-Content-Type-Options": "nosniff",
   "Referrer-Policy": "no-referrer",
-  // The microphone (voice mode, clap) is used on this origin only; the camera never.
-  "Permissions-Policy": "camera=(), geolocation=(), payment=(), usb=(), microphone=(self)",
+  // The microphone (voice mode, clap) is used on this origin only; camera access is opt-in for local gaze tracking.
+  "Permissions-Policy": "camera=(self), geolocation=(), payment=(), usb=(), microphone=(self)",
 };

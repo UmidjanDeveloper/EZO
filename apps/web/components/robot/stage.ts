@@ -34,10 +34,12 @@ export type Mood = "laugh" | "happy" | "sad" | "cry";
 const CRY = /(ta['ʼ‘’`]?ziya|vafot|qayg['ʼ‘’`]?u|motam|juda afsus|соболезн|скорб|кончин|condolence|passed away|😢|😭)/iu;
 const LAUGH = /((?:^|[^\p{L}])(?:ha-?ha|xa-?xa|xi-?xi|ха-?ха|хи-?хи|lol)(?:$|[^\p{L}])|kulgili|kulib|hazil|смешно|шутк|funny|joke|😂|🤣|😆|😄|😁)/iu;
 const SAD = /(afsus|kechirasiz|uzr|xafa|taassuf|minglar bo['ʼ‘’`]?lsin|к сожалению|извините|жаль|sorry|unfortunately|☹|🙁|😞|😔)/iu;
-const HAPPY = /(tabrik|muborak|ajoyib|zo['ʼ‘’`]?r|xursand|qoyil|barakalla|поздравля|отлично|(?:^|[^\p{L}])рад(?:а|ы)?(?=$|[^\p{L}])|congratulat|great news|wonderful|🎉|😊|🙂)/iu;
+const HAPPY = /(tabrik|muborak|ajoyib|zo['ʼ‘’`]?r(?![\p{L}])|xursand|qoyil|barakalla|поздравля|отлично|(?:^|[^\p{L}])рад(?:а|ы)?(?=$|[^\p{L}])|congratulat|great news|wonderful|🎉|😊|🙂)/iu;
 
 export function moodOf(text: string | null | undefined): Mood | undefined {
   if (!text) return undefined;
+  // Legal / administrative references and negated jokes should not trigger a performance.
+  if (/zo[‘’ʻʼ`']?ravon|guvohnoma|hazil emas|kulgili emas|not (?:a joke|funny)|не смешно|не шутка/iu.test(text)) return undefined;
   if (CRY.test(text)) return "cry";
   if (LAUGH.test(text)) return "laugh";
   if (SAD.test(text)) return "sad";

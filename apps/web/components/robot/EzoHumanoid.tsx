@@ -7,6 +7,8 @@ import type { EzoState } from "@/lib/ezo-state";
 import { useI18n } from "@/lib/i18n/context";
 import { subscribeMouthShape, subscribeVoiceLevel } from "@/lib/voice/level";
 import type { MouthShape } from "@/lib/voice/mouth";
+import { CouncilOverlay } from "./CouncilOverlay";
+import styles from "./council.module.css";
 import { NeuralAgents, STAGE_AGENTS } from "./NeuralAgents";
 import type { Portrait } from "./office-portrait";
 import type { Mood } from "./stage";
@@ -16,6 +18,8 @@ interface EzoHumanoidProps {
   /** "bust": head and shoulders on the voice stage; "head": a compact face. */
   framing?: Framing;
   showAgents?: boolean;
+  councilMode?: boolean;
+  reply?: string;
   activeAgent?: string;
   /** The face's mood for the current reply (laughing, glad, sad, crying). */
   mood?: Mood;
@@ -39,7 +43,7 @@ interface EzoHumanoidProps {
  * (on the voice stage) the six agents' brains above its head, lit when that agent answers. The
  * voice controller drives it in chat and live talk.
  */
-export function EzoHumanoid({ state, framing = "bust", showAgents = false, activeAgent, mood, className, label, frame = false, followPointer = false, onPointerGaze, onAvatar }: EzoHumanoidProps) {
+export function EzoHumanoid({ state, framing = "bust", showAgents = false, councilMode = false, reply = "", activeAgent, mood, className, label, frame = false, followPointer = false, onPointerGaze, onAvatar }: EzoHumanoidProps) {
   const { m, language } = useI18n();
   const agentIndex = STAGE_AGENTS.findIndex(agent => agent.id === activeAgent);
   const agentRef = useRef(agentIndex);
@@ -52,6 +56,7 @@ export function EzoHumanoid({ state, framing = "bust", showAgents = false, activ
   const onPointerGazeRef = useRef(onPointerGaze);
   const labels = useMemo(() => words(m), [m]);
   const agentLabels = useRef<(HTMLDivElement | null)[]>([]);
+  const [studio, setStudio] = useState(false);
   const [live, setLive] = useState(false);
   useEffect(() => { agentRef.current = agentIndex; }, [agentIndex]);
   useEffect(() => { moodRef.current = mood; }, [mood]);
@@ -95,7 +100,13 @@ export function EzoHumanoid({ state, framing = "bust", showAgents = false, activ
         // The same rule as the avatar's "auto" quality: small views and dense phone screens get the light build.
         const rect = element.getBoundingClientRect();
         const low = (rect.width > 0 && Math.max(rect.width, rect.height) < 260) || (window.devicePixelRatio ?? 1) > 2.5;
-        surface = await createPortrait(element, abort.signal, { quality: low ? "low" : "high", agents: showAgents ? STAGE_AGENTS : [] });
+        if (councilMode) {
+          const { council } = await import("./council");
+          if (abort.signal.aborted) return;
+          surface = council(element);
+        }
+        setStudio(Boolean(surface));
+        surface ??= await createPortrait(element, abort.signal, { quality: low ? "low" : "high", agents: showAgents ? STAGE_AGENTS : [] });
       } catch {
         // The poster remains visible, and the voice control surface still mounts.
       }
@@ -109,7 +120,10 @@ export function EzoHumanoid({ state, framing = "bust", showAgents = false, activ
           // Hamroh looks towards the brain that is answering: even ones float on the left, odd ones on
           // the right, the first pair highest over the head and the last pair beside it.
           const toX = index < 0 ? yaw * 1.7 : (index % 2 ? 1 : -1) * [.45, .8, 1][Math.min(2, Math.floor(index / 2))];
-          const toY = index < 0 ? -pitch * 2.3 : [-1, -.7, -.25][Math.min(2, Math.floor(index / 2))];
+          const row = Math.floor(index / 2);
+          const above = size.width <= 1.1 * size.height;
+          const rows = councilMode && !surface.anchors.length ? (above ? [-1, -.8, -.6] : [-.55, 0, .42]) : [-1, -.7, -.25];
+          const toY = index < 0 ? -pitch * 2.3 : rows[row];
           const ease = element.dataset.motion === "reduced" ? 1 : 1 - Math.exp(-Math.min(.12, Math.max(0, time - lastTime)) * 9);
           lastTime = time;
           targetX += (toX - targetX) * ease;
@@ -161,7 +175,7 @@ export function EzoHumanoid({ state, framing = "bust", showAgents = false, activ
       onAvatarRef.current?.(null);
       setLive(false);
     };
-  }, [framing, frame, showAgents]);
+  }, [framing, frame, showAgents, councilMode]);
 
   const onPointer = followPointer
     ? (event: React.PointerEvent<HTMLDivElement>) => {
@@ -182,14 +196,14 @@ export function EzoHumanoid({ state, framing = "bust", showAgents = false, activ
 
   return (
     <div
-      className={cn("overflow-hidden ezo-night", className)}
+      className={cn("overflow-hidden ezo-night", className, studio && styles.studio)}
       data-testid="ezo-humanoid"
       data-state={state}
       data-style="neural"
       data-scene={showAgents ? "agents" : undefined}
       data-agent={showAgents ? activeAgent : undefined}
       data-mood={mood}
-      role="img"
+      role={studio ? "group" : "img"}
       aria-label={`Hamroh — ${label ?? labels[toAvatarState(state)]}`}
       onPointerMove={onPointer}
       onPointerLeave={onLeave}
@@ -198,7 +212,8 @@ export function EzoHumanoid({ state, framing = "bust", showAgents = false, activ
       {/* The poster (a still of the same stage) shows until the first drawn frame, or instead of it without a canvas. */}
       <div className="absolute inset-0 bg-[#050608] bg-cover bg-no-repeat [@media(min-aspect-ratio:3/2)]:bg-contain" style={{ backgroundImage: "url(/humanoid/office-poster.webp)", backgroundPosition: showAgents ? "50% 30%" : "51% 38%" }} />
       <canvas ref={canvasRef} className="absolute inset-0 h-full w-full opacity-0 transition-opacity duration-700" aria-hidden="true" />
-      {showAgents && <NeuralAgents active={activeAgent} language={language} labels={agentLabels} live={live} />}
+      {studio && <CouncilOverlay language={language} active={activeAgent} reply={reply} />}
+      {showAgents && !studio && <NeuralAgents active={activeAgent} language={language} labels={agentLabels} live={live} />}
       {frame ? <div ref={frameRef} className="pointer-events-none absolute inset-0" data-testid="voice-frame" /> : null}
     </div>
   );

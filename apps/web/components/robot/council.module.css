@@ -1,0 +1,217 @@
+.studio {
+  background: radial-gradient(ellipse at 50% 42%, #194569 0%, #0a1d36 36%, #040b18 78%);
+  isolation: isolate;
+}
+.studio:before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(90deg, transparent 0 14px, #79cced20 15px, #010714 18px);
+  mask-image: linear-gradient(90deg, black, transparent 29% 71%, black);
+}
+.overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  font: 500 13px system-ui;
+  color: #e3f7ff;
+}
+.agents {
+  position: absolute;
+  inset: 20% 6% 25%;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: center;
+  justify-items: start;
+}
+.agents button {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 7px;
+  background: none;
+  border: none;
+  font: inherit;
+  letter-spacing: 0.02em;
+  opacity: 0.78;
+  width: 130px;
+  text-shadow: 0 1px 4px #020715;
+}
+.agents button:nth-child(even) {
+  justify-self: end;
+}
+.agents button:enabled {
+  cursor: pointer;
+  pointer-events: auto;
+}
+.agents i {
+  width: 68px;
+  aspect-ratio: 1.62;
+  background: currentColor;
+  mask: url(/humanoid/brain.svg) center/contain no-repeat;
+}
+.agents button[data-selected="true"],
+.agents button:enabled:hover {
+  opacity: 1;
+  filter: drop-shadow(0 0 9px currentColor);
+}
+.agents button[data-selected="true"]:after {
+  content: "";
+  position: absolute;
+  top: 32%;
+  left: 83%;
+  width: max(15px, calc(44vw - 21vh - 105px));
+  height: 2px;
+  background: linear-gradient(90deg, currentColor, transparent);
+  animation: beam 1.4s infinite alternate;
+}
+.agents button:nth-child(even):after {
+  right: 83%;
+  left: auto;
+  transform: scaleX(-1);
+}
+@keyframes beam {
+  from {
+    opacity: 0.45;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.holo {
+  pointer-events: auto;
+  position: absolute;
+  bottom: 14%;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(400px, 47vw);
+  padding: 14px 18px;
+  border: 1px solid #62e2ff99;
+  border-radius: 14px;
+  background: linear-gradient(120deg, #063248f5, #041328ed);
+  box-shadow:
+    0 12px 40px #03cfff29,
+    inset 0 0 22px #47c5ff1f;
+  backdrop-filter: blur(12px);
+  animation: rise 0.32s ease-out;
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 15px);
+  }
+}
+.holo strong {
+  color: #8cedff;
+}
+.holo p,
+.data {
+  margin: 7px 0 0;
+  max-height: 16vh;
+  overflow: auto;
+  white-space: pre-wrap;
+  line-height: 1.5;
+}
+.data {
+  display: flex;
+  gap: 10px;
+  align-items: start;
+}
+.data svg {
+  width: 48%;
+  max-height: 15vh;
+  flex: none;
+  position: sticky;
+  top: 0;
+}
+.data path,
+.data button {
+  cursor: pointer;
+}
+.data path:hover {
+  fill: white;
+}
+.data button {
+  display: block;
+  background: none;
+  color: inherit;
+  font: inherit;
+  border: 0;
+  padding: 2px;
+  text-align: left;
+  width: 100%;
+}
+.data div {
+  flex: 1;
+}
+.data i {
+  display: block;
+  height: 3px;
+  background: #6ddfff;
+  margin: 3px 0;
+}
+@media (max-aspect-ratio: 11/10) {
+  .agents {
+    inset: 13% 3% auto;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 5px 0;
+    font-size: clamp(10px, 2.7vw, 13px);
+  }
+  .agents button,
+  .agents button:nth-child(even) {
+    width: auto;
+    padding: 0;
+    justify-self: center;
+    gap: 5px;
+    display: flex;
+  }
+  .agents i {
+    width: clamp(24px, 7vw, 42px);
+  }
+  .agents button:after {
+    display: none;
+  }
+  .holo {
+    width: 90%;
+    bottom: 16%;
+    padding: 10px;
+  }
+}
+@media (max-height: 540px) and (orientation: landscape) {
+  .agents {
+    inset: 19% 3% 19%;
+    font-size: 11px;
+  }
+  .agents i {
+    width: 39px;
+  }
+  .agents button {
+    gap: 2px;
+    width: 100px;
+  }
+  .holo {
+    left: auto;
+    right: 1%;
+    bottom: 3%;
+    width: 30%;
+    transform: none;
+    padding: 8px;
+    font-size: 11px;
+  }
+  .agents:has(+ .holo) {
+    bottom: 32%;
+  }
+  .agents:has(+ .holo) button {
+    display: flex;
+    width: 135px;
+  }
+  .agents:has(+ .holo) i {
+    width: 28px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .overlay *,
+  .overlay *:after {
+    animation: none !important;
+  }
+}

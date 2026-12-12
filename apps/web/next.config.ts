@@ -1,5 +1,11 @@
 import type { NextConfig } from "next";
 
+import { cpSync } from "node:fs";
+import { dirname, join } from "node:path";
+
+// Serve the detector runtime locally, including in the standalone Docker build.
+cpSync(join(dirname(require.resolve("@mediapipe/tasks-vision")), "wasm"), "public/humanoid/vision", { recursive: true });
+
 const nextConfig: NextConfig = {
   // Build identity for the Diagnostics report (numbers and words only); CI passes GITHUB_SHA.
   env: {

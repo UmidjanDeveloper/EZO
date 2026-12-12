@@ -24,6 +24,7 @@ import { otherSide, parseInterpreterCommand, speakerSide, type LanguagePair } fr
 import { voicePresence, type VoicePhase } from "@/lib/ezo-state";
 import { createStoredValue } from "@/lib/stored-value";
 import type { EzoAvatar } from "@ezo/avatar";
+import { FaceTracking } from "../robot/FaceTracking";
 import { EzoHumanoid } from "../robot/EzoHumanoid";
 import { moodOf, stageAgentFor, type StageAgent } from "../robot/stage";
 import { ClapRow, useClap } from "./ClapControls";
@@ -49,6 +50,7 @@ const storedVoiceLanguage = createStoredValue<VoiceLanguage | "">(
   (value): value is VoiceLanguage | "" => value === "" || value === "auto" || value === "uz" || value === "en" || value === "ru",
 );
 /** Hamroh greets aloud when the voice stage opens (once per page load); the owner can turn it off. */
+const professionalMode = createStoredValue<"on" | "off">("hamroh-professional", "on", (value): value is "on" | "off" => value === "on" || value === "off");
 const storedGreeting = createStoredValue<"on" | "off">("ezo-voice-greeting", "on", (value): value is "on" | "off" => value === "on" || value === "off");
 let greetedThisPage = false;
 /** Live speech-to-speech (talk over Hamroh like with a person) when the API offers it. */
@@ -121,6 +123,9 @@ export function VoiceStage({
 
   const stopListeningRef = useRef<(() => void) | null>(null);
   const [avatar, setAvatar] = useState<EzoAvatar | null>(null);
+  const professional = professionalMode.useValue() === "on";
+  const [transcript, setTranscript] = useState(false);
+  const followFace = useCallback((gaze: Parameters<EzoAvatar["setGaze"]>[0]) => avatar?.setGaze(gaze), [avatar]);
   const ackRef = useRef(false); // an acknowledgement clip is playing (not a conversation turn)
   const listenAfterAckRef = useRef<() => void>(() => undefined);
   const clap = useClap(avatar, {
@@ -715,17 +720,21 @@ export function VoiceStage({
         />
       </label>
       {handsFree.enabled ? null : <ClapRow clap={clap} />}
+        <label className="flex items-center justify-between p-2 text-xs">
+          {{uz:"Rasmiy rejim",en:"Professional mode",ru:"Деловой режим"}[uiLanguage]}
+          <input type="checkbox" checked={professional} onChange={e=>professionalMode.set(e.target.checked?"on":"off")} />
+        </label>
+        <FaceTracking language={uiLanguage} look={followFace}/>
         <VoiceMemoryControls language={uiLanguage} stop={() => { stopLive(); stopListeningRef.current?.(); stopVoice(); stopStreaming(); turnRef.current++; setPhase("idle"); }} />
     </details>
       <div className="absolute inset-0" data-testid="voice-scene"
         onPointerMove={(event) => { const r = event.currentTarget.getBoundingClientRect(); avatar?.setGaze({ yaw: (event.clientX-r.left)/r.width*2-1, pitch: (1-(event.clientY-r.top)/r.height*2)*0.6 }); }}
         onPointerLeave={() => avatar?.setGaze(null)}>
-        <EzoHumanoid state={visible} framing="bust" showAgents activeAgent={stageAgent} mood={stageMood} label={status} onAvatar={setAvatar} className="absolute inset-0" />
-        <button type="button" onClick={toggle} className="absolute inset-0 z-10 focus-visible:outline-2 focus-visible:outline-sky-300" aria-label={status} />
+        <EzoHumanoid state={visible} framing="bust" showAgents activeAgent={stageAgent} councilMode mood={professional ? undefined : stageMood} reply={visible === "speaking" && !interp && !transcript ? caption : ""} label={status} onAvatar={setAvatar} className="absolute inset-0" />
+
       </div>
       <div className="pointer-events-none absolute inset-x-0 bottom-24 z-10 flex max-h-[30dvh] flex-col items-center gap-2 overflow-y-auto px-6 py-3 text-center" data-testid="voice-controls">
-        {/* The owner wants only the humanoid on the stage: no status line, no heard words and no
-            subtitles. They are kept for screen readers, which also announce them. */}
+        {transcript && !interp && caption && <p className="pointer-events-auto max-w-lg overflow-y-auto whitespace-pre-wrap rounded-xl bg-slate-950/95 p-4 text-sm">{caption}</p>}
         <p className="sr-only" aria-live="polite" data-testid="voice-status">{status}</p>
         {heard ? <p className="sr-only" data-testid="voice-heard">“{heard}”</p> : null}
 
@@ -748,6 +757,8 @@ export function VoiceStage({
         ) : null}
       </div>
 
+      <div className="pointer-events-none absolute bottom-10 right-[calc(50%+42px)] z-20 max-w-[32vw] rounded bg-slate-950/75 px-2 py-1 text-right text-xs text-sky-100">{status}</div>
+      {!interp && caption && <button className="absolute bottom-7 left-[calc(50%+42px)] z-20 rounded-full border border-sky-200/40 bg-slate-950/80 px-3 py-2 text-sm" aria-pressed={transcript} onClick={()=>setTranscript(!transcript)}>{{uz:"Matn",en:"Text",ru:"Текст"}[uiLanguage]}</button>}
       <button
         type="button"
         onClick={toggle}

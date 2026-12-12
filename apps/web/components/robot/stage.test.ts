@@ -17,6 +17,9 @@ describe("stageAgentFor", () => {
 });
 
 describe("moodOf", () => {
+  it.each(["Bu hazil emas", "Zo‘ravonlikka qarshi choralar", "Vafot etganlik haqidagi guvohnoma"])("keeps %s neutral", text => {
+    expect(moodOf(text)).toBeUndefined();
+  });
   it("reads laughing, crying, sad and glad replies in Uzbek, Russian and English", () => {
     expect(moodOf("Ha-ha, bu juda kulgili bo‘ldi!")).toBe("laugh");
     expect(moodOf("Xa-xa, yaxshi hazil.")).toBe("laugh");

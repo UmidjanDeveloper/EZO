@@ -107,3 +107,9 @@ The optional CPU speaker feature uses [Resemblyzer](https://github.com/resemble-
 `apps/api/requirements-speaker.txt` or the `speaker` Docker target, not the baseline API.
 PyTorch, VAD and audio dependencies retain their own licenses. No demo recordings are
 bundled in EZO; upstream public LibriSpeech clips were used only for a local smoke test.
+
+## Hamroh camera tracking
+
+The web stage uses Google MediaPipe Tasks Vision (Apache-2.0) and the
+[BlazeFace short-range detector](https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_short_range/float16/1/blaze_face_short_range.tflite)
+(float16, version 1) for local face detection. See the [model documentation](https://ai.google.dev/edge/mediapipe/solutions/vision/face_detector).
