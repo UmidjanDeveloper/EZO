@@ -127,8 +127,18 @@ export default function Demo() {
       frame = requestAnimationFrame(loop);
     }
     createOfficeRig(surfaceCanvas, controller.signal)
-      .then((r) => r ?? createPortrait(surfaceCanvas, controller.signal, { council: true }))
+      .then((rig) => {
+        // Strict Mode can cancel the first mount while textures are loading.
+        // A cancelled mount must never claim the next mount's canvas as 2D.
+        if (controller.signal.aborted) {
+          rig?.dispose();
+          return;
+        }
+        surfaceCanvas.dataset.renderer = rig ? "webgl" : "portrait";
+        return rig ?? createPortrait(surfaceCanvas, controller.signal, { council: true });
+      })
       .then((surface) => {
+        if (!surface) return;
         if (controller.signal.aborted) {
           surface.dispose();
           return;
