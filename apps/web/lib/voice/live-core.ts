@@ -3,7 +3,7 @@
  * `live.ts` so the provider modules do not import it back (no import cycle).
  */
 
-import type { LanguageCode, RealtimeProvider } from "@ezo/shared";
+import type { LanguageCode, RealtimeProvider, SourceCitation } from "@ezo/shared";
 import { ApiError } from "@ezo/shared";
 import type { MouthShape } from "./mouth";
 
@@ -22,7 +22,7 @@ export interface LiveEvents {
   /** What Hamroh is saying in the current reply (grows while it speaks). */
   onReply(text: string): void;
   /** The agent that answered through Hamroh's tool (and whether a Telegram message was prepared). */
-  onAgent?(agent: string | null, dispatched: boolean): void;
+  onAgent?(agent: string | null, dispatched: boolean, output: string, citations: SourceCitation[]): void;
   onProvider?(provider: RealtimeProvider): void;
   onSpeaker?(status: "recognized" | "unknown" | "uncertain", name: string | null): void;
   onPersistenceError?(detail: string): void;

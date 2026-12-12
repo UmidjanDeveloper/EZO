@@ -1,0 +1,508 @@
+import * as T from "three";
+
+// Rings describe the silhouette and depth of each armour plate. The front UVs
+// are in the original office camera's coordinates. The rear is brushed metal.
+function armour(rows, origin, atlas, metal, horizontal = false) {
+  const positions = [],
+    uv = [],
+    front = [],
+    back = [];
+  const segments = 48;
+  for (const [i, [along, left, right, depth]] of rows.entries()) {
+    for (let j = 0; j <= segments; j++) {
+      const theta = Math.PI * ((j / segments) * 2 - 0.5);
+      const across = (left + right) / 2 + (Math.sin(theta) * (right - left)) / 2;
+      const x = horizontal ? along : across,
+        y = horizontal ? across : along;
+      positions.push(x - origin[0], origin[1] - y, depth * Math.cos(theta));
+      uv.push(x / 1672, 1 - (y + 300) / 1241);
+      if (i && j) {
+        const a = i * (segments + 1) + j,
+          b = a - segments - 1;
+        const indices = j <= segments / 2 ? front : back;
+        indices.push(a - 1, b - 1, b, a - 1, b, a);
+      }
+    }
+  }
+  const geometry = new T.BufferGeometry();
+  geometry.setAttribute("position", new T.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute("uv", new T.Float32BufferAttribute(uv, 2));
+  geometry.setIndex([...front, ...back]);
+  geometry.addGroup(0, front.length, 0);
+  geometry.addGroup(front.length, back.length, 1);
+  geometry.computeVertexNormals();
+  return new T.Mesh(geometry, [atlas, metal]);
+}
+
+function flag(texture) {
+  const cloth = new T.PlaneGeometry(1, 1, 32, 50);
+  const position = cloth.attributes.position;
+  const tint = new Float32Array(position.count * 3);
+  cloth.setAttribute("color", new T.BufferAttribute(tint, 3));
+  const mesh = new T.Mesh(cloth, new T.MeshBasicMaterial({ map: texture, vertexColors: true, side: T.DoubleSide }));
+  const rest = [];
+  for (let i = 0; i < position.count; i++) {
+    const u = cloth.attributes.uv.getX(i),
+      v = 1 - cloth.attributes.uv.getY(i);
+    const y = 840 * v;
+    const left = Math.max(71, 238 - 0.235 * y),
+      right = Math.min(393, 251 + 0.2 * y);
+    const x = left + u * (right - left);
+    cloth.attributes.uv.setXY(i, x / 1672, 1 - (300 + y) / 1241);
+    rest.push([x, y, u, v]);
+  }
+  function wave(t) {
+    rest.forEach(([x, y, u, v], i) => {
+      const phase = 8 * u - 4 * v - t * 1.55;
+      const edge = Math.sin(Math.PI * u) * v;
+      const dz = 22 * edge * Math.sin(phase) + 6 * edge * Math.cos(phase * 1.7);
+      position.setXYZ(i, x + dz * 0.31, -y + dz * 0.09, dz);
+      const light = 1 + 0.13 * edge * Math.cos(phase);
+      tint.fill(light, i * 3, i * 3 + 3);
+    });
+    position.needsUpdate = true;
+    cloth.attributes.color.needsUpdate = true;
+  }
+  wave(0);
+  cloth.computeBoundingSphere();
+  return { mesh, wave };
+}
+
+export async function createOfficeRig(canvas, signal) {
+  const loader = new T.TextureLoader();
+  const textures = await Promise.all(
+    ["council", "office"].map((name) => loader.loadAsync("/humanoid/" + name + ".webp")),
+  );
+  if (signal.aborted) {
+    textures.forEach((t) => t.dispose());
+    return;
+  }
+  for (const tex of textures) tex.colorSpace = T.SRGBColorSpace;
+  const [reference, room] = textures;
+  const gl = canvas.getContext("webgl2", { antialias: true, alpha: false });
+  if (!gl) {
+    textures.forEach((t) => t.dispose());
+    return;
+  }
+  const renderer = new T.WebGLRenderer({ canvas, context: gl, antialias: true });
+  const scene = new T.Scene(),
+    camera = new T.OrthographicCamera(-836, 836, 470, -470, 1, 6000);
+  scene.background = new T.Color(0x09121f);
+  camera.position.z = 3000;
+  const atlas = new T.MeshBasicMaterial({ map: reference, side: T.DoubleSide });
+  const steel = new T.MeshStandardMaterial({ color: 0x34445b, metalness: 0.58, roughness: 0.38, side: T.DoubleSide });
+  const ceramic = new T.MeshStandardMaterial({ color: 0xe1e6fa, metalness: 0.28, roughness: 0.28 });
+  const blue = new T.MeshBasicMaterial({ color: 0x49cfff });
+  const white = new T.MeshBasicMaterial({ color: 0xebffff });
+  function add(parent, obj, x = 0, y = 0, z = 0) {
+    parent.add(obj);
+    obj.position.set(x, y, z);
+    return obj;
+  }
+  function node(parent, ...xyz) {
+    return add(parent, new T.Group(), ...xyz);
+  }
+  function ellipsoid(parent, material, x, y, z, w, h, d) {
+    const part = add(parent, new T.Mesh(new T.SphereGeometry(1, 32, 20), material), x, y, z);
+    part.scale.set(w, h, d);
+    return part;
+  }
+  add(scene, new T.HemisphereLight(0xc3e2ff, 0x405174, 1.75));
+  add(scene, new T.DirectionalLight(0xffe1bb, 2.3), -500, 900, 400);
+  add(scene, new T.DirectionalLight(0x68bfff, 3.2), 700, 300, -300);
+  const office = node(scene);
+  add(office, new T.Mesh(new T.PlaneGeometry(1672, 1241), new T.MeshBasicMaterial({ map: room })), 836, -320.5, -400);
+  const badge = new T.PlaneGeometry(252, 226);
+  const uv = badge.attributes.uv;
+  for (let i = 0; i < uv.count; i++)
+    uv.setXY(i, (1040 + 252 * uv.getX(i)) / 1672, 1 - (558 - 226 * uv.getY(i)) / 1241);
+  add(office, new T.Mesh(badge, atlas), 1166, -145, -395);
+  const cloth = flag(reference);
+  add(office, cloth.mesh, 0, 0, -300);
+  const robot = node(scene, 846, -600, 0);
+  const chest = node(robot);
+  const limb = (parent, rows, x, y, z, across = false) =>
+    add(parent, armour(rows, [846, 600], atlas, steel, across), x, y, z);
+  limb(
+    chest,
+    [
+      [382, 778, 913, 41],
+      [409, 709, 982, 100],
+      [440, 620, 1072, 126],
+      [527, 633, 1060, 158],
+      [649, 634, 1057, 155],
+      [739, 675, 1014, 130],
+      [783, 695, 994, 109],
+      [805, 755, 932, 65],
+    ],
+    0,
+    0,
+    0,
+  );
+  limb(
+    chest,
+    [
+      [311, 784, 906, 50],
+      [367, 776, 916, 66],
+      [416, 748, 945, 85],
+      [441, 770, 920, 69],
+    ],
+    0,
+    0,
+    65,
+  );
+  const head = node(chest, 0, 287, 85);
+  limb(
+    head,
+    [
+      [42, 844, 848, 1],
+      [47, 810, 884, 39],
+      [60, 778, 915, 72],
+      [85, 742, 949, 99],
+      [117, 721, 968, 117],
+      [163, 701, 989, 135],
+      [237, 711, 982, 132],
+      [285, 729, 963, 115],
+      [323, 762, 930, 89],
+      [352, 806, 887, 52],
+      [364, 843, 849, 2],
+    ],
+    0,
+    -287,
+    0,
+  );
+  for (const s of [-1, 1]) {
+    const x = 846 + s * 141;
+    limb(
+      head,
+      [
+        [154, x - 7, x + 7, 12],
+        [182, x - 16, x + 16, 46],
+        [245, x - 16, x + 16, 46],
+        [276, x - 7, x + 7, 9],
+      ],
+      0,
+      -287,
+      0,
+    );
+  }
+  const eyes = [];
+  for (const x of [-54, 58]) {
+    const eye = node(head, x, 77, 137);
+    eyes.push(eye);
+    const arc = new T.QuadraticBezierCurve3(
+      new T.Vector3(-24, 0, 0),
+      new T.Vector3(0, 28, 0),
+      new T.Vector3(24, 0, 0),
+    );
+    for (const r of [14, 8, 4, 2.8]) {
+      const material =
+        r < 3
+          ? white
+          : new T.MeshBasicMaterial({
+              color: 0x008aff,
+              transparent: true,
+              opacity: r === 4 ? 0.94 : r === 8 ? 0.28 : 0.11,
+              depthWrite: false,
+              blending: T.AdditiveBlending,
+            });
+      add(eye, new T.Mesh(new T.TubeGeometry(arc, 24, r, 8, false), material));
+    }
+  }
+  const lip = ellipsoid(head, blue, 1, 20, 124, 30, 1, 2);
+  const curve = new T.QuadraticBezierCurve3(
+    new T.Vector3(-30, 0, 0),
+    new T.Vector3(0, -15, 0),
+    new T.Vector3(30, 0, 0),
+  );
+  const smile = add(
+    head,
+    new T.Mesh(new T.TubeGeometry(curve, 32, 1, 8, false), new T.MeshBasicMaterial({ color: 0x194567 })),
+    1,
+    24,
+    124,
+  );
+  // Turned armour sections use a separate inner bearing at each joint.
+  function shell(parent, y, z, profile, material = ceramic, depth = 1) {
+    const points = profile.map(([r, h]) => new T.Vector2(r, h));
+    const part = add(parent, new T.Mesh(new T.LatheGeometry(points, 32), material), 0, y, z);
+    part.scale.z = depth;
+    return part;
+  }
+  const arms = [],
+    legs = [];
+  for (const side of [-1, 1]) {
+    const reflect = (rows) => (side < 0 ? rows : rows.map(([y, a, b, d]) => [y, 1692 - b, 1692 - a, d]));
+    const shoulder = node(chest, side * 284, 99, 15);
+    const upper = node(shoulder, -side * 284, -99, 0);
+    limb(
+      upper,
+      reflect([
+        [423, 558, 608, 20],
+        [445, 506, 635, 61],
+        [490, 475, 625, 86],
+        [550, 455, 607, 77],
+        [624, 446, 577, 62],
+        [717, 401, 526, 62],
+        [780, 390, 493, 46],
+        [810, 420, 463, 16],
+      ]),
+      0,
+      0,
+      38,
+    );
+    const elbow = node(upper, side * 399, -181, 112);
+    const rows = [
+      [370, 783, 802, 4],
+      [386, 749, 825, 32],
+      [423, 727, 853, 62],
+      [475, 722, 857, 67],
+      [610, 760, 858, 51],
+      [696, 778, 859, 42],
+      [723, 794, 850, 24],
+    ];
+    const mirror = (profile) => (side < 0 ? profile : profile.map(([x, a, b, d]) => [1692 - x, a, b, d]));
+    limb(elbow, mirror(rows), -side * 399, 181, 72, true);
+    const wrist = node(elbow, -side * 255, -31, 102);
+    limb(
+      wrist,
+      mirror([
+        [690, 803, 843, 21],
+        [731, 771, 857, 44],
+        [791, 745, 861, 56],
+        [840, 741, 867, 64],
+        [867, 758, 861, 46],
+        [887, 798, 850, 22],
+      ]),
+      -side * 144,
+      212,
+      side < 0 ? 25 : 0,
+      true,
+    );
+    arms.push({ shoulder, elbow, wrist, side });
+    const hip = node(robot, side * 105, -331, 0);
+    legs.push(hip);
+    ellipsoid(hip, steel, 0, -4, 0, 100, 103, 95);
+    shell(hip, -190, 0, [
+      [0, -155],
+      [62, -152],
+      [70, -145],
+      [96, 64],
+      [96, 93],
+      [85, 119],
+      [0, 130],
+    ]);
+    shell(
+      hip,
+      -190,
+      0,
+      [
+        [70, -135],
+        [72, -130],
+        [74, -120],
+        [70, -116],
+      ],
+      steel,
+    );
+    shell(
+      hip,
+      -190,
+      0,
+      [
+        [72, -114],
+        [73, -109],
+      ],
+      blue,
+    );
+    ellipsoid(hip, steel, side * 74, -174, 58, 13, 90, 8);
+    ellipsoid(hip, blue, side * 74, -174, 66, 4, 70, 4);
+    const knee = node(hip, 0, -385, 0);
+    ellipsoid(knee, steel, 0, 0, 0, 83, 93, 88);
+    ellipsoid(knee, ceramic, 0, -8, 71, 72, 74, 38);
+    ellipsoid(knee, blue, 0, -25, 108, 39, 4, 5);
+    shell(
+      knee,
+      -215,
+      -6,
+      [
+        [0, -156],
+        [64, -153],
+        [70, -143],
+        [82, 61],
+        [77, 119],
+        [64, 135],
+        [0, 138],
+      ],
+      ceramic,
+      1.14,
+    );
+    shell(
+      knee,
+      -215,
+      -6,
+      [
+        [67, -139],
+        [71, -136],
+        [72, -118],
+        [68, -112],
+      ],
+      steel,
+      1.16,
+    );
+    shell(
+      knee,
+      -215,
+      -6,
+      [
+        [71, -116],
+        [72, -109],
+      ],
+      blue,
+      1.16,
+    );
+    ellipsoid(knee, steel, 0, -193, 84, 32, 104, 9);
+    ellipsoid(knee, blue, 0, -193, 93, 4, 76, 4);
+    ellipsoid(knee, steel, 0, -389, 0, 70, 71, 67);
+    ellipsoid(knee, ceramic, 0, -446, 67, 104, 61, 157);
+    ellipsoid(knee, steel, 0, -483, 67, 106, 26, 158);
+  }
+  const waist = node(robot, 0, -230, 0);
+  shell(
+    waist,
+    0,
+    0,
+    [
+      [0, -108],
+      [180, -93],
+      [169, -25],
+      [151, 17],
+      [153, 69],
+      [0, 76],
+    ],
+    steel,
+    0.8,
+  );
+  shell(
+    waist,
+    0,
+    0,
+    [
+      [156, 16],
+      [161, 20],
+      [161, 26],
+      [154, 30],
+    ],
+    blue,
+    0.88,
+  );
+  for (let i = 0; i < 3; i++)
+    shell(
+      waist,
+      32 + i * 13,
+      0,
+      [
+        [154, 0],
+        [166, 3],
+        [163, 11],
+        [153, 13],
+      ],
+      steel,
+      0.88,
+    );
+  shell(
+    waist,
+    -56,
+    0,
+    [
+      [0, -60],
+      [143, -58],
+      [187, -25],
+      [183, 17],
+      [170, 26],
+      [0, 27],
+    ],
+    ceramic,
+    0.81,
+  );
+  ellipsoid(waist, steel, 0, 27, 149, 154, 67, 39);
+  for (let i = 0; i < 3; i++) ellipsoid(waist, i === 1 ? blue : ceramic, 0, 6 + i * 22, 187, 85 - i * 12, 4, 2);
+
+  const floor = add(scene, new T.Mesh(new T.CircleGeometry(450, 80), steel), 846, -1839, 0);
+  floor.rotation.x = -Math.PI / 2;
+  const rim = add(scene, new T.Mesh(new T.TorusGeometry(430, 4, 8, 96), blue), 846, -1837, 0);
+  rim.rotation.x = -Math.PI / 2;
+  let lastWidth = 0,
+    lastHeight = 0,
+    lastFull;
+  function draw(p) {
+    const w = canvas.clientWidth,
+      h = canvas.clientHeight;
+    if (!w || !h) return;
+    const full = canvas.dataset.full === "true";
+    if (w !== lastWidth || h !== lastHeight || full !== lastFull) {
+      lastWidth = w;
+      lastHeight = h;
+      lastFull = full;
+      renderer.setPixelRatio(Math.min(devicePixelRatio, 1.6, Math.sqrt(2600000 / (w * h))));
+      renderer.setSize(w, h, false);
+      const scale = full
+        ? Math.min(h / 2360, w / 1310)
+        : Math.min(h / 941, w / T.MathUtils.clamp((1350 * w) / h, 1020, 1672));
+      camera.left = -w / scale / 2;
+      camera.right = -camera.left;
+      camera.top = h / scale / 2;
+      camera.bottom = -camera.top;
+      camera.position.x = full ? 846 : 836;
+      camera.position.y = full ? -995 : Math.max(-470.5, Math.min(-320.5, h / scale / 2 - 941));
+      camera.rotation.x = full ? -0.085 : 0;
+      if (full) camera.position.y += 255;
+      camera.updateProjectionMatrix();
+    }
+    const t = canvas.dataset.motion === "reduced" ? 0 : p.time;
+    office.visible = !full;
+    waist.visible = floor.visible = rim.visible = full;
+    legs.forEach((leg) => (leg.visible = full));
+    robot.rotation.y = full ? Number(canvas.dataset.turn || 0) : 0;
+    chest.position.y = Math.sin(t * 1.65) * 1.25;
+    head.rotation.set(
+      p.y * 0.14 + p.attention * 0.024 + p.jaw * 0.025,
+      p.x * 0.24,
+      p.roll + 0.009 * Math.sin(t * 1.2),
+    );
+    eyes.forEach((eye, i) => {
+      eye.scale.y = Math.max(0.045, 1 - p.blink) * (1 + 0.27 * p.laugh - 0.8 * p.sad);
+      eye.position.x = (i ? 58 : -54) + p.eyeX * 7;
+      eye.position.y = 77 - p.eyeY * 6;
+      eye.rotation.z = (i ? 1 : -1) * (-p.sad * 0.32 + p.anger * 0.2);
+    });
+    const gap = Math.max(p.jaw * 0.8, p.mouth?.open || 0, p.laugh * 0.56);
+    lip.visible = gap > 0.035;
+    smile.visible = !lip.visible;
+    lip.scale.set(30 - 11 * (p.mouth?.round || 0) + 6 * (p.mouth?.wide || 0), 1 + 10 * gap, 2);
+    smile.scale.y = 1 + p.smile;
+    for (const { shoulder, elbow, wrist, side } of arms) {
+      shoulder.rotation.z = full ? side * (0.095 + 0.018 * Math.sin(t * 1.45)) : 0;
+      elbow.rotation.z = full ? side * (1.34 + 0.03 * Math.cos(t * 1.45)) : 0;
+      wrist.rotation.x = full ? -0.18 : 0.008 * Math.sin(t * 1.7);
+    }
+    if (!full) cloth.wave(t);
+    renderer.render(scene, camera);
+  }
+  return {
+    draw,
+    anchors: [],
+    vertices: cloth.mesh.geometry.attributes.position.count,
+    dispose() {
+      const materials = new Set();
+      scene.traverse((o) => {
+        if (o.isMesh) {
+          o.geometry.dispose();
+          for (const m of [o.material].flat()) materials.add(m);
+        }
+      });
+      materials.forEach((m) => m.dispose());
+      textures.forEach((t) => t.dispose());
+      renderer.dispose();
+    },
+  };
+}

@@ -421,6 +421,7 @@ async def realtime_tool(
         conversation_id=reply.conversation_id,
         agent=reply.message.agent,
         dispatched=bool(reply.message.metadata.get("dispatches")),
+        citations=reply.message.metadata.get("citations") or [],
     )
 
 

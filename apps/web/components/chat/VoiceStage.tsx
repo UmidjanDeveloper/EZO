@@ -1,6 +1,6 @@
 "use client";
 
-import type { LanguageCode } from "@ezo/shared";
+import type { LanguageCode, SourceCitation } from "@ezo/shared";
 import { cn } from "@ezo/ui";
 import { Languages, Mic, Radio, Square, X, Settings2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -117,6 +117,7 @@ export function VoiceStage({
   const [livePhase, setLivePhase] = useState<LivePhase | null>(null);
   const [liveReply, setLiveReply] = useState("");
   /** The agent that answered the current live turn (its brain stays lit while Hamroh says it). */
+  const [liveSource, setLiveSource] = useState<{ output: string; citations: SourceCitation[] }>();
   const [liveAgent, setLiveAgent] = useState<StageAgent | undefined>(undefined);
   const [liveUsed, setLiveUsed] = useState(false);
   const supported = engine !== null || (liveSupported && liveProviders.length > 0);
@@ -161,7 +162,7 @@ export function VoiceStage({
   // while the answer is spoken. Live talk reports both from its own turn.
   const lastAnswer = session.messages.at(-1)?.role === "assistant" ? session.messages.at(-1) : undefined;
   const answering = session.streaming || visible === "thinking" || visible === "working" || visible === "speaking";
-  const stageAgent = livePhase
+  const answeringAgent = livePhase
     ? liveAgent
     : answering && lastAnswer ? stageAgentFor(lastAnswer.agent, Boolean(lastAnswer.metadata?.dispatches?.length)) : undefined;
   const stageMood = livePhase
@@ -170,6 +171,12 @@ export function VoiceStage({
   const lastAssistant = [...messages].reverse().find((message) => message.role === "assistant");
   const chatCaption = lastAssistant?.error ? lastAssistant.error.message : lastAssistant?.content ?? "";
   const caption = liveUsed ? liveReply : chatCaption;
+  const citations = liveUsed ? liveSource?.citations : lastAnswer?.metadata?.citations;
+  const sourceAnswer = liveUsed ? liveSource?.output : lastAnswer?.content;
+  const presenting = visible === "speaking" && !interp && !transcript;
+  const hasLaw = citations?.some(source => /^https:\/\/(www\.)?lex\.uz\//i.test(source.url ?? "")) || sourceAnswer?.includes("```lexuz");
+  const hasDistrict = /xatirchi|хатирчи|khatirchi/i.test(caption + " " + (sourceAnswer ?? ""));
+  const stageAgent = presenting && hasLaw ? "legal_research" : presenting && hasDistrict ? "district" : answeringAgent;
   // Like film subtitles: only the sentence being spoken, replaced by the next one. The live
   // voice's words arrive as they are spoken; a recorded reply is followed by its play time.
   const [played, setPlayed] = useState<{ text: string; ms: number }>({ text: "", ms: 0 });
@@ -364,6 +371,7 @@ export function VoiceStage({
       setHeard(firstText ?? "");
       setLiveReply("");
       setLiveAgent(undefined);
+      setLiveSource(undefined);
       setLiveUsed(true);
       setLivePhase("connecting");
       setPhase("thinking");
@@ -389,9 +397,16 @@ export function VoiceStage({
           onHeard: (text) => {
             if (!isCurrent()) return;
             setHeard(text);
-            if (text) setLiveAgent(undefined); // a new question: the last answer's brain goes dark
+            if (text) {
+              setLiveAgent(undefined);
+              setLiveSource(undefined);
+            }
           },
-          onAgent: (agent, dispatched) => isCurrent() && setLiveAgent(stageAgentFor(agent, dispatched)),
+          onAgent: (agent, dispatched, output, citations) => {
+            if (!isCurrent()) return;
+            setLiveAgent(stageAgentFor(agent, dispatched));
+            setLiveSource({ output, citations });
+          },
           onReply: (text) => isCurrent() && setLiveReply(text),
           onSpeaker: (status, name) => {
             if (!isCurrent()) return;
@@ -408,6 +423,7 @@ export function VoiceStage({
             publishMouthShape(null);
             setLivePhase(null);
             setLiveAgent(undefined);
+            setLiveSource(undefined);
             if (!mountedRef.current) return;
             setPhase("idle");
             if (reason && reason !== "stopped") setNotice(m.voice.live.ended[reason]);
@@ -730,7 +746,10 @@ export function VoiceStage({
       <div className="absolute inset-0" data-testid="voice-scene"
         onPointerMove={(event) => { const r = event.currentTarget.getBoundingClientRect(); avatar?.setGaze({ yaw: (event.clientX-r.left)/r.width*2-1, pitch: (1-(event.clientY-r.top)/r.height*2)*0.6 }); }}
         onPointerLeave={() => avatar?.setGaze(null)}>
-        <EzoHumanoid state={visible} framing="bust" showAgents activeAgent={stageAgent} councilMode mood={professional ? undefined : stageMood} reply={visible === "speaking" && !interp && !transcript ? caption : ""} label={status} onAvatar={setAvatar} className="absolute inset-0" />
+        <EzoHumanoid state={visible} framing="bust" showAgents activeAgent={stageAgent}
+          citations={citations} spoken={liveUsed ? caption : subtitle.text}
+          sourceAnswer={sourceAnswer}
+          councilMode mood={professional ? undefined : stageMood} reply={presenting ? caption : ""} label={status} onAvatar={setAvatar} className="absolute inset-0" />
 
       </div>
       <div className="pointer-events-none absolute inset-x-0 bottom-24 z-10 flex max-h-[30dvh] flex-col items-center gap-2 overflow-y-auto px-6 py-3 text-center" data-testid="voice-controls">

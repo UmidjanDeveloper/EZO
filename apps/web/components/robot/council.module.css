@@ -206,3 +206,112 @@
     animation: none !important;
   }
 }
+.holo[data-model="true"] {
+  width: min(54vw, 580px);
+  bottom: 12%;
+  background: linear-gradient(120deg, #071f32f5, #031424e8);
+}
+.holo select,
+.deck button {
+  background: #0d2a40;
+  color: #d6f7ff;
+  border: 1px solid #4c879b;
+  border-radius: 7px;
+  padding: 4px 9px;
+}
+.holo[data-model="true"] .data {
+  align-items: center;
+  max-height: 26dvh;
+}
+.data canvas {
+  width: 62%;
+  height: 24dvh;
+  touch-action: none;
+  cursor: grab;
+}
+.data canvas:active {
+  cursor: grabbing;
+}
+.data div {
+  max-height: 23dvh;
+  overflow: auto;
+}
+.deck {
+  perspective: 850px;
+}
+.deck nav {
+  display: flex;
+  gap: 6px;
+  overflow: auto;
+  margin-bottom: 9px;
+}
+.deck button {
+  cursor: pointer;
+  white-space: nowrap;
+}
+.deck button[aria-pressed="true"] {
+  background: #9feaff;
+  color: #051624;
+}
+.deck article {
+  background: linear-gradient(120deg, #143d56, #092035);
+  border: 1px solid #80e4ff80;
+  border-radius: 8px;
+  padding: 11px;
+  box-shadow:
+    0 4px #0a3146,
+    0 6px #40798b,
+    0 14px 25px #010a10;
+  transform: rotateX(4deg);
+  transition: transform 0.15s;
+  animation: lift 0.4s ease-out;
+}
+.deck article div {
+  font-size: 11px;
+  margin-top: 4px;
+  color: #a4c9d9;
+}
+.deck article p {
+  font-size: 14px;
+  max-height: 17dvh;
+}
+.deck a {
+  color: #93f0ff;
+  font-weight: 700;
+}
+@keyframes lift {
+  from {
+    opacity: 0;
+    transform: translateZ(-90px) rotateX(40deg);
+  }
+}
+@media (max-aspect-ratio: 11/10) {
+  .holo[data-model="true"] {
+    width: 94%;
+    bottom: 15%;
+  }
+  .data canvas {
+    width: 57%;
+    height: 18dvh;
+  }
+}
+@media (max-height: 540px) and (orientation: landscape) {
+  .holo[data-model="true"] {
+    width: 36%;
+    bottom: 2%;
+    max-height: 55dvh;
+    overflow: auto;
+  }
+  .deck article p {
+    font-size: 12px;
+  }
+  .agents:has(+ [data-model="true"]) button:nth-child(even) {
+    visibility: hidden;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .deck article {
+    animation: none;
+    transform: none !important;
+  }
+}

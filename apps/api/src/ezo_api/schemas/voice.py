@@ -99,6 +99,7 @@ class RealtimeToolOut(BaseModel):
     # lights that agent's brain while Hamroh speaks the answer.
     agent: str | None = None
     dispatched: bool = False
+    citations: list[dict[str, Any]] = Field(default_factory=list)
 
 
 class RealtimeTurnIn(BaseModel):

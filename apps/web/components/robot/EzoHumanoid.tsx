@@ -10,6 +10,7 @@ import type { MouthShape } from "@/lib/voice/mouth";
 import { CouncilOverlay } from "./CouncilOverlay";
 import { NeuralAgents, STAGE_AGENTS } from "./NeuralAgents";
 import type { Portrait } from "./office-portrait";
+import type { StageCitation } from "./articles";
 import type { Mood } from "./stage";
 
 interface EzoHumanoidProps {
@@ -19,6 +20,9 @@ interface EzoHumanoidProps {
   showAgents?: boolean;
   councilMode?: boolean;
   reply?: string;
+  sourceAnswer?: string;
+  spoken?: string;
+  citations?: StageCitation[];
   activeAgent?: string;
   /** The face's mood for the current reply (laughing, glad, sad, crying). */
   mood?: Mood;
@@ -42,7 +46,7 @@ interface EzoHumanoidProps {
  * (on the voice stage) the six agents' brains above its head, lit when that agent answers. The
  * voice controller drives it in chat and live talk.
  */
-export function EzoHumanoid({ state, framing = "bust", showAgents = false, councilMode = false, reply = "", activeAgent, mood, className, label, frame = false, followPointer = false, onPointerGaze, onAvatar }: EzoHumanoidProps) {
+export function EzoHumanoid({ state, framing = "bust", showAgents = false, councilMode = false, reply = "", spoken, sourceAnswer, citations, activeAgent, mood, className, label, frame = false, followPointer = false, onPointerGaze, onAvatar }: EzoHumanoidProps) {
   const { m, language } = useI18n();
   const agentIndex = STAGE_AGENTS.findIndex(agent => agent.id === activeAgent);
   const agentRef = useRef(agentIndex);
@@ -55,6 +59,8 @@ export function EzoHumanoid({ state, framing = "bust", showAgents = false, counc
   const onPointerGazeRef = useRef(onPointerGaze);
   const labels = useMemo(() => words(m), [m]);
   const agentLabels = useRef<(HTMLDivElement | null)[]>([]);
+  const [rig, setRig] = useState(false);
+  const [full, setFull] = useState(false);
   const [live, setLive] = useState(false);
   useEffect(() => { agentRef.current = agentIndex; }, [agentIndex]);
   useEffect(() => { moodRef.current = mood; }, [mood]);
@@ -98,7 +104,14 @@ export function EzoHumanoid({ state, framing = "bust", showAgents = false, counc
         // The same rule as the avatar's "auto" quality: small views and dense phone screens get the light build.
         const rect = element.getBoundingClientRect();
         const low = (rect.width > 0 && Math.max(rect.width, rect.height) < 260) || (window.devicePixelRatio ?? 1) > 2.5;
-        surface = await createPortrait(element, abort.signal, {
+        if (councilMode) {
+          const { createOfficeRig } = await import("./office-rig");
+          if (abort.signal.aborted) return;
+          surface = await createOfficeRig(element, abort.signal);
+          if (abort.signal.aborted) { surface?.dispose(); return; }
+          setRig(Boolean(surface));
+        }
+        surface ??= await createPortrait(element, abort.signal, {
           quality: low ? "low" : "high",
           council: councilMode,
           agents: showAgents && !councilMode ? STAGE_AGENTS : [],
@@ -207,8 +220,16 @@ export function EzoHumanoid({ state, framing = "bust", showAgents = false, counc
       {/* One accessible image: the wrapper names Hamroh and the state; the canvas stays decorative. */}
       {/* The poster (a still of the same stage) shows until the first drawn frame, or instead of it without a canvas. */}
       <div className="absolute inset-0 bg-[#050608] bg-cover bg-no-repeat [@media(min-aspect-ratio:3/2)]:bg-contain" style={{ backgroundImage: "url(/humanoid/office-poster.webp)", backgroundPosition: showAgents ? "50% 30%" : "51% 38%" }} />
-      <canvas ref={canvasRef} className="absolute inset-0 h-full w-full opacity-0 transition-opacity duration-700" aria-hidden="true" />
-      {councilMode && activeAgent && <CouncilOverlay language={language} active={activeAgent} reply={reply} />}
+      <canvas ref={canvasRef} data-full={full}
+        onPointerMove={event => {
+          if (!full) return;
+          const rect = event.currentTarget.getBoundingClientRect();
+          event.currentTarget.dataset.turn = String(((event.clientX - rect.left) / rect.width - .5) * 2.4);
+        }} className="absolute inset-0 h-full w-full opacity-0 transition-opacity duration-700" aria-hidden="true" />
+      {rig && <button type="button" aria-pressed={full} className="absolute left-4 top-24 z-10 rounded-xl border border-white/20 bg-slate-950/85 px-3 py-2 text-xs text-white" onClick={() => setFull(value => !value)}>
+        {full ? {uz:"Kabinet",ru:"Кабинет",en:"Office"}[language] : "3D"}
+      </button>}
+      {councilMode && activeAgent && <CouncilOverlay language={language} active={activeAgent} reply={reply} spoken={spoken} citations={citations} sourceAnswer={sourceAnswer} />}
       {showAgents && !councilMode && <NeuralAgents active={activeAgent} language={language} labels={agentLabels} live={live} />}
       {frame ? <div ref={frameRef} className="pointer-events-none absolute inset-0" data-testid="voice-frame" /> : null}
     </div>

@@ -433,6 +433,7 @@ export interface RealtimeToolResult {
   agent?: string | null;
   /** A Telegram message was prepared in this answer. */
   dispatched?: boolean;
+  citations?: SourceCitation[];
 }
 
 /** One finished live-voice exchange as the server kept it. */

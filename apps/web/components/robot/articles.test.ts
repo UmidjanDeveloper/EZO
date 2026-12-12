@@ -1,0 +1,36 @@
+import { describe, expect, it } from "vitest";
+import { articlesFor, type StageCitation } from "./articles";
+
+const source: StageCitation = {
+  url: "https://lex.uz/uz/docs/-6445145#-6445179",
+  title: "Oʻzbekiston Respublikasi Konstitutsiyasi",
+  heading: "4-modda",
+  location: "",
+  excerpt: "Oʻzbekiston Respublikasining davlat tili oʻzbek tilidir.",
+};
+describe("voice article display", () => {
+  it("keeps the exact source text and supports more than one article", () => {
+    const next = { ...source, heading: "5-modda", excerpt: "Davlat ramzlari davlat himoyasidadir." };
+    expect(articlesFor("4-modda va 5-modda", [source, next]).map((a) => a.text)).toEqual([
+      source.excerpt,
+      next.excerpt,
+    ]);
+  });
+  it("does not promote a paraphrase or an unrelated citation to a quotation", () => {
+    expect(articlesFor("5-modda", [source])).toEqual([]);
+    expect(articlesFor("4-modda", [{ ...source, url: "https://lex.uz.example.org/docs/123" }])).toEqual([]);
+    expect(articlesFor("4-modda", [{ ...source, excerpt: "5-modda ham bor." }])).toEqual([]);
+  });
+  it("reads the verbatim blocks emitted by legal research", () => {
+    const block = [
+      "**Rasmiy matn: Konstitutsiya — 4-modda** (LEX.UZ)",
+      "",
+      "```lexuz",
+      source.excerpt,
+      "```",
+      "",
+      "Manba: " + source.url,
+    ].join("\n");
+    expect(articlesFor(block, [])[0]).toMatchObject({ text: source.excerpt, url: source.url, heading: "4-modda" });
+  });
+});
