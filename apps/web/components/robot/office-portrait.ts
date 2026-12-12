@@ -196,10 +196,10 @@ export async function createPortrait(
 ): Promise<Portrait> {
   const ctx = canvas.getContext("2d", { alpha: false });
   if (!ctx) throw new Error("2d canvas unavailable");
-  const [stage, glow, headImage, headGlow, reference] = await Promise.all([
+  const [stage, glow, headImage, headGlow] = await Promise.all([
     load("/humanoid/office.webp", signal), load(GLOW.src, signal), load(HEAD_LAYER.src, signal), load(HEAD_GLOW.src, signal),
-    options.council ? load("/humanoid/council.webp", signal) : null,
   ]);
+  const council = Boolean(options.council);
   const agents = options.agents ?? [];
   const low = options.quality === "low";
   const halo = haloSprite();
@@ -214,7 +214,7 @@ export async function createPortrait(
   const blue = tinted(halo, "#3aa8ff");
   // Dust in the office air: a few slow motes catching the light.
   const dustRandom = random(5);
-  const dust = Array.from({ length: reference ? 0 : low ? 14 : 28 }, () => ({ x: dustRandom(), y: dustRandom() * .75, r: .6 + dustRandom() * 1.4, s: dustRandom() }));
+  const dust = Array.from({ length: council ? 0 : low ? 14 : 28 }, () => ({ x: dustRandom(), y: dustRandom() * .75, r: .6 + dustRandom() * 1.4, s: dustRandom() }));
   const anchors = agents.map(() => ({ x: .5, y: .1 }));
   /** Where the head is this frame (its offset in picture pixels and its tilt about the pivot). */
   const head = { dx: 0, dy: 0, angle: 0, px: 0, py: 0, scale: 1 };
@@ -272,20 +272,14 @@ export async function createPortrait(
     const bottom = y + h;
     if (bottom < view.height) {
       ctx!.drawImage(source, 0, STAGE.height - 2, source.width, 2, x, bottom - 1, w, view.height - bottom + 1);
-      const fadeEnd = reference ? Math.min(view.height, bottom + 90 * scale) : view.height;
+      const fadeEnd = council ? Math.min(view.height, bottom + 90 * scale) : view.height;
       const shade = ctx!.createLinearGradient(0, bottom, 0, fadeEnd);
       shade.addColorStop(0, "rgba(3,4,6,.25)");
-      shade.addColorStop(1, reference ? "#050608" : "rgba(3,4,6,.9)");
+      shade.addColorStop(1, council ? "#050608" : "rgba(3,4,6,.9)");
       ctx!.fillStyle = shade;
       ctx!.fillRect(0, bottom - 1, view.width, view.height - bottom + 1);
     }
     ctx!.drawImage(source, x, y, w, h);
-    // The original room has a gold relief to the right of the helmet. The moving-head
-    // background omits it. Restore just this area, keeping the neck free to move.
-    if (reference) {
-      ctx!.drawImage(reference, 1040, 332, 252, 226,
-        view.x + 1040 * scale, y + 332 * scale, 252 * scale, 226 * scale);
-    }
     // Soften the seams where the picture meets the continued wall and desk.
     if (bottom < view.height) {
       const seam = ctx!.createLinearGradient(0, bottom - 70 * scale, 0, bottom);
@@ -530,7 +524,7 @@ export async function createPortrait(
     const base = layoutFor(width, height, !agents.length ? FOCUS.solo : height > width * 1.2 ? FOCUS.upright : FOCUS.agents);
     // A slow, barely visible camera drift keeps the room alive without bending the picture.
     const drift = 1 + .006 * (.5 + .5 * Math.sin(pose.time * .21));
-    const view: Layout = reference ? councilLayout(width, height) : { ...base, scale: base.scale * drift, x: base.x - (drift - 1) * HEAD.x * base.scale + 2 * Math.sin(pose.time * .17), y: base.y - (drift - 1) * HEAD.y * base.scale };
+    const view: Layout = council ? councilLayout(width, height) : { ...base, scale: base.scale * drift, x: base.x - (drift - 1) * HEAD.x * base.scale + 2 * Math.sin(pose.time * .17), y: base.y - (drift - 1) * HEAD.y * base.scale };
     ctx!.fillStyle = "#050608";
     ctx!.fillRect(0, 0, width, height);
     drawStage(view);

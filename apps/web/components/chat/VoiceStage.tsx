@@ -52,7 +52,8 @@ const storedVoiceLanguage = createStoredValue<VoiceLanguage | "">(
 );
 /** Hamroh greets aloud when the voice stage opens (once per page load); the owner can turn it off. */
 const autoBrief = createStoredValue<"on" | "off">("hamroh-auto-brief", "off", (value): value is "on" | "off" => value === "on" || value === "off");
-const professionalMode = createStoredValue<"on" | "off">("hamroh-professional", "on", (value): value is "on" | "off" => value === "on" || value === "off");
+// Off by default: the face keeps its mood unless the owner asks for the reserved, neutral face.
+const professionalMode = createStoredValue<"on" | "off">("hamroh-professional", "off", (value): value is "on" | "off" => value === "on" || value === "off");
 const storedGreeting = createStoredValue<"on" | "off">("ezo-voice-greeting", "on", (value): value is "on" | "off" => value === "on" || value === "off");
 let greetedThisPage = false;
 /** Live speech-to-speech (talk over Hamroh like with a person) when the API offers it. */
@@ -844,6 +845,12 @@ export function VoiceStage({
         {phase==="idle" && supported && !privateMeeting && !daily && !meeting && !pinned && !transcript && (
           <button type="button" aria-label={m.voice.start} onClick={toggle}
             className="absolute left-1/2 top-[24%] h-[24%] w-[18%] -translate-x-1/2 rounded-full focus-visible:outline-2 focus-visible:outline-sky-300" />
+        )}
+        {/* Barge-in: while Hamroh listens, thinks or speaks, a tap anywhere on the stage stops it
+            (the evidence panels sit above this layer and stay usable). */}
+        {phase!=="idle" && !privateMeeting && !meeting && (
+          <button type="button" aria-label={status} onClick={toggle}
+            className="absolute inset-0 z-10 focus-visible:outline-2 focus-visible:outline-sky-300" />
         )}
       </div>
       <div className="pointer-events-none absolute inset-x-0 bottom-24 z-10 flex max-h-[30dvh] flex-col items-center gap-2 overflow-y-auto px-6 py-3 text-center" data-testid="voice-controls">

@@ -118,11 +118,7 @@ export async function createOfficeRig(canvas, signal) {
   add(scene, new T.DirectionalLight(0x68bfff, 3.2), 700, 300, -300);
   const office = node(scene);
   add(office, new T.Mesh(new T.PlaneGeometry(1672, 1241), new T.MeshBasicMaterial({ map: room })), 836, -320.5, -400);
-  const badge = new T.PlaneGeometry(252, 226);
-  const uv = badge.attributes.uv;
-  for (let i = 0; i < uv.count; i++)
-    uv.setXY(i, (1040 + 252 * uv.getX(i)) / 1672, 1 - (558 - 226 * uv.getY(i)) / 1241);
-  add(office, new T.Mesh(badge, atlas), 1166, -145, -395);
+  // No wall emblem: the owner asked for the room without the gold relief.
   const cloth = flag(reference);
   add(office, cloth.mesh, 0, 0, -300);
   const robot = node(scene, 846, -600, 0);
@@ -498,7 +494,8 @@ export async function createOfficeRig(canvas, signal) {
   });
   const shadow = add(studio, new T.Mesh(new T.PlaneGeometry(720, 670), contact), 846, -1836, 40);
   shadow.rotation.x = -Math.PI / 2;
-  const host = canvas.parentElement;
+  // The stage wrapper holds the evidence panels next to the image layer that holds the canvas.
+  const host = canvas.closest("[data-hamroh-stage]") ?? canvas.parentElement;
   let lastWidth = 0,
     lastHeight = 0,
     lastFull;

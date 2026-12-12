@@ -205,18 +205,17 @@ export function EzoHumanoid({ daily, state, framing = "bust", showAgents = false
     : undefined;
 
   return (
+    <div className={cn("overflow-hidden ezo-night", className)} data-hamroh-stage="" onPointerMove={onPointer} onPointerLeave={onLeave}>
     <div
-      className={cn("overflow-hidden ezo-night", className)}
+      className="absolute inset-0"
       data-testid="ezo-humanoid"
       data-state={state}
       data-style="neural"
       data-scene={showAgents ? "agents" : undefined}
       data-agent={showAgents ? activeAgent : undefined}
       data-mood={mood}
-      role={councilMode ? "group" : "img"}
+      role="img"
       aria-label={`Hamroh — ${label ?? labels[toAvatarState(state)]}`}
-      onPointerMove={onPointer}
-      onPointerLeave={onLeave}
     >
       {/* One accessible image: the wrapper names Hamroh and the state; the canvas stays decorative. */}
       {/* The poster (a still of the same stage) shows until the first drawn frame, or instead of it without a canvas. */}
@@ -227,12 +226,14 @@ export function EzoHumanoid({ daily, state, framing = "bust", showAgents = false
           const rect = event.currentTarget.getBoundingClientRect();
           event.currentTarget.dataset.turn = String(((event.clientX - rect.left) / rect.width - .5) * 2.4);
         }} className="absolute inset-0 h-full w-full opacity-0 transition-opacity duration-700" aria-hidden="true" />
-      {rig && !daily && <button type="button" aria-pressed={full} className="absolute left-4 top-24 z-10 rounded-xl border border-white/20 bg-slate-950/85 px-3 py-2 text-xs text-white" onClick={() => setFull(value => !value)}>
+      {showAgents && !councilMode && <NeuralAgents active={activeAgent} language={language} labels={agentLabels} live={live} />}
+      {frame ? <div ref={frameRef} className="pointer-events-none absolute inset-0" data-testid="voice-frame" /> : null}
+    </div>
+      {/* Controls and evidence panels sit beside the image, not inside it: an image's children are presentational. */}
+      {rig && !daily && <button type="button" aria-pressed={full} className="absolute left-4 top-24 z-20 rounded-xl border border-white/20 bg-slate-950/85 px-3 py-2 text-xs text-white" onClick={() => setFull(value => !value)}>
         {full ? {uz:"Kabinet",ru:"Кабинет",en:"Office"}[language] : {uz:"To‘liq tana",en:"Full body",ru:"В полный рост"}[language]}
       </button>}
       {councilMode && activeAgent && <CouncilOverlay daily={daily} language={language} active={activeAgent} reply={reply} spoken={spoken} citations={citations} sourceAnswer={sourceAnswer} />}
-      {showAgents && !councilMode && <NeuralAgents active={activeAgent} language={language} labels={agentLabels} live={live} />}
-      {frame ? <div ref={frameRef} className="pointer-events-none absolute inset-0" data-testid="voice-frame" /> : null}
     </div>
   );
 }

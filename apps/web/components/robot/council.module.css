@@ -1,6 +1,8 @@
 .overlay {
   position: absolute;
   inset: 0;
+  /* Above the stage's tap-to-interrupt layer (z-10), which stays clickable through the gaps. */
+  z-index: 20;
   pointer-events: none;
   font: 500 13px system-ui;
   color: #e3f7ff;
