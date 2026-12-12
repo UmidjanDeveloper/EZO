@@ -315,3 +315,246 @@
     transform: none !important;
   }
 }
+
+.ray {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 3;
+  pointer-events: none;
+  opacity: 0;
+  filter: drop-shadow(0 0 4px #40dfff);
+}
+.ray path {
+  stroke-dasharray: 6 3;
+  animation: flow 1.5s linear infinite;
+}
+.ray circle:first-child {
+  animation: signal 1.7s infinite;
+}
+@keyframes flow {
+  to {
+    stroke-dashoffset: -45;
+  }
+}
+@keyframes signal {
+  from {
+    r: 5;
+    opacity: 1;
+  }
+  to {
+    r: 19;
+    opacity: 0;
+  }
+}
+.overlay[data-briefing="true"] .agents {
+  inset: 12% 4% auto 45%;
+  display: flex;
+  justify-content: flex-start;
+  gap: 6px;
+  overflow: auto;
+  scrollbar-width: none;
+}
+.overlay[data-briefing="true"] .agents button {
+  padding: 8px 12px;
+  width: auto;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  background: #071929;
+  border-radius: 20px;
+  border: 1px solid #8fcfff30;
+  visibility: visible;
+  filter: none;
+}
+.overlay[data-briefing="true"] .agents button[data-selected="true"] {
+  border-color: currentColor;
+}
+.overlay[data-briefing="true"] .agents button:after {
+  display: none;
+}
+.overlay[data-briefing="true"] .agents i {
+  display: none;
+}
+.overlay[data-briefing="true"] .holo {
+  left: 45%;
+  right: 4%;
+  top: 21%;
+  bottom: auto;
+  max-height: 62%;
+  width: auto;
+  transform: none;
+  border: 1px solid #4cbbd999;
+  border-radius: 18px;
+  padding: clamp(12px, 2vw, 28px);
+  overflow: auto;
+  background:
+    linear-gradient(130deg, #0b293fce, #061626cf), repeating-linear-gradient(0deg, transparent 0 23px, #6effff15 24px);
+  box-shadow:
+    0 20px 70px #0006,
+    inset 0 1px #a1edff44;
+  animation: project 0.55s ease-out;
+}
+@keyframes project {
+  from {
+    opacity: 0;
+    transform: perspective(950px) rotateX(13deg) translateY(42px);
+  }
+}
+.overlay[data-briefing="true"] .holo strong {
+  font-size: clamp(16px, 1.7vw, 26px);
+  letter-spacing: -0.03em;
+}
+.overlay[data-briefing="true"] .data {
+  max-height: none;
+  gap: 3%;
+}
+.overlay[data-briefing="true"] .data canvas {
+  height: min(35vh, 27vw);
+  width: 60%;
+}
+.overlay[data-briefing="true"] .data div {
+  max-height: 35vh;
+}
+.overlay[data-briefing="true"] .data button {
+  font-size: clamp(12px, 1vw, 16px);
+  padding: 8px 0;
+  color: #a9cada;
+}
+.overlay[data-briefing="true"] .data button[aria-pressed="true"] {
+  color: #ffda8f;
+}
+.overlay[data-briefing="true"] .data i {
+  height: 5px;
+  border-radius: 9px;
+  background: linear-gradient(90deg, #187bb4, #60efff);
+  transform-origin: left;
+  animation: measure 0.8s ease-out;
+}
+.overlay[data-briefing="true"] .data button[aria-pressed="true"] i {
+  background: linear-gradient(90deg, #c68735, #ffe1a0);
+}
+@keyframes measure {
+  from {
+    transform: scaleX(0);
+  }
+}
+.overlay[data-briefing="true"] .deck article {
+  padding: clamp(12px, 2vw, 24px);
+  margin: 18px 0;
+}
+.overlay[data-briefing="true"] .deck p {
+  max-height: 30vh;
+  font-size: clamp(14px, 1.35vw, 20px);
+  line-height: 1.65;
+}
+.overlay[data-briefing="true"] .deck article div {
+  font-size: 14px;
+}
+@media (max-aspect-ratio: 94/100) {
+  .overlay[data-briefing="true"] .agents {
+    inset: 13% 3% auto 59%;
+    flex-direction: column;
+    align-items: end;
+    max-height: 29%;
+    gap: 3px;
+  }
+  .overlay[data-briefing="true"] .agents button {
+    padding: 5px 8px;
+    font-size: 11px;
+  }
+  .overlay[data-briefing="true"] .holo {
+    left: 4%;
+    right: 4%;
+    top: auto;
+    bottom: 12%;
+    max-height: 41%;
+  }
+  .overlay[data-briefing="true"] .data canvas {
+    height: 22vh;
+    width: 55%;
+  }
+  .overlay[data-briefing="true"] .data div {
+    max-height: 22vh;
+  }
+  .overlay[data-briefing="true"] .deck p {
+    max-height: 16vh;
+  }
+}
+@media (max-height: 540px) and (orientation: landscape) {
+  .overlay[data-briefing="true"] .agents {
+    top: 16%;
+  }
+  .overlay[data-briefing="true"] .holo {
+    top: 28%;
+    max-height: 54%;
+    padding: 10px;
+  }
+  .overlay[data-briefing="true"] .data canvas {
+    height: 31vh;
+  }
+  .overlay[data-briefing="true"] .deck article {
+    margin: 6px 0;
+    padding: 7px;
+  }
+  .overlay[data-briefing="true"] .deck p {
+    max-height: 20vh;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .overlay[data-briefing="true"] * {
+    animation: none !important;
+  }
+}
+
+.overlay[data-briefing="true"] .agents button:disabled:not([data-selected="true"]) {
+  display: none;
+}
+@media (max-width: 1100px) {
+  .overlay[data-briefing="true"]
+    .agents
+    button:not([data-agent-label="district"]):not([data-agent-label="legal_research"]):not([data-selected="true"]) {
+    display: none;
+  }
+}
+@media (max-aspect-ratio: 94/100) {
+  .overlay[data-briefing="true"] .agents {
+    top: 15%;
+    right: 4%;
+    left: auto;
+  }
+  .overlay[data-briefing="true"] .agents button {
+    padding: 8px 12px;
+  }
+}
+
+.sheet {
+  border-radius: 8px;
+  padding: clamp(12px, 2vw, 26px);
+  background: linear-gradient(130deg, #f2f6fa, #dce9f1);
+  color: #122337;
+  box-shadow:
+    0 4px #94adbb,
+    0 7px #c7dbe5,
+    0 18px 40px #0006;
+}
+.overlay[data-briefing="true"] .sheet strong {
+  color: #163b5b;
+  border-bottom: 2px solid #b49250;
+  padding-bottom: 6px;
+}
+.overlay[data-briefing="true"] .sheet p {
+  margin-top: 20px;
+  font:
+    clamp(14px, 1.25vw, 21px) / 1.6 Georgia,
+    serif;
+  max-height: 30dvh;
+}
+@media (max-aspect-ratio: 94/100) {
+  .overlay[data-briefing="true"] .sheet p {
+    max-height: 21dvh;
+  }
+}

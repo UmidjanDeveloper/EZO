@@ -52,10 +52,37 @@ export function mountDistrict(canvas, choose) {
     mesh.name = v.name;
     mesh.add(new T.LineSegments(new T.EdgesGeometry(geo, 40), line));
     group.add(mesh);
-    return { mesh, face, color: [0x137fa4, 0x1697ac, 0x146f99, 0x107693][i % 4] };
+    // Aim at a point on the top surface, including concave villages whose
+    // bounding-box centre can be outside their boundary.
+    geo.computeBoundingBox();
+    const centre = geo.boundingBox.getCenter(new T.Vector3());
+    const marker = centre.clone();
+    const points = geo.attributes.position;
+    let best = Infinity;
+    for (let j = 0; j < points.count; j += 3) {
+      if (points.getZ(j) < 46 || points.getZ(j + 1) < 46 || points.getZ(j + 2) < 46) continue;
+      const x = (points.getX(j) + points.getX(j + 1) + points.getX(j + 2)) / 3;
+      const y = (points.getY(j) + points.getY(j + 1) + points.getY(j + 2)) / 3;
+      const distance = Math.hypot(x - centre.x, y - centre.y);
+      if (distance < best) {
+        best = distance;
+        marker.set(x, y, 46);
+      }
+    }
+    return { mesh, face, marker, color: [0x137fa4, 0x1697ac, 0x146f99, 0x107693][i % 4] };
   });
+  let selected, frame;
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
   function draw() {
     renderer.render(scene, camera);
+    if (selected) {
+      const screen = selected.marker.clone().applyMatrix4(selected.mesh.matrixWorld).project(camera);
+      canvas.dataset.aimX = String((screen.x + 1) / 2);
+      canvas.dataset.aimY = String((1 - screen.y) / 2);
+    } else {
+      canvas.dataset.aimX = "0.5";
+      canvas.dataset.aimY = "0.5";
+    }
   }
   const resize = new ResizeObserver(() => {
     const w = canvas.clientWidth,
@@ -100,14 +127,31 @@ export function mountDistrict(canvas, choose) {
     if (hit) choose(hit.object.name);
   };
   return {
-    focus(name) {
+    focus(name, values) {
+      const measurements = new Map(values.map(({ name, percent }) => [name, percent]));
+      selected = areas.find((a) => a.mesh.name === name);
+      cancelAnimationFrame(frame);
+      const from = areas.map((a) => a.mesh.scale.z);
+      // Use a common base for every reported percentage. Selection changes colour only.
+      const heights = areas.map(({ mesh }) =>
+        measurements.size ? 1 + (measurements.get(mesh.name) ?? 0) * 0.022 : mesh.name === name ? 2.6 : 1,
+      );
       for (const { mesh, face, color } of areas) {
-        mesh.position.z = mesh.name === name ? 70 : 0;
         face.color.setHex(mesh.name === name ? 0xffc764 : color);
       }
-      draw();
+      const startTime = performance.now();
+      function rise() {
+        const fraction = reduced ? 1 : Math.min(1, (performance.now() - startTime) / 440);
+        areas.forEach(({ mesh }, i) => {
+          mesh.scale.z = T.MathUtils.lerp(from[i], heights[i], 1 - (1 - fraction) ** 3);
+        });
+        draw();
+        if (fraction < 1) frame = requestAnimationFrame(rise);
+      }
+      rise();
     },
     dispose() {
+      cancelAnimationFrame(frame);
       resize.disconnect();
       canvas.onpointerdown = canvas.onpointermove = canvas.onpointerup = canvas.onpointercancel = null;
       group.traverse((o) => o.geometry?.dispose());

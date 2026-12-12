@@ -125,6 +125,15 @@ export function VoiceStage({
   const stopListeningRef = useRef<(() => void) | null>(null);
   const [avatar, setAvatar] = useState<EzoAvatar | null>(null);
   const professional = professionalMode.useValue() === "on";
+  const [meeting,setMeeting] = useState(false);
+  const [notes,setNotes] = useState("");
+  const minutesError = {uz:"Bayonnomani yaratib bo‘lmadi. Qaydlar shu oynada turibdi.",en:"Could not create minutes. Your notes are still here.",ru:"Не удалось создать протокол. Заметки остались в окне."}[uiLanguage];
+  const minutes = {
+    uz: ["Yig‘ilish", "Yig‘ilish qaydlari", "Bayonnoma va topshiriqlarni yaratish", "Yopish", "Yig‘ilish bayonnomasini tuz"],
+    en: ["Meeting", "Meeting notes", "Create minutes and tasks", "Close", "Create meeting minutes"],
+    ru: ["Совещание", "Заметки встречи", "Создать протокол и задачи", "Закрыть", "Составь протокол совещания"],
+  }[uiLanguage];
+  const [pinned,setPinned] = useState(false);
   const [transcript, setTranscript] = useState(false);
   const followFace = useCallback((gaze: Parameters<EzoAvatar["setGaze"]>[0]) => avatar?.setGaze(gaze), [avatar]);
   const ackRef = useRef(false); // an acknowledgement clip is playing (not a conversation turn)
@@ -173,7 +182,7 @@ export function VoiceStage({
   const caption = liveUsed ? liveReply : chatCaption;
   const citations = liveUsed ? liveSource?.citations : lastAnswer?.metadata?.citations;
   const sourceAnswer = liveUsed ? liveSource?.output : lastAnswer?.content;
-  const presenting = visible === "speaking" && !interp && !transcript;
+  const presenting = (visible === "speaking" || pinned) && !interp && !transcript && !meeting;
   const hasLaw = citations?.some(source => /^https:\/\/(www\.)?lex\.uz\//i.test(source.url ?? "")) || sourceAnswer?.includes("```lexuz");
   const hasDistrict = /xatirchi|хатирчи|khatirchi/i.test(caption + " " + (sourceAnswer ?? ""));
   const stageAgent = presenting && hasLaw ? "legal_research" : presenting && hasDistrict ? "district" : answeringAgent;
@@ -260,7 +269,16 @@ export function VoiceStage({
       onFinal: (text, info) => {
         if (turn !== turnRef.current) return;
         gotText = true;
+        setPinned(false);
         setHeard(text);
+        if (meeting) {
+          setNotes(previous => previous ? previous + "\n" + text : text);
+          // Start a new utterance after the recognizer releases the microphone.
+          window.setTimeout(() => {
+            if (mountedRef.current && turn === turnRef.current) listenRef.current();
+          }, 240);
+          return;
+        }
         const heardLanguage = info?.language ?? (interpreting || choice === "auto" ? listenLanguage : choice);
         void respondRef.current(text, turn, info?.speechSeconds ?? null, heardLanguage ?? null);
       },
@@ -282,7 +300,7 @@ export function VoiceStage({
       },
     });
 
-  }, [choice, errorNotice, m.voice, uiLanguage, voiceStatus]);
+  }, [choice, errorNotice, meeting, m.voice, uiLanguage, voiceStatus]);
 
 
   /** Hamroh answers what was heard (or interprets it), speaks, then listens again. */
@@ -398,6 +416,7 @@ export function VoiceStage({
             if (!isCurrent()) return;
             setHeard(text);
             if (text) {
+              setPinned(false);
               setLiveAgent(undefined);
               setLiveSource(undefined);
             }
@@ -474,7 +493,7 @@ export function VoiceStage({
     [canLive, choice, startLive, uiLanguage, voiceStatus],
   );
   const handsFree = useHandsFree(
-    supported && phase === "idle" && !called,
+    supported && phase === "idle" && !called && !meeting,
     (trigger) => void answerCall(trigger),
     (voiceStatus?.speech_to_text.length ?? 0) > 0,
   );
@@ -494,7 +513,7 @@ export function VoiceStage({
       stopLive();
       return;
     }
-    if (phase === "idle" && canLive) {
+    if (phase === "idle" && canLive && !meeting) {
       startLive();
       return;
     }
@@ -510,14 +529,14 @@ export function VoiceStage({
       stopVoice();
       setPhase("idle");
     }
-  }, [canLive, engine, listen, phase, startLive, stopLive, stopStreaming, supported]);
+  }, [canLive, engine, listen, meeting, phase, startLive, stopLive, stopStreaming, supported]);
 
   useEffect(() => {
     // Only when the owner switched it on: after the spoken acknowledgement Hamroh starts listening.
     listenAfterAckRef.current = () => {
-      if (clap.startsListening && supported) listen();
+      if (!meeting && clap.startsListening && supported) listen();
     };
-  }, [clap.startsListening, listen, supported]);
+  }, [clap.startsListening, listen, meeting, supported]);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -643,7 +662,7 @@ export function VoiceStage({
         </div>
         <button type="button" data-testid="mode-text" onClick={onExit} aria-label={m.voice.modeText} className="pointer-events-auto flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-sky-100/20 bg-slate-950/60 hover:bg-slate-800"><X size={20} /></button>
       </div>
-      <details className="absolute right-4 top-20 z-40 max-h-[65dvh] w-auto open:w-[min(24rem,calc(100%-2rem))] overflow-y-auto rounded-2xl border border-sky-100/10 bg-slate-950/80 p-2 backdrop-blur-xl" data-testid="voice-settings">
+      {!meeting && <details className="absolute right-4 top-20 z-40 max-h-[65dvh] w-auto open:w-[min(24rem,calc(100%-2rem))] overflow-y-auto rounded-2xl border border-sky-100/10 bg-slate-950/80 p-2 backdrop-blur-xl" data-testid="voice-settings">
         <summary className="flex min-h-7 min-w-7 cursor-pointer items-center justify-end gap-2 text-xs text-sky-100"><Settings2 size={18} /><span className="sr-only">{m.voice.volume} / {m.voice.language}</span></summary>
       <div className="flex w-full items-center justify-between gap-2 py-4">
         <input
@@ -742,7 +761,39 @@ export function VoiceStage({
         </label>
         <FaceTracking language={uiLanguage} look={followFace}/>
         <VoiceMemoryControls language={uiLanguage} stop={() => { stopLive(); stopListeningRef.current?.(); stopVoice(); stopStreaming(); turnRef.current++; setPhase("idle"); }} />
-    </details>
+        <button type="button" disabled={phase!=="idle" || Boolean(interp) || Boolean(livePhase) || !voiceStatus || session.streaming}
+          className="mt-2 w-full rounded-lg border border-sky-200/30 p-3 disabled:opacity-40"
+          onClick={event=>{
+            event.currentTarget.closest("details")?.removeAttribute("open");
+            setTranscript(false);
+            setPinned(false);
+            setMeeting(true);
+          }}>{minutes[0]}</button>
+    </details>}
+      {meeting && <section className="absolute inset-x-4 bottom-28 z-30 mx-auto max-w-lg rounded-2xl border border-sky-300/40 bg-slate-950/95 p-4">
+        <label className="text-sm">{minutes[1]}
+          <textarea className="my-2 block h-[20dvh] w-full rounded-lg bg-slate-900 p-3" value={notes}
+            onChange={e=>setNotes(e.target.value)} />
+        </label>
+        {phase==="listening" && <p className="text-xs text-sky-200">{heard}</p>}
+        <div className="flex items-center justify-between gap-3 text-sm">
+          <button type="button" disabled={phase!=="idle"} onClick={()=>setMeeting(false)}>{minutes[3]}</button>
+          <button type="button" className="rounded-lg bg-sky-200 px-3 py-2 text-slate-950 disabled:opacity-40"
+            disabled={!notes.trim()||phase!=="idle"||session.streaming}
+            onClick={async()=>{
+              const turn=++turnRef.current;
+              setPhase("thinking");
+              try{
+                const result=await send(minutes[4]+": "+notes.trim(),"voice",{languageHint:uiLanguage});
+                if(turn!==turnRef.current)return;
+                if(result&&!result.error){setNotes("");setMeeting(false);setLiveUsed(false);setTranscript(true)}
+                else setProblem(result?.error?.message || minutesError);
+              } catch {
+                if(turn===turnRef.current)setProblem(minutesError);
+              } finally { if(turn===turnRef.current)setPhase("idle") }
+            }}>{minutes[2]}</button>
+        </div>
+      </section>}
       <div className="absolute inset-0" data-testid="voice-scene"
         onPointerMove={(event) => { const r = event.currentTarget.getBoundingClientRect(); avatar?.setGaze({ yaw: (event.clientX-r.left)/r.width*2-1, pitch: (1-(event.clientY-r.top)/r.height*2)*0.6 }); }}
         onPointerLeave={() => avatar?.setGaze(null)}>
@@ -751,6 +802,10 @@ export function VoiceStage({
           sourceAnswer={sourceAnswer}
           councilMode mood={professional ? undefined : stageMood} reply={presenting ? caption : ""} label={status} onAvatar={setAvatar} className="absolute inset-0" />
 
+        {phase==="idle" && supported && !meeting && !pinned && !transcript && (
+          <button type="button" aria-label={m.voice.start} onClick={toggle}
+            className="absolute left-1/2 top-[24%] h-[24%] w-[18%] -translate-x-1/2 rounded-full focus-visible:outline-2 focus-visible:outline-sky-300" />
+        )}
       </div>
       <div className="pointer-events-none absolute inset-x-0 bottom-24 z-10 flex max-h-[30dvh] flex-col items-center gap-2 overflow-y-auto px-6 py-3 text-center" data-testid="voice-controls">
         {transcript && !interp && caption && <p className="pointer-events-auto max-w-lg overflow-y-auto whitespace-pre-wrap rounded-xl bg-slate-950/95 p-4 text-sm">{caption}</p>}
@@ -776,8 +831,15 @@ export function VoiceStage({
         ) : null}
       </div>
 
-      <div className="pointer-events-none absolute bottom-10 right-[calc(50%+42px)] z-20 max-w-[32vw] rounded bg-slate-950/75 px-2 py-1 text-right text-xs text-sky-100">{status}</div>
-      {!interp && caption && <button className="absolute bottom-7 left-[calc(50%+42px)] z-20 rounded-full border border-sky-200/40 bg-slate-950/80 px-3 py-2 text-sm" aria-pressed={transcript} onClick={()=>setTranscript(!transcript)}>{{uz:"Matn",en:"Text",ru:"Текст"}[uiLanguage]}</button>}
+      <div className="pointer-events-none absolute bottom-10 right-[calc(50%+42px)] z-20 max-w-[23vw] rounded bg-slate-950/75 px-2 py-1 text-right text-xs text-sky-100">{status}</div>
+      {!meeting && !interp && caption && (hasDistrict || hasLaw) && (
+        <button type="button" className="absolute bottom-[5.25rem] left-3 z-20 rounded-full border border-sky-200/40 bg-slate-950/90 px-3 py-2 text-xs text-sky-100"
+          aria-pressed={pinned}
+          onClick={() => {setTranscript(false);setPinned(!pinned)}}>
+          {pinned ? {uz:"Avto",en:"Auto",ru:"Авто"}[uiLanguage] : {uz:"Ekranda saqlash",en:"Keep on screen",ru:"Закрепить"}[uiLanguage]}
+        </button>
+      )}
+      {!meeting && !interp && caption && <button className="absolute bottom-7 left-[calc(50%+42px)] z-20 rounded-full border border-sky-200/40 bg-slate-950/80 px-3 py-2 text-sm" aria-pressed={transcript} onClick={()=>{setPinned(false);setTranscript(!transcript)}}>{{uz:"Matn",en:"Text",ru:"Текст"}[uiLanguage]}</button>}
       <button
         type="button"
         onClick={toggle}
