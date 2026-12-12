@@ -5,9 +5,9 @@ describe("content security policy", () => {
   it("allows only nonce scripts and the Hamroh API, and forbids framing", () => {
     const csp = contentSecurityPolicy("abc", "https://api.ezo.example");
     expect(csp).toContain("script-src 'self' 'nonce-abc' 'strict-dynamic' blob:"); // blob: for the clap AudioWorklet
-    expect(csp).not.toContain("unsafe-eval");
+    expect(csp).not.toContain("'unsafe-eval'");
     expect(csp).not.toContain("worker-src");
-    expect(STATIC_SECURITY_HEADERS["Permissions-Policy"]).toContain("camera=()");
+    expect(STATIC_SECURITY_HEADERS["Permissions-Policy"]).toContain("camera=(self)");
     expect(csp).toContain("connect-src 'self' https://api.ezo.example wss://generativelanguage.googleapis.com");
     expect(csp).toContain("wss://livekit.rtc.elevenlabs.io");
     expect(csp).toContain("https://api.elevenlabs.io");

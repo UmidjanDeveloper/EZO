@@ -116,3 +116,13 @@ class UsageEvent(UUIDPrimaryKey, Base):
     user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
     quota: Mapped[str] = mapped_column(String(40))
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+
+class UsedTotp(Base):
+    """A unique database claim prevents concurrent reuse across workers."""
+
+    __tablename__ = "used_totp"
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    counter: Mapped[int] = mapped_column(primary_key=True)

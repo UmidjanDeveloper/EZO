@@ -184,24 +184,28 @@ export function createApiClient(options: ApiClientOptions) {
     updateAppeal: (id: string, body: { status?: Appeal["status"]; due_on?: string; assignee?: string }) =>
       request<Appeal>(`/api/chancery/appeals/${id}`, { method: "PATCH", ...json(body) }),
     govTasks: () => request<GovTask[]>("/api/chancery/tasks"),
+    briefTotals: () => request<{day:string;overdue:number;due:number;previous:number;current:number;appeals:number}>("/api/chancery/brief"),
+    draftTaskNotice: (id: string) => request<DistrictNotice>(`/api/chancery/tasks/${id}/notice`, {method:"POST"}),
     createGovTask: (body: { title: string; assignee?: string; due_on?: string | null }) =>
       request<GovTask>("/api/chancery/tasks", { method: "POST", ...json(body) }),
     updateGovTask: (id: string, body: { status?: GovTask["status"]; due_on?: string }) =>
       request<GovTask>(`/api/chancery/tasks/${id}`, { method: "PATCH", ...json(body) }),
     meetings: () => request<GovMeeting[]>("/api/chancery/meetings"),
+    localMinutes: (notes: string, tasks: {title:string; assignee:string; due_on:string|null}[]) =>
+      request<{id:string;minutes_artifact_id:string;tasks:number}>("/api/chancery/meetings/local", {method:"POST", ...json({notes,tasks})}),
 
     // Sign-in for owner-invited accounts (EZO_AUTH_MODE=token)
     inviteInfo: (code: string) =>
       request<{ email: string; display_name: string; expires_at: string }>("/api/auth/invite", { method: "POST", ...json({ code }) }),
-    acceptInvite: (code: string, password: string) =>
+    acceptInvite: (code: string, password: string, otp?: string) =>
       request<{ token: string; user: { email: string; display_name: string } }>("/api/auth/accept-invite", {
         method: "POST",
-        ...json({ code, password }),
+        ...json({ otp, code, password }),
       }),
-    login: (email: string, password: string) =>
+    login: (email: string, password: string, otp?: string) =>
       request<{ token: string; user: { email: string; display_name: string } }>("/api/auth/login", {
         method: "POST",
-        ...json({ email, password }),
+        ...json({ otp, email, password }),
       }),
     logout: () => request<void>("/api/auth/logout", { method: "POST" }),
     /**
@@ -210,17 +214,17 @@ export function createApiClient(options: ApiClientOptions) {
      */
     signup: (body: { email: string; first_name: string; last_name?: string; password: string; position?: string }) =>
       request<{ status: "pending" | "verify_email"; message: string }>("/api/auth/signup", { method: "POST", ...json(body) }),
-    verifyEmail: (code: string) =>
+    verifyEmail: (code: string, otp?: string) =>
       request<{ token: string; user: { email: string; display_name: string } }>("/api/auth/verify-email", {
         method: "POST",
-        ...json({ code }),
+        ...json({ otp, code }),
       }),
     forgotPassword: (email: string) =>
       request<{ status: "sent"; message: string }>("/api/auth/forgot-password", { method: "POST", ...json({ email }) }),
-    resetPassword: (code: string, password: string) =>
+    resetPassword: (code: string, password: string, otp?: string) =>
       request<{ token: string; user: { email: string; display_name: string } }>("/api/auth/reset-password", {
         method: "POST",
-        ...json({ code, password }),
+        ...json({ otp, code, password }),
       }),
 
     // Mening profilim
@@ -240,10 +244,10 @@ export function createApiClient(options: ApiClientOptions) {
         ...json({ current_password: currentPassword, new_password: newPassword }),
       }),
     /** First admin sign-in: the installation key (EZO_API_TOKEN) sets the admin password. */
-    ownerSetup: (setupKey: string, password: string) =>
+    ownerSetup: (setupKey: string, password: string, otp?: string) =>
       request<{ token: string; user: { email: string; display_name: string } }>("/api/auth/owner-setup", {
         method: "POST",
-        ...json({ setup_key: setupKey, password }),
+        ...json({ otp, setup_key: setupKey, password }),
       }),
 
     // Yangi qarorlar (decisions watch)

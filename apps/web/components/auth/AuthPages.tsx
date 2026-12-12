@@ -23,6 +23,10 @@ function Frame({ title, children }: { title: string; children: React.ReactNode }
 
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
+function OtpField({value,set}:{value:string;set:(v:string)=>void}) {
+  return <TextField label="Authenticator · TOTP" inputMode="numeric" autoComplete="one-time-code" maxLength={6} pattern="[0-9]{6}" value={value} onChange={e=>set(e.target.value)} />;
+}
+
 function Footer({ children }: { children: React.ReactNode }) {
   return <div className="mt-5 flex flex-col gap-1.5 border-t border-line pt-4 text-sm text-ink-muted">{children}</div>;
 }
@@ -39,6 +43,7 @@ export function JoinPage() {
   const t = m.auth;
   const [code, setCode] = useState<string | null>(null);
   const [who, setWho] = useState<{ email: string; display_name: string } | null>(null);
+  const [otp,setOtp] = useState("");
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -74,13 +79,14 @@ export function JoinPage() {
             setBusy(true);
             setError(null);
             api
-              .acceptInvite(code, password)
+              .acceptInvite(code, password, otp || undefined)
               .then((r) => done(r.token))
               .catch((err: unknown) => setError(message(err)))
               .finally(() => setBusy(false));
           }}
         >
           <TextField label={t.password} type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} required minLength={8} data-testid="join-password" />
+        <details><summary className="cursor-pointer text-sm text-ink-muted">2FA · Authenticator</summary><OtpField value={otp} set={setOtp}/></details>
           <TextField label={t.confirm} type="password" autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} required minLength={8} data-testid="join-confirm" />
           <Button type="submit" disabled={busy} data-testid="join-submit">
             {t.join}
@@ -126,6 +132,7 @@ export function LoginPage() {
   const { m } = useI18n();
   const t = m.auth;
   const [email, setEmail] = useState("");
+  const [otp,setOtp] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -139,7 +146,7 @@ export function LoginPage() {
           setBusy(true);
           setError(null);
           api
-            .login(email, password)
+            .login(email, password, otp || undefined)
             .then((r) => done(r.token))
             .catch((err: unknown) => setError(message(err)))
             .finally(() => setBusy(false));
@@ -147,6 +154,7 @@ export function LoginPage() {
       >
         <TextField label={t.email} type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} required className="h-11 bg-bg" data-testid="login-email" />
         <TextField label={t.loginPassword} type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required className="h-11 bg-bg" data-testid="login-password" />
+        <details><summary className="cursor-pointer text-sm text-ink-muted">2FA · Authenticator</summary><OtpField value={otp} set={setOtp}/></details>
         <button
           type="submit"
           disabled={busy}
@@ -262,6 +270,7 @@ export function VerifyPage() {
   const { m } = useI18n();
   const t = m.auth;
   const code = useLinkCode();
+  const [otp,setOtp] = useState("");
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
     if (!code) return;
@@ -283,6 +292,9 @@ export function VerifyPage() {
           {error}
         </p>
       ) : null}
+      {code && error && <form onSubmit={e=>{e.preventDefault(); void api.verifyEmail(code,otp).then(r=>done(r.token)).catch(err=>setError(message(err)))}}>
+        <OtpField value={otp} set={setOtp}/><button type="submit">{t.login}</button>
+      </form>}
       <Footer>
         <Link href="/login" className="text-accent hover:underline">
           {t.toLogin}
@@ -344,6 +356,7 @@ export function ResetPage() {
   const { m } = useI18n();
   const t = m.auth;
   const code = useLinkCode();
+  const [otp,setOtp] = useState("");
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -364,13 +377,14 @@ export function ResetPage() {
             setBusy(true);
             setError(null);
             api
-              .resetPassword(code, password)
+              .resetPassword(code, password, otp || undefined)
               .then((r) => done(r.token))
               .catch((err: unknown) => setError(message(err)))
               .finally(() => setBusy(false));
           }}
         >
           <TextField label={t.password} type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} required minLength={8} data-testid="reset-password" />
+        <details><summary className="cursor-pointer text-sm text-ink-muted">2FA · Authenticator</summary><OtpField value={otp} set={setOtp}/></details>
           <TextField label={t.confirm} type="password" autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} required minLength={8} data-testid="reset-confirm" />
           <Button type="submit" disabled={busy} data-testid="reset-submit">
             {t.resetSubmit}
@@ -391,6 +405,7 @@ export function SetupPage() {
   const { m } = useI18n();
   const t = m.auth;
   const [key, setKey] = useState("");
+  const [otp,setOtp] = useState("");
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -410,7 +425,7 @@ export function SetupPage() {
           setBusy(true);
           setError(null);
           api
-            .ownerSetup(key.trim(), password)
+            .ownerSetup(key.trim(), password, otp || undefined)
             .then((r) => done(r.token))
             .catch((err: unknown) => setError(message(err)))
             .finally(() => setBusy(false));
@@ -418,6 +433,7 @@ export function SetupPage() {
       >
         <TextField label={t.setupKey} type="password" autoComplete="off" value={key} onChange={(e) => setKey(e.target.value)} required minLength={16} data-testid="setup-key" />
         <TextField label={t.password} type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} required minLength={8} data-testid="setup-password" />
+        <details><summary className="cursor-pointer text-sm text-ink-muted">2FA · Authenticator</summary><OtpField value={otp} set={setOtp}/></details>
         <TextField label={t.confirm} type="password" autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} required minLength={8} data-testid="setup-confirm" />
         <Button type="submit" disabled={busy} data-testid="setup-submit">
           {t.setupSubmit}

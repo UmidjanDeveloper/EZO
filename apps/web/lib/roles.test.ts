@@ -20,6 +20,8 @@ describe("role menus", () => {
   });
 
   it("knows which pages need no sign-in", () => {
+    expect(isPublicPath("/hamroh-demo")).toBe(true);
+    expect(isPublicPath("/hamroh-demo/admin")).toBe(false);
     expect(isPublicPath("/login")).toBe(true);
     expect(isPublicPath("/signup")).toBe(true);
     expect(isPublicPath("/setup")).toBe(true);

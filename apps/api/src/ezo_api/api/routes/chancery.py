@@ -2,13 +2,14 @@
 
 from __future__ import annotations
 
+import asyncio
 import uuid
 from datetime import date
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import func, select
 
 from ezo_api.api.deps import CurrentUser, ServicesDep, SessionDep, rate_limit
 from ezo_api.chancery import service as office
@@ -173,6 +174,7 @@ async def create_task(
     task = await office.create_task(
         session, user.id, office.TaskInput(body.title, body.assignee, body.due_on)
     )
+    audit(session, user.id, "chancery.task_create", "task", task.id)
     await session.commit()
     return _task_out(task, on)
 
@@ -194,6 +196,7 @@ async def patch_task(
         task.done_on = on if body.status == "done" else None
     if body.due_on:
         task.due_on = body.due_on
+    audit(session, user.id, "chancery.task_update", "task", task.id, {"status": task.status})
     await session.commit()
     return _task_out(task, on)
 
@@ -215,3 +218,163 @@ async def list_meetings(user: CurrentUser, session: SessionDep) -> list[dict[str
         }
         for m in rows
     ]
+
+
+class LocalMinutes(BaseModel):
+    notes: str = Field(min_length=1, max_length=30000)
+    tasks: list[TaskIn] = Field(default_factory=list, max_length=30)
+
+
+@router.post("/meetings/local", status_code=201)
+async def local_minutes(
+    body: LocalMinutes, user: CurrentUser, session: SessionDep, services: ServicesDep
+) -> dict[str, Any]:
+    """Use only the signed-in user's edited text. No transcription, inference or dispatch."""
+    from ezo_api.tools.document_tools import render_document
+
+    if not body.notes.strip() or any(not task.title.strip() for task in body.tasks):
+        raise HTTPException(422, detail="Empty minutes or task")
+    day = office.today(services.settings.timezone)
+    title = f"Bayonnoma · {day:%d.%m.%Y}"
+    meeting, tasks = await office.create_meeting(
+        session,
+        user.id,
+        title=title,
+        held_on=day,
+        notes=body.notes,
+        tasks=[office.TaskInput(t.title, t.assignee, t.due_on) for t in body.tasks],
+    )
+    lines = [f"# {title}", "", body.notes]
+    if tasks:
+        lines.extend(["", "## Topshiriqlar"])
+        lines.extend(
+            f"- {t.number} · {t.title} · {t.assignee_name or '—'} · {t.due_on or '—'}"
+            for t in tasks
+        )
+    files = await asyncio.to_thread(render_document, "\n".join(lines), title, "docx")
+    artifact = await services.artifacts.create(
+        session,
+        user.id,
+        title=title,
+        artifact_type="document",
+        filename="Bayonnoma.docx",
+        data=files["docx"],
+        exports={"pdf": ("Bayonnoma.pdf", files["pdf"])},
+        metadata={"action": "local_minutes", "meeting_id": str(meeting.id)},
+    )
+    meeting.minutes_artifact_id = artifact.artifact.id
+    result = {
+        "id": str(meeting.id),
+        "minutes_artifact_id": str(artifact.artifact.id),
+        "tasks": len(tasks),
+    }
+    audit(session, user.id, "chancery.local_minutes", "meeting", meeting.id, {"tasks": len(tasks)})
+    await session.commit()
+    return result
+
+
+@router.post("/tasks/{task_id}/notice", status_code=201)
+async def draft_task_notice(
+    task_id: uuid.UUID, user: CurrentUser, session: SessionDep, services: ServicesDep
+) -> dict[str, Any]:
+    """Copy only an explicitly selected assignment to a shared draft. Never send here."""
+    from ezo_api.account import workspace
+    from ezo_api.db.models import DistrictMember, DistrictNotice
+    from ezo_api.dispatch.service import can_send
+    from ezo_api.district import service as district
+
+    if not can_send(user, services.settings.owner_email):
+        raise HTTPException(403, detail="Not permitted")
+    task = await session.get(GovTask, task_id)
+    if not task or task.user_id != user.id:
+        raise HTTPException(404, detail="Task not found")
+    space = await workspace.owner_id(session, user.id)
+    person = (
+        await session.get(DistrictMember, task.assignee_member_id)
+        if task.assignee_member_id
+        else None
+    )
+    if not person and space != user.id and task.assignee_name:
+        matches = list(
+            await session.scalars(
+                select(DistrictMember)
+                .where(
+                    DistrictMember.user_id == space, DistrictMember.full_name == task.assignee_name
+                )
+                .limit(2)
+            )
+        )
+        person = matches[0] if len(matches) == 1 else None
+    if (
+        not person
+        or person.user_id != space
+        or person.full_name != task.assignee_name
+        or task.status != "open"
+    ):
+        raise HTTPException(409, detail="Check the task and exact recipient")
+    sender = await district.sender_name(session, space)
+    deadline = f" Muddat: {task.due_on:%d.%m.%Y}." if task.due_on else ""
+    text = f"Hurmatli {person.full_name}! {task.number} · {task.title[:420]}.{deadline} — {sender}"
+    notice = DistrictNotice(
+        user_id=space,
+        member_id=person.id,
+        recipient_name=person.full_name,
+        text=text,
+        channels=district.available_channels(services.settings, person),
+        sender=sender,
+        status="draft",
+    )
+    session.add(notice)
+    await session.flush()
+    result = district.notice_out(notice)
+    audit(
+        session, user.id, "chancery.task_notice_draft", "task", task.id, {"notice": str(notice.id)}
+    )
+    await session.commit()
+    return result
+
+
+@router.get("/brief")
+async def brief_totals(
+    user: CurrentUser, session: SessionDep, services: ServicesDep
+) -> dict[str, Any]:
+    """Totals across the entire register, independent of the detail list page size."""
+    from calendar import monthrange
+
+    day = office.today(services.settings.timezone)
+    previous = day.replace(
+        year=day.year - 1, day=min(day.day, monthrange(day.year - 1, day.month)[1])
+    )
+    counts = (
+        await session.execute(
+            select(
+                func.count().filter(GovTask.status == "open", GovTask.due_on < day),
+                func.count().filter(GovTask.status == "open", GovTask.due_on == day),
+                func.count().filter(
+                    GovTask.status == "done",
+                    GovTask.done_on.between(previous.replace(month=1, day=1), previous),
+                ),
+                func.count().filter(
+                    GovTask.status == "done",
+                    GovTask.done_on.between(day.replace(month=1, day=1), day),
+                ),
+            ).where(GovTask.user_id == user.id)
+        )
+    ).one()
+    appeals = await session.scalar(
+        select(func.count())
+        .select_from(Appeal)
+        .where(
+            Appeal.user_id == user.id,
+            Appeal.status.not_in(("answered", "closed")),
+            Appeal.due_on < day,
+        )
+    )
+    return {
+        "day": day.isoformat(),
+        "overdue": counts[0],
+        "due": counts[1],
+        "previous": counts[2],
+        "current": counts[3],
+        "appeals": appeals,
+    }

@@ -234,7 +234,7 @@ offline. Real renders of `packages/avatar/demo` in Chromium (SwiftShader), with 
   spoken acknowledgement (`AcknowledgementSpeaker`, real `/api/voice/speak`, cached per voice
   and language). Separate consent, off by default, its own Stop; a hidden view stops it.
 - CSP: `script-src … blob:` only for the clap AudioWorklet module the page makes itself;
-  `Permissions-Policy: camera=()` on the web; the Windows pill grants the microphone only.
+  the web stage can use the camera for opt-in local face tracking and WebAssembly for detection; the Windows pill grants the microphone only.
 - CI runs the clap with a fake microphone file of clap-like bursts
   (`tests/e2e/specs/clap.spec.ts`, project `clap`): a SIMULATION, never a real room.
 - Economy: `power: "low"` caps drawing at 30 fps (auto on devices reporting ≤4 GB,

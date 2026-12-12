@@ -68,6 +68,17 @@ class Settings(BaseSettings):
     api_token: SecretStr | None = Field(default=None, alias="EZO_API_TOKEN")
     owner_email: str = Field(default="owner@ezo.local", alias="EZO_OWNER_EMAIL")
     owner_name: str = Field(default="Owner", alias="EZO_OWNER_NAME")
+    totp_keys: dict[str, SecretStr] = Field(default_factory=dict, alias="EZO_TOTP_KEYS", repr=False)
+
+    @field_validator("totp_keys")
+    @classmethod
+    def validate_totp(cls, keys: dict[str, SecretStr]) -> dict[str, SecretStr]:
+        from ezo_api.auth.totp import code
+
+        for secret in keys.values():
+            code(secret.get_secret_value(), 1)
+        return {email.strip().lower(): secret for email, secret in keys.items()}
+
     admin_password: SecretStr | None = Field(default=None, alias="EZO_ADMIN_PASSWORD")
     """With EZO_AUTH_MODE=token: the administrator (EZO_OWNER_EMAIL) signs in on /login with
     this password. No sign-up and no setup key; changing it in the hosting settings resets it."""

@@ -258,3 +258,28 @@ async def test_an_employee_never_sees_or_changes_the_hokims_chancery(api: AsyncC
     [kept] = (await api.get("/api/chancery/tasks", headers=hokim)).json()
     assert kept["status"] == "open"
     assert len((await api.get("/api/chancery/appeals", headers=hokim)).json()) == 1
+
+
+async def test_configured_owner_requires_fresh_totp(database_url: str) -> None:
+    from ezo_api.auth.totp import code
+    from ezo_api.db.base import utcnow
+
+    key = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ"
+    assert code(key, 1) == "287082"
+    email = "owner@ezo.local"
+    settings = make_settings(
+        database_url,
+        EZO_AUTH_MODE="token",
+        EZO_API_TOKEN=OWNER_TOKEN,
+        EZO_ADMIN_PASSWORD=ADMIN_ENV_PASS,
+        EZO_TOTP_KEYS={email: key},
+    )
+    app = create_app(settings, providers={"anthropic": FakeProvider("anthropic")})
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://t") as client:
+        body = {"email": email, "password": ADMIN_ENV_PASS}
+        path = "/api/auth/login"
+        assert (await client.post(path, json=body)).status_code == 401
+        body["otp"] = code(key, int(utcnow().timestamp()) // 30)
+        assert (await client.post(path, json=body)).status_code == 200
+        assert (await client.post(path, json=body)).status_code == 401
+    await app.state.services.db.dispose()

@@ -4,7 +4,7 @@ import type { UserRole } from "@ezo/shared";
 export const PUBLIC_PATHS = ["/login", "/signup", "/setup", "/join", "/verify", "/forgot", "/reset"] as const;
 
 export function isPublicPath(pathname: string): boolean {
-  return PUBLIC_PATHS.some((path) => pathname === path || pathname.startsWith(`${path}/`));
+  return pathname === "/hamroh-demo" || PUBLIC_PATHS.some((path) => pathname === path || pathname.startsWith(`${path}/`));
 }
 
 /**

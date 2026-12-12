@@ -44,3 +44,5 @@ requirements-audit.txt
 tests/e2e/.demo/
 tests/e2e/playwright-report/
 tests/e2e/test-results/
+
+/apps/web/public/humanoid/vision/
