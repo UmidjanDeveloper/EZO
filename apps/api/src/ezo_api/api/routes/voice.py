@@ -332,7 +332,7 @@ async def realtime_gemini(
     conversation = await _live_conversation(session, current, body.conversation_id)
     try:
         ws_url, setup = await services.realtime.gemini_connect(
-            body.language, await _about_user(session, current)
+            body.language, await _about_user(session, current), body.focus
         )
     except RealtimeError as exc:
         raise _realtime_error(exc) from exc

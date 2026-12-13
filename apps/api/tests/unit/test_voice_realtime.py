@@ -138,6 +138,11 @@ def test_gemini_setup_carries_language_tool_and_transcripts() -> None:
         "voiceName": "Puck"
     }
     assert voiced["inputAudioTranscription"] == {"languageCodes": ["en-US"]}
+    assert "realtimeInputConfig" not in setup
+    busy = gemini_setup(_config(GEMINI_API_KEY="gm-b"), "m", "uz", focus=True)
+    detection = busy["realtimeInputConfig"]["automaticActivityDetection"]
+    assert detection["startOfSpeechSensitivity"] == "START_SENSITIVITY_LOW"
+    assert "ATROFDAGI ODAMLAR" in busy["systemInstruction"]["parts"][0]["text"]
 
 
 def test_pick_gemini_model() -> None:

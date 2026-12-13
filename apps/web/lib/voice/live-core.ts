@@ -26,6 +26,8 @@ export interface LiveEvents {
   onProvider?(provider: RealtimeProvider): void;
   onSpeaker?(status: "recognized" | "unknown" | "uncertain", name: string | null): void;
   onPersistenceError?(detail: string): void;
+  /** Noisy-room mode: words that were not meant for Hamroh were heard and not answered. */
+  onIgnored?(): void;
   /** The session is over: a normal end (reason) or a failure (failure, detail). */
   onEnd(reason: LiveEndReason | null, failure: LiveFailure | null, detail?: string): void;
 }
@@ -36,6 +38,13 @@ export interface ProviderContext {
   stream: MediaStream;
   audio: AudioContext | null;
   events: LiveEvents;
+  /** Noisy-room mode: Hamroh answers only words meant for it and is not cut off by the room. */
+  focus: boolean;
+  /**
+   * Whether the words of the current turn are for Hamroh. Providers ask when an answer starts
+   * (and again when the transcript arrives); `false` means drop that answer.
+   */
+  addressed(): boolean;
   /** Said first instead of a greeting (e.g. what followed "Hamroh" in a wake phrase). */
   firstText: string | null;
   /** Runs the `ezo` tool on the server; resolves with the text for the model. */

@@ -52,6 +52,8 @@ function makeContext(firstText: string | null = null) {
     activity: vi.fn(),
     ended: vi.fn(),
     turnDone: vi.fn(),
+    focus: false,
+    addressed: () => true,
   } satisfies ProviderContext;
   return context;
 }

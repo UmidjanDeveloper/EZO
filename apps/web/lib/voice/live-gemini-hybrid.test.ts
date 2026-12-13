@@ -35,7 +35,7 @@ function context() {
   const ctx: ProviderContext = {
     language: "uz", stream: {} as MediaStream, audio: audio as unknown as AudioContext, firstText: null,
     events: { onPhase: vi.fn(), onLevel: vi.fn(), onHeard: vi.fn(), onReply: vi.fn(), onEnd: vi.fn() },
-    tool: vi.fn(async () => "Javob"), connected: vi.fn(), fail: vi.fn(), activity: vi.fn(), turnDone: vi.fn(), ended: vi.fn(),
+    tool: vi.fn(async () => "Javob"), connected: vi.fn(), fail: vi.fn(), activity: vi.fn(), turnDone: vi.fn(), ended: vi.fn(), focus: false, addressed: () => true,
   };
   return { ctx, audio, audioNode };
 }
@@ -86,5 +86,23 @@ it("reports a missing Gemini output transcript instead of playing its native voi
   expect(ctx.fail).toHaveBeenCalledWith("dropped", expect.stringContaining("transcript"), false);
   expect(audioNode.start).not.toHaveBeenCalled();
   expect(server.realtimeSpeak).not.toHaveBeenCalled();
+  session.stop();
+});
+
+it("noisy-room mode: an answer to words that were not for Hamroh is never spoken or shown", async () => {
+  const { ctx, audioNode } = context();
+  ctx.focus = true;
+  ctx.addressed = () => false;
+  const session = startGeminiLive(ctx);
+  await flush(); emit({ setupComplete: {} });
+  expect(server.realtimeGemini).toHaveBeenCalledWith("uz", expect.any(AbortSignal), null, true);
+  emit({ serverContent: { inputTranscription: { text: "Ertaga majlisga kim boradi?" } } });
+  emit({ serverContent: { outputTranscription: { text: "Ertaga majlisga hokim boradi." }, turnComplete: true } });
+  await flush(); await flush();
+  expect(server.realtimeSpeak).not.toHaveBeenCalled();
+  expect(audioNode.start).not.toHaveBeenCalled();
+  expect(ctx.events.onReply).not.toHaveBeenCalledWith(expect.stringContaining("hokim"));
+  expect(ctx.fail).not.toHaveBeenCalled();
+  expect(ctx.turnDone).toHaveBeenCalledOnce();
   session.stop();
 });
