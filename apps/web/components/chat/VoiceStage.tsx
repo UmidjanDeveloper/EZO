@@ -463,6 +463,8 @@ export function VoiceStage({
           onReply: (text) => isCurrent() && setLiveReply(text),
           onIgnored: () => {
             if (!isCurrent()) return;
+            // Words from the room never switch the presentation either.
+            setRequested(undefined);
             setRoomHint(ROOM_TEXT[uiLanguage].ignored);
             clearTimeout(roomHintTimer.current);
             roomHintTimer.current = setTimeout(() => setRoomHint(null), 4_000);
