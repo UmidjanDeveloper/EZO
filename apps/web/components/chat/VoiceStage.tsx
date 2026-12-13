@@ -842,7 +842,7 @@ export function VoiceStage({
           }:undefined}
           citations={citations} spoken={liveUsed ? caption : subtitle.text}
           sourceAnswer={sourceAnswer}
-          councilMode mood={professional ? undefined : stageMood} reply={presenting ? caption : ""} label={status} onAvatar={setAvatar} className="absolute inset-0" />
+          councilMode mood={professional && stageMood==="laugh" ? "happy" : professional && stageMood==="cry" ? "sad" : stageMood} reply={presenting ? caption : ""} label={status} onAvatar={setAvatar} className="absolute inset-0" />
 
         {phase==="idle" && supported && !privateMeeting && !daily && !meeting && !pinned && !transcript && (
           <button type="button" aria-label={m.voice.start} onClick={toggle}

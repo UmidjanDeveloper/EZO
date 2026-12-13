@@ -132,6 +132,19 @@ export async function createOfficeRig(canvas, signal, options = {}) {
   // No wall emblem: the owner asked for the room without the gold relief.
   const cloth = flag(reference);
   add(office, cloth.mesh, 0, 0, -300);
+  // The polished desk picks up the moving blue light from the visor and wrist LEDs.
+  const reflection = new T.ShaderMaterial({
+    transparent: true, depthWrite: false, blending: T.AdditiveBlending,
+    uniforms: { intensity: { value: 0 }, offset: { value: 0 } },
+    vertexShader: "varying vec2 q; void main(){q=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
+    fragmentShader: `varying vec2 q; uniform float intensity, offset;
+      void main(){
+        float x=q.x-.5-offset;
+        float band=exp(-x*x*205.)+.55*exp(-((abs(x)-.265)*(abs(x)-.265))*1150.);
+        gl_FragColor=vec4(.12,.55,1.,band*intensity*sin(3.14159*q.y));
+      }`
+  });
+  add(office,new T.Mesh(new T.PlaneGeometry(1010,86),reflection),846,-898,-200);
   const robot = node(scene, 846, -600, 0);
   const chest = node(robot);
   const limb = (parent, rows, x, y, z, across = false) =>
@@ -524,6 +537,7 @@ export async function createOfficeRig(canvas, signal, options = {}) {
     gesture = 0,
     aim = 0,
     turn = 0,
+    speech = 0,
     entrance = 1,
     lastPresentation;
   // A projected contact shadow keeps the feet grounded during the approach.
@@ -556,12 +570,14 @@ export async function createOfficeRig(canvas, signal, options = {}) {
     const elapsed = Math.max(0, Math.min(0.1, p.time - previousTime));
     previousTime = p.time;
     const ease = reduced ? 1 : 1 - Math.exp(-elapsed * 6);
-    if (presenting && !lastPresentation) entrance = 0;
-    entrance = reduced || !presenting ? 1 : Math.min(1, entrance + elapsed / 1.28);
-    const lift = 1 - T.MathUtils.smoothstep(entrance, 0, 0.46);
+    speech += ((reduced ? 0 : Math.min(1,p.jaw*2.5)) - speech)*(1-Math.exp(-elapsed*5));
+    if (presenting && !lastPresentation) entrance = lastFull ? 1 : 0;
+    entrance = reduced || !presenting ? 1 : Math.min(1, entrance + elapsed / 1.65);
+    const reveal = T.MathUtils.smoothstep(entrance,0.06,0.62);
+    const lift = 1 - T.MathUtils.smoothstep(entrance, 0.12, 0.54);
     const walk = T.MathUtils.smoothstep(entrance, 0.28, 1);
     const swing = Math.sin(walk * Math.PI * 2);
-    robot.position.set(846 + 180 * (1 - walk), -600 - 155 * lift + 11 * Math.abs(swing), -210 * (1 - walk));
+    robot.position.set(846 + 180 * (1 - walk)*reveal, -600 - 155 * lift*reveal + 11 * Math.abs(swing), -210 * (1 - walk));
     shadow.position.set(robot.position.x, -1836, robot.position.z + 40);
     gesture += ((presenting ? T.MathUtils.smoothstep(entrance, 0.54, 0.92) : 0) - gesture) * ease;
     const beam = panel?.querySelector("svg[data-ray]");
@@ -577,6 +593,8 @@ export async function createOfficeRig(canvas, signal, options = {}) {
       lastFull = full;
       renderer.setPixelRatio(Math.min(devicePixelRatio, 1.6, Math.sqrt(2600000 / (w * h))));
       renderer.setSize(w, h, false);
+    }
+    {
       const scale = presenting
         ? compact
           ? Math.min(h / 3330, w / 1500)
@@ -593,10 +611,26 @@ export async function createOfficeRig(canvas, signal, options = {}) {
       camera.rotation.x = full ? -0.085 : 0;
       if (full) camera.position.y += 255;
       if (presenting && compact) camera.position.y = 255 - 995 - (0.155 * h) / scale;
+      if(presenting && reveal<1){
+        const seated = Math.min(h/941,w/T.MathUtils.clamp(1350*w/h,1020,1672));
+        const zoom = T.MathUtils.lerp(seated,scale,reveal);
+        camera.left=-w/zoom/2; camera.right=-camera.left;
+        camera.top=h/zoom/2; camera.bottom=-camera.top;
+        camera.position.x=T.MathUtils.lerp(836,camera.position.x,reveal);
+        camera.position.y=T.MathUtils.lerp(T.MathUtils.clamp(h/seated/2-941,-470.5,-320.5),camera.position.y,reveal);
+        camera.rotation.x*=reveal;
+      }
       camera.updateProjectionMatrix();
     }
     const t = canvas.dataset.motion === "reduced" ? 0 : p.time;
-    office.visible = !full;
+    office.visible = !full || reveal<.62;
+    if(office.visible){
+      cloth.wave(t);
+      const light=presenting?1-T.MathUtils.smoothstep(entrance,0,.34)*.97:1;
+      for(const obj of office.children) obj.material.color?.setScalar(light);
+      reflection.uniforms.intensity.value=light*(.06+speech*.13);
+      reflection.uniforms.offset.value=p.x*.023;
+    }
     waist.visible = floor.visible = rim.visible = full;
     for (const { hip, knee, side } of legs) {
       hip.visible = full;
@@ -605,16 +639,16 @@ export async function createOfficeRig(canvas, signal, options = {}) {
       hip.rotation.z = 0.11 * swing;
       knee.rotation.x = 1.38 * lift + 0.48 * bend;
     }
-    chest.rotation.x = 0.15 * lift;
+    chest.rotation.x = 0.15 * lift*reveal;
     chest.rotation.y = 0.045 * swing;
     turn += ((presenting ? 0.16 : full ? Number(canvas.dataset.turn || 0) : 0) - turn) * ease;
-    robot.rotation.y = turn - 0.38 * (1 - walk);
+    robot.rotation.y = turn - 0.38 * (1 - walk)*reveal;
     const nod = p.attention * 0.037 * Math.sin(t * 3.25) + p.jaw * 0.026;
     const emphasis = Math.sin(t * 2.6) * 0.024 * p.jaw;
     chest.position.y = Math.sin(t * 1.65) * 1.25;
     head.rotation.set(
       (presenting ? 0.24 * (ty / h - 0.35) : p.y * 0.14) + nod,
-      presenting ? 0.22 + emphasis : p.x * 0.24,
+      presenting ? (0.12+0.28*tx/w)*reveal + emphasis : p.x * 0.24,
       p.roll + 0.009 * Math.sin(t * 1.2),
     );
     eyes.forEach((eye, i) => {
@@ -629,11 +663,13 @@ export async function createOfficeRig(canvas, signal, options = {}) {
     smile.visible = !lip.visible;
     lip.scale.set(30 + 6 * (p.mouth?.wide ?? 0) - 11 * (p.mouth?.round ?? 0), 1 + 10 * gap, 2);
     smile.scale.y = 1 + p.smile;
+    const reach = full ? reveal : 0;
     for (const { shoulder, elbow, wrist, side } of arms) {
-      shoulder.rotation.x = full ? 0.29 * swing * side + p.jaw * 0.07 * Math.sin(t * 3) : 0;
-      shoulder.rotation.z = full ? side * (0.095 + 0.018 * Math.sin(t * 1.45)) : 0;
-      elbow.rotation.z = full ? side * (1.34 + 0.03 * Math.cos(t * 1.45)) : 0;
-      wrist.rotation.z = 0;
+      const beat=speech*Math.max(0,Math.sin(2.9*t+side*1.3))**2;
+      shoulder.rotation.x = full ? 0.29 * swing * side + beat * .09 : -beat*.025;
+      shoulder.rotation.z = reach * side * (0.095 + 0.018 * Math.sin(t * 1.45));
+      elbow.rotation.z = reach*side*(1.34+.03*Math.cos(t*1.45)) - side*beat*.075;
+      wrist.rotation.z = side*beat*.1;
       wrist.rotation.x = full ? -0.18 : 0.008 * Math.sin(t * 1.7);
     }
     const arm = arms[1];
@@ -644,8 +680,8 @@ export async function createOfficeRig(canvas, signal, options = {}) {
       const shoulderY = h * (compact ? 0.345 : 0.5) - (494 * h) / (camera.top - camera.bottom);
       const angle = Math.atan2(shoulderY - ty, Math.max(w * 0.01, tx - shoulderX));
       aim += (T.MathUtils.clamp(angle, compact ? -1.55 : -0.65, 0.48) - aim) * ease;
-      arm.shoulder.rotation.z = 0.1 + gesture * (0.35 + 0.4 * aim);
-      arm.elbow.rotation.z = 1.34 + gesture * (1.86 + 0.6 * aim);
+      arm.shoulder.rotation.z = 0.1*reach + gesture * (0.35 + 0.4 * aim);
+      arm.elbow.rotation.z = 1.34*reach + gesture * (1.86 + 0.6 * aim);
       // Aim from the wrist in screen space so the extended finger and ray stay aligned.
       camera.updateMatrixWorld();
       arm.wrist.getWorldPosition(pointer).project(camera);
@@ -668,7 +704,7 @@ export async function createOfficeRig(canvas, signal, options = {}) {
         beam.querySelector("g").setAttribute("transform", "translate(" + tx + " " + ty + ")");
       }
     }
-    if (!full) cloth.wave(t);
+
     renderer.render(scene, camera);
     drawBrainLayer(p, w, h, !full);
   }
