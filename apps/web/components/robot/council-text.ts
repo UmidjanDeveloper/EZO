@@ -9,7 +9,7 @@ const TEXT = {
       close: "Yopish",
       autoBrief: "Kirganda brifingni ochish",
       privateMeeting: "Yopiq yig‘ilish · qo‘lda",
-      verifyConsent: "Rozilik bilan ovozni serverda saqlangan profilga solishtirish",
+      verifyConsent: "Barcha qatnashchilar roziligi bilan serverda ovozlarni solishtirish. Bir vaqtda bir kishi 3–16 soniya gapirsin. Mehmon ovoz belgilari faqat shu yig‘ilishda ishlatiladi. Ismlarni tekshiring.",
       readError: "Ovozli brifingni o‘qib bo‘lmadi.",
     },
     brief: {
@@ -75,7 +75,7 @@ const TEXT = {
       close: "Закрыть",
       autoBrief: "Открывать брифинг при входе",
       privateMeeting: "Закрытое совещание · вручную",
-      verifyConsent: "С согласия сверять голос с профилем, сохранённым на сервере",
+      verifyConsent: "Все согласны на сравнение голосов на сервере. По одному говорящему на 3–16 с. Образцы гостей только для этой встречи. Проверьте имена.",
       readError: "Не удалось озвучить брифинг.",
     },
     brief: {
@@ -141,7 +141,7 @@ const TEXT = {
       close: "Close",
       autoBrief: "Open the briefing on entry",
       privateMeeting: "Closed meeting · manual",
-      verifyConsent: "With consent, match the voice against the profile saved on the server",
+      verifyConsent: "All participants consent to server matching. One speaker per 3–16 s turn. Guest samples are session-only. Review labels.",
       readError: "Could not read the briefing aloud.",
     },
     brief: {

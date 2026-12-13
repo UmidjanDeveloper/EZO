@@ -11,6 +11,7 @@
  * following turns. Nothing is faked: unsupported paths report an error.
  */
 
+import { meetingWav } from "./speaker-audio";
 import { createStoredValue } from "@/lib/stored-value";
 import type { LanguageCode, VoiceStatus } from "@ezo/shared";
 import { ApiError } from "@ezo/shared";
@@ -148,11 +149,11 @@ export const listenWithServer = (
         if (cancelled) return;
         const text = result.text.trim();
         let speaker: string | undefined;
-        if (text && handlers.verifySpeaker) {
-          const match = await api.verifySpeaker(blob).catch(() => null);
+        if (text && handlers.meetingSpeaker) {
+          const match = await meetingWav(blob).then(sample=>cancelled ? null : api.verifySpeaker(sample,true)).catch(() => null);
           if (cancelled) return;
           speaker = match?.status === "recognized" && match.name ? match.name :
-            match?.status === "unknown" ? "Boshqa ovoz" : "Ovoz aniqlanmadi";
+            (match?.guest_sample && match.threshold ? handlers.meetingSpeaker(match.guest_sample,match.threshold) : undefined) ?? "Ovoz aniqlanmadi";
         }
         if (text) handlers.onFinal(text, { speaker, speechSeconds: speakingSeconds(vad), language: asLanguage(result.language) });
         end(text ? null : "no-speech");

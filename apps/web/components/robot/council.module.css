@@ -398,12 +398,12 @@
   box-shadow:
     0 20px 70px #0006,
     inset 0 1px #a1edff44;
-  animation: project 0.55s ease-out;
+  animation: project 0.68s 0.32s ease-out backwards;
 }
 @keyframes project {
   from {
     opacity: 0;
-    transform: perspective(950px) rotateX(13deg) translateY(42px);
+    transform: perspective(950px) rotateX(36deg) translateY(125px) scale(.82);
   }
 }
 .overlay[data-briefing="true"] .holo strong {

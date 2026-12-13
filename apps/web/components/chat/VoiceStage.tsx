@@ -28,6 +28,8 @@ import { createStoredValue } from "@/lib/stored-value";
 import type { EzoAvatar } from "@ezo/avatar";
 import { FaceTracking } from "../robot/FaceTracking";
 import { EzoHumanoid } from "../robot/EzoHumanoid";
+import { meetingRoster } from "@/lib/voice/meeting-roster";
+import { presentationFor, type View } from "../robot/presentation";
 import { moodOf, stageAgentFor, type StageAgent } from "../robot/stage";
 import { ClapRow, useClap } from "./ClapControls";
 import { CALLED_REPLY, type HandsFreeTrigger } from "@/lib/voice/handsfree";
@@ -97,6 +99,7 @@ export function VoiceStage({
 
   const [phase, setPhase] = useState<VoicePhase>("idle");
   const [greetingLine, setGreetingLine] = useState<string | null>(null);
+  const [requested,setRequested] = useState<View>();
   const [heard, setHeard] = useState("");
   const [notice, setNotice] = useState<string | null>(null);
   // Failures the owner must see (microphone refused, no voice, a live session that failed) stay on
@@ -134,7 +137,9 @@ export function VoiceStage({
   const [daily,setDaily] = useState(()=>!called && autoBrief.get()==="on");
   const council = councilText(uiLanguage);
   const [meeting,setMeeting] = useState(false);
-  const [identify,setIdentify] = useState(false);
+  const [roster,setRoster] = useState<ReturnType<typeof meetingRoster>>();
+  const identify=Boolean(roster);
+  const setIdentify=(enabled:boolean)=>setRoster(enabled ? meetingRoster({uz:"Ishtirokchi",ru:"Участник",en:"Participant"}[uiLanguage]) : undefined);
   const [notes,setNotes] = useState("");
   const minutesError = {uz:"Bayonnomani yaratib bo‘lmadi. Qaydlar shu oynada turibdi.",en:"Could not create minutes. Your notes are still here.",ru:"Не удалось создать протокол. Заметки остались в окне."}[uiLanguage];
   const minutes = {
@@ -193,6 +198,7 @@ export function VoiceStage({
   const sourceAnswer = liveUsed ? liveSource?.output : lastAnswer?.content;
   const presenting = (visible === "speaking" || pinned) && !interp && !transcript && !meeting;
   const hasLaw = citations?.some(source => /^https:\/\/(www\.)?lex\.uz\//i.test(source.url ?? "")) || sourceAnswer?.includes("```lexuz");
+  const autoView = !daily && !privateMeeting && !meeting && !interp && !transcript && !pinned && requested !== "laws" ? requested : undefined;
   const hasDistrict = /xatirchi|хатирчи|khatirchi/i.test(caption + " " + (sourceAnswer ?? ""));
   const stageAgent = presenting && hasLaw ? "legal_research" : presenting && hasDistrict ? "district" : answeringAgent;
   // Like film subtitles: only the sentence being spoken, replaced by the next one. The live
@@ -273,7 +279,7 @@ export function VoiceStage({
           ? null
           : (lastHeardRef.current ?? uiLanguage);
     stopListeningRef.current = listenFn(listenLanguage, {
-      verifySpeaker: meeting && identify,
+      meetingSpeaker: meeting ? roster?.label : undefined,
       onInterim: (text) => turn === turnRef.current && setHeard(text),
       onRecognizing: () => turn === turnRef.current && setPhase("recognizing"),
       onFinal: (text, info) => {
@@ -281,6 +287,7 @@ export function VoiceStage({
         gotText = true;
         setPinned(false);
         setHeard(text);
+        setRequested(meeting ? undefined : presentationFor(text));
         if (meeting) {
           const line = info?.speaker ? info.speaker + ": " + text : text;
           setNotes(previous => previous ? previous + "\n" + line : line);
@@ -311,7 +318,7 @@ export function VoiceStage({
       },
     });
 
-  }, [choice, errorNotice, identify, meeting, m.voice, uiLanguage, voiceStatus]);
+  }, [choice, errorNotice, roster, meeting, m.voice, uiLanguage, voiceStatus]);
 
 
   /** Hamroh answers what was heard (or interprets it), speaks, then listens again. */
@@ -398,6 +405,7 @@ export function VoiceStage({
       setNotice(null); setProblem(null);
       setGreetingLine(null);
       setHeard(firstText ?? "");
+      setRequested(presentationFor(firstText??""));
       setLiveReply("");
       setLiveAgent(undefined);
       setLiveSource(undefined);
@@ -426,6 +434,7 @@ export function VoiceStage({
           onHeard: (text) => {
             if (!isCurrent()) return;
             setHeard(text);
+            if(text) setRequested(presentationFor(text));
             if (text) {
               setPinned(false);
               setLiveAgent(undefined);
@@ -681,7 +690,7 @@ export function VoiceStage({
       </div>
       {!privateMeeting && !meeting && !interp && !livePhase && !transcript && !pinned && (daily || phase==="idle") &&
         <button type="button" className="absolute bottom-7 left-3 z-30 rounded-full md:bottom-auto md:left-auto md:right-20 md:top-20 border border-cyan-300/40 bg-slate-950/90 px-3 py-2 text-sm"
-          onClick={()=>{if(daily && phase==="speaking") toggle();greetedThisPage=true;setDaily(!daily)}}>{daily?council.stage.close:council.stage.briefing}</button>}
+          onClick={()=>{if(daily && phase==="speaking") toggle();greetedThisPage=true;setRequested(undefined);setDaily(!daily)}}>{daily?council.stage.close:council.stage.briefing}</button>}
       {privateMeeting && <LocalMeeting t={council} close={()=>setPrivateMeeting(false)}/>}
       {!privateMeeting && !daily && !meeting && <details className="absolute right-4 top-20 z-40 max-h-[65dvh] w-auto open:w-[min(24rem,calc(100%-2rem))] overflow-y-auto rounded-2xl border border-sky-100/10 bg-slate-950/80 p-2 backdrop-blur-xl" data-testid="voice-settings">
         <summary className="flex min-h-7 min-w-7 cursor-pointer items-center justify-end gap-2 text-xs text-sky-100"><Settings2 size={18} /><span className="sr-only">{m.voice.volume} / {m.voice.language}</span></summary>
@@ -831,8 +840,9 @@ export function VoiceStage({
       <div className="absolute inset-0" data-testid="voice-scene"
         onPointerMove={(event) => { const r = event.currentTarget.getBoundingClientRect(); avatar?.setGaze({ yaw: (event.clientX-r.left)/r.width*2-1, pitch: (1-(event.clientY-r.top)/r.height*2)*0.6 }); }}
         onPointerLeave={() => avatar?.setGaze(null)}>
-        <EzoHumanoid state={visible} framing="bust" showAgents activeAgent={daily ? "chancery" : stageAgent}
-          daily={daily ? async line=>{
+        {autoView && <button type="button" className="absolute left-4 top-24 z-40 rounded-xl bg-slate-900 px-3 py-2 text-xs" onClick={()=>setRequested(undefined)}>{council.stage.close} ×</button>}
+        <EzoHumanoid view={autoView} state={visible} framing="bust" showAgents activeAgent={daily ? "chancery" : autoView ? (["tasks","compare","meetings"].includes(autoView) ? "chancery":"district") : stageAgent}
+          daily={daily || autoView ? async line=>{
             if(phase!=="idle") return;
             const turn=++turnRef.current;
             setPhase("speaking");
@@ -842,7 +852,7 @@ export function VoiceStage({
           }:undefined}
           citations={citations} spoken={liveUsed ? caption : subtitle.text}
           sourceAnswer={sourceAnswer}
-          councilMode mood={professional ? undefined : stageMood} reply={presenting ? caption : ""} label={status} onAvatar={setAvatar} className="absolute inset-0" />
+          councilMode mood={professional && stageMood==="laugh" ? "happy" : professional && stageMood==="cry" ? "sad" : stageMood} reply={presenting ? caption : ""} label={status} onAvatar={setAvatar} className="absolute inset-0" />
 
         {phase==="idle" && supported && !privateMeeting && !daily && !meeting && !pinned && !transcript && (
           <button type="button" aria-label={m.voice.start} onClick={toggle}

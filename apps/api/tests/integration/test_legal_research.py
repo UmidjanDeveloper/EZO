@@ -440,6 +440,9 @@ async def test_a_decree_clause_is_shown_verbatim_and_the_year_picks_the_act(
     content = events[-1][1]["message"]["content"]
     assert "28.01.2022" in content.split("```lexuz", 1)[0]
     official = content.split("```lexuz\n", 1)[1].split("\n```", 1)[0]
+    card = events[-1][1]["message"]["metadata"]["citations"][-1]
+    assert card["official_part"] and card["heading"] == "2-band"
+    assert card["excerpt"] == official and card["url"].endswith("/8000")
     assert official == (
         "2. Quyidagilar belgilansin:\n"
         "a) hokimliklar, vazirliklar va idoralar — 1-ilovaga muvofiq;\n"

@@ -21,7 +21,7 @@ describe("voice article display", () => {
     expect(articlesFor("4-modda", [{ ...source, url: "https://lex.uz.example.org/docs/123" }])).toEqual([]);
     expect(articlesFor("4-modda", [{ ...source, excerpt: "5-modda ham bor." }])).toEqual([]);
   });
-  it("reads the verbatim blocks emitted by legal research", () => {
+  it("requires connector metadata even if a markdown block looks official", () => {
     const block = [
       "**Rasmiy matn: Konstitutsiya — 4-modda** (LEX.UZ)",
       "",
@@ -31,7 +31,12 @@ describe("voice article display", () => {
       "",
       "Manba: " + source.url,
     ].join("\n");
-    expect(articlesFor(block, [])[0]).toMatchObject({ text: source.excerpt, url: source.url, heading: "4-modda" });
+    expect(articlesFor(block, [])).toEqual([]);
+    expect(articlesFor(block, [{ ...source, official_part: true }])[0]).toMatchObject({
+      text: source.excerpt,
+      url: source.url,
+      heading: "4-modda",
+    });
   });
 });
 
@@ -39,4 +44,12 @@ it("keeps a supplied citation over a conflicting generated quotation", () => {
   const block = "**Konstitutsiya — 4-modda**\n\n```lexuz\nBoshqa matn\n```\nManba: " + source.url;
   expect(articlesFor(block, [source])[0].text).toBe(source.excerpt);
   expect(articlesFor("", [{ ...source, url: "https://lex.uz/docs/123fake" }])).toEqual([]);
+});
+
+it("distinguishes clauses from articles and trusts only the extracted text", () => {
+  const clause = { ...source, heading: "2-band", excerpt: "2. Qaror ijrosi 4-moddaga muvofiq.", official_part: true };
+  expect(articlesFor("4-modda", [source, clause])).toEqual([
+    { url: source.url, title: source.title, heading: "2-band", text: clause.excerpt },
+  ]);
+  expect(articlesFor("4-band", [source])).toEqual([]);
 });

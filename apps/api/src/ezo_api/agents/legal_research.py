@@ -497,6 +497,19 @@ class LegalResearchAgent(Agent):
         fence = "```"
         while fence in part:
             fence += "`"
+        if article or clause:
+            gathered.official_parts.append(
+                SourceRef(
+                    kind="web_page",
+                    title=legal.title,
+                    source_name="LEX.UZ",
+                    url=legal.official_url,
+                    heading=label,
+                    excerpt=part,
+                    primary=True,
+                    date=legal.adopted_on.isoformat() if legal.adopted_on else None,
+                )
+            )
         gathered.verbatim.append(
             f"**{title_word}: {act}{dated} — {label}** ({unchanged})\n\n"
             f"{fence}lexuz\n{part}\n{fence}\n\n"

@@ -11,7 +11,7 @@ export function priorities(tasks: GovTask[], day: string) {
     .sort((a, b) => a.due_on!.localeCompare(b.due_on!));
 }
 
-const key = (s: string) =>
+export const key = (s: string) =>
   s
     .toLowerCase()
     .replace(/[‘’ʻʼ`']/g, "")
