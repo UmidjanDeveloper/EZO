@@ -934,6 +934,12 @@ class EzoCore:
                     f"removed={check.invalid_numbers}"
                 )
             quality["citation_sources"] = [source.to_metadata() for source in check.cited]
+            # Attach only source slices extracted by the connector, never model markdown.
+            for index, part in enumerate(gathered.official_parts, start=len(gathered.sources) + 1):
+                part.n = index
+                quality["citation_sources"].append(
+                    {**part.to_metadata(), "excerpt": part.excerpt, "official_part": True}
+                )
             if gathered.verbatim:
                 # The official text itself, character for character, after every rewrite of
                 # the model's reply: no model or citation step ever touches it.

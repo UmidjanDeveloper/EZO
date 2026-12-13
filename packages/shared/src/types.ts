@@ -87,6 +87,7 @@ export interface MessageMetadata {
 
 /** One numbered source behind an answer: a file passage or a web page. */
 export interface SourceCitation {
+  official_part?: boolean;
   n: number;
   kind: "file" | "web_page" | "web";
   title: string;

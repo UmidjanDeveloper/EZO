@@ -2,7 +2,7 @@ import { useState, useEffect, useRef, useMemo } from "react";
 import type { LanguageCode } from "@ezo/shared";
 import villages from "../../lib/geo/xatirchi-villages.json";
 import { STAGE_AGENTS } from "./NeuralAgents";
-import { articlesFor, articleNumbers, type Article, type StageCitation } from "./articles";
+import { articlesFor, clauseNumbers, articleNumbers, type Article, type StageCitation } from "./articles";
 import { Briefing } from "./Briefing";
 import { councilText } from "./council-text";
 import styles from "./council.module.css";
@@ -67,7 +67,8 @@ function MapModel({
 function ArticleDeck({ items, spoken }: { items: Article[]; spoken: string }) {
   const [manual, setManual] = useState<number | null>(null);
   const number = articleNumbers(spoken).at(-1);
-  const automatic = items.findIndex((a) => a.heading === number + "-modda");
+  const clause=clauseNumbers(spoken).at(-1);
+  const automatic = items.findIndex((a) => a.heading === number + "-modda" || a.heading === clause + "-band");
   const index = Math.min(items.length - 1, manual ?? Math.max(0, automatic));
   const item = items[index];
   return (
