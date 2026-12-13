@@ -28,6 +28,7 @@ import { createStoredValue } from "@/lib/stored-value";
 import type { EzoAvatar } from "@ezo/avatar";
 import { FaceTracking } from "../robot/FaceTracking";
 import { EzoHumanoid } from "../robot/EzoHumanoid";
+import { meetingRoster } from "@/lib/voice/meeting-roster";
 import { presentationFor, type View } from "../robot/presentation";
 import { moodOf, stageAgentFor, type StageAgent } from "../robot/stage";
 import { ClapRow, useClap } from "./ClapControls";
@@ -136,7 +137,9 @@ export function VoiceStage({
   const [daily,setDaily] = useState(()=>!called && autoBrief.get()==="on");
   const council = councilText(uiLanguage);
   const [meeting,setMeeting] = useState(false);
-  const [identify,setIdentify] = useState(false);
+  const [roster,setRoster] = useState<ReturnType<typeof meetingRoster>>();
+  const identify=Boolean(roster);
+  const setIdentify=(enabled:boolean)=>setRoster(enabled ? meetingRoster({uz:"Ishtirokchi",ru:"Участник",en:"Participant"}[uiLanguage]) : undefined);
   const [notes,setNotes] = useState("");
   const minutesError = {uz:"Bayonnomani yaratib bo‘lmadi. Qaydlar shu oynada turibdi.",en:"Could not create minutes. Your notes are still here.",ru:"Не удалось создать протокол. Заметки остались в окне."}[uiLanguage];
   const minutes = {
@@ -276,7 +279,7 @@ export function VoiceStage({
           ? null
           : (lastHeardRef.current ?? uiLanguage);
     stopListeningRef.current = listenFn(listenLanguage, {
-      verifySpeaker: meeting && identify,
+      meetingSpeaker: meeting ? roster?.label : undefined,
       onInterim: (text) => turn === turnRef.current && setHeard(text),
       onRecognizing: () => turn === turnRef.current && setPhase("recognizing"),
       onFinal: (text, info) => {
@@ -315,7 +318,7 @@ export function VoiceStage({
       },
     });
 
-  }, [choice, errorNotice, identify, meeting, m.voice, uiLanguage, voiceStatus]);
+  }, [choice, errorNotice, roster, meeting, m.voice, uiLanguage, voiceStatus]);
 
 
   /** Hamroh answers what was heard (or interprets it), speaks, then listens again. */

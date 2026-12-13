@@ -71,3 +71,17 @@ export async function recordSpeakerSample(seconds = 8, signal?: AbortSignal): Pr
     capture?.stop(); stream.getTracks().forEach((track) => track.stop());
   }
 }
+
+/** MediaRecorder usually returns WebM or MP4. Reject long turns rather than
+ * attributing a long conversation to the first person in the recording. */
+export async function meetingWav(blob: Blob) {
+  const decoder = new OfflineAudioContext(1, 1, 16000);
+  const audio = await decoder.decodeAudioData(await blob.arrayBuffer());
+  if (audio.duration < 3 || audio.duration > 16) throw new Error("Invalid meeting turn length");
+  const mono = new Float32Array(audio.length);
+  for (let c = 0; c < audio.numberOfChannels; c++) {
+    const samples = audio.getChannelData(c);
+    for (let i = 0; i < mono.length; i++) mono[i] += samples[i] / audio.numberOfChannels;
+  }
+  return wav16k(mono, audio.sampleRate);
+}
