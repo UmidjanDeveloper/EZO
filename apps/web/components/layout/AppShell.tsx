@@ -9,6 +9,7 @@ import { isPublicPath } from "@/lib/roles";
 import { useI18n } from "@/lib/i18n/context";
 import { createStoredValue } from "@/lib/stored-value";
 import { Spinner } from "@ezo/ui";
+import { Morning } from "./Morning";
 import { HistoryPanel } from "./HistoryPanel";
 import { ShellContext } from "./shell-context";
 
@@ -25,7 +26,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 }
 
 function SignedInShell({ children }: { children: ReactNode }) {
-  const { status, auth } = useApp();
+  const { status, auth, me, role } = useApp();
   const router = useRouter();
   // No valid session: forget the stale token and go to the sign-in page.
   useEffect(() => {
@@ -101,6 +102,7 @@ function SignedInShell({ children }: { children: ReactNode }) {
         </AnimatePresence>
 
         <main className="flex min-w-0 flex-1 flex-col overflow-hidden">
+          {me && (role==="hokim" || role==="super_admin") && <Morning key={me.id} id={me.id}/>}
           {status?.deployment_profile === "free-beta" ? (
             <div role="status" className="shrink-0 border-b border-line bg-panel px-3 py-2 text-xs">
               {m.common.freeBeta}

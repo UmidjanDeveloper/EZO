@@ -1,4 +1,6 @@
 import { useCallback, useState } from "react";
+import { rates, findProject, type View } from "./presentation";
+import { RiskTask } from "./RiskTask";
 import { api } from "@/lib/api";
 import { useApiData } from "@/lib/use-api-data";
 import { Reminder, Correction } from "./BriefActions";
@@ -8,15 +10,20 @@ import styles from "./council.module.css";
 import type { CouncilText } from "./council-text";
 
 async function load() {
-  const [tasks, appeals, laws, projects, meetings, totals] = await Promise.allSettled([
+  const [tasks, appeals, laws, projects, meetings, totals, tracked] = await Promise.allSettled([
     api.govTasks(),
     api.appeals(),
     api.decisions({ important: true, status: "new" }),
     api.districtProjects(),
     api.meetings(),
     api.briefTotals(),
+    api.decisions({ status: "analysed" }),
   ]);
   return {
+    tracked:
+      tracked.status === "fulfilled"
+        ? tracked.value.items.filter((l) => l.source === "lexuz" && l.assignments.some((a) => a.for_us))
+        : null,
     totals: totals.status === "fulfilled" ? totals.value : null,
     tasks: tasks.status === "fulfilled" ? tasks.value : null,
     appeals: appeals.status === "fulfilled" ? appeals.value.filter((a) => a.state === "overdue") : null,
@@ -27,12 +34,21 @@ async function load() {
 }
 
 type Measures = ReturnType<typeof progress>;
-type Props = { map: (values: Measures) => React.ReactNode; read: (line: string) => void; t: CouncilText };
+type Props = {
+  view?: View;
+  map: (values: Measures) => React.ReactNode;
+  read: (line: string) => void;
+  t: CouncilText;
+};
 
-function Project({ id, map, t }: Pick<Props, "map" | "t"> & { id: string }) {
+function Project({ id, map, t, view }: Pick<Props, "view" | "map" | "t"> & { id: string }) {
   const { data, error } = useApiData(useCallback(() => api.districtProject(id), [id]));
   if (!data) return <div>{error ? t.brief.projectFailed : t.brief.projectLoading}</div>;
-  const rows = progress(data.people);
+  const rows = view === "unemployment" ? rates(data.snapshot) : progress(data.people);
+  const uz = t.locale === "uz-UZ",
+    ru = t.locale === "ru-RU";
+  const late = data.people.filter((p) => p.behind).sort((a, b) => (a.percent ?? 100) - (b.percent ?? 100));
+  const summary = data.summary;
   return (
     <>
       <small>
@@ -41,7 +57,31 @@ function Project({ id, map, t }: Pick<Props, "map" | "t"> & { id: string }) {
           ? new Date(data.project.last_sync_at).toLocaleString(t.locale)
           : data.project.source_kind}
       </small>
+      {view === "unemployment" ? (
+        <strong>{uz ? "Ishsizlik darajasi" : ru ? "Уровень безработицы" : "Unemployment rate"} · %</strong>
+      ) : (
+        <details open={view === "budget"} className={styles.project}>
+          <summary>
+            {data.project.name} · {summary.percent == null ? "—" : summary.percent + "%"}
+          </summary>
+          {summary.done.toLocaleString(t.locale)} / {summary.target.toLocaleString(t.locale)} {data.project.unit}
+          {summary.percent != null && <i style={{ width: Math.min(100, Math.max(0, summary.percent)) + "%" }} />}
+        </details>
+      )}
       {rows.length ? map(rows) : <div>{t.brief.noMahallaRows}</div>}
+      {view !== "unemployment" && late.length > 0 && (
+        <section>
+          <strong>
+            {uz ? "Rejadan ortda" : ru ? "Отставание от плана" : "Behind schedule"} · {late.length}
+          </strong>
+          {late.slice(0, 5).map((p) => (
+            <div key={p.member_id}>
+              {p.area} · {p.name} · {p.done} / {p.target} {data.project.unit}
+            </div>
+          ))}
+          <RiskTask key={id} project={data.project.name} person={late[0]} t={t} />
+        </section>
+      )}
       {data.snapshot?.indicators.map((i) => (
         <div className={styles.project} key={i.key}>
           {i.name} · {i.value.toLocaleString(t.locale)} {i.unit}
@@ -52,11 +92,14 @@ function Project({ id, map, t }: Pick<Props, "map" | "t"> & { id: string }) {
   );
 }
 
-export function Briefing({ map, read, t }: Props) {
+export function Briefing({ map, read, t, view }: Props) {
   const { data, error } = useApiData(load);
-  const [project, setProject] = useState("");
-  const [tab, setTab] = useState(0);
+  const [choice, setProject] = useState<string | null>(null);
+  const [tab, setTab] = useState(
+    view === "meetings" ? 3 : view === "laws" ? 2 : view && !["compare", "tasks"].includes(view) ? 1 : 0,
+  );
   if (!data) return <div>{error ? t.brief.failed : t.brief.loading}</div>;
+  const project = choice ?? (view ? findProject(view, data.projects ?? []) : undefined) ?? "";
   const day = data.totals?.day ?? localDate();
   const tasks = data.tasks && priorities(data.tasks, day);
   const overdue = data.totals?.overdue ?? tasks?.filter((task) => task.due_on! < day).length;
@@ -99,9 +142,7 @@ export function Briefing({ map, read, t }: Props) {
           </button>
         ))}
       </nav>
-      {Object.values(data).includes(null) && (
-        <small>{t.brief.partial}</small>
-      )}
+      {Object.values(data).includes(null) && <small>{t.brief.partial}</small>}
       {tab === 0 && (
         <>
           <div className={styles.metrics}>
@@ -117,7 +158,7 @@ export function Briefing({ map, read, t }: Props) {
             ))}
           </div>
           {years.length > 0 && (
-            <details>
+            <details open={view === "compare"}>
               <summary>{t.brief.sinceJanuary}</summary>
               {years.map((y) => (
                 <div className={styles.project} key={y.year}>
@@ -138,15 +179,27 @@ export function Briefing({ map, read, t }: Props) {
           {data.tasks?.length === 500 && <small>{t.brief.first500}</small>}
           {data.appeals?.map((a) => (
             <section key={a.id}>
-              <time>{a.due_on}</time>{t.brief.appeal} {a.number} · {a.assignee}
+              <time>{a.due_on}</time>
+              {t.brief.appeal} {a.number} · {a.assignee}
             </section>
           ))}
         </>
       )}
       {tab === 1 && (
         <>
+          {!project && (view === "unemployment" || view === "budget") && (
+            <p>
+              {t.locale === "uz-UZ"
+                ? "Aniq manba topilmadi. Tegishli loyihani tanlang."
+                : t.locale === "ru-RU"
+                  ? "Уточните источник. Выберите проект."
+                  : "No unique source. Select the relevant project."}
+            </p>
+          )}
           <select aria-label={t.brief.project} value={project} onChange={(e) => setProject(e.target.value)}>
-            <option value="">{t.brief.activeProjects} · {data.projects?.length ?? "—"}</option>
+            <option value="">
+              {t.brief.activeProjects} · {data.projects?.length ?? "—"}
+            </option>
             {data.projects?.map((p) => (
               <option key={p.id} value={p.id}>
                 {p.name}
@@ -154,7 +207,7 @@ export function Briefing({ map, read, t }: Props) {
             ))}
           </select>
           {project ? (
-            <Project key={project} id={project} map={map} t={t} />
+            <Project view={view} key={project} id={project} map={map} t={t} />
           ) : (
             data.projects?.map((p) => (
               <button type="button" className={styles.project} key={p.id} onClick={() => setProject(p.id)}>
@@ -182,6 +235,36 @@ export function Briefing({ map, read, t }: Props) {
                 </small>
               </section>
             )))}
+      {tab === 2 &&
+        data.tracked?.map((l) => (
+          <section key={l.id}>
+            {/^https:\/\/(www\.)?lex\.uz\//i.test(l.url) ? (
+              <a target="_blank" rel="noopener noreferrer" href={l.url}>
+                {l.title} ↗
+              </a>
+            ) : (
+              l.title
+            )}
+            {l.assignments
+              .filter((a) => a.for_us)
+              .map((a, i) => {
+                const task = data.tasks?.find((task) => task.id === a.task_id);
+                return (
+                  <div key={i}>
+                    {task?.status === "done"
+                      ? "✓"
+                      : task?.status === "open"
+                        ? "○"
+                        : task?.status === "cancelled"
+                          ? "×"
+                          : "—"}{" "}
+                    {a.title} · {task?.assignee || a.responsible} · {task?.due_on || a.due_on || a.deadline_text}{" "}
+                    {task?.number}
+                  </div>
+                );
+              })}
+          </section>
+        ))}
       {tab === 3 &&
         (data.meetings?.length === 0
           ? t.brief.noMinutes
@@ -194,8 +277,8 @@ export function Briefing({ map, read, t }: Props) {
                   ?.filter((task) => task.meeting_id === m.id)
                   .map((task) => (
                     <div key={task.id}>
-                      {task.status === "done" ? "✓" : task.status === "cancelled" ? "×" : "○"} {task.title} · {task.assignee}{" "}
-                      {task.due_on}
+                      {task.status === "done" ? "✓" : task.status === "cancelled" ? "×" : "○"} {task.title} ·{" "}
+                      {task.assignee} {task.due_on}
                       {task.status === "open" && task.assignee && <Reminder id={task.id} t={t} />}
                     </div>
                   ))}

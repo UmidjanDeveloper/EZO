@@ -174,6 +174,7 @@ function District({ reply, spoken, measures }: { reply: string; spoken?: string;
 export function CouncilOverlay({
   brains,
   demoBrief,
+  view,
   daily,
   active,
   language,
@@ -186,6 +187,7 @@ export function CouncilOverlay({
   /** The stage already floats the agents' brains with their names: no second list of agents. */
   brains?: boolean;
   demoBrief?: (map: (rows: Measurement[]) => React.ReactNode) => React.ReactNode;
+  view?: import("./presentation").View;
   daily?: (text: string) => void;
   active?: string;
   language: LanguageCode;
@@ -232,7 +234,7 @@ export function CouncilOverlay({
           {demoBrief ? (
             demoBrief((rows) => <District reply="" measures={rows} />)
           ) : daily ? (
-            <Briefing read={daily} t={councilText(language)} map={(rows) => <District reply="" measures={rows} />} />
+            <Briefing key={view ?? "daily"} view={view} read={daily} t={councilText(language)} map={(rows) => <District reply="" measures={rows} />} />
           ) : articles.length ? (
             <ArticleDeck items={articles} spoken={spoken ?? reply} />
           ) : district ? (
