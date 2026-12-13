@@ -502,8 +502,8 @@ export function createApiClient(options: ApiClientOptions) {
     /** The owner's ElevenLabs agent: a short-lived conversation token (the key stays on the server). */
     realtimeElevenLabs: (language: LanguageCode | null, signal?: AbortSignal, conversationId: string | null = null) =>
       request<RealtimeElevenLabsSession>("/api/voice/realtime/elevenlabs", { method: "POST", signal, ...json({ language, conversation_id: conversationId }) }),
-    realtimeGemini: (language: LanguageCode | null, signal?: AbortSignal, conversationId: string | null = null) =>
-      request<RealtimeGeminiSession>("/api/voice/realtime/gemini", { method: "POST", signal, ...json({ language, conversation_id: conversationId }) }),
+    realtimeGemini: (language: LanguageCode | null, signal?: AbortSignal, conversationId: string | null = null, focus = false) =>
+      request<RealtimeGeminiSession>("/api/voice/realtime/gemini", { method: "POST", signal, ...json({ language, conversation_id: conversationId, focus }) }),
     /** The live voice asks Hamroh itself (one ordinary chat turn). */
     realtimeTool: (
       body: { token: string; name: string; arguments: Record<string, unknown>; conversation_id: string | null; language: LanguageCode | null },

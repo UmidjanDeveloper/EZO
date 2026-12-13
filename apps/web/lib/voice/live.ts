@@ -22,6 +22,17 @@ import { voiceVolume } from "./engine";
 import { startThinkingChime } from "./thinking-chime";
 import { watchSpeakerAudio } from "./speaker-audio";
 import { LiveQueue } from "./live-queue";
+import {
+  FOLLOW_UP_MS,
+  LATE_RESULT_DELAY_MS,
+  NOT_FOR_HAMROH,
+  ORDER_CANCELLED,
+  ORDER_PENDING,
+  ROOM_HINT,
+  cancelsOrder,
+  isAddressed,
+  latePrompt,
+} from "./room";
 import type { LanguageCode, RealtimeProvider } from "@ezo/shared";
 import { api } from "../api";
 import {
@@ -97,7 +108,10 @@ export function startLiveConversation(options: {
   conversationId?: string | null;
   /** Called after each voice turn with the conversation it was saved in. */
   onConversation?: (id: string) => void;
+  /** Noisy-room mode (see room.ts): answer only words meant for Hamroh, keep orders safe. */
+  focus?: boolean;
 }): LiveHandle {
+  const focus = options.focus === true;
   const { events } = options;
   const queue = options.providers.filter(providerSupported);
   let ended = false;
@@ -163,6 +177,35 @@ export function startLiveConversation(options: {
   let farewell = "";
   let goodbyeTimer: ReturnType<typeof setTimeout> | undefined;
   const chimes = new Set<() => void>();
+  // Other people in the room (room.ts): who the words are for, and orders that must not be lost.
+  let followUntil = performance.now() + FOLLOW_UP_MS;
+  let decided: boolean | null = null; // the current turn: for Hamroh (true) or the room (false)
+  const orders = new Set<AbortController>();
+  let pendingLate: string | null = null;
+  let lateTimer: ReturnType<typeof setTimeout> | undefined;
+  /**
+   * Noisy-room mode: while Hamroh works on an order the room is not heard, so nobody's chatter
+   * cancels it (a tap on the stage still ends the session).
+   */
+  let working = 0;
+  const holdMicrophone = (delta: 1 | -1) => {
+    if (!focus) return;
+    working = Math.max(0, working + delta);
+    stream?.getAudioTracks().forEach((track) => { track.enabled = working === 0; });
+  };
+  const addressed = (): boolean => {
+    if (decided !== null) return decided;
+    const now = performance.now();
+    const ok = isAddressed({ focus, heard: turnHeard, now, followUntil });
+    if (!turnHeard.trim()) return ok; // judged again once the words are known
+    decided = ok;
+    if (ok) followUntil = Math.max(followUntil, now + FOLLOW_UP_MS);
+    else {
+      events.onIgnored?.();
+      session?.contextualUpdate?.(ROOM_HINT);
+    }
+    return ok;
+  };
   const audio = typeof AudioContext !== "undefined" ? new AudioContext({ latencyHint: "interactive" }) : null;
   void audio?.resume().catch(() => undefined); // inside the tap: allowed to start
   const releaseAudioSession = holdAudioSession();
@@ -175,6 +218,10 @@ export function startLiveConversation(options: {
     clearInterval(idleTimer);
     clearTimeout(connectTimer);
     clearTimeout(goodbyeTimer);
+    clearTimeout(lateTimer);
+    pendingLate = null;
+    orders.forEach((order) => order.abort());
+    orders.clear();
     chimes.forEach((stop) => stop());
     chimes.clear();
     speakerAudio?.stop(); speakerAudio = null;
@@ -198,10 +245,14 @@ export function startLiveConversation(options: {
   const tracked: LiveEvents = {
     ...events,
     onPhase(next) {
+      const before = phase;
       phase = next;
       speakerAudio?.listen(next === "listening");
+      // Right after Hamroh's answer the owner may go on without naming it.
+      if (before === "speaking" && next === "listening") followUntil = performance.now() + FOLLOW_UP_MS;
       events.onPhase(next);
       if (closing && next === "listening") finish("goodbye", null);
+      if (next === "listening") sayLateSoon();
     },
     onHeard(text) {
       // Talking again after "yo'q, rahmat" ("...aytgancha, yana bir narsa") keeps it open.
@@ -210,18 +261,40 @@ export function startLiveConversation(options: {
         closing = false;
         clearTimeout(goodbyeTimer);
       }
+      if (text.trim() && !turnHeard) decided = null; // a new turn: judged afresh
       if (text.trim() && !turnHeard && speakerAudio) { speakerEpoch++; speakerStatus = "uncertain"; }
+      // "To'xta" / "bekor qil": the owner drops the order that is still running (or waiting to be said).
+      if ((orders.size || pendingLate) && cancelsOrder(text) && isAddressed({ focus, heard: text, now: performance.now(), followUntil })) {
+        orders.forEach((order) => order.abort());
+        orders.clear();
+        pendingLate = null;
+        clearTimeout(lateTimer);
+      }
       if (text.trim()) void identify();
       if (text.trim()) turnHeard = text;
       events.onHeard(text);
     },
     onReply(text) {
+      if (decided === false) {
+        events.onReply(""); // an answer to the room is not shown
+        return;
+      }
       turnSaid = text;
       events.onReply(text);
     },
   };
 
   const turnDone = () => {
+    if (decided === null && turnHeard.trim()) addressed(); // words that arrived after the answer
+    if (decided === false) {
+      // The room talking: nothing is saved to the chat or memory, nothing closes the session.
+      turnHeard = "";
+      turnSaid = "";
+      turnUsedTool = false;
+      decided = null;
+      return;
+    }
+    decided = null;
     const heard = turnHeard.trim();
     const said = turnSaid.trim();
     const usedTool = turnUsedTool;
@@ -277,17 +350,78 @@ export function startLiveConversation(options: {
     });
   };
 
-  const tool = (sessionToken: string, name: string, args: Record<string, unknown>, signal: AbortSignal) =>
-    runTool(sessionToken, name, args, signal, true);
+  /**
+   * The model asks Hamroh. When the provider gives up on the call (someone in the room spoke,
+   * so it cancelled), the order still runs to the end and its result is said afterwards.
+   * Only the owner's own "to'xta / bekor qil" or the end of the session drops it.
+   */
+  const tool = (sessionToken: string, name: string, args: Record<string, unknown>, signal: AbortSignal): Promise<string> => {
+    if (!addressed()) return Promise.resolve(NOT_FOR_HAMROH);
+    const order = new AbortController();
+    orders.add(order);
+    holdMicrophone(1);
+    const work = runTool(sessionToken, name, args, signal, true, order.signal)
+      .catch(() => "Hamroh javob bera olmadi. Bajarildi dema; foydalanuvchiga qisqa ayt.")
+      .finally(() => orders.delete(order));
+    return new Promise<string>((resolve) => {
+      let answered = false;
+      const leave = () => {
+        if (answered) return;
+        answered = true;
+        holdMicrophone(-1);
+        resolve(order.signal.aborted ? ORDER_CANCELLED : ORDER_PENDING);
+        void work.then((output) => {
+          if (!order.signal.aborted) sayLate(sessionToken, output);
+        });
+      };
+      if (signal.aborted) leave();
+      else signal.addEventListener("abort", leave, { once: true });
+      void work.then((output) => {
+        signal.removeEventListener("abort", leave);
+        if (answered) return;
+        answered = true;
+        holdMicrophone(-1);
+        resolve(order.signal.aborted ? ORDER_CANCELLED : output);
+      });
+    });
+  };
 
-  /** `mark`: the call belongs to the current turn (the model called the tool itself). */
+  /** A finished order whose call the provider had dropped: said once Hamroh is listening again. */
+  const sayLate = (sessionToken: string, output: string) => {
+    if (ended || sessionToken !== token) return;
+    closing = false;
+    clearTimeout(goodbyeTimer);
+    pendingLate = latePrompt(output);
+    followUntil = Math.max(followUntil, performance.now() + 2 * FOLLOW_UP_MS);
+    sayLateSoon();
+  };
+
+  const sayLateSoon = () => {
+    clearTimeout(lateTimer);
+    if (!pendingLate || ended || phase !== "listening") return;
+    lateTimer = setTimeout(() => {
+      // Never over the owner: if they are talking, wait for the next quiet moment.
+      if (!pendingLate || ended || phase !== "listening" || turnHeard.trim()) return;
+      const text = pendingLate;
+      pendingLate = null;
+      sayText?.(text);
+    }, LATE_RESULT_DELAY_MS);
+  };
+
+  /**
+   * `mark`: the call belongs to the current turn (the model called the tool itself).
+   * `signal` is the provider's (it stops the chime); `keep`, when given, is what can cancel
+   * the request itself.
+   */
   const runTool = (
     sessionToken: string,
     name: string,
     args: Record<string, unknown>,
     signal: AbortSignal,
     mark: boolean,
+    keep?: AbortSignal,
   ) => {
+    const request = keep ?? signal;
     // "Ting-ting" while Hamroh works, so the wait does not sound like a dropped call.
     const stopChime = startThinkingChime(audio, voiceVolume);
     chimes.add(stopChime);
@@ -302,17 +436,17 @@ export function startLiveConversation(options: {
       try {
         const result = await api.realtimeTool(
           { token: sessionToken, name, arguments: args, conversation_id: conversationId, language: options.language },
-          signal,
+          request,
         );
-        if (result.ok && mark) turnUsedTool = true;
-        if (result.ok && !signal.aborted) {
+        if (result.ok && mark && !signal.aborted) turnUsedTool = true;
+        if (result.ok && !request.aborted) {
           events.onAgent?.(result.agent ?? null, Boolean(result.dispatched), result.output, result.citations ?? []);
         }
         follow(result.conversation_id);
         return result.output;
       } catch (error) {
         const message = error instanceof Error ? error.message : "unknown error";
-        if (!signal.aborted) events.onPersistenceError?.(saveErrorKind(error));
+        if (!request.aborted) events.onPersistenceError?.(saveErrorKind(error));
         return `Hamroh javob bera olmadi: ${message}. Bajarildi dema; foydalanuvchiga qisqa ayt.`;
       }
     }).finally(quiet);
@@ -338,6 +472,8 @@ export function startLiveConversation(options: {
       stream,
       audio,
       events: tracked,
+      focus,
+      addressed,
       firstText: options.firstText ?? null,
       tool,
       conversationId: () => conversationId,

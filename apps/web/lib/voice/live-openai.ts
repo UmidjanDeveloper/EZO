@@ -30,6 +30,8 @@ export function startOpenAILive(context: ProviderContext): ProviderSession {
   let heard = "";
   let reply = "";
   let replyItem = "";
+  /** The current answer is to words that were not for Hamroh (noisy-room mode): cancelled. */
+  let ignoring = false;
   const calls = new Set<string>();
   let toolAbort: AbortController | null = null;
 
@@ -99,6 +101,15 @@ export function startOpenAILive(context: ProviderContext): ProviderSession {
     if (["failed", "closed"].includes(pc.connectionState)) fail("dropped", pc.connectionState);
   };
 
+  /** The room was talking, not the owner: stop this answer and do not show it. */
+  const ignoreReply = () => {
+    if (ignoring) return;
+    ignoring = true;
+    if (responseActive) send({ type: "response.cancel" });
+    if (speaking) send({ type: "output_audio_buffer.clear" });
+    events.onReply("");
+  };
+
   const runTools = async (output: unknown[]) => {
     const pending = output.filter(
       (item): item is Json =>
@@ -143,6 +154,7 @@ export function startOpenAILive(context: ProviderContext): ProviderSession {
         turn += 1;
         toolAbort?.abort();
         speaking = false;
+        ignoring = false;
         heard = "";
         events.onLevel(0);
         events.onHeard("");
@@ -156,17 +168,22 @@ export function startOpenAILive(context: ProviderContext): ProviderSession {
       case "conversation.item.input_audio_transcription.delta": {
         const delta = asString(event.delta);
         if (delta) events.onHeard((heard += delta));
+        if (responseActive && !ignoring && !context.addressed()) ignoreReply();
         break;
       }
       case "conversation.item.input_audio_transcription.completed": {
         const text = asString(event.transcript);
         if (text !== null) events.onHeard((heard = text.trim()));
+        // The transcript often arrives after the answer started: judge the words again.
+        if (responseActive && !ignoring && !context.addressed()) ignoreReply();
         break;
       }
       case "response.created":
         responseActive = true;
+        if (!context.addressed()) ignoreReply();
         break;
       case "response.output_audio_transcript.delta": {
+        if (ignoring) break;
         const delta = asString(event.delta);
         const item = asString(event.item_id) ?? "";
         if (item !== replyItem) {
@@ -177,11 +194,16 @@ export function startOpenAILive(context: ProviderContext): ProviderSession {
         break;
       }
       case "response.output_audio_transcript.done": {
+        if (ignoring) break;
         const text = asString(event.transcript);
         if (text !== null) events.onReply((reply = text));
         break;
       }
       case "output_audio_buffer.started":
+        if (ignoring) {
+          send({ type: "output_audio_buffer.clear" });
+          break;
+        }
         speaking = true;
         events.onPhase("speaking");
         break;
@@ -193,6 +215,7 @@ export function startOpenAILive(context: ProviderContext): ProviderSession {
         break;
       case "response.done": {
         responseActive = false;
+        ignoring = false;
         const response = (event.response ?? {}) as Json;
         if (response.status === "failed") {
           fail("dropped", "response failed");

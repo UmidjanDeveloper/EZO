@@ -59,6 +59,8 @@ class RealtimeOpenAIOut(BaseModel):
 class RealtimeGeminiIn(BaseModel):
     conversation_id: uuid.UUID | None = None
     language: VoiceLanguage | None = None
+    # Busy-room mode: less sensitive to distant voices (see gemini_setup).
+    focus: bool = False
 
 
 class RealtimeGeminiOut(BaseModel):

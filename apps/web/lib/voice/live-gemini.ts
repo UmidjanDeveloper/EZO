@@ -32,6 +32,9 @@ import { voiceFromSamples, createMouthTracker } from "./mouth";
 /** Loudness (RMS) and number of 50 ms frames in a row that count as the user talking over Hamroh. */
 export const BARGE_IN_RMS = 0.06;
 export const BARGE_IN_FRAMES = 4;
+/** Noisy-room mode: only a louder, longer voice (the owner, close to the microphone) cuts in. */
+export const FOCUS_BARGE_IN_RMS = 0.12;
+export const FOCUS_BARGE_IN_FRAMES = 10;
 /** After Hamroh stops, the room echo dies down for this long before the microphone streams again. */
 const ECHO_TAIL_MS = 350;
 const RING_FRAMES = 8;
@@ -63,6 +66,8 @@ export function startGeminiLive(context: ProviderContext): ProviderSession {
   let reply = "";
   let replyDone = true;
   let sawModelAudio = false;
+  /** The current answer is to words that were not for Hamroh (noisy-room mode): dropped. */
+  let ignoring = false;
   let hybrid: HybridSpeech<AudioBuffer> | null = null;
   const playing = new Set<AudioBufferSourceNode>();
   const cancelled = new Set<string>();
@@ -189,6 +194,16 @@ export function startGeminiLive(context: ProviderContext): ProviderSession {
     if (responses.length) send(toolResponseMessage(responses));
   };
 
+  /** The room was talking, not the owner: this answer is not played or shown. */
+  const ignoreReply = () => {
+    if (ignoring) return;
+    ignoring = true;
+    dropModelAudio = true;
+    hybrid?.cancel();
+    silence();
+    events.onReply("");
+  };
+
   const newReplyIfDone = () => {
     if (!replyDone) return;
     replyDone = false;
@@ -196,6 +211,7 @@ export function startGeminiLive(context: ProviderContext): ProviderSession {
     sawModelAudio = false;
     hybrid?.begin();
     if (hybrid) events.onPhase("thinking");
+    if (!context.addressed()) ignoreReply();
   };
 
   const onEvent = (event: GeminiEvent) => {
@@ -204,10 +220,13 @@ export function startGeminiLive(context: ProviderContext): ProviderSession {
         if (event.text) {
           events.onHeard((heard += event.text));
           context.activity();
+          // The words can arrive after the answer started: judge them again.
+          if (!replyDone && !ignoring && !context.addressed()) ignoreReply();
         }
         break;
       case "said":
         newReplyIfDone();
+        if (ignoring) break;
         events.onReply((reply += event.text));
         hybrid?.append(event.text);
         break;
@@ -221,6 +240,7 @@ export function startGeminiLive(context: ProviderContext): ProviderSession {
       case "interrupted":
         // Gemini noticed the user too: its answer is over.
         dropModelAudio = false;
+        ignoring = false;
         replyDone = true;
         sawModelAudio = false;
         hybrid?.cancel();
@@ -232,10 +252,11 @@ export function startGeminiLive(context: ProviderContext): ProviderSession {
           fail("dropped", "Gemini returned audio without the transcript required for ElevenLabs.", false);
           break;
         }
-        hybrid?.finish();
+        if (!ignoring) hybrid?.finish();
         context.turnDone();
         replyDone = true;
         dropModelAudio = false;
+        ignoring = false;
         heard = "";
         if (!speakingNow()) events.onPhase(hybrid?.busy ? "thinking" : "listening");
         break;
@@ -267,8 +288,8 @@ export function startGeminiLive(context: ProviderContext): ProviderSession {
     // Half duplex while Hamroh speaks: only a sustained loud voice is the user cutting in.
     ring.push(samples);
     if (ring.length > RING_FRAMES) ring.shift();
-    loudFrames = rms > BARGE_IN_RMS ? loudFrames + 1 : 0;
-    if (loudFrames >= BARGE_IN_FRAMES) {
+    loudFrames = rms > (context.focus ? FOCUS_BARGE_IN_RMS : BARGE_IN_RMS) ? loudFrames + 1 : 0;
+    if (loudFrames >= (context.focus ? FOCUS_BARGE_IN_FRAMES : BARGE_IN_FRAMES)) {
       const recent = ring;
       ring = [];
       interrupt();
@@ -314,7 +335,7 @@ export function startGeminiLive(context: ProviderContext): ProviderSession {
   void (async () => {
     try {
       if (!audio) throw new Error("no audio");
-      const live = await api.realtimeGemini(context.language, abort.signal, context.conversationId?.() ?? null);
+      const live = await api.realtimeGemini(context.language, abort.signal, context.conversationId?.() ?? null, context.focus);
       if (closed) {
         void api.realtimeHangup(live.token).catch(() => undefined);
         return;

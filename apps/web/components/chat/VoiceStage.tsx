@@ -56,6 +56,13 @@ const storedVoiceLanguage = createStoredValue<VoiceLanguage | "">(
 /** Hamroh greets aloud when the voice stage opens (once per page load); the owner can turn it off. */
 const autoBrief = createStoredValue<"on" | "off">("hamroh-auto-brief", "off", (value): value is "on" | "off" => value === "on" || value === "off");
 // Off by default: the face keeps its mood unless the owner asks for the reserved, neutral face.
+/** Busy room (lib/voice/room.ts): Hamroh answers only words meant for it and keeps the owner's orders. */
+const noisyRoom = createStoredValue<"on" | "off">("hamroh-noisy-room", "on", (value): value is "on" | "off" => value === "on" || value === "off");
+const ROOM_TEXT = {
+  uz: { label: "Shovqinli xona: faqat menga javob ber", hint: "Atrofdagilarning gapiga javob bermaydi. Bir muddat jim qolgandan keyin «Hamroh» deb murojaat qiling.", ignored: "Menga aytdingizmi? «Hamroh» deb murojaat qiling." },
+  en: { label: "Busy room: answer only me", hint: "Does not answer people around you. After a pause, start with “Hamroh”.", ignored: "Was that for me? Start with “Hamroh”." },
+  ru: { label: "Шумное помещение: отвечать только мне", hint: "Не отвечает окружающим. После паузы обращайтесь «Хамрох».", ignored: "Это мне? Обратитесь «Хамрох»." },
+} as const;
 const professionalMode = createStoredValue<"on" | "off">("hamroh-professional", "off", (value): value is "on" | "off" => value === "on" || value === "off");
 const storedGreeting = createStoredValue<"on" | "off">("ezo-voice-greeting", "on", (value): value is "on" | "off" => value === "on" || value === "off");
 let greetedThisPage = false;
@@ -132,6 +139,12 @@ export function VoiceStage({
   const stopListeningRef = useRef<(() => void) | null>(null);
   const [avatar, setAvatar] = useState<EzoAvatar | null>(null);
   const professional = professionalMode.useValue() === "on";
+  const busyRoom = noisyRoom.useValue() === "on";
+  const roomText = ROOM_TEXT[uiLanguage];
+  // "Was that for me?": shown for a moment when Hamroh heard the room and stayed quiet.
+  const [roomHint, setRoomHint] = useState<string | null>(null);
+  const roomHintTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(roomHintTimer.current), []);
   const [privateMeeting,setPrivateMeeting] = useState(false);
   const auto = autoBrief.useValue();
   const [daily,setDaily] = useState(()=>!called && autoBrief.get()==="on");
@@ -422,6 +435,7 @@ export function VoiceStage({
         firstText,
         // Refs, not deps: a new conversation id must not restart a running live session.
         conversationId: conversationRef.current ?? null,
+        focus: noisyRoom.get() === "on",
         onConversation: (id) => { if (isCurrent()) followVoiceRef.current(id); },
         events: {
           onPhase: (next) => {
@@ -447,6 +461,12 @@ export function VoiceStage({
             setLiveSource({ output, citations });
           },
           onReply: (text) => isCurrent() && setLiveReply(text),
+          onIgnored: () => {
+            if (!isCurrent()) return;
+            setRoomHint(ROOM_TEXT[uiLanguage].ignored);
+            clearTimeout(roomHintTimer.current);
+            roomHintTimer.current = setTimeout(() => setRoomHint(null), 4_000);
+          },
           onSpeaker: (status, name) => {
             if (!isCurrent()) return;
             setNotice(status === "recognized"
@@ -785,6 +805,10 @@ export function VoiceStage({
         />
       </label>
       {handsFree.enabled ? null : <ClapRow clap={clap} />}
+        <label className="flex items-start justify-between gap-2 p-2 text-xs" title={roomText.hint}>
+          <span>{roomText.label}<span className="mt-0.5 block text-[11px] text-sky-100/60">{roomText.hint}</span></span>
+          <input type="checkbox" data-testid="voice-busy-room" checked={busyRoom} onChange={e=>noisyRoom.set(e.target.checked?"on":"off")} />
+        </label>
         <label className="flex items-center justify-between p-2 text-xs">
           {{uz:"Rasmiy rejim",en:"Professional mode",ru:"Деловой режим"}[uiLanguage]}
           <input type="checkbox" checked={professional} onChange={e=>professionalMode.set(e.target.checked?"on":"off")} />
@@ -889,7 +913,7 @@ export function VoiceStage({
         ) : null}
       </div>
 
-      <div hidden={daily || privateMeeting} className="pointer-events-none absolute bottom-10 right-[calc(50%+42px)] z-20 max-w-[23vw] max-md:bottom-20 max-md:right-3 max-md:max-w-[55vw] rounded bg-slate-950/75 px-2 py-1 text-right text-xs text-sky-100">{status}</div>
+      <div hidden={daily || privateMeeting} className="pointer-events-none absolute bottom-10 right-[calc(50%+42px)] z-20 max-w-[23vw] max-md:bottom-20 max-md:right-3 max-md:max-w-[55vw] rounded bg-slate-950/75 px-2 py-1 text-right text-xs text-sky-100">{roomHint ?? status}</div>
       {!privateMeeting && !daily && !meeting && !interp && caption && (hasDistrict || hasLaw) && (
         <button type="button" className="absolute bottom-[5.25rem] left-3 z-20 rounded-full border border-sky-200/40 bg-slate-950/90 px-3 py-2 text-xs text-sky-100"
           aria-pressed={pinned}
