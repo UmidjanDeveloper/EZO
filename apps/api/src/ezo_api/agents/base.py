@@ -80,6 +80,7 @@ class Gathered:
     """District warning drafts made this turn; shown as cards to review and send."""
     dispatches: list[dict[str, Any]] = field(default_factory=list)
     """Telegram dispatches (tasks, meeting notices) drafted, sent or summarised this turn."""
+    official_parts: list[SourceRef] = field(default_factory=list)
     verbatim: list[str] = field(default_factory=list)
     """Official text blocks shown under the answer exactly as the source publishes them
     (appended after the model's reply, so nothing rewrites a word or a comma)."""

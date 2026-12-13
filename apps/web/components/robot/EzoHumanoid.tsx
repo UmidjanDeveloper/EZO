@@ -18,6 +18,7 @@ interface EzoHumanoidProps {
   /** "bust": head and shoulders on the voice stage; "head": a compact face. */
   framing?: Framing;
   showAgents?: boolean;
+  view?: import("./presentation").View;
   daily?: (text:string)=>void;
   councilMode?: boolean;
   reply?: string;
@@ -47,7 +48,7 @@ interface EzoHumanoidProps {
  * (on the voice stage) the six agents' brains above its head, lit when that agent answers. The
  * voice controller drives it in chat and live talk.
  */
-export function EzoHumanoid({ daily, state, framing = "bust", showAgents = false, councilMode = false, reply = "", spoken, sourceAnswer, citations, activeAgent, mood, className, label, frame = false, followPointer = false, onPointerGaze, onAvatar }: EzoHumanoidProps) {
+export function EzoHumanoid({ view, daily, state, framing = "bust", showAgents = false, councilMode = false, reply = "", spoken, sourceAnswer, citations, activeAgent, mood, className, label, frame = false, followPointer = false, onPointerGaze, onAvatar }: EzoHumanoidProps) {
   const { m, language } = useI18n();
   const agentIndex = STAGE_AGENTS.findIndex(agent => agent.id === activeAgent);
   const agentRef = useRef(agentIndex);
@@ -242,7 +243,7 @@ export function EzoHumanoid({ daily, state, framing = "bust", showAgents = false
       {rig && !daily && <button type="button" aria-pressed={full} className="absolute left-4 top-24 z-20 rounded-xl border border-white/20 bg-slate-950/85 px-3 py-2 text-xs text-white" onClick={() => setFull(value => !value)}>
         {full ? {uz:"Kabinet",ru:"Кабинет",en:"Office"}[language] : {uz:"To‘liq tana",en:"Full body",ru:"В полный рост"}[language]}
       </button>}
-      {councilMode && activeAgent && <CouncilOverlay brains={showAgents && live} daily={daily} language={language} active={activeAgent} reply={reply} spoken={spoken} citations={citations} sourceAnswer={sourceAnswer} />}
+      {councilMode && activeAgent && <CouncilOverlay view={view} brains={showAgents && live} daily={daily} language={language} active={activeAgent} reply={reply} spoken={spoken} citations={citations} sourceAnswer={sourceAnswer} />}
     </div>
   );
 }

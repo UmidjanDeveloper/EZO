@@ -486,9 +486,13 @@ export function createApiClient(options: ApiClientOptions) {
       return request<{ enrolled: boolean; name: string }>("/api/voice/speaker", { method: "POST", body });
     },
     forgetSpeaker: () => request<void>("/api/voice/speaker", { method: "DELETE" }),
-    verifySpeaker: (audio: Blob) => {
+    verifySpeaker: (audio: Blob, meetingConsent = false) => {
       const body = new FormData(); body.append("file", audio, "sample.wav");
-      return request<{ status: "recognized" | "unknown" | "uncertain" | "not_enrolled"; name: string | null }>("/api/voice/speaker/verify", { method: "POST", body });
+      if (meetingConsent) {
+        body.append("meeting", "true");
+        body.append("consent", "true");
+      }
+      return request<{ guest_sample?: number[]; threshold?: number; status: "recognized" | "unknown" | "uncertain" | "not_enrolled"; name: string | null }>("/api/voice/speaker/verify", { method: "POST", body });
     },
     voiceStatus: () => request<VoiceStatus>("/api/voice/status"),
     /** Live voice (OpenAI Realtime): send the WebRTC offer, get the answer. */

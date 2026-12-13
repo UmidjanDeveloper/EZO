@@ -400,6 +400,17 @@ async def test_voice_profile_requires_consent_and_can_be_revoked(live, monkeypat
     assert (await client.get("/api/voice/speaker")).json()["enrolled"] is True
     matched = await client.post("/api/voice/speaker/verify", files=files)
     assert matched.json() == {"status": "recognized", "name": "Umidjon"}
+    path = "/api/voice/speaker/verify"
+    assert (await client.post(path, files=files, data={"meeting": "true"})).status_code == 422
+    flags = {"meeting": "true", "consent": "true"}
+    owner = await client.post(path, files=files, data=flags)
+    assert owner.json() == matched.json()
+    guest = [0.0, 1.0] + [0.0] * 254
+    monkeypatch.setattr(speakers, "embed", lambda _: guest)
+    sample = await client.post(path, files=files, data=flags)
+    assert sample.headers["cache-control"] == "no-store"
+    assert sample.json()["guest_sample"] == guest
+    assert "guest_sample" not in (await client.post(path, files=files)).json()
     assert (await client.delete("/api/voice/speaker")).status_code == 204
     assert (await client.get("/api/voice/speaker")).json()["enrolled"] is False
     assert (await client.post("/api/voice/speaker/verify", files=files)).json()["name"] is None

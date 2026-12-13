@@ -1,6 +1,9 @@
 import type { SourceCitation } from "@ezo/shared";
 
-export type StageCitation = Pick<SourceCitation, "url" | "title" | "excerpt" | "location" | "heading">;
+export type StageCitation = Pick<
+  SourceCitation,
+  "official_part" | "url" | "title" | "excerpt" | "location" | "heading"
+>;
 export type Article = { heading: string; text: string; url: string; title: string };
 
 function lexLink(value: string | null) {
@@ -29,28 +32,40 @@ export function articleNumbers(text: string) {
   ].map((m) => m[1] || m[2]);
 }
 
-// Prefer the verbatim blocks produced by legal_research. A model's spoken
-// paraphrase must never become the text attributed to a specific article.
+export function clauseNumbers(text: string) {
+  return [
+    ...text.matchAll(
+      /(?:^|[^\d])(\d+(?:\.\d+)?)\s*[-–‑]?\s*(?:band|банд)|(?:пункт[аеу]?|clause)\s+(\d+(?:\.\d+)?)/giu,
+    ),
+  ].map((m) => m[1] || m[2]);
+}
+
+// Model text can select a source, but can never supply the quotation.
 export function articlesFor(answer: string, citations: StageCitation[]): Article[] {
   const result: Article[] = [];
-  const blocks = /\*\*([^\n]+)\*\*[^\n]*\n+(`{3,})lexuz\r?\n([\s\S]*?)\r?\n\2\r?\n\s*[^\n:]*:\s*(https:\/\/[^\s]+)/gi;
-  for (const match of answer.matchAll(blocks)) {
-    const url = lexLink(match[4]);
-    const number = articleNumbers(match[1]).at(-1);
-    if (url && number && !citations.some((c) => lexLink(c.url) && c.excerpt) && match[3].trim())
-      result.push({ url, title: match[1].split(" — ")[0], heading: number + "-modda", text: match[3] });
-  }
-  if (result.length) return result;
+  const official = citations.filter((c) => c.official_part);
+  const fromConnector = official.length > 0;
   const requested = articleNumbers(answer);
-  for (const citation of citations) {
+  const clauses = clauseNumbers(answer);
+  for (const citation of fromConnector ? official : citations) {
     const url = lexLink(citation.url);
     if (!url || !citation.excerpt) continue;
-    const numbers = new Set(articleNumbers([citation.heading, citation.location, citation.excerpt].join(" ")));
-    if (numbers.size !== 1) continue;
-    const [number] = numbers;
-    if (requested.length && !requested.includes(number)) continue;
-    if (!result.some((r) => r.url === url && r.heading === number + "-modda" && r.text === citation.excerpt))
-      result.push({ url, title: citation.title, heading: number + "-modda", text: citation.excerpt });
+    const label = fromConnector
+      ? (citation.heading ?? "")
+      : [citation.heading, citation.location, citation.excerpt].join(" ");
+    const articles = new Set(articleNumbers(label));
+    const bands = new Set(clauseNumbers(label));
+    if (articles.size + bands.size !== 1) continue;
+    const [number] = articles.size ? articles : bands;
+    if (
+      !fromConnector &&
+      (requested.length || clauses.length) &&
+      !(articles.size ? requested : clauses).includes(number)
+    )
+      continue;
+    const heading = number + (articles.size ? "-modda" : "-band");
+    if (!result.some((r) => r.url === url && r.heading === heading && r.text === citation.excerpt))
+      result.push({ url, title: citation.title, heading, text: citation.excerpt });
   }
   return result;
 }

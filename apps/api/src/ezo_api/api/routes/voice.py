@@ -45,6 +45,7 @@ from ezo_api.schemas.voice import (
     VoiceAttemptOut,
     VoiceStatusOut,
 )
+from ezo_api.security.audit import audit
 from ezo_api.translation.translit import detect_script, to_latin
 from ezo_api.voice.audio import sniff_audio
 from ezo_api.voice.realtime import TOOL_NAME, RealtimeError, SessionClaims, instructions
@@ -612,6 +613,7 @@ async def enroll_speaker(
             "consented_at": utcnow().isoformat(),
         },
     }
+    audit(session, current.id, "voice.enroll", "user", current.id)
     await session.commit()
     return {"enrolled": True, "name": name.strip()}
 
@@ -623,22 +625,44 @@ async def forget_speaker(current: CurrentUser, session: SessionDep) -> Response:
     prefs = dict(current.preferences or {})
     prefs.pop(speakers.PROFILE_KEY, None)
     current.preferences = prefs
+    audit(session, current.id, "voice.forget", "user", current.id)
     await session.commit()
     return Response(status_code=204)
 
 
 @router.post("/speaker/verify", dependencies=[Depends(rate_limit("chat"))])
 async def verify_speaker(
+    response: Response,
+    session: SessionDep,
     services: ServicesDep,
     current: CurrentUser,
     file: Annotated[UploadFile, File()],
+    meeting: bool = Form(False),
+    consent: bool = Form(False),
 ) -> dict[str, object]:
     from ezo_api.voice import speakers
 
+    if meeting and not consent:
+        raise HTTPException(
+            422, detail={"code": "consent_required", "message": "Participant consent is required."}
+        )
+    response.headers["Cache-Control"] = "no-store"
     profile = (current.preferences or {}).get(speakers.PROFILE_KEY) or {}
-    if profile.get("model") != speakers.MODEL:
+    enrolled = profile.get("model") == speakers.MODEL
+    if not enrolled and not meeting:
         return {"status": "not_enrolled", "name": None}
     vector = await _speaker_embedding(file, services)
+    if meeting:
+        audit(session, current.id, "voice.meeting_compare", "user", current.id)
+        await session.commit()
+    # Only the submitted guest sample can be returned, never the account template.
+    if not enrolled:
+        return {
+            "status": "unknown",
+            "name": None,
+            "guest_sample": vector,
+            "threshold": services.settings.speaker_threshold,
+        }
     try:
         status = speakers.compare(
             profile.get("embedding"), vector, services.settings.speaker_threshold
@@ -647,4 +671,11 @@ async def verify_speaker(
         raise HTTPException(
             409, detail={"code": "speaker_profile", "message": "Re-enroll your voice profile."}
         ) from exc
+    if meeting and status == "unknown":
+        return {
+            "status": status,
+            "name": None,
+            "guest_sample": vector,
+            "threshold": services.settings.speaker_threshold,
+        }
     return {"status": status, "name": profile["name"] if status == "recognized" else None}

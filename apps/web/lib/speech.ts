@@ -68,7 +68,7 @@ export interface ListenHandlers {
   /** The recording ended and the words are being recognised (server listener only). */
   onRecognizing?: () => void;
   /** `speechSeconds` is the measured speaking time when the listener can measure it. */
-  verifySpeaker?: boolean;
+  meetingSpeaker?: (sample: number[], threshold: number) => string | undefined;
   onFinal: (text: string, info?: { speaker?: string; speechSeconds?: number | null; language?: LanguageCode | null }) => void;
   /** Called once when listening stops for any reason (after onFinal, if any). */
   onEnd: (error: string | null) => void;
