@@ -16,6 +16,8 @@ from datetime import date, timedelta
 from typing import Any
 
 from sqlalchemy import select
+from sqlalchemy.dialects.postgresql import insert as pg_insert
+from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -54,12 +56,19 @@ class CheckResult:
 
 
 async def watch_for(db: AsyncSession, user_id: uuid.UUID) -> DecisionWatch:
-    watch = await db.scalar(select(DecisionWatch).where(DecisionWatch.user_id == user_id))
-    if watch is None:
-        watch = DecisionWatch(user_id=user_id, enabled=True, region="", keywords="", min_score=4)
-        db.add(watch)
-        await db.flush()
-    return watch
+    query = select(DecisionWatch).where(DecisionWatch.user_id == user_id)
+    watch = await db.scalar(query)
+    if watch is not None:
+        return watch
+    # The agenda, legal dashboard and a first settings save can all arrive together.
+    # Respect an existing row, including any settings another request just saved.
+    create = pg_insert if db.get_bind().dialect.name == "postgresql" else sqlite_insert
+    await db.execute(
+        create(DecisionWatch)
+        .values(user_id=user_id, enabled=True, region="", keywords="", min_score=4)
+        .on_conflict_do_nothing(index_elements=[DecisionWatch.user_id])
+    )
+    return (await db.scalars(query)).one()
 
 
 async def fetch_feed(services: Any) -> list[FeedItem]:

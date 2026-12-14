@@ -51,7 +51,7 @@ function Report({ day, close }: { day: string; close: () => void }) {
   const counts = data.counts;
   const law = data.laws?.[0];
   return (
-    <aside role="status" className="flex shrink-0 items-start gap-3 border-b border-line bg-panel px-4 py-3 text-sm">
+    <aside aria-label={t.brief.title} aria-live="polite" className="flex shrink-0 items-start gap-3 border-b border-line bg-panel px-4 py-3 text-sm">
       <div className="min-w-0 flex-1">
         <strong>
           {{ uz: "Assalomu alaykum", ru: "Доброе утро", en: "Good morning" }[language]} · {day}

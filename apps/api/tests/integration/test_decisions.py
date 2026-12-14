@@ -259,3 +259,17 @@ async def test_asking_for_lexuz_news_reads_the_feed(
     system = fake_anthropic.requests[-1].system or ""
     assert "Qaror PQ-500 (03.12.2026): Mahallalarda aholi bandligini" in system
     assert "https://lex.uz/docs/9000001" in system
+
+
+async def test_first_brief_and_decision_reads_preserve_concurrent_settings(watch: Watch) -> None:
+    import asyncio
+
+    api = watch.client
+    assert (await api.get("/api/me")).status_code == 200
+    responses = await asyncio.gather(
+        api.get("/api/decisions?important=true&status=new"),
+        api.get("/api/decisions?status=analysed"),
+        api.put("/api/decisions/watch", json={"region": "Xatirchi", "keywords": "bandlik"}),
+    )
+    assert all(response.status_code == 200 for response in responses)
+    assert (await api.get("/api/decisions")).json()["watch"]["region"] == "Xatirchi"
