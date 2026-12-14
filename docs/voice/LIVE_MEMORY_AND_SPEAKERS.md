@@ -46,7 +46,15 @@ modified authenticated client. API authorization still depends on the signed-in 
 
 ## Enable locally
 
-Baseline installations keep speaker matching **off** and do not install PyTorch.
+The bundled CPU encoder runs locally with NumPy. Model availability defaults to enabled.
+An explicit EZO_SPEAKER_RECOGNITION=false keeps it disabled. Owner enrollment requires consent.
+In meeting mode the operator must confirm participant consent. Guest vectors are held
+only in the active browser session and discarded on exit. Speaker labels are estimates.
+Review names before saving minutes. Use single-speaker turns of 3–16 seconds.
+Do not use speaker matches to grant access or authorize actions.
+
+## Optional PyTorch backend
+
 The CPU path was smoke-tested in a separate Python 3.12 environment:
 
 ```bash
