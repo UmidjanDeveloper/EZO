@@ -198,3 +198,15 @@ def test_meeting_dates_are_resolved_from_draft_date_without_guessing() -> None:
     assert resolve("28.02.2027", day) == (date(2027, 2, 28), "")
     for value in ["soat 11:00", "bugun yoki ertaga", "31.02.2027", "bugun 25:00"]:
         assert resolve(value, day) is None
+
+
+async def test_activity_excludes_event_payloads_and_private_data(client: AsyncClient) -> None:
+    response = await client.post("/api/chancery/tasks", json={"title": "Do not expose this task"})
+    assert response.status_code == 201
+    report = await client.get("/api/chancery/activity")
+    assert report.status_code == 200
+    assert "no-store" in report.headers["cache-control"]
+    assert "Do not expose" not in report.text
+    assert report.json()["managed_totp"] is False
+    assert any(e["action"] == "chancery.task_create" for e in report.json()["events"])
+    assert all(set(e) == {"action", "at"} for e in report.json()["events"])

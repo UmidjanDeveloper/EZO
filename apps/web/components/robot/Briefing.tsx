@@ -1,3 +1,4 @@
+import { Activity } from "./Activity";
 import { useCallback, useState } from "react";
 import { changes, rates, findProject, type View } from "./presentation";
 import { RiskTask } from "./RiskTask";
@@ -342,6 +343,7 @@ export function Briefing({ map, read, t, view }: Props) {
               </section>
             )))}
       <Correction t={t} />
+      <Activity t={t} />
     </div>
   );
 }

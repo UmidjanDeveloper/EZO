@@ -7,7 +7,7 @@ import uuid
 from datetime import date
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 
@@ -379,4 +379,32 @@ async def brief_totals(
         "previous": counts[2],
         "current": counts[3],
         "appeals": appeals,
+    }
+
+
+@router.get("/activity")
+async def my_activity(
+    user: CurrentUser, session: SessionDep, services: ServicesDep, response: Response
+) -> dict[str, Any]:
+    """Only the current account's event types and timestamps, with no message bodies."""
+    from ezo_api.db.models import AuditLog
+    from ezo_api.memory.consent import memory_policy
+    from ezo_api.voice import speakers
+
+    response.headers["Cache-Control"] = "private, no-store"
+    settings = services.settings
+    rows = await session.execute(
+        select(AuditLog.action, AuditLog.created_at)
+        .where(AuditLog.user_id == user.id)
+        .order_by(AuditLog.created_at.desc())
+        .limit(20)
+    )
+    memory = memory_policy(user.preferences)
+    return {
+        "managed_totp": settings.auth_mode == "token"
+        and user.email.strip().lower() in settings.totp_keys,
+        "capture": memory.capture,
+        "recall": memory.recall,
+        "speaker": settings.speaker_recognition and speakers.available(),
+        "events": [{"action": action, "at": at.isoformat()} for action, at in rows],
     }
