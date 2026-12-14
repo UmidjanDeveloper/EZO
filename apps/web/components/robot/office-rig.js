@@ -1,4 +1,5 @@
 import * as T from "three";
+import { stepPose } from "./stride";
 import { createBrains, drawBrains } from "./brain-layer";
 
 // Rings describe the silhouette and depth of each armour plate. The front UVs
@@ -54,8 +55,9 @@ function flag(texture) {
   }
   function wave(t) {
     rest.forEach(([x, y, u, v], i) => {
-      const phase = 8 * u - 4 * v - t * 1.55;
-      const edge = Math.sin(Math.PI * u) * v;
+      const gust = 0.65 + 0.24 * Math.sin(t * .57 - v) + 0.11 * Math.cos(t * 1.12);
+      const phase = 8 * u - 4 * v - t * 1.55 + .44 * Math.sin(t * .75 + u);
+      const edge = Math.sin(Math.PI * u) * v * gust;
       const dz = 22 * edge * Math.sin(phase) + 6 * edge * Math.cos(phase * 1.7);
       position.setXYZ(i, x + dz * 0.31, -y + dz * 0.09, dz);
       const light = 1 + 0.13 * edge * Math.cos(phase);
@@ -343,7 +345,9 @@ export async function createOfficeRig(canvas, signal, options = {}) {
     ellipsoid(hip, steel, side * 74, -174, 58, 13, 90, 8);
     ellipsoid(hip, blue, side * 74, -174, 66, 4, 70, 4);
     const knee = node(hip, 0, -385, 0);
-    legs.push({ hip, knee, side });
+    const ankle = node(knee, 0, -389, 0);
+    hip.rotation.order = "ZXY";
+    legs.push({ hip, knee, ankle, side });
     ellipsoid(knee, steel, 0, 0, 0, 83, 93, 88);
     ellipsoid(knee, ceramic, 0, -8, 71, 72, 74, 38);
     ellipsoid(knee, blue, 0, -25, 108, 39, 4, 5);
@@ -390,8 +394,8 @@ export async function createOfficeRig(canvas, signal, options = {}) {
     ellipsoid(knee, steel, 0, -193, 84, 32, 104, 9);
     ellipsoid(knee, blue, 0, -193, 93, 4, 76, 4);
     ellipsoid(knee, steel, 0, -389, 0, 70, 71, 67);
-    ellipsoid(knee, ceramic, 0, -446, 67, 104, 61, 157);
-    ellipsoid(knee, steel, 0, -483, 67, 106, 26, 158);
+    ellipsoid(ankle, ceramic, 0, -57, 67, 104, 61, 157);
+    ellipsoid(ankle, steel, 0, -94, 67, 106, 26, 158);
   }
   const waist = node(robot, 0, -230, 0);
   shell(
@@ -552,6 +556,11 @@ export async function createOfficeRig(canvas, signal, options = {}) {
   });
   const shadow = add(studio, new T.Mesh(new T.PlaneGeometry(720, 670), contact), 846, -1836, 40);
   shadow.rotation.x = -Math.PI / 2;
+  for (const leg of legs) {
+    leg.contact = add(studio, new T.Mesh(new T.PlaneGeometry(300, 425), contact.clone()));
+    leg.contact.rotation.x = -Math.PI / 2;
+  }
+  const footPosition = new T.Vector3();
   // The stage wrapper holds the evidence panels next to the image layer that holds the canvas.
   const host = canvas.closest("[data-hamroh-stage]") ?? canvas.parentElement;
   let lastWidth = 0,
@@ -572,12 +581,13 @@ export async function createOfficeRig(canvas, signal, options = {}) {
     const ease = reduced ? 1 : 1 - Math.exp(-elapsed * 6);
     speech += ((reduced ? 0 : Math.min(1,p.jaw*2.5)) - speech)*(1-Math.exp(-elapsed*5));
     if (presenting && !lastPresentation) entrance = lastFull ? 1 : 0;
-    entrance = reduced || !presenting ? 1 : Math.min(1, entrance + elapsed / 1.65);
+    entrance = reduced || !presenting ? 1 : Math.min(1, entrance + elapsed / 2.05);
     const reveal = T.MathUtils.smoothstep(entrance,0.06,0.62);
     const lift = 1 - T.MathUtils.smoothstep(entrance, 0.12, 0.54);
-    const walk = T.MathUtils.smoothstep(entrance, 0.28, 1);
+    const walk = T.MathUtils.smoothstep(entrance, 0.40, 1);
     const swing = Math.sin(walk * Math.PI * 2);
-    robot.position.set(846 + 180 * (1 - walk)*reveal, -600 - 155 * lift*reveal + 11 * Math.abs(swing), -210 * (1 - walk));
+    const bodyY = -625 - 18 * Math.sin(Math.PI * walk) ** 2 - 140 * lift;
+    robot.position.set(846 + 112 * (1 - walk) * reveal, T.MathUtils.lerp(-600, bodyY, reveal), -225 * (1 - walk));
     shadow.position.set(robot.position.x, -1836, robot.position.z + 40);
     gesture += ((presenting ? T.MathUtils.smoothstep(entrance, 0.54, 0.92) : 0) - gesture) * ease;
     const beam = panel?.querySelector("svg[data-ray]");
@@ -632,17 +642,23 @@ export async function createOfficeRig(canvas, signal, options = {}) {
       reflection.uniforms.offset.value=p.x*.023;
     }
     waist.visible = floor.visible = rim.visible = full;
-    for (const { hip, knee, side } of legs) {
-      hip.visible = full;
-      const bend = Math.max(0, swing * side);
-      hip.rotation.x = -0.78 * lift - 0.29 * swing * side - 0.22 * bend;
-      hip.rotation.z = 0.11 * swing;
-      knee.rotation.x = 1.38 * lift + 0.48 * bend;
-    }
     chest.rotation.x = 0.15 * lift*reveal;
     chest.rotation.y = 0.045 * swing;
+    chest.rotation.z = -0.023 * swing;
     turn += ((presenting ? 0.16 : full ? Number(canvas.dataset.turn || 0) : 0) - turn) * ease;
     robot.rotation.y = turn - 0.38 * (1 - walk)*reveal;
+    for (const { hip, knee, ankle, side, contact: footShadow } of legs) {
+      hip.visible = full;
+      if (!full) continue;
+      const pose = stepPose(walk, side, presenting ? robot.rotation.y : 0, bodyY);
+      hip.rotation.x = T.MathUtils.lerp(pose.hip, -0.92, lift);
+      hip.rotation.z = pose.roll;
+      knee.rotation.x = T.MathUtils.lerp(pose.knee, 1.52, lift);
+      ankle.quaternion.copy(hip.quaternion).multiply(knee.quaternion).invert();
+      ankle.getWorldPosition(footPosition);
+      footShadow.position.set(footPosition.x, -1835, footPosition.z + 58);
+      footShadow.scale.setScalar(1 - pose.lift / 180);
+    }
     const nod = p.attention * 0.037 * Math.sin(t * 3.25) + p.jaw * 0.026;
     const emphasis = Math.sin(t * 2.6) * 0.024 * p.jaw;
     chest.position.y = Math.sin(t * 1.65) * 1.25;

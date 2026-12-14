@@ -286,7 +286,9 @@ async def sync(
         body = json.loads(page.data.decode("utf-8"))
         if source.get("format") == platform.FORMAT:
             # A connected platform's statistics: kept as they are, nobody's plan changes.
-            project_row.snapshot = platform.parse_snapshot(body)
+            project_row.snapshot = platform.dated_snapshot(
+                body, project_row.snapshot, today(settings).isoformat()
+            )
             project_row.last_sync_at = utcnow()
             project_row.last_sync_error = None
             return ApplyResult()

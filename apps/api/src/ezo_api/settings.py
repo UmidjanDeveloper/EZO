@@ -216,7 +216,7 @@ class Settings(BaseSettings):
     )
 
     # Opt-in CPU speaker comparison. Never an authentication factor.
-    speaker_recognition: bool = Field(default=False, alias="EZO_SPEAKER_RECOGNITION")
+    speaker_recognition: bool = Field(default=True, alias="EZO_SPEAKER_RECOGNITION")
     speaker_threshold: float = Field(default=0.80, ge=0.65, le=0.99, alias="EZO_SPEAKER_THRESHOLD")
 
     # Research tools.

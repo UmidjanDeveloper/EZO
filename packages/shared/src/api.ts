@@ -184,7 +184,8 @@ export function createApiClient(options: ApiClientOptions) {
     updateAppeal: (id: string, body: { status?: Appeal["status"]; due_on?: string; assignee?: string }) =>
       request<Appeal>(`/api/chancery/appeals/${id}`, { method: "PATCH", ...json(body) }),
     govTasks: () => request<GovTask[]>("/api/chancery/tasks"),
-    briefTotals: () => request<{day:string;overdue:number;due:number;previous:number;current:number;appeals:number}>("/api/chancery/brief"),
+    myActivity: () => request<{managed_totp:boolean;capture:boolean;recall:boolean;speaker:boolean;events:{action:string;at:string}[]}>("/api/chancery/activity"),
+    briefTotals: () => request<{day:string;agenda?:{id:string;title:string;place:string;time:string}[];overdue:number;due:number;previous:number;current:number;appeals:number}>("/api/chancery/brief"),
     draftTaskNotice: (id: string) => request<DistrictNotice>(`/api/chancery/tasks/${id}/notice`, {method:"POST"}),
     createGovTask: (body: { title: string; assignee?: string; due_on?: string | null }) =>
       request<GovTask>("/api/chancery/tasks", { method: "POST", ...json(body) }),
@@ -310,6 +311,8 @@ export function createApiClient(options: ApiClientOptions) {
     /** A Word report with charts: one project, or every active project without an id. */
     districtReport: (id?: string) =>
       fetchFile(id ? `/api/district/projects/${id}/report` : "/api/district/report"),
+    importAreaRates: (id:string,body:{source:string;observed_on:string;areas:{name:string;percent:number}[];confirmed:true}) =>
+      request<{rows:number}>(`/api/district/projects/${id}/unemployment`,{method:"POST",...json(body)}),
     districtProject: (id: string) =>
       request<{ project: DistrictProject; summary: DistrictSummary; people: DistrictPerson[]; snapshot?: DistrictSnapshot | null }>(
         `/api/district/projects/${id}`,

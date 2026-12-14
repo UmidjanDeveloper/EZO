@@ -52,7 +52,13 @@ async def compose(
     on = on or district.today(settings)
     previous = previous or {}
     values: dict[str, dict[str, float]] = {}
+    from ezo_api.chancery.agenda import agenda
+
     blocks: list[str] = []
+    notices = await agenda(db, space, on, settings.timezone)
+    if notices:
+        blocks.append(f"Bugungi yuborilgan taklifnomalar bo‘yicha yig‘ilishlar · {len(notices)}")
+        blocks.extend(f"• {n['time']} {n['title']}" for n in notices[:5])
     failed: list[str] = []
     for row in await district.projects(db, space):
         if row.status != "active":
@@ -67,7 +73,7 @@ async def compose(
         lines = [f"▪ {row.name}"]
         before = previous.get(str(row.id), {})
         snapshot = row.snapshot or {}
-        if (row.source or {}).get("format") == "platform":
+        if snapshot or (row.source or {}).get("format") == "platform":
             kept: dict[str, float] = {}
             for item in (snapshot.get("indicators") or [])[:INDICATORS]:
                 value = float(item.get("value") or 0)

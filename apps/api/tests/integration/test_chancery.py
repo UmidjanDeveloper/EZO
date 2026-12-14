@@ -187,3 +187,26 @@ async def test_brief_counts_open_and_completed_separately(client: AsyncClient) -
     await client.patch("/api/chancery/tasks/" + task["id"], json={"status": "done"})
     totals = (await client.get("/api/chancery/brief")).json()
     assert totals["due"] == 0 and totals["current"] == 1
+
+
+def test_meeting_dates_are_resolved_from_draft_date_without_guessing() -> None:
+    from ezo_api.chancery.agenda import resolve
+
+    day = date(2026, 12, 31)
+    assert resolve("Ertaga soat 9:30 da", day) == (date(2027, 1, 1), "09:30")
+    assert resolve("2027-01-01 11:00", day) == (date(2027, 1, 1), "11:00")
+    assert resolve("28.02.2027", day) == (date(2027, 2, 28), "")
+    for value in ["soat 11:00", "bugun yoki ertaga", "31.02.2027", "bugun 25:00"]:
+        assert resolve(value, day) is None
+
+
+async def test_activity_excludes_event_payloads_and_private_data(client: AsyncClient) -> None:
+    response = await client.post("/api/chancery/tasks", json={"title": "Do not expose this task"})
+    assert response.status_code == 201
+    report = await client.get("/api/chancery/activity")
+    assert report.status_code == 200
+    assert "no-store" in report.headers["cache-control"]
+    assert "Do not expose" not in report.text
+    assert report.json()["managed_totp"] is False
+    assert any(e["action"] == "chancery.task_create" for e in report.json()["events"])
+    assert all(set(e) == {"action", "at"} for e in report.json()["events"])

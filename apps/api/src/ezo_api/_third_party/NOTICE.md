@@ -32,3 +32,12 @@ Runtime copies of these notices are shipped under `ezo_api/_third_party/` so
 API-only Docker builds and installed wheels preserve attribution. Source mirrors
 are checked by `tests/unit/test_runtime_notices.py`; wheel/image presence is
 verified separately. This does not replace transitive wheel/system notices.
+
+## Resemblyzer 0.1.4 · Corentin Jemine
+
+[Upstream project](https://github.com/resemble-ai/Resemblyzer) · [Apache 2.0](RESEMBLYZER_LICENSE.txt).
+The bundled voice/encoder.npz is a modified inference-only conversion of
+resemblyzer/pretrained.pt in the official PyPI 0.1.4 wheel
+(SHA256 8f12eb2f1a9982d32e8db7856de754709b59c93a77bcf0ff536584b619a9dd1f).
+Only contiguous linear and LSTM weights and biases are retained in float16.
+The NumPy inference path uses energy gating in place of WebRTC VAD.

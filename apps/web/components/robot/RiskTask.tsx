@@ -5,7 +5,29 @@ import { Reminder } from "./BriefActions";
 import type { CouncilText } from "./council-text";
 import { localDate } from "./brief";
 
-export function RiskTask({ project, person, t }: { project: string; person: DistrictPerson; t: CouncilText }) {
+export function RiskTask({ project, people, t }: { project: string; people: DistrictPerson[]; t: CouncilText }) {
+  const [selected, setSelected] = useState(people[0].member_id);
+  const person = people.find((p) => p.member_id === selected) ?? people[0];
+  return (
+    <>
+      <select
+        value={person.member_id}
+        onChange={(e) => setSelected(e.target.value)}
+        aria-label={
+          t.locale === "uz-UZ" ? "Mas’ulni tanlash" : t.locale === "ru-RU" ? "Ответственный" : "Select assignee"
+        }
+      >
+        {people.map((p) => (
+          <option key={p.member_id} value={p.member_id}>
+            {p.area} · {p.name}
+          </option>
+        ))}
+      </select>
+      <Draft key={person.member_id} person={person} project={project} t={t} />
+    </>
+  );
+}
+function Draft({ project, person, t }: { project: string; person: DistrictPerson; t: CouncilText }) {
   const uz = t.locale === "uz-UZ",
     ru = t.locale === "ru-RU";
   const action = uz

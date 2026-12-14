@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { presentationFor, rates, findProject } from "./presentation";
+import { presentationFor, rates, findProject, changes } from "./presentation";
 import type { DistrictSnapshot, DistrictProject } from "@ezo/shared";
 it.each([
   ["Qaysi mahallalarda ishsizlik yuqori?", "unemployment"],
@@ -30,4 +30,24 @@ it("does not select an unrelated or ambiguous project", () => {
   const p = { id: "1", name: "Budjet" } as DistrictProject;
   expect(findProject("budget", [p, p])).toBeUndefined();
   expect(findProject("unemployment", [p])).toBeUndefined();
+});
+
+it("compares only named matching areas on distinct observation days", () => {
+  const table = (n: number) => [{ name: "MFY", columns: ["Mahalla", "Ishsizlik, %"], rows: [["Mustaqillik", n]] }];
+  const snapshot = {
+    format: "platform",
+    title: "Bandlik",
+    source: "test",
+    time: "",
+    indicators: [],
+    pages: {},
+    tables: table(4.7),
+    observed_on: "2026-12-12",
+    previous: { time: "", indicators: [], tables: table(5.2), observed_on: "2026-12-11" },
+  } as DistrictSnapshot;
+  expect(changes(snapshot)).toEqual([{ name: "Mustaqillik", delta: -0.5, percent: 4.7 }]);
+  expect(changes({ ...snapshot, observed_on: "2026-12-11" })).toEqual([]);
+  expect(findProject("unemployment", [{ id: "1", name: "Bandlik", has_unemployment: true } as DistrictProject])).toBe(
+    "1",
+  );
 });

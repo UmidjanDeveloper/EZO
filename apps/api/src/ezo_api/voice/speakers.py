@@ -27,7 +27,9 @@ class SpeakerError(Exception):
 
 
 def available() -> bool:
-    return importlib.util.find_spec("resemblyzer") is not None
+    from .portable import WEIGHTS
+
+    return WEIGHTS.is_file() or importlib.util.find_spec("resemblyzer") is not None
 
 
 def decode_wav(data: bytes) -> np.ndarray[Any, Any]:
@@ -69,6 +71,13 @@ def embed(data: bytes) -> list[float]:
     if not _LOCK.acquire(blocking=False):
         raise SpeakerError("Voice encoder is busy. Try again shortly.")
     try:
+        if importlib.util.find_spec("resemblyzer") is None:
+            from .portable import encode
+
+            try:
+                return unit_vector(encode(samples))
+            except ValueError as exc:
+                raise SpeakerError("Cannot compare this sample.") from exc
         lib = importlib.import_module("resemblyzer")
         if _ENCODER is None:
             _ENCODER = lib.VoiceEncoder(device="cpu", verbose=False)

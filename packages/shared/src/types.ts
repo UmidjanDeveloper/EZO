@@ -934,17 +934,20 @@ export interface DistrictProject {
   last_sync_error: string | null;
   /** Statistics from a connected platform have been read at least once. */
   connected?: boolean;
+  has_unemployment?: boolean;
   summary?: DistrictSummary;
 }
 
 /** A connected platform's latest statistics (numbers only, no personal data). */
 export interface DistrictSnapshot {
+  observed_on?: string;
+  previous?: Pick<DistrictSnapshot, "tables" | "time" | "observed_on" | "indicators">;
   format: "platform";
   source: string;
   title: string;
   time: string;
   indicators: { key: string; name: string; value: number; unit: string }[];
-  tables: { name: string; columns: string[]; rows: (string | number)[][] }[];
+  tables: { name: string; incomplete?: boolean; columns: string[]; rows: (string | number)[][] }[];
   pages: Record<string, string>;
 }
 

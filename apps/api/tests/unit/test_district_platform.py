@@ -123,3 +123,25 @@ def test_kelajak_letter_cites_the_schools_numbers() -> None:
     assert "9 ta maktab umuman anketa yubormagan; maktablar qamrovi 71,4%" in text
     assert "so‘nggi 7 kunda 14 ta anketa" in text
     assert "mahalladan" not in text  # zero is not a problem worth citing
+
+
+def test_area_tables_keep_all_xatirchi_rows_and_signal_incomplete_imports() -> None:
+    rows = [[f"MFY {i}", i] for i in range(70)]
+    table = {"ustunlar": ["Mahalla", "Ishsizlik %"], "qatorlar": rows}
+    snapshot = platform.parse_snapshot({"korsatkichlar": [], "jadvallar": [table]})
+    assert snapshot["tables"][0]["rows"] == rows
+    rows.extend(rows * 3)
+    snapshot = platform.parse_snapshot({"korsatkichlar": [], "jadvallar": [table]})
+    assert snapshot["tables"][0]["incomplete"] is True
+
+
+def test_repeated_sync_keeps_only_prior_date_from_same_source() -> None:
+    data = {"manba": "source", "korsatkichlar": []}
+    one = platform.dated_snapshot(data, None, "2026-12-09")
+    two = platform.dated_snapshot(data, one, "2026-12-10")
+    again = platform.dated_snapshot(data, two, "2026-12-10")
+    assert again["previous"]["observed_on"] == "2026-12-09"
+    third = platform.dated_snapshot(data, again, "2026-12-11")
+    assert "previous" not in third["previous"]
+    data["manba"] = "another"
+    assert "previous" not in platform.dated_snapshot(data, third, "2026-12-12")

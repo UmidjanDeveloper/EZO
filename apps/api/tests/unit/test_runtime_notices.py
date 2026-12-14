@@ -10,6 +10,7 @@ import pytest
     "name",
     [
         "RUFLO_LICENSE.txt",
+        "RESEMBLYZER_LICENSE.txt",
         "REA_LICENSE.txt",
         "JARVIS_LICENSE.txt",
         "OPENJARVIS_LICENSE.txt",

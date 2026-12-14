@@ -19,6 +19,7 @@ import { jarvisCall } from "@/lib/jarvis-api";
 import { useI18n } from "@/lib/i18n/context";
 import { PageFrame } from "../pages/PageFrame";
 import { NoticeCard } from "./NoticeCard";
+import { AreaRates } from "./AreaRates";
 
 interface Detail {
   project: DistrictProject;
@@ -73,7 +74,7 @@ export function DistrictPage() {
     void Promise.resolve().then(reload);
   }, [reload]);
 
-  const canManage = channels?.can_manage ?? true;
+  const canManage = channels?.can_manage ?? false;
 
   return (
     <PageFrame title={t.title} subtitle={t.subtitle}>
@@ -109,8 +110,9 @@ export function DistrictPage() {
               >
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-medium">{p.name}</span>
-                  <span className="text-sm tabular-nums">{p.summary?.percent ?? 0}%</span>
+                  <span className="text-sm tabular-nums">{p.connected ? (p.has_unemployment ? "MFY" : t.platformTitle) : p.summary?.percent == null ? "—" : p.summary.percent + "%"}</span>
                 </div>
+                {p.connected ? <p className="mt-2 text-xs text-ink-faint">{p.last_sync_error || (p.last_sync_at ? f(t.lastSync, { at: new Date(p.last_sync_at).toLocaleString() }) : "—")}</p> : <>
                 <div className="mt-2">
                   <Progress percent={p.summary?.percent ?? null} expected={p.summary?.expected_share ?? null} />
                 </div>
@@ -123,6 +125,7 @@ export function DistrictPage() {
                     <span>{f(t.daysLeft, { n: p.summary.days_left })}</span>
                   ) : null}
                 </div>
+                </>}
               </button>
             ))}
           </div>
@@ -280,7 +283,7 @@ function ProjectDetail({
 
   if (!detail) return <Spinner label={m.common.loading} />;
   const { project, summary, people, snapshot } = detail;
-  const isPlatform = project.source.format === "platform";
+  const isPlatform = project.source.format === "platform" || Boolean(snapshot);
 
   async function run(action: () => Promise<string>) {
     setBusy(true);
@@ -310,7 +313,7 @@ function ProjectDetail({
         </div>
         <div className="flex flex-wrap gap-2">
           <ReportButton id={id} label={t.report} />
-          {canManage ? (
+          {canManage && !isPlatform ? (
           <label className={cn("inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-line px-3 py-1.5 text-sm hover:bg-surface-2", busy && "opacity-50")} title={t.importHint}>
             <Upload size={14} /> {t.importTable}
             <input
@@ -368,6 +371,7 @@ function ProjectDetail({
       ) : null}
       {message ? <p className="mt-2 text-sm" data-testid="district-message">{message}</p> : null}
 
+      {canManage && project.source_kind==="import" && project.status==="active" && !people.length && <AreaRates id={id} onSaved={()=>{load();onChanged()}}/>}
       {isPlatform ? <PlatformView snapshot={snapshot ?? null} /> : null}
 
       {people.length ? (

@@ -18,6 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ezo_api.account import workspace
 from ezo_api.api.deps import CurrentUser, ServicesDep, SessionDep, rate_limit
+from ezo_api.db.base import utcnow
 from ezo_api.db.models import (
     DistrictAssignment,
     DistrictMember,
@@ -26,6 +27,7 @@ from ezo_api.db.models import (
     TelegramRecipient,
     User,
 )
+from ezo_api.district import platform
 from ezo_api.district import service as district
 from ezo_api.district.records import RecordsError, from_table, phone_of
 from ezo_api.security.audit import audit
@@ -126,6 +128,7 @@ def _project_out(row: DistrictProject) -> dict[str, Any]:
         "last_sync_at": row.last_sync_at.isoformat() if row.last_sync_at else None,
         "last_sync_error": row.last_sync_error,
         "connected": row.snapshot is not None,
+        "has_unemployment": platform.reports_unemployment(row.snapshot),
     }
 
 
@@ -290,9 +293,14 @@ async def patch_project(
     data = body.model_dump(exclude_unset=True)
     kind = data.get("source_kind", row.source_kind)
     if "source" in data or "source_kind" in data:
-        row.source = await _validated_source(
+        checked = await _validated_source(
             session, user, services.settings, kind, data.pop("source", None) or row.source or {}
         )
+        if checked != row.source or kind != row.source_kind:
+            row.snapshot = None
+            row.last_sync_at = None
+            row.last_sync_error = None
+        row.source = checked
     for key, value in data.items():
         setattr(row, key, value.strip() if isinstance(value, str) else value)
     audit(session, user.id, "district.project_update", "district_project", row.id, {})
@@ -312,6 +320,95 @@ async def delete_project(project_id: uuid.UUID, user: CurrentUser, session: Sess
     await session.commit()
 
 
+class AreaRate(BaseModel):
+    name: str = Field(min_length=1, max_length=80)
+    percent: float = Field(strict=True, ge=0, le=100, allow_inf_nan=False)
+
+
+class RateImport(BaseModel):
+    source: str = Field(min_length=2, max_length=120)
+    observed_on: date
+    areas: list[AreaRate] = Field(min_length=1, max_length=160)
+    confirmed: bool = False
+
+
+@router.post("/projects/{project_id}/unemployment")
+async def import_rates(
+    project_id: uuid.UUID,
+    body: RateImport,
+    user: CurrentUser,
+    session: SessionDep,
+    services: ServicesDep,
+) -> dict[str, int]:
+    """Import confirmed, dated percentages only into a separate account-owned import project."""
+    _manager(user)
+    if (
+        not body.confirmed
+        or body.observed_on > district.today(services.settings)
+        or len(body.source.strip()) < 2
+    ):
+        raise HTTPException(422, detail="Confirm the source and reporting date.")
+    row = await session.scalar(
+        select(DistrictProject)
+        .where(DistrictProject.user_id == user.id, DistrictProject.id == project_id)
+        .with_for_update()
+    )
+    if row is None:
+        raise HTTPException(404, detail="Project not found.")
+    if (
+        row.source_kind != "import"
+        or row.status != "active"
+        or await session.scalar(
+            select(DistrictAssignment.id).where(DistrictAssignment.project_id == row.id).limit(1)
+        )
+    ):
+        raise HTTPException(409, detail="Use a separate active import project without assignments.")
+    day = body.observed_on.isoformat()
+    old = row.snapshot or {}
+    if old and (not old.get("area_import") or old.get("observed_on", "") > day):
+        raise HTTPException(409, detail="The previous report is newer or incompatible.")
+    names = {a.name for a in body.areas}
+    if len(names) != len(body.areas) or not names.issubset(platform.XATIRCHI_AREAS):
+        raise HTTPException(422, detail="Duplicate or unrecognised area.")
+    snapshot = platform.dated_snapshot(
+        {
+            "manba": body.source.strip(),
+            "nomi": row.name,
+            "vaqt": day,
+            "korsatkichlar": [
+                {
+                    "kalit": "covered_areas",
+                    "nomi": "Qamrab olingan mahallalar",
+                    "birlik": "ta",
+                    "qiymat": len(names),
+                }
+            ],
+            "jadvallar": [
+                {
+                    "nomi": "Ishsizlik",
+                    "ustunlar": ["Mahalla", "Ishsizlik %"],
+                    "qatorlar": [[a.name, a.percent] for a in body.areas],
+                }
+            ],
+        },
+        old,
+        day,
+    )
+    row.snapshot = {**snapshot, "area_import": True}
+    row.last_sync_at = utcnow()
+    row.last_sync_error = None
+    audit(
+        session,
+        user.id,
+        "district.rates_import",
+        "district_project",
+        row.id,
+        {"rows": len(names), "date": day},
+    )
+    await session.commit()
+    return {"rows": len(names)}
+
+
 @router.post("/projects/{project_id}/import")
 async def import_table(
     project_id: uuid.UUID,
@@ -324,6 +421,8 @@ async def import_table(
         row = await district.project(session, user.id, project_id)
     except district.DistrictError as exc:
         raise _fail(exc) from exc
+    if (row.snapshot or {}).get("area_import"):
+        raise HTTPException(409, detail="Use the unemployment import for this project.")
     data = await file.read(MAX_TABLE_BYTES + 1)
     if len(data) > MAX_TABLE_BYTES:
         raise HTTPException(413, detail={"code": "too_large", "message": "The file is over 5 MB."})

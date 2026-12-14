@@ -36,3 +36,15 @@ def test_silence_invalid_and_oversized_audio_are_rejected() -> None:
     for data in [b"not audio", buffer.getvalue(), b"a" * 600_000]:
         with pytest.raises(SpeakerError):
             decode_wav(data)
+
+
+def test_bundled_encoder_runs_without_torch_and_rejects_silence() -> None:
+    from ezo_api.voice.portable import encode
+
+    t = np.arange(16000 * 4) / 16000
+    signal = 0.2 * np.sin(2 * np.pi * (165 * t + 3 * np.sin(4 * t)))
+    reference = unit_vector(encode(signal))
+    assert len(reference) == 256
+    assert compare(reference, encode(signal), 0.8) == "recognized"
+    with pytest.raises(ValueError):
+        encode(np.zeros_like(t))
