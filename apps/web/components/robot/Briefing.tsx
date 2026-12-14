@@ -1,5 +1,5 @@
 import { useCallback, useState } from "react";
-import { rates, findProject, type View } from "./presentation";
+import { changes, rates, findProject, type View } from "./presentation";
 import { RiskTask } from "./RiskTask";
 import { api } from "@/lib/api";
 import { useApiData } from "@/lib/use-api-data";
@@ -44,7 +44,13 @@ type Props = {
 function Project({ id, map, t, view }: Pick<Props, "view" | "map" | "t"> & { id: string }) {
   const { data, error } = useApiData(useCallback(() => api.districtProject(id), [id]));
   if (!data) return <div>{error ? t.brief.projectFailed : t.brief.projectLoading}</div>;
-  const rows = view === "unemployment" ? rates(data.snapshot) : progress(data.people);
+  const unemployment =
+    view === "unemployment" || (view !== "budget" && data.project.has_unemployment && !data.people.length);
+  const rows = unemployment ? rates(data.snapshot) : progress(data.people);
+  const trend = unemployment ? changes(data.snapshot) : [];
+  const partial = data.snapshot?.tables.some((table) => table.incomplete);
+  const stale = Boolean(data.project.last_sync_error);
+
   const uz = t.locale === "uz-UZ",
     ru = t.locale === "ru-RU";
   const late = data.people.filter((p) => p.behind).sort((a, b) => (a.percent ?? 100) - (b.percent ?? 100));
@@ -53,23 +59,63 @@ function Project({ id, map, t, view }: Pick<Props, "view" | "map" | "t"> & { id:
     <>
       <small>
         {data.project.last_sync_error ? t.brief.syncError : ""}
-        {data.project.last_sync_at
-          ? new Date(data.project.last_sync_at).toLocaleString(t.locale)
-          : data.project.source_kind}
+        {data.snapshot?.source}{" "}
+        {data.snapshot?.time ||
+          data.snapshot?.observed_on ||
+          (!stale && data.project.last_sync_at
+            ? new Date(data.project.last_sync_at).toLocaleString(t.locale)
+            : data.project.source_kind)}
       </small>
-      {view === "unemployment" ? (
+      {partial && <small>{t.brief.partial}</small>}
+      {unemployment ? (
         <strong>{uz ? "Ishsizlik darajasi" : ru ? "Уровень безработицы" : "Unemployment rate"} · %</strong>
       ) : (
-        <details open={view === "budget"} className={styles.project}>
+        !data.snapshot && (
+          <details open={view === "budget"} className={styles.project}>
+            <summary>
+              {data.project.name} · {summary.percent == null ? "—" : summary.percent + "%"}
+            </summary>
+            {summary.done.toLocaleString(t.locale)} / {summary.target.toLocaleString(t.locale)} {data.project.unit}
+            {summary.percent != null && <i style={{ width: Math.min(100, Math.max(0, summary.percent)) + "%" }} />}
+          </details>
+        )
+      )}
+      {rows.length ? (
+        <>
+          {map(rows)}
+          <small>
+            {uz ? "Xaritaga mos mahallalar" : ru ? "На карте" : "Mapped areas"} · {rows.length}
+          </small>
+        </>
+      ) : unemployment ? (
+        <p>
+          {uz
+            ? "Mahalla va ishsizlik foizi ko‘rsatilgan yagona jadval topilmadi."
+            : ru
+              ? "Нет однозначной таблицы безработицы по махаллям."
+              : "No unambiguous unemployment rates by area."}
+        </p>
+      ) : (
+        !data.snapshot && <div>{t.brief.noMahallaRows}</div>
+      )}
+      {trend.length > 0 && (
+        <details open>
           <summary>
-            {data.project.name} · {summary.percent == null ? "—" : summary.percent + "%"}
+            {data.snapshot?.previous?.observed_on} → {data.snapshot?.observed_on} ·{" "}
+            {uz ? "foiz punkt" : ru ? "п. п." : "pp"}
           </summary>
-          {summary.done.toLocaleString(t.locale)} / {summary.target.toLocaleString(t.locale)} {data.project.unit}
-          {summary.percent != null && <i style={{ width: Math.min(100, Math.max(0, summary.percent)) + "%" }} />}
+          {trend.map((item) => (
+            <div key={item.name} className="flex justify-between">
+              <span>{item.name}</span>
+              <b className={item.delta > 0 ? "text-amber-300" : item.delta < 0 ? "text-teal-300" : ""}>
+                {item.delta > 0 ? "+" : ""}
+                {item.delta}
+              </b>
+            </div>
+          ))}
         </details>
       )}
-      {rows.length ? map(rows) : <div>{t.brief.noMahallaRows}</div>}
-      {view !== "unemployment" && late.length > 0 && (
+      {!unemployment && late.length > 0 && (
         <section>
           <strong>
             {uz ? "Rejadan ortda" : ru ? "Отставание от плана" : "Behind schedule"} · {late.length}
@@ -79,7 +125,7 @@ function Project({ id, map, t, view }: Pick<Props, "view" | "map" | "t"> & { id:
               {p.area} · {p.name} · {p.done} / {p.target} {data.project.unit}
             </div>
           ))}
-          <RiskTask key={id} project={data.project.name} person={late[0]} t={t} />
+          {!stale && <RiskTask key={id} project={data.project.name} people={late} t={t} />}
         </section>
       )}
       {data.snapshot?.indicators.map((i) => (
@@ -107,6 +153,7 @@ export function Briefing({ map, read, t, view }: Props) {
   const appeals = data.totals?.appeals ?? data.appeals?.length;
   const report = [
     !data.totals && t.brief.report.noTotals,
+    data.totals?.agenda && t.brief.report.agenda(data.totals.agenda.length),
     overdue != null && t.brief.report.tasks(overdue, due),
     appeals != null && t.brief.report.appeals(appeals),
     data.laws && t.brief.report.laws(data.laws.length),
@@ -265,6 +312,16 @@ export function Briefing({ map, read, t, view }: Props) {
               })}
           </section>
         ))}
+      {tab === 3 && data.totals?.agenda && (
+        <section>
+          <strong>{t.brief.report.agenda(data.totals.agenda.length)}</strong>
+          {data.totals.agenda.map((event) => (
+            <div key={event.id}>
+              <time>{event.time || "—"}</time> {event.title} · {event.place}
+            </div>
+          ))}
+        </section>
+      )}
       {tab === 3 &&
         (data.meetings?.length === 0
           ? t.brief.noMinutes

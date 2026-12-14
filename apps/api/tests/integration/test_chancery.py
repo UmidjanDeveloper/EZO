@@ -187,3 +187,14 @@ async def test_brief_counts_open_and_completed_separately(client: AsyncClient) -
     await client.patch("/api/chancery/tasks/" + task["id"], json={"status": "done"})
     totals = (await client.get("/api/chancery/brief")).json()
     assert totals["due"] == 0 and totals["current"] == 1
+
+
+def test_meeting_dates_are_resolved_from_draft_date_without_guessing() -> None:
+    from ezo_api.chancery.agenda import resolve
+
+    day = date(2026, 12, 31)
+    assert resolve("Ertaga soat 9:30 da", day) == (date(2027, 1, 1), "09:30")
+    assert resolve("2027-01-01 11:00", day) == (date(2027, 1, 1), "11:00")
+    assert resolve("28.02.2027", day) == (date(2027, 2, 28), "")
+    for value in ["soat 11:00", "bugun yoki ertaga", "31.02.2027", "bugun 25:00"]:
+        assert resolve(value, day) is None

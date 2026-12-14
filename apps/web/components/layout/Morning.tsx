@@ -57,9 +57,24 @@ function Report({ day, close }: { day: string; close: () => void }) {
           {{ uz: "Assalomu alaykum", ru: "Доброе утро", en: "Good morning" }[language]} · {day}
         </strong>
         <p>
+          {counts.agenda && t.brief.report.agenda(counts.agenda.length)}{" "}
           {t.brief.report.tasks(counts.overdue, counts.due)} {t.brief.report.appeals(counts.appeals)}{" "}
           {data.laws ? t.brief.report.laws(data.laws.length) : t.brief.partial}
         </p>
+        {counts.agenda?.[0] && (
+          <details>
+            <summary className="cursor-pointer truncate">
+              {counts.agenda[0].time} · {counts.agenda[0].title}
+            </summary>
+            <ol className="max-h-24 overflow-y-auto">
+              {counts.agenda.map((event) => (
+                <li key={event.id}>
+                  {event.time || "—"} · {event.title} · {event.place}
+                </li>
+              ))}
+            </ol>
+          </details>
+        )}
         {law && /^https:\/\/(www\.)?lex\.uz\//i.test(law.url) && (
           <a href={law.url} className="block truncate underline" target="_blank" rel="noopener noreferrer">
             Lex.uz · {law.title} ↗

@@ -26,6 +26,7 @@ from ezo_api.db.models import (
     TelegramRecipient,
     User,
 )
+from ezo_api.district import platform
 from ezo_api.district import service as district
 from ezo_api.district.records import RecordsError, from_table, phone_of
 from ezo_api.security.audit import audit
@@ -126,6 +127,7 @@ def _project_out(row: DistrictProject) -> dict[str, Any]:
         "last_sync_at": row.last_sync_at.isoformat() if row.last_sync_at else None,
         "last_sync_error": row.last_sync_error,
         "connected": row.snapshot is not None,
+        "has_unemployment": platform.reports_unemployment(row.snapshot),
     }
 
 
@@ -290,9 +292,14 @@ async def patch_project(
     data = body.model_dump(exclude_unset=True)
     kind = data.get("source_kind", row.source_kind)
     if "source" in data or "source_kind" in data:
-        row.source = await _validated_source(
+        checked = await _validated_source(
             session, user, services.settings, kind, data.pop("source", None) or row.source or {}
         )
+        if checked != row.source or kind != row.source_kind:
+            row.snapshot = None
+            row.last_sync_at = None
+            row.last_sync_error = None
+        row.source = checked
     for key, value in data.items():
         setattr(row, key, value.strip() if isinstance(value, str) else value)
     audit(session, user.id, "district.project_update", "district_project", row.id, {})

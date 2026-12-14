@@ -13,6 +13,7 @@ from sqlalchemy import func, select
 
 from ezo_api.api.deps import CurrentUser, ServicesDep, SessionDep, rate_limit
 from ezo_api.chancery import service as office
+from ezo_api.chancery.agenda import agenda
 from ezo_api.db.models import Appeal, GovTask, Meeting
 from ezo_api.security.audit import audit
 
@@ -372,6 +373,7 @@ async def brief_totals(
     )
     return {
         "day": day.isoformat(),
+        "agenda": await agenda(session, user.id, day, services.settings.timezone),
         "overdue": counts[0],
         "due": counts[1],
         "previous": counts[2],

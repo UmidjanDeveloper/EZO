@@ -36,6 +36,7 @@ const TEXT = {
       syncError: "Sinxronlashda xato · ",
       noMahallaRows: "Mahalla kesimidagi reja va ijro topilmadi.",
       report: {
+        agenda: (n: number) => `Bugungi yig‘ilishlar yuborilgan taklifnomalar bo‘yicha ${n} ta.`,
         noTotals: "Umumiy hisob ochilmadi, faqat yuklangan ro‘yxat bo‘yicha.",
         tasks: (overdue: number, due: number | undefined) =>
           `Muddati o‘tgan topshiriqlar ${overdue} ta. Bugun muddati tugaydiganlar ${due ?? 0} ta.`,
@@ -102,6 +103,7 @@ const TEXT = {
       syncError: "Ошибка синхронизации · ",
       noMahallaRows: "План и исполнение по махаллям не найдены.",
       report: {
+        agenda: (n: number) => `Встречи сегодня по отправленным приглашениям — ${n}.`,
         noTotals: "Общий подсчёт не открылся, только по загруженному списку.",
         tasks: (overdue: number, due: number | undefined) =>
           `Просроченных поручений: ${overdue}. Со сроком сегодня: ${due ?? 0}.`,
@@ -168,6 +170,7 @@ const TEXT = {
       syncError: "Sync error · ",
       noMahallaRows: "No plan and execution by mahalla found.",
       report: {
+        agenda: (n: number) => `Meetings today from sent invitations — ${n}.`,
         noTotals: "The overall count did not open; this covers the loaded list only.",
         tasks: (overdue: number, due: number | undefined) =>
           `Overdue assignments: ${overdue}. Due today: ${due ?? 0}.`,

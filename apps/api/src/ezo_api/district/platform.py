@@ -31,6 +31,7 @@ FORMAT = "platform"
 MAX_INDICATORS = 200
 MAX_TABLES = 30
 MAX_ROWS = 30
+MAX_AREA_ROWS = 160
 MAX_COLUMNS = 12
 MAX_TEXT = 200
 UNITS = ("ta", "kishi", "foiz", "so'm")
@@ -86,22 +87,40 @@ def parse_snapshot(body: Any) -> dict[str, Any]:
             }
         )
     tables = []
+    remaining = MAX_ROWS * MAX_TABLES
     raw_tables = body.get("jadvallar")
     for item in raw_tables[:MAX_TABLES] if isinstance(raw_tables, list) else []:
         if not isinstance(item, dict) or not isinstance(item.get("qatorlar"), list):
             continue
         raw_columns = item.get("ustunlar")
         columns: list[Any] = raw_columns if isinstance(raw_columns, list) else []
+        geographic = any(
+            _text(c).casefold()
+            in {
+                "mahalla",
+                "mahalla nomi",
+                "маҳалла",
+                "маҳалла номи",
+                "мфй",
+                "mfy",
+                "neighborhood",
+                "neighbourhood",
+            }
+            for c in columns[:MAX_COLUMNS]
+        )
+        limit = min(remaining, MAX_AREA_ROWS if geographic else MAX_ROWS)
         rows = [
             [_cell(cell) for cell in row[:MAX_COLUMNS]]
-            for row in item["qatorlar"][:MAX_ROWS]
+            for row in item["qatorlar"][:limit]
             if isinstance(row, list) and row
         ]
+        remaining -= len(rows)
         tables.append(
             {
                 "name": _text(item.get("nomi")),
                 "columns": [_text(c, 80) for c in columns[:MAX_COLUMNS]],
                 "rows": rows,
+                **({"incomplete": True} if len(rows) != len(item["qatorlar"]) else {}),
             }
         )
     raw_links = body.get("havolalar")
@@ -359,3 +378,25 @@ def letter_text(
 def base_url(url: str) -> str:
     parts = urlsplit(url)
     return f"{parts.scheme}://{parts.netloc}" if parts.scheme and parts.netloc else ""
+
+
+def dated_snapshot(body: Any, old: dict[str, Any] | None, day: str) -> dict[str, Any]:
+    """Keep one comparable previous day. Repeated syncs today never erase the baseline."""
+    current = parse_snapshot(body)
+    current["observed_on"] = day
+    if old and old.get("source") == current["source"] and old.get("observed_on"):
+        if old["observed_on"] < day:
+            current["previous"] = {
+                k: old.get(k) for k in ("observed_on", "time", "tables", "indicators")
+            }
+        elif old["observed_on"] == day and old.get("previous"):
+            current["previous"] = old["previous"]
+    return current
+
+
+def reports_unemployment(snapshot: dict[str, Any] | None) -> bool:
+    return any(
+        re.search("ishsizlik|ишсизлик|безработиц|unemployment", str(column), re.I)
+        for table in (snapshot or {}).get("tables", [])
+        for column in table.get("columns", [])
+    )
