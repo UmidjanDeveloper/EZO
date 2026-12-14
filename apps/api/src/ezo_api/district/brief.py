@@ -73,7 +73,7 @@ async def compose(
         lines = [f"▪ {row.name}"]
         before = previous.get(str(row.id), {})
         snapshot = row.snapshot or {}
-        if (row.source or {}).get("format") == "platform":
+        if snapshot or (row.source or {}).get("format") == "platform":
             kept: dict[str, float] = {}
             for item in (snapshot.get("indicators") or [])[:INDICATORS]:
                 value = float(item.get("value") or 0)

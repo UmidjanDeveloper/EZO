@@ -396,3 +396,27 @@ async def test_a_pinned_server_token_goes_only_to_its_host(
         assert synced.json()["ok"] is True
         assert web.headers[-1]["authorization"] == "Bearer test-token-123"
     await pinned.state.services.db.dispose()
+
+
+async def test_confirmed_area_import_has_dates_and_never_overwrites_newer_data(
+    api: AsyncClient,
+) -> None:
+    row = await make_project(api, source_kind="import")
+    path = f"/api/district/projects/{row['id']}"
+    url = path + "/unemployment"
+    payload: dict[str, Any] = {
+        "source": "Test",
+        "observed_on": "2024-06-01",
+        "areas": [{"name": "Mustaqillik", "percent": 4.5}],
+    }
+    assert (await api.post(url, json=payload)).status_code == 422
+    payload["confirmed"] = True
+    assert (await api.post(url, json=payload)).status_code == 200
+    assert (await api.post(url, json={**payload, "areas": payload["areas"] * 2})).status_code == 422
+    assert (await api.post(url, json={**payload, "observed_on": "2024-05-01"})).status_code == 409
+    payload.update(observed_on="2024-06-02", areas=[{"name": "Mustaqillik", "percent": 0}])
+    assert (await api.post(url, json=payload)).status_code == 200
+    info = (await api.get(path)).json()
+    assert info["project"]["has_unemployment"]
+    assert info["snapshot"]["previous"]["tables"][0]["rows"] == [["Mustaqillik", 4.5]]
+    assert info["snapshot"]["tables"][0]["rows"] == [["Mustaqillik", 0]]

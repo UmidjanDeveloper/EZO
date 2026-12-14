@@ -235,6 +235,15 @@ export function Briefing({ map, read, t, view }: Props) {
       )}
       {tab === 1 && (
         <>
+          {!project && view === "risk" && data.projects && (
+            <p>
+              {t.locale === "uz-UZ"
+                ? "Rejadan ortda qolgan mas’ullar qayd etilmadi."
+                : t.locale === "ru-RU"
+                  ? "Отставания от плана не зарегистрированы."
+                  : "No recorded delays in the project plans."}
+            </p>
+          )}
           {!project && (view === "unemployment" || view === "budget") && (
             <p>
               {t.locale === "uz-UZ"

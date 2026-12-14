@@ -311,6 +311,8 @@ export function createApiClient(options: ApiClientOptions) {
     /** A Word report with charts: one project, or every active project without an id. */
     districtReport: (id?: string) =>
       fetchFile(id ? `/api/district/projects/${id}/report` : "/api/district/report"),
+    importAreaRates: (id:string,body:{source:string;observed_on:string;areas:{name:string;percent:number}[];confirmed:true}) =>
+      request<{rows:number}>(`/api/district/projects/${id}/unemployment`,{method:"POST",...json(body)}),
     districtProject: (id: string) =>
       request<{ project: DistrictProject; summary: DistrictSummary; people: DistrictPerson[]; snapshot?: DistrictSnapshot | null }>(
         `/api/district/projects/${id}`,

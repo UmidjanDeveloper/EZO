@@ -24,7 +24,15 @@ export function findProject(view: View, projects: DistrictProject[]) {
     if (available.length === 1) return available[0].id;
   }
   if (view === "risk" || view === "district")
-    return matches.sort((a, b) => (b.summary?.behind ?? 0) - (a.summary?.behind ?? 0))[0]?.id;
+    return matches
+      .filter((p) => view !== "risk" || (p.summary?.behind ?? 0) > 0)
+      .sort(
+        (a, b) =>
+          Number(Boolean(a.last_sync_error)) - Number(Boolean(b.last_sync_error)) ||
+          (b.summary?.behind ?? 0) - (a.summary?.behind ?? 0) ||
+          Number(Boolean(b.has_unemployment)) - Number(Boolean(a.has_unemployment)) ||
+          Number(Boolean(b.summary?.target)) - Number(Boolean(a.summary?.target)),
+      )[0]?.id;
   return matches.length === 1 ? matches[0].id : undefined;
 }
 
