@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { stepPose } from "./stride";
+import { handCurl, stepPose, transitionPose } from "./stride";
 
 it("plants each foot during support and keeps a flat ground plane", () => {
   for (const side of [-1, 1]) {
@@ -37,4 +37,23 @@ it("locks both hands at the desk and lands in a symmetrical stance", () => {
   expect(left.shoulder).toBe(-right.shoulder);
   expect(left.elbow).toBe(-right.elbow);
   expect(left.wrist).toBe(right.wrist);
+});
+
+it("keeps the soles on the floor and the same toe line through chair rise", () => {
+  for (let i = 24; i <= 54; i++) {
+    const body = transitionPose(i / 100);
+    for (const side of [-1, 1]) {
+      const pose = stepPose(body.walk, side, body.yaw, body.y, body.forward);
+      const angle = pose.hip + pose.knee;
+      expect(body.y - 331 - 385 * Math.cos(pose.hip) - 389 * Math.cos(angle) - 120).toBeCloseTo(-1839, 4);
+      expect(body.z - 385 * Math.sin(pose.hip) - 389 * Math.sin(angle)).toBeCloseTo(-225, 4);
+    }
+  }
+});
+
+it("opens the hand for summaries, leaving the pointing index straight", () => {
+  expect(handCurl("point", 0, 2)).toBe(0);
+  expect(handCurl("explain", 2, 1)).toBeLessThan(handCurl("point", 2, 1));
+  expect(transitionPose(0).reach).toBe(0);
+  expect(transitionPose(1).lean).toBe(0);
 });

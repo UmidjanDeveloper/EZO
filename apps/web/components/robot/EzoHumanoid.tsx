@@ -100,7 +100,11 @@ export function EzoHumanoid({ recent, view, daily, state, framing = "bust", show
     const poster = canvas.previousElementSibling as HTMLElement;
     const showPoster = () => { canvas.style.opacity = "0"; poster.hidden = false; };
     showPoster();
-    canvas.addEventListener("webglcontextlost", showPoster);
+    let lost = false;
+    const loseContext = (event: Event) => { event.preventDefault(); lost = true; showPoster(); };
+    const restoreContext = () => { lost = false; };
+    canvas.addEventListener("webglcontextlost", loseContext);
+    canvas.addEventListener("webglcontextrestored", restoreContext);
 
     async function mount(element: HTMLCanvasElement) {
       try {
@@ -131,7 +135,7 @@ export function EzoHumanoid({ recent, view, daily, state, framing = "bust", show
         framing,
         reducedMotion: surface ? undefined : true,
         renderPortrait: ({ face, look, yaw, pitch, time }) => {
-          if (!surface) return;
+          if (!surface || lost) return;
           // Face the speaker during conversation. The evidence target in the
           // 3D rig still takes priority while presenting.
           const index = stateRef.current === "listening" || stateRef.current === "speaking" ? -1 : agentRef.current;
@@ -189,7 +193,8 @@ export function EzoHumanoid({ recent, view, daily, state, framing = "bust", show
     void mount(canvas);
     return () => {
       abort.abort();
-      canvas.removeEventListener("webglcontextlost", showPoster);
+      canvas.removeEventListener("webglcontextlost", loseContext);
+      canvas.removeEventListener("webglcontextrestored", restoreContext);
       sizeObserver.disconnect();
       unsubscribe?.(); unsubscribeMouth(); voiceFrame?.destroy(); avatar?.destroy(); surface?.dispose();
       avatarRef.current = null;
