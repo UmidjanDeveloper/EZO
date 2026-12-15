@@ -12,6 +12,7 @@ from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 
 from ezo_api.main import create_app
+from ezo_api.official.local_clauses import DEFAULT_REGION
 from ezo_api.providers.base import ModelProvider
 from ezo_api.services import Services
 from tests.conftest import make_settings
@@ -463,3 +464,112 @@ async def test_a_number_from_another_year_is_not_substituted(
     await stream_chat(legal.client, message="2019 yildagi PF-60 farmoni nima haqida?")
     assert "/docs/8001" not in legal.site.log
     assert "LEX.UZ has no act ПФ-60 adopted in 2019" in system_of(fake_anthropic)
+
+
+DISTRICT_DECREE = (
+    '<!doctype html><html lang="uz"><head><meta charset="utf-8">\n'
+    "<title>PF-77-son 02.02.2026. Bandlik farmoni</title></head>\n"
+    "<body><main><article>\n"
+    "<h1>Bandlikni oshirish to'g'risida (illustrative text)</h1>\n"
+    "<p>1. Farmonning maqsadi aholi bandligini oshirish.</p>\n"
+    "<p>2. Qoraqalpog‘iston Respublikasi Vazirlar Kengashi, viloyatlar va"
+    " Toshkent shahar hokimliklari 2027-yil 1-martgacha mahallalarda"
+    " ishsizlar ro‘yxatini yangilashni ta’minlasin.</p>\n"
+    "<p>3. Navoiy viloyati Xatirchi tumanida kasb-hunar markazi tashkil"
+    " etilsin. Mas’ul: Bandlik vazirligi.</p>\n"
+    "<p>4. Moliya vazirligi har chorakda mablag‘ ajratsin.</p>\n"
+    "</article></main></body></html>"
+)
+
+
+def decree_listing() -> object:
+    return numbered_listing(
+        [("9100", "Бандлик фармони", "Президент Фармони, 02.02.2026 йилдаги ПФ-77-сон")]
+    )
+
+
+async def test_district_clauses_are_cited_and_saved_as_task_drafts(
+    legal: Legal, fake_anthropic: FakeProvider
+) -> None:
+    legal.site.routes["/search/nat"] = decree_listing()  # type: ignore[assignment]
+    legal.site.routes["/docs/9100"] = html(DISTRICT_DECREE)
+    fake_anthropic.reply = (
+        "PF-77 farmonida tumanimizga tegishli ikki band bor [1]. 3-band Xatirchida markaz "
+        "tashkil etishni belgilaydi [2]. 2-band ro‘yxatni 2027-yil 1-martgacha yangilashni "
+        "talab qiladi [3]. Ko‘rsatishimni xohlaysizmi?"
+    )
+    events = await stream_chat(
+        legal.client,
+        message="PF-77 farmonining tumanimizga tegishli bandlari bo'yicha topshiriq "
+        "loyihalarini tayyorla",
+    )
+    assert events[0][1]["agent"] == "legal_research"
+    system = system_of(fake_anthropic)
+    assert "found 2 that concern the owner's district" in system
+    assert DEFAULT_REGION in system  # the owner has not set a region yet
+    assert "task drafts from these clauses (NOT created yet)" in system
+    assert "Mas’ul: Bandlik vazirligi" in system or "Mas'ul: Bandlik vazirligi" in system
+
+    meta = events[-1][1]["message"]["metadata"]
+    legal_meta = meta["verification"]["legal"]
+    clauses = legal_meta["clauses"]
+    assert [c["label"] for c in clauses] == ["3-band", "2-band"]
+    assert clauses[0]["responsible"] == "Bandlik vazirligi"
+    assert clauses[1]["deadline"] == "2027-yil 1-martgacha"
+    assert clauses[1]["responsible"].startswith("Qoraqalpog'iston Respublikasi Vazirlar Kengashi")
+    assert legal_meta["clauses_total"] == 4
+    assert [c["n"] for c in clauses] == [2, 3]
+    act = legal_meta["acts"][0]
+    assert act["number"] and "77" in act["number"] and act["n"] == 1 and act["editions"] == 1
+    assert act["check"] == "fresh"  # read from LEX.UZ for this very question
+    assert legal_meta["coverage"] == {"claims": 3, "cited": 3, "uncited": []}
+    assert legal_meta["drafts"]["count"] == 2
+
+    # The drafts wait on «Yangi qarorlar»; nothing became a task on its own.
+    listed = (await legal.client.get("/api/decisions")).json()["items"]
+    draft = next(d for d in listed if d["id"] == legal_meta["drafts"]["decision_id"])
+    assert [a["task_id"] for a in draft["assignments"]] == [None, None]
+    assert draft["assignments"][1]["deadline_text"] == "2027-yil 1-martgacha"
+
+    # The owner confirms one with an assignee; asking again keeps that task, adds no copy.
+    made = await legal.client.post(
+        f"/api/decisions/{draft['id']}/tasks",
+        json={"picks": [{"index": 0, "assignee": "Tuman bandlik markazi"}]},
+    )
+    assert made.status_code == 201, made.text
+    await stream_chat(
+        legal.client,
+        message="PF-77 farmonining tumanimizga tegishli bandlari bo'yicha topshiriq "
+        "loyihalarini tayyorla",
+    )
+    again = (await legal.client.get("/api/decisions")).json()["items"]
+    draft = next(d for d in again if d["id"] == draft["id"])
+    assert len(draft["assignments"]) == 2
+    assert draft["assignments"][0]["task_id"] is not None
+
+
+async def test_a_repealed_act_is_flagged_first_with_lexuz_notice(
+    legal: Legal, fake_anthropic: FakeProvider
+) -> None:
+    legal.site.routes["/search/nat"] = decree_listing()  # type: ignore[assignment]
+    page = with_status(DISTRICT_DECREE, "Kuchini yo'qotgan").replace(
+        "<h1>",
+        "<p>Hujjat 2026-yil 9-iyundagi PF-120-sonli farmon bilan kuchini yo‘qotgan.</p><h1>",
+        1,
+    )
+    legal.site.routes["/docs/9100"] = html(page)
+    fake_anthropic.reply = "Farmon kuchini yo‘qotgan [1]. Farmonga ko‘ra jarima belgilanadi."
+    events = await stream_chat(legal.client, message="PF-77 farmonining 4-bandi nima?")
+    system = system_of(fake_anthropic)
+    assert "has LOST FORCE" in system and "FIRST sentence" in system
+    assert "PF-120-sonli farmon bilan kuchini yo'qotgan" in system
+    legal_meta = events[-1][1]["message"]["metadata"]["verification"]["legal"]
+    assert legal_meta["acts"][0]["status"] == "repealed"
+    assert "PF-120" in legal_meta["acts"][0]["repeal_notice"]
+    # A legal statement without a source number is counted and shown.
+    assert legal_meta["coverage"] == {
+        "claims": 2,
+        "cited": 1,
+        "uncited": ["Farmonga ko‘ra jarima belgilanadi."],
+    }
+    assert "clauses" not in legal_meta  # no district question, no district scan

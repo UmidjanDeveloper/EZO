@@ -22,6 +22,7 @@ from typing import Any
 
 from sqlalchemy import select
 
+from ezo_api.agents import legal_insight as insight
 from ezo_api.agents.base import (
     Agent,
     AgentPlan,
@@ -232,9 +233,11 @@ class LegalResearchAgent(Agent):
 
         changed = False
         checked: list[str] = []
+        states: dict[str, str] = {}
         for legal_id in _distinct_legal_ids(sources)[:MAX_LIVE_CHECKS]:
             legal = await tools.session.get(LegalDocument, uuid.UUID(legal_id))
             if legal is not None and legal.source_doc_id in fresh:
+                states[legal_id] = "fresh"
                 # Read from LEX.UZ seconds ago in this turn: a second fetch adds nothing.
                 checked.append(
                     f"{legal.document_number or legal.title[:80]}: read live from LEX.UZ for "
@@ -249,6 +252,7 @@ class LegalResearchAgent(Agent):
             legal = await tools.session.get(LegalDocument, uuid.UUID(legal_id))
             label = (legal.document_number or legal.title[:80]) if legal else legal_id
             state = data.get("state")
+            states[legal_id] = str(state or "failed")
             last = data.get("last_verified_at") or "unknown"
             not_current = "do not claim the act is currently in force."
             if state == "verified":
@@ -283,8 +287,69 @@ class LegalResearchAgent(Agent):
             if note:
                 gathered.notes.append(note)
         gathered.sources = number_sources(sources)
+        if insight.wants_local(text):
+            await self._local_clauses(ctx, gathered, scope)
+        ids = _distinct_legal_ids(gathered.sources)
+        numbers: dict[str, int] = {}
+        for source in gathered.sources:
+            value = (source.extra.get("legal") or {}).get("legal_document_id")
+            if value:
+                numbers.setdefault(str(value), source.n)
+        acts = await insight.passports(tools, ids, states, numbers)
+        gathered.legal["acts"] = acts
+        if not include_outdated:
+            for card in acts:
+                if card["status"] in insight.LOST_FORCE:
+                    gathered.notes.append(insight.lost_force_note(card))
         await self._verbatim(ctx, gathered, scope)
         return gathered
+
+    async def _local_clauses(
+        self, ctx: GatherContext, gathered: Gathered, scope: tuple[str, str] | None
+    ) -> None:
+        """ "Bu qarorning tumanimizga tegishli bandlari", "…bo'yicha topshiriq loyihalarini
+        tayyorla": the act's clauses that concern the district, cited, and on request saved as
+        task drafts for the owner to confirm."""
+        tools = ctx.tools
+        legal: LegalDocument | None = None
+        if scope is not None:
+            legal = await tools.session.scalar(
+                select(LegalDocument).where(
+                    LegalDocument.user_id == tools.user_id,
+                    LegalDocument.source_doc_id == scope[0],
+                    LegalDocument.language == scope[1],
+                    LegalDocument.duplicate_of_id.is_(None),
+                )
+            )
+        if legal is None:
+            ids = _distinct_legal_ids(gathered.sources)
+            legal = await tools.session.get(LegalDocument, uuid.UUID(ids[0])) if ids else None
+        if legal is None:
+            return
+        region = await insight.region_of(tools)
+        refs, found, total = await insight.local_sources(tools, legal, region)
+        label = legal.document_number or legal.title[:120]
+        gathered.tool_calls.append(
+            {
+                "tool": "local_clauses",
+                "ok": True,
+                "summary": f"{label}: {len(found)}/{total}",
+                "error": None,
+            }
+        )
+        gathered.legal["clauses"] = [c.as_dict() for c in found]
+        gathered.legal["clauses_total"] = total
+        if not refs:
+            gathered.notes.append(insight.no_clauses_note(label, region, total))
+            return
+        gathered.sources = number_sources(gathered.sources + refs)
+        for clause, ref in zip(gathered.legal["clauses"], refs, strict=True):
+            clause["n"] = ref.n
+        gathered.notes.append(insight.clauses_note(label, region, refs, total))
+        if insight.wants_drafts(ctx.turn.text):
+            decision = await insight.save_drafts(tools, legal, found)
+            gathered.legal["drafts"] = {"decision_id": str(decision.id), "count": len(found)}
+            gathered.notes.append(insight.drafts_note(decision, len(found)))
 
     async def _start_collection(self, ctx: GatherContext, gathered: Gathered) -> None:
         """ "Hokimiyat uchun asosiy qonunlarni o'rgan": read the ready-made set in the

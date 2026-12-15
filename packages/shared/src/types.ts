@@ -83,6 +83,64 @@ export interface MessageMetadata {
   /** Uploaded documents attached to a user message (ids, and their names). */
   attachments?: string[];
   attachment_names?: string[];
+  /** How the answer was built and checked: parts run in parallel, figures, conflicts. */
+  verification?: AnswerVerification;
+}
+
+/** One part of a request answered by its own specialist. */
+export interface AnswerPart {
+  question: string;
+  agent: string;
+  ok?: boolean;
+  seconds?: number;
+  sources?: number;
+  error?: string;
+}
+
+export interface AnswerVerification {
+  parts?: AnswerPart[];
+  /** Figures in the reply found (or not) in what Hamroh read. */
+  facts?: { checked: number; supported: number; unsupported: string[] };
+  /** Independent sources that give different figures for the same thing. */
+  conflicts?: { question: string; readings: { n: number; site: string; figure: string }[] }[];
+  /** Legal answers: each act's passport, the district's clauses, task drafts, citation coverage. */
+  legal?: LegalVerification;
+}
+
+export interface LegalActPassport {
+  id: string;
+  n: number;
+  title: string;
+  number: string | null;
+  type: string | null;
+  adopted_on: string | null;
+  /** As LEX.UZ labels it: in_force | repealed | expired | not_yet_in_force | unknown */
+  status: string;
+  status_source: string;
+  /** This turn's live check: fresh | verified | changed | disabled | failed | stored */
+  check: string;
+  checked_at: string | null;
+  retrieved_at: string | null;
+  editions: number;
+  url: string;
+  repeal_notice: string | null;
+}
+
+export interface LegalClause {
+  n?: number;
+  label: string;
+  excerpt: string;
+  reasons: string[];
+  responsible: string;
+  deadline: string;
+}
+
+export interface LegalVerification {
+  acts?: LegalActPassport[];
+  clauses?: LegalClause[];
+  clauses_total?: number;
+  drafts?: { decision_id: string; count: number };
+  coverage?: { claims: number; cited: number; uncited: string[] };
 }
 
 /** One numbered source behind an answer: a file passage or a web page. */

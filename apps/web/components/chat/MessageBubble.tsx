@@ -15,6 +15,7 @@ import { NoticeCard } from "../district/NoticeCard";
 import { EzoLogo } from "../brand/EzoLogo";
 import { Markdown } from "./Markdown";
 import { Sources } from "./Sources";
+import { Verification } from "./Verification";
 import { STREAM_INTERRUPTED, type UiMessage } from "./types";
 
 interface Props {
@@ -128,6 +129,10 @@ export function MessageBubble({ message, onShowTrace }: Props) {
 
         {!message.streaming && message.metadata?.citations?.length ? (
           <Sources citations={message.metadata.citations} />
+        ) : null}
+
+        {!message.streaming && message.metadata?.verification ? (
+          <Verification data={message.metadata.verification} />
         ) : null}
 
         {!message.streaming && message.content && !message.error ? (

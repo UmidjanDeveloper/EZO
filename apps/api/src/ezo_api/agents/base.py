@@ -84,6 +84,10 @@ class Gathered:
     verbatim: list[str] = field(default_factory=list)
     """Official text blocks shown under the answer exactly as the source publishes them
     (appended after the model's reply, so nothing rewrites a word or a comma)."""
+    conflicts: list[dict[str, Any]] = field(default_factory=list)
+    """Figures that independent sources give differently (found before the answer)."""
+    legal: dict[str, Any] = field(default_factory=dict)
+    """The legal agent's findings: act passports, district clauses, task drafts."""
 
 
 async def call_tool(

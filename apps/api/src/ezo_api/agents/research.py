@@ -106,9 +106,17 @@ PLANNER_MAX_SECONDS = 8.0
 PLANNER_PROMPT = (
     "You plan web searches for a research assistant. Reply with ONLY a JSON object: "
     '{"queries": ["..."], "recent": true|false}. Give 1-3 short search queries that together '
-    "cover the request. Use English for global topics and the user's language (or Russian) "
-    "for local topics such as Uzbekistan. Set recent to true if the request needs current or "
-    "latest information."
+    "cover the request. Write them in different languages so sources in each are found: for "
+    "Uzbekistan or a place in it, one in Uzbek (Latin) and one in Russian, plus English when "
+    "the topic has international coverage; for global topics, English first. Set recent to "
+    "true if the request needs current or latest information."
+)
+RESCUE_PROMPT = (
+    "The searches listed below found nothing useful for the request. Reply with ONLY a JSON "
+    'object: {"queries": ["..."], "recent": true|false}. Give 1-3 NEW queries that try another '
+    "way: another language (Uzbek Latin, Uzbek Cyrillic, Russian, English), synonyms or the "
+    "official term, broader wording, or the name of the official body or site that publishes "
+    "it. Never repeat a listed query."
 )
 
 
@@ -305,6 +313,45 @@ class ResearchAgent(Agent):
             logger.warning("Query planning failed, using the question as query: %s", exc)
             return parse_plan("", text)
 
+    async def _rescue_queries(
+        self, gathered: Gathered, tools: ToolContext, text: str, budget: Budget
+    ) -> list[str]:
+        """A second plan in other languages and wordings after a round found nothing."""
+        router = tools.services.router
+        if router.is_offline or budget.time_left() <= 2:
+            return []
+        tried = "\n".join(f"- {q}" for q in sorted(budget.used_queries))
+        try:
+            routed = router.open("chat")
+            parts: list[str] = []
+            request = ChatRequest(
+                model="",
+                messages=[ChatMessage("user", f"Request: {text[:1500]}\nTried:\n{tried}")],
+                system=RESCUE_PROMPT,
+                max_output_tokens=300,
+            )
+
+            async def run() -> None:
+                async for event in routed.stream(request):
+                    if isinstance(event, TextDelta):
+                        parts.append(event.text)
+
+            await asyncio.wait_for(run(), min(PLANNER_MAX_SECONDS, budget.time_left() * 0.3))
+            plan = parse_plan("".join(parts), "")
+        except Exception as exc:  # a failed rescue never stops the search already done
+            logger.warning("Rescue planning failed: %s", type(exc).__name__)
+            return []
+        queries = [q for q in plan.queries if q] if plan.planned_by_model else []
+        gathered.tool_calls.append(
+            {
+                "tool": "rescue_queries",
+                "ok": bool(queries),
+                "summary": f"{len(queries)} new queries in other languages or wordings",
+                "error": None,
+            }
+        )
+        return queries
+
     async def gather(self, ctx: GatherContext) -> Gathered:
         gathered = Gathered()
         tools = ctx.tools
@@ -436,6 +483,7 @@ class ResearchAgent(Agent):
             [], freshness=context.freshness, terms=terms, required=required, question=question
         )
         stop_reason = "no queries"
+        rescued = False
         while queries:
             budget.rounds += 1
             for query in queries:
@@ -493,11 +541,14 @@ class ResearchAgent(Agent):
             if limit is not None:
                 stop_reason = limit
                 break
+            follow = follow_up_queries(text, context, assessment, datetime.now(UTC))
+            rescue: list[str] = []
+            if not rescued and (not found or not assessment.read_pages):
+                # Nothing usable yet: try another language or wording before more of the same.
+                rescued = True
+                rescue = await self._rescue_queries(gathered, tools, text, budget)
             queries = merge_queries(
-                follow_up_queries(text, context, assessment, datetime.now(UTC)),
-                [],
-                budget.used_queries,
-                budget.max_queries - budget.queries,
+                rescue, follow, budget.used_queries, budget.max_queries - budget.queries
             )
             if not queries:
                 stop_reason = "no new queries to try"

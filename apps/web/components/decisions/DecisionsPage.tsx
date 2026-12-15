@@ -56,6 +56,12 @@ export function DecisionsPage() {
   }, [reload, importantOnly]);
 
   useEffect(() => {
+    // "/decisions?open=<id>": a draft list Hamroh prepared in chat opens right away.
+    const wanted = new URLSearchParams(window.location.search).get("open");
+    if (wanted) void Promise.resolve().then(() => setOpen(wanted));
+  }, []);
+
+  useEffect(() => {
     void jarvisCall<JarvisRecipient[]>("/api/jarvis/telegram/recipients")
       .then((rows) => setRecipients(rows.filter((r) => r.status === "verified")))
       .catch(() => undefined);

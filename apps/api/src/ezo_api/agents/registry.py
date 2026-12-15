@@ -71,6 +71,10 @@ class AgentRegistry:
         agent = self._agents.get(intent) if requested.available else None
         return AgentSelection(agent=agent or self._general, requested=requested)
 
+    def for_intent(self, intent: Intent) -> Agent | None:
+        """The working agent of an intent, or None (never the general fallback)."""
+        return self._agents.get(intent) if AGENTS[intent].available else None
+
     @staticmethod
     def catalog() -> list[AgentSpec]:
         return list(AGENTS.values())
