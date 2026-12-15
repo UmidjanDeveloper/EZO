@@ -72,3 +72,23 @@ it("does not infer geography from a legal reply or offer to search Xatirchi", ()
   expect(resolveStage(undefined, undefined, "Xatirchida havo yaxshi", false).agent).toBeUndefined();
   expect(presentationFor("Barqaror budjet")).toBe("budget");
 });
+
+it.each([
+  "Bu masalada qaror sizniki.",
+  "Ertaga qaror qilamiz, kelishdikmi?",
+  "Qonuniy yo‘l bilan hal qilamiz.",
+  "Это вполне законно.",
+])("keeps everyday %s off the Lex.uz panel", text => {
+  expect(presentationFor(text)).toBeUndefined();
+  expect(resolveStage(undefined, undefined, text, false).agent).toBeUndefined();
+});
+
+it.each([
+  "Prezident qarorini tushuntir",
+  "Vazirlar Mahkamasining yangi qarori",
+  "60-sonli qaror nima deydi?",
+  "Mehnat qonuni 4-modda",
+  "Президент қарори",
+])("still opens Lex.uz for the act in %s", text => {
+  expect(presentationFor(text)).toBe("laws");
+});
