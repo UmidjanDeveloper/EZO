@@ -1,41 +1,7 @@
 import * as T from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
-import { armPose, stepPose } from "./stride";
+import { armPose, stepPose, handCurl, transitionPose } from "./stride";
 import { createBrains, drawBrains } from "./brain-layer";
-
-// Rings describe the silhouette and depth of each armour plate. The front UVs
-// are in the original office camera's coordinates. The rear is brushed metal.
-function armour(rows, origin, atlas, metal, horizontal = false) {
-  const positions = [],
-    uv = [],
-    front = [],
-    back = [];
-  const segments = 48;
-  for (const [i, [along, left, right, depth]] of rows.entries()) {
-    for (let j = 0; j <= segments; j++) {
-      const theta = Math.PI * ((j / segments) * 2 - 0.5);
-      const across = (left + right) / 2 + (Math.sin(theta) * (right - left)) / 2;
-      const x = horizontal ? along : across,
-        y = horizontal ? across : along;
-      positions.push(x - origin[0], origin[1] - y, depth * Math.cos(theta));
-      uv.push(x / 1672, 1 - (y + 300) / 1241);
-      if (i && j) {
-        const a = i * (segments + 1) + j,
-          b = a - segments - 1;
-        const indices = j <= segments / 2 ? front : back;
-        indices.push(a - 1, b - 1, b, a - 1, b, a);
-      }
-    }
-  }
-  const geometry = new T.BufferGeometry();
-  geometry.setAttribute("position", new T.Float32BufferAttribute(positions, 3));
-  geometry.setAttribute("uv", new T.Float32BufferAttribute(uv, 2));
-  geometry.setIndex([...front, ...back]);
-  geometry.addGroup(0, front.length, 0);
-  geometry.addGroup(front.length, back.length, 1);
-  geometry.computeVertexNormals();
-  return new T.Mesh(geometry, [atlas, metal]);
-}
 
 function flag(texture) {
   const cloth = new T.PlaneGeometry(1, 1, 32, 50);
@@ -48,8 +14,8 @@ function flag(texture) {
     const u = cloth.attributes.uv.getX(i),
       v = 1 - cloth.attributes.uv.getY(i);
     const y = 840 * v;
-    const left = Math.max(71, 238 - 0.235 * y),
-      right = Math.min(393, 251 + 0.2 * y);
+    const left = Math.max(74, 238 - 0.235 * y) + Math.max(0, y - 646) * .59,
+      right = Math.min(388, 251 + 0.2 * y);
     const x = left + u * (right - left);
     cloth.attributes.uv.setXY(i, x / 1672, 1 - (300 + y) / 1241);
     rest.push([x, y, u, v]);
@@ -92,18 +58,31 @@ export async function createOfficeRig(canvas, signal, options = {}) {
   }
   for (const tex of textures) tex.colorSpace = T.SRGBColorSpace;
 
-  const gl = canvas.getContext("webgl2", { antialias: true, alpha: false });
+  const compactGPU = Boolean(options.brains?.low || canvas.clientWidth <= 600);
+  const gl = canvas.getContext("webgl2", { antialias: !compactGPU, alpha: false });
   if (!gl) {
     textures.forEach((t) => t.dispose());
     return;
   }
-  const renderer = new T.WebGLRenderer({ canvas, context: gl, antialias: true });
+  const renderer = new T.WebGLRenderer({ canvas, context: gl, antialias: !compactGPU });
   const scene = new T.Scene(),
     camera = new T.OrthographicCamera(-836, 836, 470, -470, 1, 6000);
   scene.background = new T.Color(0x09121f);
   camera.position.z = 3000;
 
-  const atlas = new T.MeshBasicMaterial({ map: reference, side: T.DoubleSide });
+  // GLTF uses top-origin UVs. Keep the waving flag on the original texture.
+  const coating = reference.clone();
+  coating.flipY = false;
+  coating.needsUpdate = true;
+  textures.push(coating);
+  const porcelain = new T.MeshPhysicalMaterial({
+    map: coating, color: 0xbfc3cc, metalness: .15, roughness: .37,
+    clearcoat: compactGPU ? 0 : .32, clearcoatRoughness: .28,
+    emissiveMap: coating, emissive: 0xffffff, emissiveIntensity: .49,
+  });
+  model.scene.traverse(part => {
+    if (part.isMesh && part.material.name === "Porcelain") part.material = porcelain;
+  });
   const steel = new T.MeshStandardMaterial({ color: 0x34445b, metalness: 0.58, roughness: 0.38, side: T.DoubleSide });
   const ceramic = new T.MeshPhysicalMaterial({
     color: 0xe1e6fa,
@@ -130,7 +109,20 @@ export async function createOfficeRig(canvas, signal, options = {}) {
   add(scene, new T.HemisphereLight(0xc3e2ff, 0x405174, 1.75));
   add(scene, new T.DirectionalLight(0xffe1bb, 2.3), -500, 900, 400);
   add(scene, new T.DirectionalLight(0x68bfff, 3.2), 700, 300, -300);
+  // Wall washers with a warm key and cool fill, independent of the avatar.
   const office = node(scene);
+  const lights = [
+    add(office, new T.PointLight(0xffbd79, 115000, 850), 381, -90, -510),
+    add(office, new T.PointLight(0xffcf99, 102000, 840), 1288, -137, -510),
+    add(office, new T.PointLight(0xb2ceff, 135000, 1050), 838, 170, -420),
+    add(office, new T.PointLight(0xffd1a1, 49000, 590), 1410, -275, -198),
+  ];
+  // Keep the shader's light count fixed while the cabinet fades.
+  for (const light of lights) {
+    light.userData.powerAtRest = light.intensity;
+    if (compactGPU) office.remove(light);
+    else scene.add(light);
+  }
   function mount(parent, name) {
     const part = model.scene.getObjectByName(name);
     if (!part) throw new Error("Missing studio joint " + name);
@@ -145,6 +137,7 @@ export async function createOfficeRig(canvas, signal, options = {}) {
   cabinet.traverse((o) => {
     if (!o.isMesh) return;
     o.material = o.material.clone();
+    if (o.material.name === "Foliage") o.material.side = T.DoubleSide;
     finishes.set(o.material, o.material.color.clone());
   });
   const cloth = flag(reference);
@@ -152,83 +145,26 @@ export async function createOfficeRig(canvas, signal, options = {}) {
   // The polished desk picks up the moving blue light from the visor and wrist LEDs.
   const reflection = new T.ShaderMaterial({
     transparent: true, depthWrite: false, blending: T.AdditiveBlending,
-    uniforms: { intensity: { value: 0 }, offset: { value: 0 } },
+    uniforms: { intensity: { value: 0 }, offset: { value: 0 }, surface: { value: reference } },
     vertexShader: "varying vec2 q; void main(){q=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
-    fragmentShader: `varying vec2 q; uniform float intensity, offset;
+    fragmentShader: `varying vec2 q; uniform float intensity, offset; uniform sampler2D surface;
       void main(){
         float x=q.x-.5-offset;
         float band=exp(-x*x*205.)+.55*exp(-((abs(x)-.265)*(abs(x)-.265))*1150.);
-        gl_FragColor=vec4(.12,.55,1.,band*intensity*sin(3.14159*q.y));
+        float y=1.-q.y;
+        float m=1.-smoothstep(.42,.5,abs(x));
+        vec2 uv=vec2(.506+.604*x,1.-(1165.-y*133.)/1241.);
+        vec3 reflected=texture2D(surface,uv,2.8+y).rgb;
+        vec3 tint=vec3(.12,.55,1.)*band*intensity;
+        gl_FragColor=vec4(tint+reflected*.54,m*smoothstep(.0,.16,y)*(1.-.75*y));
       }`
   });
-  add(office,new T.Mesh(new T.PlaneGeometry(1010,86),reflection),846,-903,560);
+  add(office,new T.Mesh(new T.PlaneGeometry(1010,86),reflection),846,-909,739);
   const robot = node(scene, 846, -600, 0);
   const chest = node(robot);
-  const limb = (parent, rows, x, y, z, across = false) =>
-    add(parent, armour(rows, [846, 600], atlas, steel, across), x, y, z);
-  limb(
-    chest,
-    [
-      [382, 778, 913, 41],
-      [409, 709, 982, 100],
-      [440, 620, 1072, 126],
-      [527, 633, 1060, 158],
-      [649, 634, 1057, 155],
-      [739, 675, 1014, 130],
-      [783, 695, 994, 109],
-      [805, 755, 932, 65],
-    ],
-    0,
-    0,
-    0,
-  );
-  limb(
-    chest,
-    [
-      [311, 784, 906, 50],
-      [367, 776, 916, 66],
-      [416, 748, 945, 85],
-      [441, 770, 920, 69],
-    ],
-    0,
-    0,
-    65,
-  );
+  mount(chest, "Torso");
   const head = node(chest, 0, 287, 85);
-  limb(
-    head,
-    [
-      [42, 844, 848, 1],
-      [47, 810, 884, 39],
-      [60, 778, 915, 72],
-      [85, 742, 949, 99],
-      [117, 721, 968, 117],
-      [163, 701, 989, 135],
-      [237, 711, 982, 132],
-      [285, 729, 963, 115],
-      [323, 762, 930, 89],
-      [352, 806, 887, 52],
-      [364, 843, 849, 2],
-    ],
-    0,
-    -287,
-    0,
-  );
-  for (const s of [-1, 1]) {
-    const x = 846 + s * 141;
-    limb(
-      head,
-      [
-        [154, x - 7, x + 7, 12],
-        [182, x - 16, x + 16, 46],
-        [245, x - 16, x + 16, 46],
-        [276, x - 7, x + 7, 9],
-      ],
-      0,
-      -287,
-      0,
-    );
-  }
+  mount(head, "Helmet");
   const eyes = [];
   for (const x of [-54, 58]) {
     const eye = node(head, x, 77, 137);
@@ -269,53 +205,12 @@ export async function createOfficeRig(canvas, signal, options = {}) {
     legs = [];
   for (const side of [-1, 1]) {
     const tag = side < 0 ? "L" : "R";
-    const reflect = (rows) => (side < 0 ? rows : rows.map(([y, a, b, d]) => [y, 1692 - b, 1692 - a, d]));
     const shoulder = node(chest, side * 284, 99, 15);
-    const upper = node(shoulder, -side * 284, -99, 0);
-    limb(
-      upper,
-      reflect([
-        [423, 558, 608, 20],
-        [445, 506, 635, 61],
-        [490, 475, 625, 86],
-        [550, 455, 607, 77],
-        [624, 446, 577, 62],
-        [717, 401, 526, 62],
-        [780, 390, 493, 46],
-        [810, 420, 463, 16],
-      ]),
-      0,
-      0,
-      38,
-    );
-    const elbow = node(upper, side * 399, -181, 112);
-    const rows = [
-      [370, 783, 802, 4],
-      [386, 749, 825, 32],
-      [423, 727, 853, 62],
-      [475, 722, 857, 67],
-      [610, 760, 858, 51],
-      [696, 778, 859, 42],
-      [723, 794, 850, 24],
-    ];
-    const mirror = (profile) => (side < 0 ? profile : profile.map(([x, a, b, d]) => [1692 - x, a, b, d]));
-    limb(elbow, mirror(rows), -side * 399, 181, 72, true);
+    mount(shoulder, "Upper" + tag);
+    const elbow = node(shoulder, side * 115, -280, 112);
+    mount(elbow, "Fore" + tag);
     const wrist = node(elbow, -side * 255, -31, 102);
-    const closedHand = limb(
-      wrist,
-      mirror([
-        [690, 803, 843, 21],
-        [731, 771, 857, 44],
-        [791, 745, 861, 56],
-        [840, 741, 867, 64],
-        [867, 758, 861, 46],
-        [887, 798, 850, 22],
-      ]),
-      -side * 144,
-      212,
-      side < 0 ? 25 : 0,
-      true,
-    );
+    const closedHand = mount(wrist, "Palm" + tag);
     arms.push({ shoulder, elbow, wrist, side, closedHand });
     const hip = node(robot,side*105,-331,0);
     hip.rotation.order = "ZXY";
@@ -414,7 +309,8 @@ export async function createOfficeRig(canvas, signal, options = {}) {
     speech = 0,
     entrance = 0,
     framing = 0,
-    lastPresentation;
+    lastPresentation, lastTarget, lastKind = "point", lastX = .6, lastY = .5,
+    cueTime = -10, palm = 0, pitch = 0, yaw = 0;
   // A projected contact shadow keeps the feet grounded during the approach.
   const contact = new T.ShaderMaterial({
     transparent: true,
@@ -440,7 +336,7 @@ export async function createOfficeRig(canvas, signal, options = {}) {
   function draw(p) {
     const w = canvas.clientWidth,
       h = canvas.clientHeight;
-    if (!w || !h) return;
+    if (!w || !h || gl.isContextLost() || document.hidden) return;
     const panel = host?.querySelector('[data-briefing="true"]');
     const presenting = Boolean(panel);
     const compact = w / h <= 0.94;
@@ -455,7 +351,7 @@ export async function createOfficeRig(canvas, signal, options = {}) {
     const ease = reduced ? 1 : 1 - Math.exp(-elapsed * 6);
     speech += ((reduced ? 0 : Math.min(1,p.jaw*2.5)) - speech)*(1-Math.exp(-elapsed*5));
     if (presenting !== lastPresentation) {
-      gesture = aim = turn = 0;
+      turn = 0;
       delete canvas.dataset.turn;
     }
     if (!requested) delete canvas.dataset.turn;
@@ -465,25 +361,33 @@ export async function createOfficeRig(canvas, signal, options = {}) {
     framing = T.MathUtils.damp(framing, Number(presenting), 8, elapsed);
     if (reduced || !full || Math.abs(framing - Number(presenting)) < .001) framing = Number(presenting);
     const reveal = T.MathUtils.smoothstep(entrance,0.06,0.62);
-    const lift = 1 - T.MathUtils.smoothstep(entrance, 0.12, 0.54);
-    const walk = T.MathUtils.smoothstep(entrance, 0.40, 1);
-    const swing = walk >= 1 ? 0 : Math.sin(walk * Math.PI * 2);
-    const bodyY = -625 - 18 * Math.sin(Math.PI * walk) ** 2 - 140 * lift;
-    robot.position.set(846 + 112 * (1 - walk) * reveal, T.MathUtils.lerp(-600, bodyY, reveal), -225 * (1 - walk)*reveal);
+    const motion = transitionPose(entrance);
+    const { swing, walk, bodyY, reach } = motion;
+    robot.position.set(846 + motion.x, motion.y, motion.z);
     shadow.position.set(robot.position.x, -1836, robot.position.z + 40);
-    gesture = presenting ? T.MathUtils.smoothstep(entrance, 0.54, 0.98) : 0;
     const beam = panel?.querySelector("svg[data-ray]");
     const target = panel?.querySelector("canvas[data-aim]") ?? panel?.querySelector("[data-aim]");
-    const origin = panel ? canvas.getBoundingClientRect() : null;
     const box = target?.getBoundingClientRect();
-    const tx = box ? box.left - origin.left + box.width * Number(target.dataset.aimX ?? 0.1) : w * 0.6;
-    const ty = box ? box.top - origin.top + box.height * Number(target.dataset.aimY ?? 0.5) : h * 0.5;
+    if (box) {
+      const origin = canvas.getBoundingClientRect();
+      lastX = (box.left - origin.left + box.width * Number(target.dataset.aimX ?? .1)) / w;
+      lastY = (box.top - origin.top + box.height * Number(target.dataset.aimY ?? .5)) / h;
+      lastKind = panel.dataset.gesture ?? "point";
+      if (lastTarget !== target) cueTime = now;
+    }
+    lastTarget = target;
+    const tx = lastX * w, ty = lastY * h;
+    const goal = target ? T.MathUtils.smoothstep(entrance, .62, .97) : 0;
+    gesture = reduced || !full ? goal : T.MathUtils.lerp(gesture, goal, Math.min(1, elapsed * 9));
+    if (Math.abs(gesture - goal) < .002) gesture = goal;
+    palm += (Number(lastKind === "explain") - palm) * ease;
+    const accent = reduced ? 0 : Math.sin(Math.PI * Math.min(1, (now - cueTime) / .75)) ** 2 * gesture;
     if (w !== lastWidth || h !== lastHeight || full !== lastFull || lastPresentation !== presenting) {
       lastPresentation = presenting;
       lastWidth = w;
       lastHeight = h;
       lastFull = full;
-      renderer.setPixelRatio(Math.min(devicePixelRatio, options.brains?.low ? 1.15 : 1.6, Math.sqrt(2600000 / (w * h))));
+      renderer.setPixelRatio(Math.min(devicePixelRatio, compactGPU ? 1.45 : 1.6, Math.sqrt((compactGPU ? 850000 : 2200000) / (w * h))));
       renderer.setSize(w, h, false);
     }
     {
@@ -504,16 +408,19 @@ export async function createOfficeRig(canvas, signal, options = {}) {
         -740 - (compact ? .245 * h / scale * framing : 0),
         reveal,
       );
+      camera.position.y -= motion.forward * .83 * T.MathUtils.smoothstep(entrance, .06, .24);
       camera.rotation.x = -.085 * reveal;
       camera.updateProjectionMatrix();
     }
     const t = canvas.dataset.motion === "reduced" ? 0 : p.time;
     // Clear the desk before the walking rig crosses its front edge.
     office.visible = entrance < .22;
+    if (!office.visible) for (const lamp of lights) lamp.intensity = 0;
     if(office.visible){
       cloth.wave(t);
       const light = 1 - T.MathUtils.smoothstep(entrance, 0, .22) * .97;
       cloth.mesh.material.color.setScalar(light);
+      for (const lamp of lights) lamp.intensity = lamp.userData.powerAtRest * light;
       finishes.forEach((color, m) => {
         m.color.copy(color).multiplyScalar(light);
         m.emissiveIntensity = light;
@@ -522,36 +429,38 @@ export async function createOfficeRig(canvas, signal, options = {}) {
       reflection.uniforms.offset.value=p.x*.023;
     }
     waist.visible = floor.visible = rim.visible = full;
-    chest.rotation.x = 0.15 * lift*reveal;
+    chest.rotation.x = motion.lean;
     chest.rotation.y = 0.045 * swing;
     chest.rotation.z = -0.023 * swing;
     // Stay square to the audience. Only an explicit drag rotates the whole model.
     turn = full && !presenting ? T.MathUtils.lerp(turn, Number(canvas.dataset.turn || 0), ease) : 0;
-    robot.rotation.y = turn - 0.38 * (1 - walk)*reveal;
+    robot.rotation.y = turn + motion.yaw;
     for (const { hip, knee, ankle, side, contact: footShadow } of legs) {
       hip.visible = full;
       if (!full) continue;
-      const pose = stepPose(walk, side, presenting ? robot.rotation.y : 0, bodyY);
-      hip.rotation.x = T.MathUtils.lerp(pose.hip, -0.92, lift);
-      hip.rotation.z = pose.roll;
-      knee.rotation.x = T.MathUtils.lerp(pose.knee, 1.52, lift);
+      const pose = stepPose(walk, side, motion.yaw, bodyY, motion.forward);
+      hip.rotation.set(pose.hip, 0, pose.roll);
+      knee.rotation.x = pose.knee;
       ankle.quaternion.copy(hip.quaternion).multiply(knee.quaternion).invert();
       ankle.getWorldPosition(footPosition);
       footShadow.position.set(footPosition.x, -1835, footPosition.z + 58);
       footShadow.scale.setScalar(1 - pose.lift / 180);
     }
-    const nod = p.attention * 0.037 * Math.sin(t * 3.25) + p.jaw * 0.026;
-    const emphasis = Math.sin(t * 2.6) * 0.024 * p.jaw;
-    chest.position.y = 0;
-    head.rotation.set(
-      (presenting ? 0.24 * (ty / h - 0.35) : p.y * 0.14) + nod,
-      presenting ? (0.12+0.28*tx/w)*reveal + emphasis : p.x * 0.24,
-      full ? 0 : p.roll,
-    );
+    // Eyes acquire the target before the neck finishes turning. Avoid jaw-driven head bob.
+    const focus = target ? reveal : 0;
+    const horizontal = T.MathUtils.clamp((lastX - (compact ? .32 : .166)) * 1.5, -.95, .95);
+    const vertical = T.MathUtils.clamp((lastY - (compact ? .14 : .34)) * 1.6, -.9, .95);
+    const desiredYaw = T.MathUtils.lerp(p.x * .25, horizontal * .47, focus);
+    const desiredPitch = T.MathUtils.lerp(p.y * .16, vertical * .38, focus);
+    yaw += (desiredYaw - yaw) * ease;
+    pitch += (desiredPitch - pitch) * ease;
+    if (Math.abs(desiredYaw - yaw) < .001) yaw = desiredYaw;
+    if (Math.abs(desiredPitch - pitch) < .001) pitch = desiredPitch;
+    head.rotation.set(pitch - motion.lean * .55 + .043 * accent, yaw, full ? 0 : p.roll);
     eyes.forEach((eye, i) => {
-      eye.scale.y = Math.max(0.045, 1 - p.blink) * (1 + 0.27 * p.laugh - 0.8 * p.sad);
-      eye.position.x = (i ? 58 : -54) + (presenting ? 1 : p.eyeX) * 7;
-      eye.position.y = 77 - (presenting ? (ty / h - 0.35) * 2 : p.eyeY) * 6;
+      eye.scale.y = Math.max(.045, 1 - p.blink) * (1 + .27 * p.laugh - .8 * p.sad);
+      eye.position.x = (i ? 58 : -54) + T.MathUtils.lerp(p.eyeX, horizontal, focus) * 7;
+      eye.position.y = 77 - T.MathUtils.lerp(p.eyeY, vertical, focus) * 6;
       eye.rotation.z = (i ? 1 : -1) * (-p.sad * 0.32 + p.anger * 0.2);
     });
     const gap = Math.max(p.jaw * 0.8, p.mouth?.open || 0, p.laugh * 0.56) * (1 - (p.mouth?.closed ?? 0));
@@ -560,7 +469,7 @@ export async function createOfficeRig(canvas, signal, options = {}) {
     smile.visible = !lip.visible;
     lip.scale.set(30 + 6 * (p.mouth?.wide ?? 0) - 11 * (p.mouth?.round ?? 0), 1 + 10 * gap, 2);
     smile.scale.y = 1 + p.smile;
-    const reach = full ? reveal : 0;
+
     for (const { shoulder, elbow, wrist, side } of arms) {
       const pose = armPose(side, reach, swing);
       shoulder.rotation.x = pose.pitch;
@@ -570,15 +479,16 @@ export async function createOfficeRig(canvas, signal, options = {}) {
       wrist.rotation.x = pose.wrist;
     }
     const arm = arms[1];
-    hand.visible = presenting && gesture > 0.3;
+    hand.visible = gesture > 0.3;
     arm.closedHand.visible = !hand.visible;
-    if (presenting) {
+    if (beam && (!gesture || !target)) beam.style.opacity = "0";
+    if (gesture > 0) {
       const shoulderX = w * (compact ? 0.32 : 0.166) + (284 * w) / (camera.right - camera.left);
       const shoulderY = h * (compact ? 0.255 : 0.5) - (494 * h) / (camera.top - camera.bottom);
       const angle = Math.atan2(shoulderY - ty, Math.max(w * 0.01, tx - shoulderX));
       aim += (T.MathUtils.clamp(angle, compact ? -1.55 : -0.65, 0.48) - aim) * ease;
       arm.shoulder.rotation.x *= 1 - gesture;
-      arm.shoulder.rotation.z = T.MathUtils.lerp(arm.shoulder.rotation.z, 0.45 + 0.4 * aim, gesture);
+      arm.shoulder.rotation.z = T.MathUtils.lerp(arm.shoulder.rotation.z, 0.45 + 0.4 * aim + .066 * accent, gesture);
       arm.elbow.rotation.z = T.MathUtils.lerp(arm.elbow.rotation.z, 3.2 + 0.6 * aim, gesture);
       // Aim from the wrist in screen space so the extended finger and ray stay aligned.
       camera.updateMatrixWorld();
@@ -590,7 +500,10 @@ export async function createOfficeRig(canvas, signal, options = {}) {
       arm.wrist.rotation.z = wristAngle * gesture;
       fingers.forEach(({ joints }, digit) =>
         joints.forEach((joint, index) => {
-          joint.rotation.y = digit === 0 ? 0 : -gesture * (0.59 + index * 0.29 + digit * 0.06);
+          joint.rotation.y = -gesture * T.MathUtils.lerp(
+            handCurl("point", digit, index), handCurl("explain", digit, index), palm,
+          );
+          joint.rotation.z = palm * gesture * (.04 - digit * .024);
         }),
       );
       if (beam && target) {

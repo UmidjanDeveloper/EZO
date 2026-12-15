@@ -35,21 +35,35 @@ export function FaceTracking({ language, look }: { language: LanguageCode; look:
         setEnabled(false);
       }
     }
+    let filtered: Gaze | null = null;
+    let lastFace = 0;
+    let previousFrame = -1;
     function detect() {
       if (closed || !detector) return;
       try {
-        const face = detector
-          .detectForVideo(video, performance.now())
-          .detections.map((d) => d.boundingBox)
-          .sort((a, b) => (b?.width ?? 0) - (a?.width ?? 0))[0];
-        look(
-          face
-            ? {
-                yaw: 1 - (2 * face.originX + face.width) / video.videoWidth,
-                pitch: 0.6 * (1 - (2 * face.originY + face.height) / video.videoHeight),
-              }
-            : null,
-        );
+        const now = performance.now();
+        if (video.readyState >= 2 && video.videoWidth && video.videoHeight && previousFrame !== video.currentTime) {
+          previousFrame = video.currentTime;
+          const face = detector.detectForVideo(video, now).detections
+            .map(d => d.boundingBox)
+            .sort((a, b) => (b?.width ?? 0) - (a?.width ?? 0))[0];
+          if (face) {
+            const yaw = Math.max(-1, Math.min(1, 1 - (2 * face.originX + face.width) / video.videoWidth));
+            const pitch = Math.max(-.6, Math.min(.6, .6 * (1 - (2 * face.originY + face.height) / video.videoHeight)));
+            const weight = 1 - Math.exp(-(now - lastFace) / 210);
+            filtered = filtered ? {
+              yaw: filtered.yaw + weight * (yaw - filtered.yaw),
+              pitch: filtered.pitch + weight * (pitch - filtered.pitch),
+            } : { yaw, pitch };
+            lastFace = now;
+            look(filtered);
+          }
+        }
+        // Allow a brief occlusion before releasing eye contact.
+        if (filtered && now - lastFace > 480) {
+          filtered = null;
+          look(null);
+        }
         timer = window.setTimeout(detect, 150);
       } catch {
         fail();

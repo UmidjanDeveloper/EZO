@@ -127,6 +127,7 @@ export default function Demo() {
       frame = requestAnimationFrame(loop);
     }
     createOfficeRig(surfaceCanvas, controller.signal)
+      .catch(() => undefined)
       .then((rig) => {
         // Strict Mode can cancel the first mount while textures are loading.
         // A cancelled mount must never claim the next mount's canvas as 2D.

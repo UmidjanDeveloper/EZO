@@ -208,7 +208,7 @@ export function CouncilOverlay({
   const documentMode = active === "document" || active === "chancery";
   const briefing = Boolean(demoBrief || daily || (reply && (district || legal || articles.length || documentMode)));
   return (
-    <div className={styles.overlay} data-briefing={briefing}>
+    <div className={styles.overlay} data-briefing={briefing} data-gesture={legal || district || articles.length ? "point" : "explain"}>
       {briefing && (
         <svg className={styles.ray} data-ray="" aria-hidden="true">
           <path stroke="#7aeaff" strokeWidth="1.4" fill="none" />
