@@ -1235,3 +1235,13 @@ export interface ScheduledRunInfo {
   started_at: string;
   finished_at: string | null;
 }
+
+/** The spoken morning briefing: every number is a count of real rows. */
+export interface MorningBrief {
+  day: string;
+  generated_at: string;
+  greeting: string;
+  items: { kind: string; count: number; text: string; link: string; details: string[] }[];
+  offer: { question: string; link: string; decision_id: string; drafts: number } | null;
+  speech: string;
+}

@@ -420,3 +420,85 @@ async def test_confirmed_area_import_has_dates_and_never_overwrites_newer_data(
     assert info["project"]["has_unemployment"]
     assert info["snapshot"]["previous"]["tables"][0]["rows"] == [["Mustaqillik", 4.5]]
     assert info["snapshot"]["tables"][0]["rows"] == [["Mustaqillik", 0]]
+
+
+async def test_morning_brief_counts_real_rows_and_offers_the_drafts(
+    api: AsyncClient, district_app: FastAPI
+) -> None:
+    """The spoken morning brief: every number is a count of real rows, and the drafts are only
+    offered (they become tasks after the owner confirms them)."""
+    from ezo_api.chancery.service import today
+    from ezo_api.db.models import Decision, User
+
+    services = district_app.state.services
+    empty = (await api.get("/api/chancery/morning")).json()
+    assert empty["items"] == [] and empty["offer"] is None
+    assert "shoshilinch masala yo‘q" in empty["speech"]
+
+    day = today(services.settings.timezone)
+    yesterday = (day - timedelta(days=1)).isoformat()
+    for title in ("Maktab tomini ta'mirlash", "Suv quvurini almashtirish"):
+        await api.post("/api/chancery/tasks", json={"title": title, "due_on": yesterday})
+    await api.post("/api/chancery/tasks", json={"title": "Eski hisobot", "due_on": "2024-01-10"})
+    await api.post("/api/chancery/tasks", json={"title": "Muddatsiz ish"})
+
+    row = await make_project(api, source_kind="import")
+    url = f"/api/district/projects/{row['id']}/unemployment"
+    areas = [("Mustaqillik", 4.0), ("Farovon", 3.0), ("Changir", 5.0)]
+    for observed, bump in ((day - timedelta(days=2), 0.0), (day - timedelta(days=1), 1.0)):
+        payload = {
+            "source": "Bandlik bo'limi",
+            "observed_on": observed.isoformat(),
+            "confirmed": True,
+            "areas": [
+                {"name": n, "percent": p + (bump if n != "Changir" else -bump)} for n, p in areas
+            ],
+        }
+        assert (await api.post(url, json=payload)).status_code == 200
+
+    async with services.db.sessionmaker() as session:
+        owner = (await session.scalars(select(User))).first()
+        assert owner is not None
+        decision = Decision(
+            user_id=owner.id,
+            source="manual",
+            source_id="legal:lexuz:9100:uz",
+            title="Bandlik farmoni",
+            issuer="President of the Republic of Uzbekistan",
+            doc_type="PF",
+            number="PF-77",
+            status="analysed",
+            score=10,
+            reasons=[],
+            assignments=[
+                {"title": f"{n}-band ijrosi", "for_us": True, "task_id": None} for n in range(4)
+            ]
+            + [{"title": "Boshqa idora", "for_us": False, "task_id": None}],
+        )
+        session.add(decision)
+        await session.commit()
+        decision_id = str(decision.id)
+
+    brief = (await api.get("/api/chancery/morning")).json()
+    kinds = {i["kind"]: i for i in brief["items"]}
+    assert kinds["tasks_yesterday"]["count"] == 2
+    assert kinds["tasks_overdue"]["count"] == 3
+    assert kinds["employment"]["count"] == 2
+    assert kinds["employment"]["details"][:2] == ["Farovon: 3% → 4%", "Mustaqillik: 4% → 5%"]
+    assert kinds["decision"]["count"] == 4
+    assert brief["offer"] == {
+        "question": "Ko‘rsatishimni xohlaysizmi?",
+        "link": f"/decisions?open={decision_id}",
+        "decision_id": decision_id,
+        "drafts": 4,
+    }
+    speech = brief["speech"]
+    assert speech.startswith("Assalomu alaykum")
+    assert "Kecha muddati tugagan topshiriqlardan ikkita bajarilmagan." in speech
+    assert "Ikkita mahallada bandlik ko‘rsatkichi pasaygan" in speech
+    assert "Prezidentning yangi qarorida tumanimizga tegishli to‘rtta band aniqlandi." in speech
+    assert speech.endswith("Ko‘rsatishimni xohlaysizmi?")
+    assert "yig‘ilish" not in speech  # no meeting today: nothing is said about meetings
+
+    russian = (await api.get("/api/chancery/morning", params={"language": "ru"})).json()
+    assert russian["speech"].startswith(("Доброе утро", "Здравствуйте"))

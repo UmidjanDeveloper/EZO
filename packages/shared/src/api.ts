@@ -4,6 +4,7 @@
 
 import { SseParser } from "./sse";
 import type {
+  MorningBrief,
   AgentRun,
   KnowledgeLibrary,
   LearnedSource,
@@ -185,6 +186,8 @@ export function createApiClient(options: ApiClientOptions) {
       request<Appeal>(`/api/chancery/appeals/${id}`, { method: "PATCH", ...json(body) }),
     govTasks: () => request<GovTask[]>("/api/chancery/tasks"),
     myActivity: () => request<{managed_totp:boolean;capture:boolean;recall:boolean;speaker:boolean;events:{action:string;at:string}[]}>("/api/chancery/activity"),
+    morningBrief: (language: string) =>
+      request<MorningBrief>(`/api/chancery/morning?language=${encodeURIComponent(language)}`),
     briefTotals: () => request<{day:string;agenda?:{id:string;title:string;place:string;time:string}[];overdue:number;due:number;previous:number;current:number;appeals:number}>("/api/chancery/brief"),
     draftTaskNotice: (id: string) => request<DistrictNotice>(`/api/chancery/tasks/${id}/notice`, {method:"POST"}),
     createGovTask: (body: { title: string; assignee?: string; due_on?: string | null }) =>

@@ -382,6 +382,30 @@ async def brief_totals(
     }
 
 
+@router.get("/morning")
+async def morning_brief(
+    user: CurrentUser,
+    session: SessionDep,
+    services: ServicesDep,
+    response: Response,
+    language: str = "uz",
+) -> dict[str, Any]:
+    """Today's spoken briefing from the database: meetings, unfinished tasks, mahallas whose
+    unemployment rose, and a new act's clauses with task drafts to confirm."""
+    from ezo_api.briefing.morning import compose
+    from ezo_api.personality.prompt import first_name
+
+    response.headers["Cache-Control"] = "private, no-store"
+    lang = language if language in ("uz", "ru", "en") else "uz"
+    return await compose(
+        session,
+        user.id,
+        timezone=services.settings.timezone,
+        name=first_name(user),
+        lang=lang,  # type: ignore[arg-type]
+    )
+
+
 @router.get("/activity")
 async def my_activity(
     user: CurrentUser, session: SessionDep, services: ServicesDep, response: Response
