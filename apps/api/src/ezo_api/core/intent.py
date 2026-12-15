@@ -88,6 +88,10 @@ _SIGNALS: dict[Intent, list[tuple[str, float]]] = {
         (r"\bunit test", 2),
     ],
     Intent.LEGAL_RESEARCH: [
+        (r"\b(?:modda|модда|konstitutsiya|конституция)", 4),
+        (r"\b(?:pq|pf|vmq|пқ|пф|вмқ)\s*[-–]?\s*\d+\b", 4),
+        (r"\b(?:qaror|қарор)(?:lar|лар|ni|ни|ini|ини|ning|нинг|ga|га|dan|дан)", 2.5),
+        (r"\d+\s*[-–]?\s*(?:sonli|сонли)\s+(?:qaror|қарор)", 4),
         (r"\bqonun", 3),
         (r"\bfarmon", 3),
         (r"\bprezident qaror", 3.5),
@@ -194,6 +198,11 @@ _SIGNALS: dict[Intent, list[tuple[str, float]]] = {
     # Lists and assignments of new acts. Explaining ONE act ("prezident qarorini tushuntir")
     # stays with legal research, so these need plurals or the word "topshiriq".
     Intent.DECISIONS: [
+        (
+            r"\b(?:янги|охирги|сўнгги|бугунги)\s+(?:қабул қилинган\s+)?"
+            r"(?:қарорлар|фармонлар|қонунлар)",
+            8,
+        ),
         (r"\b(yangi|oxirgi|so'nggi|bugungi)\s+(qarorlar|farmonlar|hujjatlar|qonunlar)", 7),
         (
             r"\b(prezident|vazirlar mahkamasi)\w*\s+((yangi|oxirgi|so'nggi)\s+)?"

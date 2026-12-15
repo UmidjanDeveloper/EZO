@@ -1,8 +1,27 @@
+import type { StageAgent } from "./stage";
 import type { DistrictProject } from "@ezo/shared";
 export type View = "tasks" | "compare" | "budget" | "unemployment" | "risk" | "district" | "laws" | "meetings";
+// Match word starts so "barqaror", "beqaror" and "moddiy" do not open a law.
+function legalTopic(text: string) {
+  return /(?:^|[^\p{L}])(?:lex[.\s]?uz|лекс[.\s]?уз|qaror|қарор|modda|модда|farmon|фармон|qonun|қонун|kodeks|кодекс|konstitu|конститу|huquqiy|ҳуқуқий|постановлен|закон|стать[яиею]|указ(?![а-я])|decrees?\b|laws?\b|legislation|articles?\s+\d|(?:pq|pf|vmq|пқ|пф|вмқ)\s*[-–]?\s*\d)|\d+\s*[-–]?\s*(?:band(?:lar)?i?(?:ni|ning|ga|da|dan)?(?![a-z])|банд(?:лар)?и?(?:ни|нинг|га|да|дан)?(?![а-я]))/iu.test(text);
+}
+
+export function resolveStage(
+  requested: View | undefined,
+  agent: StageAgent | undefined,
+  reply: string,
+  hasSource: boolean,
+): { agent?: StageAgent; view?: View } {
+  // An incidental place name in the answer is never a request for a map.
+  if (requested === "laws" || agent === "legal_research" || hasSource ||
+      (!requested && !agent && legalTopic(reply))) return { agent: "legal_research", view: "laws" };
+  if (!requested) return { agent };
+  return { agent: ["tasks", "compare", "meetings"].includes(requested) ? "chancery" : "district", view: requested };
+}
+
 export function presentationFor(input: string): View | undefined {
   const q = input.toLowerCase().replace(/[‘’ʻʼ`']/g, "");
-  if (/(?:lex\.?uz|qarori|modda|модда|постановлен|decree)/.test(q)) return "laws";
+  if (legalTopic(q)) return "laws";
   if (/budje|byudje|бюджет|budget/.test(q)) return "budget";
   if (/ishsizlik|ишсизлик|безработиц|unemployment/.test(q)) return "unemployment";
   if (/muammoli (hudud|mahalla)|ortda qol|проблемн.+район|at.risk/.test(q)) return "risk";

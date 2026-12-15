@@ -6,6 +6,11 @@ from ezo_api.core.intent import Intent, classify_intent
 @pytest.mark.parametrize(
     ("text", "expected"),
     [
+        ("Xatirchi bo‘yicha oxirgi qabul qilingan qarorlar", Intent.DECISIONS),
+        ("Охирги қарорларни айт", Intent.DECISIONS),
+        ("Xatirchi uchun 60-sonli qarorni ko‘rsat", Intent.LEGAL_RESEARCH),
+        ("4-modda nima deydi?", Intent.LEGAL_RESEARCH),
+        ("PQ-60 haqida ayt", Intent.LEGAL_RESEARCH),
         # Examples from the Hamroh specification.
         ("Ezo, 15 slide presentation tayyorla.", Intent.PRESENTATION),
         ("Ezo, GitHub projectimdagi bugni top.", Intent.DEVELOPER),

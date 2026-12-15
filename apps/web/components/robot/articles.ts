@@ -49,7 +49,7 @@ export function articlesFor(answer: string, citations: StageCitation[]): Article
   const clauses = clauseNumbers(answer);
   for (const citation of fromConnector ? official : citations) {
     const url = lexLink(citation.url);
-    if (!url || !citation.excerpt) continue;
+    if (!url || !citation.excerpt || (!fromConnector && citation.title.endsWith(citation.excerpt))) continue;
     const label = fromConnector
       ? (citation.heading ?? "")
       : [citation.heading, citation.location, citation.excerpt].join(" ");
@@ -68,4 +68,16 @@ export function articlesFor(answer: string, citations: StageCitation[]): Article
       result.push({ url, title: citation.title, heading, text: citation.excerpt });
   }
   return result;
+}
+
+// A decision may have no numbered excerpt. Keep the original link and title,
+// without converting a generated summary into a statutory quotation.
+export function legalDocuments(sources: Pick<StageCitation, "url" | "title">[]) {
+  const seen = new Set<string>();
+  return sources.flatMap(({ url, title }) => {
+    const href = lexLink(url);
+    if (!href || seen.has(href)) return [];
+    seen.add(href);
+    return [{ href, title: title.trim() || href }];
+  });
 }

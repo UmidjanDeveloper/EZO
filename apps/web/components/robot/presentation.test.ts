@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { presentationFor, rates, findProject, changes } from "./presentation";
+import { resolveStage, presentationFor, rates, findProject, changes } from "./presentation";
 import type { DistrictSnapshot, DistrictProject } from "@ezo/shared";
 it.each([
   ["Qaysi mahallalarda ishsizlik yuqori?", "unemployment"],
@@ -50,4 +50,25 @@ it("compares only named matching areas on distinct observation days", () => {
   expect(findProject("unemployment", [{ id: "1", name: "Bandlik", has_unemployment: true } as DistrictProject])).toBe(
     "1",
   );
+});
+
+it.each([
+  "Xatirchida oxirgi qabul qilingan qarorlarni ko‘rsat",
+  "Budjet haqidagi PQ-60",
+  "5-bandni izohla",
+  "Хатирчидаги охирги қарорлар",
+  "Lex uz hujjatlari",
+  "Prezident farmonlari",
+])("routes %s to legislation before district analytics", input => {
+  expect(presentationFor(input)).toBe("laws");
+});
+
+it("does not infer geography from a legal reply or offer to search Xatirchi", () => {
+  const reply = "Oxirgi qabul qilingan qarorlar ko‘p. Xatirchi tumaniga tegishli hujjatlarni qidiraymi?";
+  for (const agent of [undefined, "legal_research"] as const)
+    expect(resolveStage(undefined, agent, reply, false).agent).toBe("legal_research");
+  expect(resolveStage("laws", "district", reply, false).agent).toBe("legal_research");
+  expect(resolveStage("district", "legal_research", reply, true).view).toBe("laws");
+  expect(resolveStage(undefined, undefined, "Xatirchida havo yaxshi", false).agent).toBeUndefined();
+  expect(presentationFor("Barqaror budjet")).toBe("budget");
 });

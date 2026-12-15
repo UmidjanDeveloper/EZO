@@ -29,7 +29,7 @@ import type { EzoAvatar } from "@ezo/avatar";
 import { FaceTracking } from "../robot/FaceTracking";
 import { EzoHumanoid } from "../robot/EzoHumanoid";
 import { meetingRoster } from "@/lib/voice/meeting-roster";
-import { presentationFor, type View } from "../robot/presentation";
+import { presentationFor, resolveStage, type View } from "../robot/presentation";
 import { moodOf, stageAgentFor, type StageAgent } from "../robot/stage";
 import { ClapRow, useClap } from "./ClapControls";
 import { CALLED_REPLY, type HandsFreeTrigger } from "@/lib/voice/handsfree";
@@ -200,7 +200,7 @@ export function VoiceStage({
   const answering = session.streaming || visible === "thinking" || visible === "working" || visible === "speaking";
   const answeringAgent = livePhase
     ? liveAgent
-    : answering && lastAnswer ? stageAgentFor(lastAnswer.agent, Boolean(lastAnswer.metadata?.dispatches?.length)) : undefined;
+    : (answering || pinned) && lastAnswer ? stageAgentFor(lastAnswer.agent, Boolean(lastAnswer.metadata?.dispatches?.length)) : undefined;
   const stageMood = livePhase
     ? (livePhase === "speaking" ? moodOf(liveReply) : undefined)
     : visible === "speaking" ? moodOf(lastAnswer?.content) : undefined;
@@ -211,9 +211,9 @@ export function VoiceStage({
   const sourceAnswer = liveUsed ? liveSource?.output : lastAnswer?.content;
   const presenting = (visible === "speaking" || pinned) && !interp && !transcript && !meeting;
   const hasLaw = citations?.some(source => /^https:\/\/(www\.)?lex\.uz\//i.test(source.url ?? "")) || sourceAnswer?.includes("```lexuz");
-  const autoView = !daily && !privateMeeting && !meeting && !interp && !transcript && !pinned && requested !== "laws" ? requested : undefined;
-  const hasDistrict = /xatirchi|хатирчи|khatirchi/i.test(caption + " " + (sourceAnswer ?? ""));
-  const stageAgent = presenting && hasLaw ? "legal_research" : presenting && hasDistrict ? "district" : answeringAgent;
+  const stage = resolveStage(requested, answeringAgent, caption, presenting && Boolean(hasLaw));
+  const autoView = !daily && !privateMeeting && !meeting && !interp && !transcript && stage.view !== "laws" ? stage.view : undefined;
+  const stageAgent = autoView || presenting ? stage.agent : answeringAgent;
   // Like film subtitles: only the sentence being spoken, replaced by the next one. The live
   // voice's words arrive as they are spoken; a recorded reply is followed by its play time.
   const [played, setPlayed] = useState<{ text: string; ms: number }>({ text: "", ms: 0 });
@@ -300,6 +300,7 @@ export function VoiceStage({
         gotText = true;
         setPinned(false);
         setHeard(text);
+        if (!meeting) setDaily(false);
         setRequested(meeting ? undefined : presentationFor(text));
         if (meeting) {
           const line = info?.speaker ? info.speaker + ": " + text : text;
@@ -418,6 +419,7 @@ export function VoiceStage({
       setNotice(null); setProblem(null);
       setGreetingLine(null);
       setHeard(firstText ?? "");
+      setDaily(false);
       setRequested(presentationFor(firstText??""));
       setLiveReply("");
       setLiveAgent(undefined);
@@ -448,12 +450,14 @@ export function VoiceStage({
           onHeard: (text) => {
             if (!isCurrent()) return;
             setHeard(text);
-            if(text) setRequested(presentationFor(text));
-            if (text) {
-              setPinned(false);
-              setLiveAgent(undefined);
-              setLiveSource(undefined);
-            }
+            if(text.trim()) setRequested(presentationFor(text));
+          },
+          onTurnStart: () => {
+            if (!isCurrent()) return;
+            setLiveReply("");
+            setPinned(false);
+            setLiveAgent(undefined);
+            setLiveSource(undefined);
           },
           onAgent: (agent, dispatched, output, citations) => {
             if (!isCurrent()) return;
@@ -867,7 +871,7 @@ export function VoiceStage({
         onPointerMove={(event) => { const r = event.currentTarget.getBoundingClientRect(); avatar?.setGaze({ yaw: (event.clientX-r.left)/r.width*2-1, pitch: (1-(event.clientY-r.top)/r.height*2)*0.6 }); }}
         onPointerLeave={() => avatar?.setGaze(null)}>
         {autoView && <button type="button" className="absolute left-4 top-24 z-40 rounded-xl bg-slate-900 px-3 py-2 text-xs" onClick={()=>setRequested(undefined)}>{council.stage.close} ×</button>}
-        <EzoHumanoid view={autoView} state={visible} framing="bust" showAgents activeAgent={daily ? "chancery" : autoView ? (["tasks","compare","meetings"].includes(autoView) ? "chancery":"district") : stageAgent}
+        <EzoHumanoid recent={requested === "laws" && /(?:oxirgi|so[‘’ʻʼ`']?nggi|yangi|сўнгги|охирги|последн|latest|recent)/iu.test(heard)} view={autoView ?? (stageAgent === "legal_research" ? "laws" : undefined)} state={visible} framing="bust" showAgents activeAgent={daily ? "chancery" : stageAgent}
           daily={daily || autoView ? async line=>{
             if(phase!=="idle") return;
             const turn=++turnRef.current;
@@ -916,7 +920,7 @@ export function VoiceStage({
       </div>
 
       <div hidden={daily || privateMeeting} className="pointer-events-none absolute bottom-10 right-[calc(50%+42px)] z-20 max-w-[23vw] max-md:bottom-20 max-md:right-3 max-md:max-w-[55vw] rounded bg-slate-950/75 px-2 py-1 text-right text-xs text-sky-100">{roomHint ?? status}</div>
-      {!privateMeeting && !daily && !meeting && !interp && caption && (hasDistrict || hasLaw) && (
+      {!privateMeeting && !daily && !meeting && !interp && caption && (stage.agent === "district" || stage.agent === "legal_research" || hasLaw || pinned) && (
         <button type="button" className="absolute bottom-[5.25rem] left-3 z-20 rounded-full border border-sky-200/40 bg-slate-950/90 px-3 py-2 text-xs text-sky-100"
           aria-pressed={pinned}
           onClick={() => {setTranscript(false);setPinned(!pinned)}}>

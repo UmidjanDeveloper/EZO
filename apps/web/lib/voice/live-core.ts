@@ -19,6 +19,7 @@ export interface LiveEvents {
   onMouth?(shape: MouthShape | null): void;
   /** What the user said in the current turn (grows while they speak). */
   onHeard(text: string): void;
+  onTurnStart?(): void;
   /** What Hamroh is saying in the current reply (grows while it speaks). */
   onReply(text: string): void;
   /** The agent that answered through Hamroh's tool (and whether a Telegram message was prepared). */

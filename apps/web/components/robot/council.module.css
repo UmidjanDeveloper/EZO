@@ -398,7 +398,7 @@
   box-shadow:
     0 20px 70px #0006,
     inset 0 1px #a1edff44;
-  animation: project 0.68s 0.32s ease-out backwards;
+  animation: project 0.54s 0.78s ease-out backwards;
 }
 @keyframes project {
   from {
@@ -473,7 +473,7 @@
     right: 4%;
     top: auto;
     bottom: 12%;
-    max-height: 41%;
+    max-height: 38%;
   }
   .overlay[data-briefing="true"] .data canvas {
     height: 22vh;
@@ -640,4 +640,22 @@
   from {
     transform: scaleX(0);
   }
+}
+
+.legalLinks {
+  margin: 0.75rem 0;
+  display: grid;
+  gap: 0.5rem;
+}
+.legalLinks a {
+  display: block;
+  padding: 0.7rem 0.9rem;
+  border-left: 3px solid #59d7ee;
+  background: #12354b;
+  color: #e7faff;
+  overflow-wrap: anywhere;
+}
+.legalLinks a:hover, .legalLinks a:focus-visible {
+  background: #1c506b;
+  text-decoration: underline;
 }

@@ -23,3 +23,18 @@ it("plants each foot during support and keeps a flat ground plane", () => {
     }
   }
 });
+
+import { armPose } from "./stride";
+
+it("locks both hands at the desk and lands in a symmetrical stance", () => {
+  for (const swing of [-1, 0, 1]) {
+    for (const side of [-1, 1]) {
+      for (const angle of Object.values(armPose(side, 0, swing))) expect(Math.abs(angle)).toBe(0);
+    }
+  }
+  const left = armPose(-1, 1, 0), right = armPose(1, 1, 0);
+  expect(left.pitch).toBe(right.pitch);
+  expect(left.shoulder).toBe(-right.shoulder);
+  expect(left.elbow).toBe(-right.elbow);
+  expect(left.wrist).toBe(right.wrist);
+});
