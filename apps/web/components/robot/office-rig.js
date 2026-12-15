@@ -1,8 +1,7 @@
 import * as T from "three";
+import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { armPose, stepPose } from "./stride";
 import { createBrains, drawBrains } from "./brain-layer";
-
-import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 
 // Rings describe the silhouette and depth of each armour plate. The front UVs
 // are in the original office camera's coordinates. The rear is brushed metal.
@@ -414,6 +413,7 @@ export async function createOfficeRig(canvas, signal, options = {}) {
     turn = 0,
     speech = 0,
     entrance = 0,
+    framing = 0,
     lastPresentation;
   // A projected contact shadow keeps the feet grounded during the approach.
   const contact = new T.ShaderMaterial({
@@ -462,6 +462,8 @@ export async function createOfficeRig(canvas, signal, options = {}) {
     entrance = reduced ? Number(requested) : T.MathUtils.clamp(entrance + elapsed * (requested ? 1/2.05 : -1/1.25), 0, 1);
     const full = requested || entrance > 0;
     studio.visible = full;
+    framing = T.MathUtils.damp(framing, Number(presenting), 8, elapsed);
+    if (reduced || !full || Math.abs(framing - Number(presenting)) < .001) framing = Number(presenting);
     const reveal = T.MathUtils.smoothstep(entrance,0.06,0.62);
     const lift = 1 - T.MathUtils.smoothstep(entrance, 0.12, 0.54);
     const walk = T.MathUtils.smoothstep(entrance, 0.40, 1);
@@ -485,40 +487,37 @@ export async function createOfficeRig(canvas, signal, options = {}) {
       renderer.setSize(w, h, false);
     }
     {
-      const scale = presenting
-        ? compact
-          ? Math.min(h / 4240, w / 1500)
-          : Math.min(h / 2350, w / 3320)
-        : full
-          ? Math.min(h / 2360, w / 1310)
-          : Math.min(h / 941, w / T.MathUtils.clamp((1350 * w) / h, 1020, 1672));
+      // Interpolate in viewport space so dismissing a document does not
+      // teleport the figure back to the centre, especially on a phone.
+      const seated = Math.min(h / 941, w / T.MathUtils.clamp(1350 * w / h, 1020, 1672));
+      const standing = Math.min(h / 2360, w / 1310);
+      const briefing = compact ? Math.min(h / 4240, w / 1500) : Math.min(h / 2350, w / 3320);
+      const scale = T.MathUtils.lerp(seated, T.MathUtils.lerp(standing, briefing, framing), reveal);
       camera.left = -w / scale / 2;
       camera.right = -camera.left;
       camera.top = h / scale / 2;
       camera.bottom = -camera.top;
-      camera.position.x = presenting ? 846 + ((compact ? 0.18 : 0.334) * w) / scale : full ? 846 : 836;
-      camera.position.y = full ? -995 : Math.max(-470.5, Math.min(-320.5, h / scale / 2 - 941));
-      camera.rotation.x = full ? -0.085 : 0;
-      if (full) camera.position.y += 255;
-      if (presenting && compact) camera.position.y = 255 - 995 - (0.245 * h) / scale;
-      if(full && reveal<1){
-        const seated = Math.min(h/941,w/T.MathUtils.clamp(1350*w/h,1020,1672));
-        const zoom = T.MathUtils.lerp(seated,scale,reveal);
-        camera.left=-w/zoom/2; camera.right=-camera.left;
-        camera.top=h/zoom/2; camera.bottom=-camera.top;
-        camera.position.x=T.MathUtils.lerp(836,camera.position.x,reveal);
-        camera.position.y=T.MathUtils.lerp(T.MathUtils.clamp(h/seated/2-941,-470.5,-320.5),camera.position.y,reveal);
-        camera.rotation.x*=reveal;
-      }
+      const offset = (compact ? .18 : .334) * w / scale;
+      camera.position.x = T.MathUtils.lerp(836, 846 + offset * framing, reveal);
+      camera.position.y = T.MathUtils.lerp(
+        T.MathUtils.clamp(h / seated / 2 - 941, -470.5, -320.5),
+        -740 - (compact ? .245 * h / scale * framing : 0),
+        reveal,
+      );
+      camera.rotation.x = -.085 * reveal;
       camera.updateProjectionMatrix();
     }
     const t = canvas.dataset.motion === "reduced" ? 0 : p.time;
-    office.visible = !full || reveal<.62;
+    // Clear the desk before the walking rig crosses its front edge.
+    office.visible = entrance < .22;
     if(office.visible){
       cloth.wave(t);
-      const light = 1 - T.MathUtils.smoothstep(entrance, 0, .34) * .97;
+      const light = 1 - T.MathUtils.smoothstep(entrance, 0, .22) * .97;
       cloth.mesh.material.color.setScalar(light);
-      finishes.forEach((color,m) => m.color.copy(color).multiplyScalar(light));
+      finishes.forEach((color, m) => {
+        m.color.copy(color).multiplyScalar(light);
+        m.emissiveIntensity = light;
+      });
       reflection.uniforms.intensity.value=light*(.06+speech*.13);
       reflection.uniforms.offset.value=p.x*.023;
     }
