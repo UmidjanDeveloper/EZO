@@ -1,5 +1,5 @@
 import * as T from "three";
-import { stepPose } from "./stride";
+import { armPose, stepPose } from "./stride";
 import { createBrains, drawBrains } from "./brain-layer";
 
 // Rings describe the silhouette and depth of each armour plate. The front UVs
@@ -543,6 +543,7 @@ export async function createOfficeRig(canvas, signal, options = {}) {
     turn = 0,
     speech = 0,
     entrance = 1,
+    enteredAt = 0,
     lastPresentation;
   // A projected contact shadow keeps the feet grounded during the approach.
   const contact = new T.ShaderMaterial({
@@ -580,12 +581,17 @@ export async function createOfficeRig(canvas, signal, options = {}) {
     previousTime = p.time;
     const ease = reduced ? 1 : 1 - Math.exp(-elapsed * 6);
     speech += ((reduced ? 0 : Math.min(1,p.jaw*2.5)) - speech)*(1-Math.exp(-elapsed*5));
-    if (presenting && !lastPresentation) entrance = lastFull ? 1 : 0;
-    entrance = reduced || !presenting ? 1 : Math.min(1, entrance + elapsed / 2.05);
+    if (presenting !== lastPresentation) {
+      gesture = aim = turn = 0;
+      delete canvas.dataset.turn;
+      if (presenting) enteredAt = lastFull ? p.time - 2.05 : p.time;
+    }
+    if (!full) delete canvas.dataset.turn;
+    entrance = reduced || !presenting ? 1 : T.MathUtils.clamp((p.time - enteredAt) / 2.05, 0, 1);
     const reveal = T.MathUtils.smoothstep(entrance,0.06,0.62);
     const lift = 1 - T.MathUtils.smoothstep(entrance, 0.12, 0.54);
     const walk = T.MathUtils.smoothstep(entrance, 0.40, 1);
-    const swing = Math.sin(walk * Math.PI * 2);
+    const swing = walk >= 1 ? 0 : Math.sin(walk * Math.PI * 2);
     const bodyY = -625 - 18 * Math.sin(Math.PI * walk) ** 2 - 140 * lift;
     robot.position.set(846 + 112 * (1 - walk) * reveal, T.MathUtils.lerp(-600, bodyY, reveal), -225 * (1 - walk));
     shadow.position.set(robot.position.x, -1836, robot.position.z + 40);
@@ -645,7 +651,8 @@ export async function createOfficeRig(canvas, signal, options = {}) {
     chest.rotation.x = 0.15 * lift*reveal;
     chest.rotation.y = 0.045 * swing;
     chest.rotation.z = -0.023 * swing;
-    turn += ((presenting ? 0.16 : full ? Number(canvas.dataset.turn || 0) : 0) - turn) * ease;
+    // Stay square to the audience. Only an explicit drag rotates the whole model.
+    turn = full && !presenting ? T.MathUtils.lerp(turn, Number(canvas.dataset.turn || 0), ease) : 0;
     robot.rotation.y = turn - 0.38 * (1 - walk)*reveal;
     for (const { hip, knee, ankle, side, contact: footShadow } of legs) {
       hip.visible = full;
@@ -661,11 +668,11 @@ export async function createOfficeRig(canvas, signal, options = {}) {
     }
     const nod = p.attention * 0.037 * Math.sin(t * 3.25) + p.jaw * 0.026;
     const emphasis = Math.sin(t * 2.6) * 0.024 * p.jaw;
-    chest.position.y = Math.sin(t * 1.65) * 1.25;
+    chest.position.y = 0;
     head.rotation.set(
       (presenting ? 0.24 * (ty / h - 0.35) : p.y * 0.14) + nod,
       presenting ? (0.12+0.28*tx/w)*reveal + emphasis : p.x * 0.24,
-      p.roll + 0.009 * Math.sin(t * 1.2),
+      full ? 0 : p.roll,
     );
     eyes.forEach((eye, i) => {
       eye.scale.y = Math.max(0.045, 1 - p.blink) * (1 + 0.27 * p.laugh - 0.8 * p.sad);
@@ -681,12 +688,12 @@ export async function createOfficeRig(canvas, signal, options = {}) {
     smile.scale.y = 1 + p.smile;
     const reach = full ? reveal : 0;
     for (const { shoulder, elbow, wrist, side } of arms) {
-      const beat=speech*Math.max(0,Math.sin(2.9*t+side*1.3))**2;
-      shoulder.rotation.x = full ? 0.29 * swing * side + beat * .09 : -beat*.025;
-      shoulder.rotation.z = reach * side * (0.095 + 0.018 * Math.sin(t * 1.45));
-      elbow.rotation.z = reach*side*(1.34+.03*Math.cos(t*1.45)) - side*beat*.075;
-      wrist.rotation.z = side*beat*.1;
-      wrist.rotation.x = full ? -0.18 : 0.008 * Math.sin(t * 1.7);
+      const pose = armPose(side, reach, swing);
+      shoulder.rotation.x = pose.pitch;
+      shoulder.rotation.z = pose.shoulder;
+      elbow.rotation.z = pose.elbow;
+      wrist.rotation.z = 0;
+      wrist.rotation.x = pose.wrist;
     }
     const arm = arms[1];
     hand.visible = presenting && gesture > 0.3;
@@ -696,8 +703,9 @@ export async function createOfficeRig(canvas, signal, options = {}) {
       const shoulderY = h * (compact ? 0.345 : 0.5) - (494 * h) / (camera.top - camera.bottom);
       const angle = Math.atan2(shoulderY - ty, Math.max(w * 0.01, tx - shoulderX));
       aim += (T.MathUtils.clamp(angle, compact ? -1.55 : -0.65, 0.48) - aim) * ease;
-      arm.shoulder.rotation.z = 0.1*reach + gesture * (0.35 + 0.4 * aim);
-      arm.elbow.rotation.z = 1.34*reach + gesture * (1.86 + 0.6 * aim);
+      arm.shoulder.rotation.x *= 1 - gesture;
+      arm.shoulder.rotation.z = T.MathUtils.lerp(arm.shoulder.rotation.z, 0.45 + 0.4 * aim, gesture);
+      arm.elbow.rotation.z = T.MathUtils.lerp(arm.elbow.rotation.z, 3.2 + 0.6 * aim, gesture);
       // Aim from the wrist in screen space so the extended finger and ray stay aligned.
       camera.updateMatrixWorld();
       arm.wrist.getWorldPosition(pointer).project(camera);

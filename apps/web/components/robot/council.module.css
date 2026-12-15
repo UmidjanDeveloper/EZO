@@ -641,3 +641,21 @@
     transform: scaleX(0);
   }
 }
+
+.legalLinks {
+  margin: 0.75rem 0;
+  display: grid;
+  gap: 0.5rem;
+}
+.legalLinks a {
+  display: block;
+  padding: 0.7rem 0.9rem;
+  border-left: 3px solid #59d7ee;
+  background: #12354b;
+  color: #e7faff;
+  overflow-wrap: anywhere;
+}
+.legalLinks a:hover, .legalLinks a:focus-visible {
+  background: #1c506b;
+  text-decoration: underline;
+}

@@ -160,8 +160,11 @@ export default function Demo() {
     <main
       className={css.scene}
       data-open={controls}
+      onPointerUp={() => { if (canvas.current) delete canvas.current.dataset.turn; }}
+      onPointerLeave={() => { if (canvas.current) delete canvas.current.dataset.turn; }}
+      onPointerCancel={() => { if (canvas.current) delete canvas.current.dataset.turn; }}
       onPointerMove={(e) => {
-        if (full && canvas.current) canvas.current.dataset.turn = String((e.clientX / innerWidth - 0.5) * 2.4);
+        if (full && e.buttons && canvas.current) canvas.current.dataset.turn = String((e.clientX / innerWidth - 0.5) * 2.4);
         look({
           yaw: (e.clientX / innerWidth) * 2 - 1,
           pitch: 1 - (e.clientY / innerHeight) * 2,
@@ -244,6 +247,12 @@ export default function Demo() {
             setMode("Gapiryapti");
           }}
         />
+      )}
+      {controls && !full && active >= 0 && step < 0 && !daily && (
+        <button type="button" className={css.dismiss} onClick={() => {
+          setActive(-1);
+          setMode("Tayyor");
+        }}>Yopish ×</button>
       )}
       <footer>
         {(

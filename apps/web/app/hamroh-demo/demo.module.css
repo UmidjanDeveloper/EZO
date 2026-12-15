@@ -116,3 +116,17 @@
     bottom: calc(max(3%, env(safe-area-inset-bottom)) + 46px);
   }
 }
+
+.dismiss {
+  position: absolute;
+  bottom: max(3%, env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 5;
+  background: #0c2038;
+  border: 1px solid #4589ad;
+  color: white;
+  border-radius: 24px;
+  padding: 9px 12px;
+  font-size: 12px;
+}

@@ -30,6 +30,8 @@ function events() {
     onPhase: vi.fn(),
     onLevel: vi.fn(),
     onHeard: vi.fn(),
+    onTurnStart: vi.fn(),
+    onAgent: vi.fn(),
     onReply: vi.fn(),
     onIgnored: vi.fn(),
     onEnd: vi.fn<LiveEvents["onEnd"]>(),
@@ -85,6 +87,25 @@ afterEach(() => {
 });
 
 describe("an order interrupted by people in the room", () => {
+  it("keeps evidence across transcript fragments but ignores a superseded tool panel", async () => {
+    const { context, ev } = await connected();
+    const release = slowAnswer("Xatirchi");
+    context.events.onHeard("Xatirchi");
+    context.events.onHeard("Xatirchi xaritasi");
+    expect(ev.onTurnStart).toHaveBeenCalledTimes(1);
+    const abort = new AbortController();
+    const work = context.tool("token-1", "ezo", { request: "Xatirchi xaritasi" }, abort.signal);
+    await vi.advanceTimersByTimeAsync(10);
+    abort.abort();
+    context.turnDone();
+    context.events.onHeard("Mehnat kodeksi");
+    expect(ev.onTurnStart).toHaveBeenCalledTimes(2);
+    release();
+    await work;
+    await vi.advanceTimersByTimeAsync(10);
+    expect(ev.onAgent).not.toHaveBeenCalled();
+  });
+
   it("still runs to the end and its result is said afterwards", async () => {
     const { context } = await connected();
     const release = slowAnswer("Bugun 3 ta topshiriq muddati tugaydi.");

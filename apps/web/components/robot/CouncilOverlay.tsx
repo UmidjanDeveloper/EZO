@@ -3,6 +3,7 @@ import type { LanguageCode } from "@ezo/shared";
 import villages from "../../lib/geo/xatirchi-villages.json";
 import { STAGE_AGENTS } from "./NeuralAgents";
 import { articlesFor, clauseNumbers, articleNumbers, type Article, type StageCitation } from "./articles";
+import { LegalPanel } from "./LegalPanel";
 import { Briefing } from "./Briefing";
 import { councilText } from "./council-text";
 import styles from "./council.module.css";
@@ -173,6 +174,7 @@ function District({ reply, spoken, measures }: { reply: string; spoken?: string;
 }
 
 export function CouncilOverlay({
+  recent,
   brains,
   demoBrief,
   view,
@@ -186,6 +188,7 @@ export function CouncilOverlay({
   spoken,
 }: {
   /** The stage already floats the agents' brains with their names: no second list of agents. */
+  recent?: boolean;
   brains?: boolean;
   demoBrief?: (map: (rows: Measurement[]) => React.ReactNode) => React.ReactNode;
   view?: import("./presentation").View;
@@ -199,10 +202,11 @@ export function CouncilOverlay({
   onSelect?: (id: string) => void;
 }) {
   const articles = useMemo(() => articlesFor(sourceAnswer ?? "", citations ?? []), [sourceAnswer, citations]);
+  const legal = active === "legal_research";
   const district = active === "district" && /xatirchi|хатирчи|khatirchi/i.test(reply + " " + (sourceAnswer ?? ""));
   const current = STAGE_AGENTS.find((a) => a.id === active);
   const documentMode = active === "document" || active === "chancery";
-  const briefing = Boolean(demoBrief || daily || (reply && (district || articles.length || documentMode)));
+  const briefing = Boolean(demoBrief || daily || (reply && (district || legal || articles.length || documentMode)));
   return (
     <div className={styles.overlay} data-briefing={briefing}>
       {briefing && (
@@ -237,7 +241,9 @@ export function CouncilOverlay({
           ) : daily ? (
             <Briefing key={view ?? "daily"} view={view} read={daily} t={councilText(language)} map={(rows) => <District reply="" measures={rows} />} />
           ) : articles.length ? (
-            <ArticleDeck items={articles} spoken={spoken ?? reply} />
+            <ArticleDeck key={articles.map(a => a.url + a.heading).join("|")} items={articles} spoken={spoken ?? reply} />
+          ) : legal ? (
+            <LegalPanel language={language} reply={reply} sources={citations ?? []} recent={Boolean(recent)} />
           ) : district ? (
             <District reply={reply} spoken={spoken} />
           ) : documentMode ? (

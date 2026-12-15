@@ -220,6 +220,11 @@ def instructions(language: Language | None, about_user: Sequence[str] = ()) -> s
         ),
         "- Manbasiz raqam aytma.",
         (
+            "- Qaror yoki modda haqida so'ralganda Lex.uz manbasini asbob orqali tekshir. "
+            "Hudud nomi huquqiy savolni tuman tahliliga aylantirmaydi. Faqat natijadagi hujjat "
+            "nomi, sanasi, raqami va bandlarini ayt. Manba topilmasa buni ayt, misol to'qima."
+        ),
+        (
             "- Kimdandir so'rash yoki kimgadir aytish buyrug'i (\"Umiddan so'ra, nega ishlar "
             'sust?", "Madaminga ayt, ertaga kelsin", "hammaga xabar ber") — bu Telegram xabari. '
             "Savolni hech qachon foydalanuvchining o'ziga berma va o'zing javob berma: darhol "

@@ -20,6 +20,7 @@ from ezo_api.core.text import normalize
 from ezo_api.db.models import Decision
 from ezo_api.decisions import service as watch_service
 from ezo_api.decisions.feed import FeedError
+from ezo_api.knowledge.retrieval.sources import SourceRef
 from ezo_api.official.base import OfficialSourceError
 
 INSTRUCTIONS = (
@@ -27,7 +28,7 @@ INSTRUCTIONS = (
     "list the acts (type, number, date, title, why it matters, link) and, when given, the "
     "assignments addressed to local hokimiyats with their deadlines. Do not invent acts, "
     "numbers, tasks or dates. Offer to turn assignments into Devonxona tasks on the «Yangi "
-    "qarorlar» page. Answer in the user's language."
+    "qarorlar» page. Cite each numbered LEX.UZ source you use with [n]. Answer in the user's language."
 )
 
 _NUMBER = re.compile(
@@ -47,6 +48,23 @@ def act_number(text: str) -> str | None:
         return found.group(3)
     prefix = found.group(1)
     return f"{_PREFIX.get(prefix, prefix.upper())}-{found.group(2)}"
+
+
+def _attach_act(gathered: Gathered, act: Decision) -> None:
+    # Feed metadata is evidence of the act's identity, never its verbatim articles.
+    if act.source != "lexuz" or not act.url or not act.title:
+        return
+    gathered.sources.append(
+        SourceRef(
+            kind="web",
+            source_name="LEX.UZ",
+            title=" · ".join(filter(None, [act.number, act.title])),
+            excerpt=act.title,
+            url=act.url,
+            date=act.adopted_on.isoformat() if act.adopted_on else None,
+            primary=True,
+        )
+    )
 
 
 class DecisionsAgent(Agent):
@@ -82,6 +100,7 @@ class DecisionsAgent(Agent):
                     "pasting the act's text on the «Yangi qarorlar» page."
                 )
                 return gathered
+            _attach_act(gathered, decision)
             if decision.status != "analysed":
                 try:
                     await watch_service.analyse(services, db, decision, watch)
@@ -138,6 +157,8 @@ class DecisionsAgent(Agent):
                 "«bandlik, maktab, suv») so Hamroh knows what matters."
             )
             return gathered
+        for row in rows:
+            _attach_act(gathered, row)
         lines = [self._line(d) for d in rows]
         gathered.notes.append(
             "Important new acts for the owner (newest first):\n"

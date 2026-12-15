@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { articlesFor, type StageCitation } from "./articles";
+import { legalDocuments, articlesFor, type StageCitation } from "./articles";
 
 const source: StageCitation = {
   url: "https://lex.uz/uz/docs/-6445145#-6445179",
@@ -52,4 +52,11 @@ it("distinguishes clauses from articles and trusts only the extracted text", () 
     { url: source.url, title: source.title, heading: "2-band", text: clause.excerpt },
   ]);
   expect(articlesFor("4-band", [source])).toEqual([]);
+});
+
+it("keeps a decision title without requiring an article and refuses lookalike hosts", () => {
+  const doc = { title: "PQ-60", url: "https://lex.uz/docs/123" };
+  expect(legalDocuments([doc, doc, { ...doc, url: "https://lex.uz.fake/docs/123" }])).toEqual([
+    { title: doc.title, href: doc.url },
+  ]);
 });

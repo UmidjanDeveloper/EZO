@@ -17,6 +17,7 @@ interface EzoHumanoidProps {
   state: EzoState;
   /** "bust": head and shoulders on the voice stage; "head": a compact face. */
   framing?: Framing;
+  recent?: boolean;
   showAgents?: boolean;
   view?: import("./presentation").View;
   daily?: (text:string)=>void;
@@ -48,7 +49,7 @@ interface EzoHumanoidProps {
  * (on the voice stage) the six agents' brains above its head, lit when that agent answers. The
  * voice controller drives it in chat and live talk.
  */
-export function EzoHumanoid({ view, daily, state, framing = "bust", showAgents = false, councilMode = false, reply = "", spoken, sourceAnswer, citations, activeAgent, mood, className, label, frame = false, followPointer = false, onPointerGaze, onAvatar }: EzoHumanoidProps) {
+export function EzoHumanoid({ recent, view, daily, state, framing = "bust", showAgents = false, councilMode = false, reply = "", spoken, sourceAnswer, citations, activeAgent, mood, className, label, frame = false, followPointer = false, onPointerGaze, onAvatar }: EzoHumanoidProps) {
   const { m, language } = useI18n();
   const agentIndex = STAGE_AGENTS.findIndex(agent => agent.id === activeAgent);
   const agentRef = useRef(agentIndex);
@@ -229,8 +230,11 @@ export function EzoHumanoid({ view, daily, state, framing = "bust", showAgents =
       {/* The poster (a still of the same stage) shows until the first drawn frame, or instead of it without a canvas. */}
       <div className="absolute inset-0 bg-[#050608] bg-cover bg-no-repeat [@media(min-aspect-ratio:3/2)]:bg-contain" style={{ backgroundImage: "url(/humanoid/office-poster.webp)", backgroundPosition: showAgents ? "50% 30%" : "51% 38%" }} />
       <canvas ref={canvasRef} data-full={full}
+        onPointerUp={e => { delete e.currentTarget.dataset.turn; }}
+        onPointerCancel={e => { delete e.currentTarget.dataset.turn; }}
+        onPointerLeave={e => { delete e.currentTarget.dataset.turn; }}
         onPointerMove={event => {
-          if (!full) return;
+          if (!full || !event.buttons) return;
           const rect = event.currentTarget.getBoundingClientRect();
           event.currentTarget.dataset.turn = String(((event.clientX - rect.left) / rect.width - .5) * 2.4);
         }} className="absolute inset-0 h-full w-full opacity-0 transition-opacity duration-700" aria-hidden="true" />
@@ -243,7 +247,7 @@ export function EzoHumanoid({ view, daily, state, framing = "bust", showAgents =
       {rig && !daily && <button type="button" aria-pressed={full} className="absolute left-4 top-24 z-20 rounded-xl border border-white/20 bg-slate-950/85 px-3 py-2 text-xs text-white" onClick={() => setFull(value => !value)}>
         {full ? {uz:"Kabinet",ru:"Кабинет",en:"Office"}[language] : {uz:"To‘liq tana",en:"Full body",ru:"В полный рост"}[language]}
       </button>}
-      {councilMode && activeAgent && <CouncilOverlay view={view} brains={showAgents && live} daily={daily} language={language} active={activeAgent} reply={reply} spoken={spoken} citations={citations} sourceAnswer={sourceAnswer} />}
+      {councilMode && activeAgent && <CouncilOverlay recent={recent} view={view} brains={showAgents && live} daily={daily} language={language} active={activeAgent} reply={reply} spoken={spoken} citations={citations} sourceAnswer={sourceAnswer} />}
     </div>
   );
 }

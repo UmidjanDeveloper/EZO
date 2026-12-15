@@ -226,12 +226,15 @@ async def test_chat_lists_new_acts_and_reads_a_named_one(
 ) -> None:
     from tests.integration.helpers import stream_chat
 
-    fake_anthropic.replies = ["Mana yangi qarorlar."]
+    fake_anthropic.replies = ["Mana yangi qarorlar [1]."]
     events = await stream_chat(watch.client, message="Yangi qarorlar bormi? Tekshir")
     assert events[0][1]["agent"] == "decisions"
     system = fake_anthropic.requests[-1].system or ""
     assert "Qaror PQ-500 (03.12.2026): Mahallalarda aholi bandligini" in system
     assert "https://lex.uz/docs/9000001" in system
+    citation = events[-1][1]["message"]["metadata"]["citations"][0]
+    assert citation["url"].startswith("https://lex.uz/docs/")
+    assert not citation.get("official_part")
 
     fake_anthropic.replies = [
         '{"summary": "Bandlik.", "assignments": [{"title": "Bandlik xaritasini tuzish", '

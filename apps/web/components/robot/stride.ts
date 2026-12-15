@@ -20,3 +20,14 @@ export function stepPose(progress: number, side: number, yaw: number, bodyY: num
   const hip = -Math.atan2(dz, vertical) - acos((distance ** 2 + thigh ** 2 - shin ** 2) / (2 * thigh * distance));
   return { hip, knee, roll: Math.atan2(dx, drop), lift };
 }
+
+// The desk supports both wrists. Only walking and a deliberate presentation
+// change the arm pose. Speech amplitude is intentionally not an input.
+export function armPose(side: number, reach: number, swing: number) {
+  return {
+    pitch: reach * (0.29 + 0.24 * swing * side),
+    shoulder: -0.22 * reach * side,
+    elbow: 1.56 * reach * side,
+    wrist: -0.12 * reach,
+  };
+}
