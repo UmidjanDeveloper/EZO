@@ -109,6 +109,17 @@ def test_meeting_turns_from_words_and_from_text() -> None:
     assert pasted[1].text == "15-yanvargacha ulanadi. Uyshun mahallasi ham."
     notes = meeting.notes(pasted, {"SPEAKER_02": "Moliya bo'limi"})
     assert notes.splitlines()[-1] == "Moliya bo'limi: Mablag' ajratildi."
+    assert all(s.start == s.end == 0 for s in pasted)  # one stamp only: times not guessed
+
+    stamped = meeting.parse_transcript(
+        "[00:00] Hokim: Gaz masalasi qanday?\n"
+        "[00:09] Rahimov: Juma kuni ulanadi.\n"
+        "[1:00:02] Hokim: Yaxshi."
+    )
+    assert [(s.start, s.end) for s in stamped] == [(0, 9), (9, 3602), (3602, 3603)]
+    assert meeting.speakers(stamped)[0]["id"] == "Rahimov"
+    shuffled = meeting.parse_transcript("[00:09] A: bir\n[00:01] B: ikki")
+    assert all(s.end == 0 for s in shuffled)
 
 
 # --- memory updates and recall in chat -------------------------------------------------

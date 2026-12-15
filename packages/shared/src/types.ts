@@ -71,6 +71,10 @@ export interface MessageMetadata {
   truncated?: boolean;
   memories_used?: string[];
   memories_saved?: number;
+  /** Stale memories this turn replaced (the old text stays in the memory's history). */
+  memories_updated?: { id: string; content: string; previous: string }[];
+  /** The user's own earlier records this answer was given (recall questions). */
+  recalled?: RecallHit[];
   /** Sources the answer actually cites, verified by the API (never invented). */
   citations?: SourceCitation[];
   sources_considered?: number;
@@ -250,6 +254,65 @@ export interface Memory {
   last_accessed: string | null;
   created_at: string;
   updated_at: string;
+  /** Earlier versions a newer statement replaced, newest last. */
+  history?: MemoryVersion[];
+  /** A sensitive memory listed without its text until a step-up check opens it. */
+  masked?: boolean;
+}
+
+export interface MemoryVersion {
+  content: string;
+  until: string;
+  reason: string;
+}
+
+export type RecallKind = "chat" | "meeting" | "task" | "decision";
+
+export interface RecallHit {
+  kind: RecallKind;
+  id: string;
+  title: string;
+  on: string;
+  snippet: string;
+  score: number;
+  link: string;
+}
+
+export interface RecallResult {
+  enabled: boolean;
+  hits: RecallHit[];
+}
+
+export type StepUpMethod = "none" | "owner_token" | "totp" | "password" | "unavailable";
+
+export interface StepUpStatus {
+  method: StepUpMethod;
+  elevated: boolean;
+  until: string | null;
+  minutes: number;
+}
+
+export interface MeetingSegment {
+  speaker: string;
+  text: string;
+  start: number;
+  end: number;
+}
+
+export interface MeetingSpeaker {
+  id: string;
+  turns: number;
+  words: number;
+  seconds: number;
+  share: number;
+}
+
+export interface MeetingTranscript {
+  diarized: boolean;
+  language: string | null;
+  provider: string;
+  segments: MeetingSegment[];
+  speakers: MeetingSpeaker[];
 }
 
 export interface TraceStep {
@@ -454,6 +517,8 @@ export interface VoiceStatus {
   max_audio_mb: number;
   stores_audio: boolean;
   browser_fallback: boolean;
+  /** Per provider: ok, or resting after repeated failures. */
+  health?: Record<string, { state: "ok" | "resting"; failures: number; retry_in: number; last_error: string | null }>;
 }
 
 export type RealtimeProvider = "elevenlabs" | "gemini" | "openai";

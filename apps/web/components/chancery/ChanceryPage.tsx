@@ -8,6 +8,7 @@ import { useCallback, useEffect, useState } from "react";
 import { api } from "@/lib/api";
 import { useI18n } from "@/lib/i18n/context";
 import { PageFrame } from "../pages/PageFrame";
+import { MeetingSpeakers } from "./MeetingSpeakers";
 
 type Tab = "appeals" | "tasks" | "meetings";
 const CHANNELS = ["virtual_reception", "president_portal", "written", "oral", "phone", "other"] as const;
@@ -98,7 +99,12 @@ export function ChanceryPage() {
       </div>
       {tab === "appeals" ? <Appeals rows={appeals} onChanged={() => void reload()} /> : null}
       {tab === "tasks" ? <Tasks rows={tasks} onChanged={() => void reload()} /> : null}
-      {tab === "meetings" ? <Meetings rows={meetings} /> : null}
+      {tab === "meetings" ? (
+        <>
+          <MeetingSpeakers onSaved={() => void reload()} />
+          <Meetings rows={meetings} />
+        </>
+      ) : null}
     </PageFrame>
   );
 }

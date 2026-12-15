@@ -23,7 +23,15 @@ _LABELLED = re.compile(
     r"speaker[_ ]?\d{1,2}|spiker[_ ]?\d{1,2}|спикер[_ ]?\d{1,2}))\s*[:：—-]\s+(?P<text>.+)$",
     re.IGNORECASE,
 )
-_TIMESTAMP = re.compile(r"^\s*\[?\(?\d{1,2}:\d{2}(?::\d{2})?\)?\]?\s*")
+_TIMESTAMP = re.compile(r"^\s*\[?\(?(?P<clock>\d{1,2}:\d{2}(?::\d{2})?)\)?\]?\s*")
+SECONDS_PER_WORD = 0.45
+
+
+def _seconds(clock: str) -> float:
+    total = 0.0
+    for part in clock.split(":"):
+        total = total * 60 + int(part)
+    return total
 
 
 @dataclass(frozen=True, slots=True)
@@ -89,7 +97,9 @@ def parse_transcript(text: str) -> list[Segment]:
     Unlabelled lines continue the previous speaker; a transcript with no labels at all is
     one speaker's text."""
     segments: list[Segment] = []
+    stamps: list[float | None] = []
     for raw in text.splitlines():
+        stamp = _TIMESTAMP.match(raw)
         line = _TIMESTAMP.sub("", raw).strip()
         if not line:
             continue
@@ -99,15 +109,35 @@ def parse_transcript(text: str) -> list[Segment]:
             words = label.split()
             if 0 < len(words) <= 4:
                 segments.append(Segment(label, match.group("text").strip()))
+                stamps.append(_seconds(stamp.group("clock")) if stamp else None)
+                if len(segments) >= MAX_SEGMENTS:
+                    break
                 continue
         if segments:
             last = segments[-1]
             segments[-1] = Segment(last.speaker, f"{last.text} {line}")
         else:
             segments.append(Segment("speaker_0", line))
+            stamps.append(_seconds(stamp.group("clock")) if stamp else None)
         if len(segments) >= MAX_SEGMENTS:
             break
-    return segments
+    return _timed(segments, stamps)
+
+
+def _timed(segments: list[Segment], stamps: list[float | None]) -> list[Segment]:
+    """Times from the transcript's own [mm:ss] stamps: each turn lasts until the next one
+    starts (the last one about as long as its words take to say). Without a stamp on every
+    turn, or with stamps out of order, the turns stay untimed rather than guessed."""
+    known = [stamp for stamp in stamps if stamp is not None]
+    if not segments or len(known) != len(segments) or known != sorted(known):
+        return segments
+    timed: list[Segment] = []
+    for index, (segment, start) in enumerate(zip(segments, known, strict=True)):
+        following = known[index + 1] if index + 1 < len(known) else None
+        spoken = max(1.0, len(segment.text.split()) * SECONDS_PER_WORD)
+        end = following if following is not None and following > start else start + spoken
+        timed.append(Segment(segment.speaker, segment.text, start, end))
+    return timed
 
 
 def speakers(segments: Iterable[Segment]) -> list[dict[str, object]]:

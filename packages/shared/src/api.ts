@@ -31,6 +31,10 @@ import type {
   KnowledgeSearchResult,
   KnowledgeUploadResult,
   Memory,
+  MeetingTranscript,
+  RecallResult,
+  StepUpMethod,
+  StepUpStatus,
   MemoryCategory,
   Message,
   Preferences,
@@ -423,6 +427,19 @@ export function createApiClient(options: ApiClientOptions) {
       request<Memory>(`/api/memories/${id}`, { method: "PATCH", ...json(changes) }),
     deleteMemory: (id: string) => request<void>(`/api/memories/${id}`, { method: "DELETE" }),
     deleteAllMemories: () => request<void>("/api/memories?confirm=true", { method: "DELETE" }),
+    /** Undo the last automatic update of a memory: the previous version comes back. */
+    revertMemory: (id: string) => request<Memory>(`/api/memories/${id}/revert`, { method: "POST" }),
+    /** A sensitive memory's text (needs a recent step-up check). */
+    revealMemory: (id: string) => request<Memory>(`/api/memories/${id}/reveal`),
+    /** Search the user's own earlier chats, meetings, tasks and decisions. */
+    recall: (q: string) => request<RecallResult>(`/api/memories/recall?q=${encodeURIComponent(q)}`),
+    stepUpStatus: () => request<StepUpStatus>("/api/auth/step-up"),
+    /** A fresh TOTP code (or the password) opens confidential data for a few minutes. */
+    stepUp: (proof: { otp?: string; password?: string }) =>
+      request<{ elevated: boolean; until: string; method: StepUpMethod }>("/api/auth/step-up", {
+        method: "POST",
+        ...json(proof),
+      }),
 
     knowledgeStatus: () => request<KnowledgeOverview>("/api/knowledge/status"),
     listDocuments: (filter?: string | { projectId?: string; libraryId?: string }) => {
@@ -598,6 +615,22 @@ export function createApiClient(options: ApiClientOptions) {
       if (language) form.append("language", language);
       return request<VoiceTranscript>("/api/voice/transcribe", { method: "POST", body: form, signal });
     },
+    /** A meeting recording split by speaker; every participant must have agreed. */
+    meetingTranscript: (
+      audio: Blob,
+      filename: string,
+      options: { consent: boolean; speakers?: number | null; language?: string | null },
+    ) => {
+      const form = new FormData();
+      form.append("audio", audio, filename);
+      form.append("consent", options.consent ? "true" : "false");
+      if (options.speakers) form.append("speakers", String(options.speakers));
+      if (options.language) form.append("language", options.language);
+      return request<MeetingTranscript>("/api/voice/meeting", { method: "POST", body: form });
+    },
+    /** Speaker turns from a pasted transcript ("Ism: matn" lines). */
+    meetingParse: (text: string) =>
+      request<MeetingTranscript>("/api/voice/meeting/parse", { method: "POST", ...json({ text }) }),
     /** Read text aloud with the server voice; resolves to MP3 audio. */
     speak: async (text: string, language?: string | null, signal?: AbortSignal): Promise<Blob> => {
       const response = await send("/api/voice/speak", { method: "POST", ...json({ text, language }), signal });

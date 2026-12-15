@@ -10,12 +10,14 @@ import { dispatch } from "./sections/dispatch";
 import { jarvisConsole } from "./sections/jarvisConsole";
 import { student } from "./sections/student";
 import { studentExtras } from "./sections/studentExtras";
+import { recall } from "./sections/recall";
 import { twin } from "./sections/twin";
 
 const uz = {
   admin: admin.uz,
   accounts: accounts.uz,
   twin: twin.uz,
+  recall: recall.uz,
   jarvisConsole: jarvisConsole.uz,
   dispatch: dispatch.uz,
   student: student.uz,
@@ -1081,6 +1083,7 @@ const en: Messages = {
   admin: admin.en,
   accounts: accounts.en,
   twin: twin.en,
+  recall: recall.en,
   jarvisConsole: jarvisConsole.en,
   dispatch: dispatch.en,
   student: student.en,
@@ -2140,6 +2143,7 @@ const ru: Messages = {
   admin: admin.ru,
   accounts: accounts.ru,
   twin: twin.ru,
+  recall: recall.ru,
   jarvisConsole: jarvisConsole.ru,
   dispatch: dispatch.ru,
   student: student.ru,
