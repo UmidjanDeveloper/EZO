@@ -113,3 +113,9 @@ def test_shared_evaluator_matches_this_test() -> None:
         "web_routing_failures",
     ]
     assert all(s["over_routed"] == [] and s["under_routed"] == [] for s in sets)
+
+
+def test_district_overview_is_researched_but_location_uses_geocoding() -> None:
+    assert route_web("Xatirchi tumani haqida").kind == "world_fact"
+    assert route_web("Навоий вилояти ҳақида").kind == "world_fact"
+    assert route_web("Nurota tumani qayerda joylashgan?", data_api=data_api).kind == "data_api"

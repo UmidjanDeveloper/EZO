@@ -114,7 +114,7 @@ export function EzoHumanoid({ recent, view, daily, state, framing = "bust", show
           if (abort.signal.aborted) return;
           const layer = brainRef.current;
           surface = await createOfficeRig(element, abort.signal,
-            showAgents && layer ? { brains: { layer, agents: STAGE_AGENTS, low } } : undefined);
+            showAgents && layer ? { brains: { layer, agents: STAGE_AGENTS, low } } : undefined).catch(() => undefined);
           if (abort.signal.aborted) { surface?.dispose(); return; }
           setRig(Boolean(surface));
         }
@@ -132,7 +132,9 @@ export function EzoHumanoid({ recent, view, daily, state, framing = "bust", show
         reducedMotion: surface ? undefined : true,
         renderPortrait: ({ face, look, yaw, pitch, time }) => {
           if (!surface) return;
-          const index = agentRef.current;
+          // Face the speaker during conversation. The evidence target in the
+          // 3D rig still takes priority while presenting.
+          const index = stateRef.current === "listening" || stateRef.current === "speaking" ? -1 : agentRef.current;
           // Hamroh looks towards the brain that is answering: even ones float on the left, odd ones on
           // the right, the first pair highest over the head and the last pair beside it.
           const toX = index < 0 ? yaw * 1.7 : (index % 2 ? 1 : -1) * [.45, .8, 1][Math.min(2, Math.floor(index / 2))];
@@ -153,7 +155,7 @@ export function EzoHumanoid({ recent, view, daily, state, framing = "bust", show
             jaw: face.mouth, roundness: face.mouth * (.5 + .3 * Math.sin(time * 9)),
             blink: Math.max(face.blink, face.droop), smile: Math.max(0, face.smile, moods.happy * .85),
             sad: Math.max(0, -face.smile, moods.sad * .8), anger: look.work * .12, attention: look.listen + .4 * look.work,
-            laugh: moods.laugh, cry: moods.cry, time, agent: index, flow: Math.max(look.think, look.work), mouth: mouth ?? undefined });
+            laugh: moods.laugh, cry: moods.cry, time, agent: agentRef.current, flow: Math.max(look.think, look.work), mouth: mouth ?? undefined });
           // The labels follow their brains with a transform (moved by the compositor alone): moving
           // them by left/top re-lays out the page every frame while the camera glides.
           surface.anchors.forEach((anchor, i) => {

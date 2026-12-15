@@ -48,7 +48,7 @@ MIN_TEXT_CHARS = 80
 # notes ("COMMENT", "INDEXES_ON_REF") are `lx_no_select` and are left out. Codes are several
 # MB of HTML, so the text is cut out with this pattern instead of a general HTML parser.
 _ELEMENT = re.compile(
-    r'<div class="([A-Z_]+) lx_elem"[^>]*>.*?<div name="\d+" id="\d+">(.*?)</div></div>',
+    r'<div class="([A-Z_]+) lx_elem"[^>]*>.*?<div name="-?\d+" id="-?\d+">(.*?)</div></div>',
     re.DOTALL,
 )
 _HEADING_KINDS = {"TEXT_HEADER_DEFAULT": "## ", "CLAUSE_DEFAULT": "### "}

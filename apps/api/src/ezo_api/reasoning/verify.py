@@ -118,7 +118,9 @@ def check_reply(reply: str, gathered: Gathered) -> FactCheck | None:
     evidence = evidence_text(gathered)
     if not evidence.strip():
         return None
-    pool = {value for figure in figures(evidence) for value in figure.values}
+    pools: dict[bool, set[float]] = {True: set(), False: set()}
+    for source in figures(evidence):
+        pools[source.percent].update(source.values)
     result = FactCheck()
     seen: set[str] = set()
     for figure in figures(reply):
@@ -126,7 +128,7 @@ def check_reply(reply: str, gathered: Gathered) -> FactCheck | None:
             continue
         seen.add(figure.text)
         result.checked += 1
-        if any(_matches(value, pool) for value in figure.values):
+        if any(_matches(value, pools[figure.percent]) for value in figure.values):
             result.supported += 1
         else:
             result.unsupported.append(figure.text)

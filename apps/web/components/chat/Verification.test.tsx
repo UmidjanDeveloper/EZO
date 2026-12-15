@@ -76,6 +76,7 @@ describe("Verification — legal", () => {
             checked_at: "2026-12-15T07:43:52Z",
             retrieved_at: "2026-12-15T07:43:52Z",
             editions: 2,
+            comparison: { before: 1, after: 2, total: 1, rows: [{ old: "10 kun", new: "15 kun" }] },
             url: "https://lex.uz/docs/9100",
             repeal_notice: "Hujjat PF-120 bilan kuchini yo'qotgan.",
           },
@@ -97,6 +98,8 @@ describe("Verification — legal", () => {
     });
     expect(html).toContain("Kuchini yo‘qotgan");
     expect(html).toContain("2 tahrir saqlangan");
+    expect(html).toContain("<del>10 kun</del>");
+    expect(html).toContain("15 kun</ins>");
     expect(html).toContain("PF-120");
     expect(html).toContain("Tumanga tegishli bandlar: 1 / 4");
     expect(html).toContain("Bandlik vazirligi");

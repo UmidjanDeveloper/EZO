@@ -19,7 +19,7 @@ from ezo_api.translation.translit import to_cyrillic
 
 # Accept only the official host and a complete numeric document path.
 _LEXUZ_LINK = re.compile(
-    r"(?<![\w./@-])(?:https?://)?(?:www\.)?lex\.uz/(ru/)?docs/(-?[1-9]\d{0,9})"
+    r"(?<![\w./@-])(?:https?://)?(?:www\.)?lex\.uz/((?:ru|uz)/)?docs/(-?[1-9]\d{0,9})"
     r"(?![\w/-])(?=$|[\s?#),.!;:»])",
     re.IGNORECASE,
 )
@@ -29,7 +29,7 @@ def lexuz_document_link(text: str) -> tuple[str, str] | None:
     match = _LEXUZ_LINK.search(text)
     if match is None:
         return None
-    return match[2].lstrip("-"), "ru" if match[1] else "uz"
+    return match[2].lstrip("-"), "ru" if (match[1] or "").lower() == "ru/" else "uz"
 
 
 _W = r"[\w'ʻ‘’`ʼ-]+"
@@ -124,16 +124,55 @@ _ACT_NUMBER = re.compile(
 # Russian series name the same acts as the Uzbek ones LEX.UZ keeps titles in.
 _SERIES = {"ОРҚ": "ЎРҚ", "ЗРУ": "ЎРҚ", "ЛРУ": "ЎРҚ", "УП": "ПФ", "ПП": "ПҚ", "ПКМ": "ВМҚ"}
 _ARTICLE = re.compile(
-    r"(?<![\d.])(\d{1,4})\s*-?\s*(?:modda|модда)|(?:статья|статьи|статье|статью|ст\.)\s*(\d{1,4})",
+    r"(?<![\d.])(\d{1,4})\s*-?\s*(?:modda|модда)|(?:статья|статьи|статье|статью|article|ст\.)\s*(\d{1,4})",
     re.IGNORECASE,
 )
+
+
+_SPOKEN_NUMBER = re.compile(
+    r"\b(prezident(?:ning)?|vazirlar mahkamasi(?:ning)?|президент(?:нинг)?"
+    r"|вазирлар маҳкамаси(?:нинг)?)"
+    r"\s+(?:\d{4}[- ](?:yil|йил)\w*\s+)?(\d{1,5})\s*[-– ]?\s*(?:son|сон)(?:li|ли)?"
+    r"\s+(qaror|қарор|farmon|фармон)",
+    re.I,
+)
+
+
+def constitution_scope(text: str) -> tuple[str, str] | None:
+    """Resolve the domestic Constitution itself, not a law amending it."""
+    if act_number(text) or re.search(r"qonun|қарор|qaror|қонун|kodeks|кодекс|закон", text, re.I):
+        return None
+    match = re.search(
+        r"\b(?:konstitutsiya|konstitusiya|конституция|конституци[иею]|constitution\b)", text, re.I
+    )
+    if match:
+        # Only bare requests and explicitly domestic names. Do not turn
+        # another country's constitution into an Uzbek citation.
+        prefix = normalize(text[: match.start()]).strip(" ,.")
+        allowed = re.fullmatch(
+            r"(?:(?:hamroh|menga|iltimos|bizga|yangi|amaldagi|lex\.?uzdan|"
+            r"o'zbekiston|uzbekiston|respublikasi(?:ning)?|ўзбекистон|республикаси|"
+            r"статья \d+|article \d+|of|the|uzbekistan)[ ,.]*?)*",
+            prefix,
+        )
+        if allowed and not re.search(r"\bof\s+(?!uzbekistan\b)", text[match.end() :], re.I):
+            return "6445145", "ru" if re.search(r"\bстать", text, re.I) else "uz"
+    return None
 
 
 def act_number(text: str) -> str | None:
     """The official number a text names, in one comparable form ("ЎРҚ-682"); None if none."""
     match = _ACT_NUMBER.search(text or "")
     if match is None:
-        return None
+        spoken = _SPOKEN_NUMBER.search(text or "")
+        if not spoken:
+            return None
+        cabinet = spoken[1].lower().startswith(("vazirlar", "вазирлар"))
+        decree = spoken[3].lower() in ("farmon", "фармон")
+        if cabinet and decree:
+            return None
+        prefix = "ВМҚ" if cabinet else "ПФ" if decree else "ПҚ"
+        return f"{prefix}-{spoken[2]}"
     series = to_cyrillic(re.sub(r"['ʻ‘’`ʼ]", "'", match[1])).upper().replace("'", "")
     return f"{_SERIES.get(series, series)}-{match[2].upper()}"
 

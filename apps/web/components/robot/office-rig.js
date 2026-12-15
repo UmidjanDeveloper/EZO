@@ -1,4 +1,5 @@
 import * as T from "three";
+import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { armPose, stepPose } from "./stride";
 import { createBrains, drawBrains } from "./brain-layer";
 
@@ -80,15 +81,17 @@ function flag(texture) {
  */
 export async function createOfficeRig(canvas, signal, options = {}) {
   const loader = new T.TextureLoader();
-  const textures = await Promise.all(
-    ["council", "office", "office-left", "office-right"].map((name) => loader.loadAsync("/humanoid/" + name + ".webp")),
-  );
+  const [reference, model] = await Promise.all([
+    loader.loadAsync("/humanoid/council.webp"),
+    new GLTFLoader().loadAsync("/humanoid/studio.glb"),
+  ]);
+  const textures = [reference];
   if (signal.aborted) {
     textures.forEach((t) => t.dispose());
     return;
   }
   for (const tex of textures) tex.colorSpace = T.SRGBColorSpace;
-  const [reference, room, roomLeft, roomRight] = textures;
+
   const gl = canvas.getContext("webgl2", { antialias: true, alpha: false });
   if (!gl) {
     textures.forEach((t) => t.dispose());
@@ -99,6 +102,7 @@ export async function createOfficeRig(canvas, signal, options = {}) {
     camera = new T.OrthographicCamera(-836, 836, 470, -470, 1, 6000);
   scene.background = new T.Color(0x09121f);
   camera.position.z = 3000;
+
   const atlas = new T.MeshBasicMaterial({ map: reference, side: T.DoubleSide });
   const steel = new T.MeshStandardMaterial({ color: 0x34445b, metalness: 0.58, roughness: 0.38, side: T.DoubleSide });
   const ceramic = new T.MeshPhysicalMaterial({
@@ -127,11 +131,22 @@ export async function createOfficeRig(canvas, signal, options = {}) {
   add(scene, new T.DirectionalLight(0xffe1bb, 2.3), -500, 900, 400);
   add(scene, new T.DirectionalLight(0x68bfff, 3.2), 700, 300, -300);
   const office = node(scene);
-  add(office, new T.Mesh(new T.PlaneGeometry(1672, 1241), new T.MeshBasicMaterial({ map: room })), 836, -320.5, -400);
-  // The room continued to both sides (fading into shadow), so a wide screen shows no empty bars.
-  add(office, new T.Mesh(new T.PlaneGeometry(640, 1241), new T.MeshBasicMaterial({ map: roomLeft })), -320, -320.5, -400);
-  add(office, new T.Mesh(new T.PlaneGeometry(640, 1241), new T.MeshBasicMaterial({ map: roomRight })), 1992, -320.5, -400);
-  // No wall emblem: the owner asked for the room without the gold relief.
+  function mount(parent, name) {
+    const part = model.scene.getObjectByName(name);
+    if (!part) throw new Error("Missing studio joint " + name);
+    part.position.set(0, 0, 0);
+    part.scale.setScalar(1000);
+    parent.add(part);
+    return part;
+  }
+  // No photographic backplate behind the moving figure.
+  const cabinet = mount(office, "Cabinet");
+  const finishes = new Map();
+  cabinet.traverse((o) => {
+    if (!o.isMesh) return;
+    o.material = o.material.clone();
+    finishes.set(o.material, o.material.color.clone());
+  });
   const cloth = flag(reference);
   add(office, cloth.mesh, 0, 0, -300);
   // The polished desk picks up the moving blue light from the visor and wrist LEDs.
@@ -146,7 +161,7 @@ export async function createOfficeRig(canvas, signal, options = {}) {
         gl_FragColor=vec4(.12,.55,1.,band*intensity*sin(3.14159*q.y));
       }`
   });
-  add(office,new T.Mesh(new T.PlaneGeometry(1010,86),reflection),846,-898,-200);
+  add(office,new T.Mesh(new T.PlaneGeometry(1010,86),reflection),846,-903,560);
   const robot = node(scene, 846, -600, 0);
   const chest = node(robot);
   const limb = (parent, rows, x, y, z, across = false) =>
@@ -250,16 +265,10 @@ export async function createOfficeRig(canvas, signal, options = {}) {
     24,
     124,
   );
-  // Turned armour sections use a separate inner bearing at each joint.
-  function shell(parent, y, z, profile, material = ceramic, depth = 1) {
-    const points = profile.map(([r, h]) => new T.Vector2(r, h));
-    const part = add(parent, new T.Mesh(new T.LatheGeometry(points, 32), material), 0, y, z);
-    part.scale.z = depth;
-    return part;
-  }
   const arms = [],
     legs = [];
   for (const side of [-1, 1]) {
+    const tag = side < 0 ? "L" : "R";
     const reflect = (rows) => (side < 0 ? rows : rows.map(([y, a, b, d]) => [y, 1692 - b, 1692 - a, d]));
     const shoulder = node(chest, side * 284, 99, 15);
     const upper = node(shoulder, -side * 284, -99, 0);
@@ -308,156 +317,17 @@ export async function createOfficeRig(canvas, signal, options = {}) {
       true,
     );
     arms.push({ shoulder, elbow, wrist, side, closedHand });
-    const hip = node(robot, side * 105, -331, 0);
-
-    ellipsoid(hip, steel, 0, -4, 0, 100, 103, 95);
-    shell(hip, -190, 0, [
-      [0, -155],
-      [62, -152],
-      [70, -145],
-      [96, 64],
-      [96, 93],
-      [85, 119],
-      [0, 130],
-    ]);
-    shell(
-      hip,
-      -190,
-      0,
-      [
-        [70, -135],
-        [72, -130],
-        [74, -120],
-        [70, -116],
-      ],
-      steel,
-    );
-    shell(
-      hip,
-      -190,
-      0,
-      [
-        [72, -114],
-        [73, -109],
-      ],
-      blue,
-    );
-    ellipsoid(hip, steel, side * 74, -174, 58, 13, 90, 8);
-    ellipsoid(hip, blue, side * 74, -174, 66, 4, 70, 4);
-    const knee = node(hip, 0, -385, 0);
-    const ankle = node(knee, 0, -389, 0);
+    const hip = node(robot,side*105,-331,0);
     hip.rotation.order = "ZXY";
-    legs.push({ hip, knee, ankle, side });
-    ellipsoid(knee, steel, 0, 0, 0, 83, 93, 88);
-    ellipsoid(knee, ceramic, 0, -8, 71, 72, 74, 38);
-    ellipsoid(knee, blue, 0, -25, 108, 39, 4, 5);
-    shell(
-      knee,
-      -215,
-      -6,
-      [
-        [0, -156],
-        [64, -153],
-        [70, -143],
-        [82, 61],
-        [77, 119],
-        [64, 135],
-        [0, 138],
-      ],
-      ceramic,
-      1.14,
-    );
-    shell(
-      knee,
-      -215,
-      -6,
-      [
-        [67, -139],
-        [71, -136],
-        [72, -118],
-        [68, -112],
-      ],
-      steel,
-      1.16,
-    );
-    shell(
-      knee,
-      -215,
-      -6,
-      [
-        [71, -116],
-        [72, -109],
-      ],
-      blue,
-      1.16,
-    );
-    ellipsoid(knee, steel, 0, -193, 84, 32, 104, 9);
-    ellipsoid(knee, blue, 0, -193, 93, 4, 76, 4);
-    ellipsoid(knee, steel, 0, -389, 0, 70, 71, 67);
-    ellipsoid(ankle, ceramic, 0, -57, 67, 104, 61, 157);
-    ellipsoid(ankle, steel, 0, -94, 67, 106, 26, 158);
+    mount(hip,"Thigh"+tag);
+    const knee = node(hip,0,-385,0);
+    mount(knee,"Shin"+tag);
+    const ankle = node(knee,0,-389,0);
+    mount(ankle,"Boot"+tag);
+    legs.push({hip,knee,ankle,side});
   }
-  const waist = node(robot, 0, -230, 0);
-  shell(
-    waist,
-    0,
-    0,
-    [
-      [0, -108],
-      [180, -93],
-      [169, -25],
-      [151, 17],
-      [153, 69],
-      [0, 76],
-    ],
-    steel,
-    0.8,
-  );
-  shell(
-    waist,
-    0,
-    0,
-    [
-      [156, 16],
-      [161, 20],
-      [161, 26],
-      [154, 30],
-    ],
-    blue,
-    0.88,
-  );
-  for (let i = 0; i < 3; i++)
-    shell(
-      waist,
-      32 + i * 13,
-      0,
-      [
-        [154, 0],
-        [166, 3],
-        [163, 11],
-        [153, 13],
-      ],
-      steel,
-      0.88,
-    );
-  shell(
-    waist,
-    -56,
-    0,
-    [
-      [0, -60],
-      [143, -58],
-      [187, -25],
-      [183, 17],
-      [170, 26],
-      [0, 27],
-    ],
-    ceramic,
-    0.81,
-  );
-  ellipsoid(waist, steel, 0, 27, 149, 154, 67, 39);
-  for (let i = 0; i < 3; i++) ellipsoid(waist, i === 1 ? blue : ceramic, 0, 6 + i * 22, 187, 85 - i * 12, 4, 2);
-
+  const waist = node(robot,0,-230,0);
+  mount(waist,"Pelvis");
   const floor = add(scene, new T.Mesh(new T.CircleGeometry(450, 80), steel), 846, -1839, 0);
   floor.rotation.x = -Math.PI / 2;
   const rim = add(scene, new T.Mesh(new T.TorusGeometry(430, 4, 8, 96), blue), 846, -1837, 0);
@@ -537,13 +407,13 @@ export async function createOfficeRig(canvas, signal, options = {}) {
       anchors[i].y = (spot.y + size * 0.42) / h;
     });
   }
-  let previousTime = 0,
+  let previousTime = performance.now()/1000,
     gesture = 0,
     aim = 0,
     turn = 0,
     speech = 0,
-    entrance = 1,
-    enteredAt = 0,
+    entrance = 0,
+    framing = 0,
     lastPresentation;
   // A projected contact shadow keeps the feet grounded during the approach.
   const contact = new T.ShaderMaterial({
@@ -574,8 +444,8 @@ export async function createOfficeRig(canvas, signal, options = {}) {
     const panel = host?.querySelector('[data-briefing="true"]');
     const presenting = Boolean(panel);
     const compact = w / h <= 0.94;
-    const full = presenting || canvas.dataset.full === "true";
-    studio.visible = full;
+    const requested = presenting || canvas.dataset.full === "true";
+
     const reduced = canvas.dataset.motion === "reduced";
     // The avatar simulation caps a frame at 100 ms. Use the same real-time
     // clock as the CSS panel so a slow GPU cannot leave the face behind it.
@@ -587,16 +457,19 @@ export async function createOfficeRig(canvas, signal, options = {}) {
     if (presenting !== lastPresentation) {
       gesture = aim = turn = 0;
       delete canvas.dataset.turn;
-      if (presenting) enteredAt = lastFull ? now - 2.05 : now;
     }
-    if (!full) delete canvas.dataset.turn;
-    entrance = reduced || !presenting ? 1 : T.MathUtils.clamp((now - enteredAt) / 2.05, 0, 1);
+    if (!requested) delete canvas.dataset.turn;
+    entrance = reduced ? Number(requested) : T.MathUtils.clamp(entrance + elapsed * (requested ? 1/2.05 : -1/1.25), 0, 1);
+    const full = requested || entrance > 0;
+    studio.visible = full;
+    framing = T.MathUtils.damp(framing, Number(presenting), 8, elapsed);
+    if (reduced || !full || Math.abs(framing - Number(presenting)) < .001) framing = Number(presenting);
     const reveal = T.MathUtils.smoothstep(entrance,0.06,0.62);
     const lift = 1 - T.MathUtils.smoothstep(entrance, 0.12, 0.54);
     const walk = T.MathUtils.smoothstep(entrance, 0.40, 1);
     const swing = walk >= 1 ? 0 : Math.sin(walk * Math.PI * 2);
     const bodyY = -625 - 18 * Math.sin(Math.PI * walk) ** 2 - 140 * lift;
-    robot.position.set(846 + 112 * (1 - walk) * reveal, T.MathUtils.lerp(-600, bodyY, reveal), -225 * (1 - walk));
+    robot.position.set(846 + 112 * (1 - walk) * reveal, T.MathUtils.lerp(-600, bodyY, reveal), -225 * (1 - walk)*reveal);
     shadow.position.set(robot.position.x, -1836, robot.position.z + 40);
     gesture = presenting ? T.MathUtils.smoothstep(entrance, 0.54, 0.98) : 0;
     const beam = panel?.querySelector("svg[data-ray]");
@@ -610,43 +483,41 @@ export async function createOfficeRig(canvas, signal, options = {}) {
       lastWidth = w;
       lastHeight = h;
       lastFull = full;
-      renderer.setPixelRatio(Math.min(devicePixelRatio, 1.6, Math.sqrt(2600000 / (w * h))));
+      renderer.setPixelRatio(Math.min(devicePixelRatio, options.brains?.low ? 1.15 : 1.6, Math.sqrt(2600000 / (w * h))));
       renderer.setSize(w, h, false);
     }
     {
-      const scale = presenting
-        ? compact
-          ? Math.min(h / 4240, w / 1500)
-          : Math.min(h / 2350, w / 3320)
-        : full
-          ? Math.min(h / 2360, w / 1310)
-          : Math.min(h / 941, w / T.MathUtils.clamp((1350 * w) / h, 1020, 1672));
+      // Interpolate in viewport space so dismissing a document does not
+      // teleport the figure back to the centre, especially on a phone.
+      const seated = Math.min(h / 941, w / T.MathUtils.clamp(1350 * w / h, 1020, 1672));
+      const standing = Math.min(h / 2360, w / 1310);
+      const briefing = compact ? Math.min(h / 4240, w / 1500) : Math.min(h / 2350, w / 3320);
+      const scale = T.MathUtils.lerp(seated, T.MathUtils.lerp(standing, briefing, framing), reveal);
       camera.left = -w / scale / 2;
       camera.right = -camera.left;
       camera.top = h / scale / 2;
       camera.bottom = -camera.top;
-      camera.position.x = presenting ? 846 + ((compact ? 0.18 : 0.334) * w) / scale : full ? 846 : 836;
-      camera.position.y = full ? -995 : Math.max(-470.5, Math.min(-320.5, h / scale / 2 - 941));
-      camera.rotation.x = full ? -0.085 : 0;
-      if (full) camera.position.y += 255;
-      if (presenting && compact) camera.position.y = 255 - 995 - (0.245 * h) / scale;
-      if(presenting && reveal<1){
-        const seated = Math.min(h/941,w/T.MathUtils.clamp(1350*w/h,1020,1672));
-        const zoom = T.MathUtils.lerp(seated,scale,reveal);
-        camera.left=-w/zoom/2; camera.right=-camera.left;
-        camera.top=h/zoom/2; camera.bottom=-camera.top;
-        camera.position.x=T.MathUtils.lerp(836,camera.position.x,reveal);
-        camera.position.y=T.MathUtils.lerp(T.MathUtils.clamp(h/seated/2-941,-470.5,-320.5),camera.position.y,reveal);
-        camera.rotation.x*=reveal;
-      }
+      const offset = (compact ? .18 : .334) * w / scale;
+      camera.position.x = T.MathUtils.lerp(836, 846 + offset * framing, reveal);
+      camera.position.y = T.MathUtils.lerp(
+        T.MathUtils.clamp(h / seated / 2 - 941, -470.5, -320.5),
+        -740 - (compact ? .245 * h / scale * framing : 0),
+        reveal,
+      );
+      camera.rotation.x = -.085 * reveal;
       camera.updateProjectionMatrix();
     }
     const t = canvas.dataset.motion === "reduced" ? 0 : p.time;
-    office.visible = !full || reveal<.62;
+    // Clear the desk before the walking rig crosses its front edge.
+    office.visible = entrance < .22;
     if(office.visible){
       cloth.wave(t);
-      const light=presenting?1-T.MathUtils.smoothstep(entrance,0,.34)*.97:1;
-      for(const obj of office.children) obj.material.color?.setScalar(light);
+      const light = 1 - T.MathUtils.smoothstep(entrance, 0, .22) * .97;
+      cloth.mesh.material.color.setScalar(light);
+      finishes.forEach((color, m) => {
+        m.color.copy(color).multiplyScalar(light);
+        m.emissiveIntensity = light;
+      });
       reflection.uniforms.intensity.value=light*(.06+speech*.13);
       reflection.uniforms.offset.value=p.x*.023;
     }

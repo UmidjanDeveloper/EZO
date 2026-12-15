@@ -210,3 +210,8 @@ def test_build_needs_two_working_distinct_specialists() -> None:
     lookup = {Intent.RESEARCH: research}.get
     parts = [Part("a", Intent.RESEARCH), Part("b", Intent.LEGAL_RESEARCH)]
     assert composite.build(research, parts, lookup) is None
+
+
+def test_percentages_require_percentage_evidence() -> None:
+    report = check_reply("120% va 450 ta", _gathered("120 ta, 450 foiz"))
+    assert report and report.unsupported == ["120%", "450"]

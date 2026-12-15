@@ -47,6 +47,7 @@ from ezo_api.official.lookup import (
     article_text,
     clause_number,
     clause_text,
+    constitution_scope,
     find_act,
     find_by_number,
     lexuz_document_link,
@@ -174,7 +175,7 @@ class LegalResearchAgent(Agent):
         tools = ctx.tools
         text = ctx.turn.text
         norm = normalize(text)
-        link = lexuz_document_link(text)
+        link = lexuz_document_link(text) or constitution_scope(text)
         fresh: set[str] = set()
         number_reported = False
         if "lexuz" in tools.services.settings.official_sources:
@@ -282,8 +283,9 @@ class LegalResearchAgent(Agent):
         if checked:
             gathered.notes.append("Currentness checks:\n- " + "\n- ".join(checked))
 
+        changes: dict[str, Any] = {}
         if _COMPARE.search(norm):
-            note = await self._comparison(ctx, sources)
+            note = await self._comparison(ctx, sources, changes)
             if note:
                 gathered.notes.append(note)
         gathered.sources = number_sources(sources)
@@ -296,6 +298,9 @@ class LegalResearchAgent(Agent):
             if value:
                 numbers.setdefault(str(value), source.n)
         acts = await insight.passports(tools, ids, states, numbers)
+        for card in acts:
+            if card["id"] in changes:
+                card["comparison"] = changes[card["id"]]
         gathered.legal["acts"] = acts
         if not include_outdated:
             for card in acts:
@@ -621,7 +626,9 @@ class LegalResearchAgent(Agent):
                     "this question; mention that in one short line."
                 )
 
-    async def _comparison(self, ctx: GatherContext, sources: list[SourceRef]) -> str | None:
+    async def _comparison(
+        self, ctx: GatherContext, sources: list[SourceRef], changes: dict[str, Any]
+    ) -> str | None:
         ids = _distinct_legal_ids(sources)
         if not ids:
             return None
@@ -635,7 +642,24 @@ class LegalResearchAgent(Agent):
                 "by Hamroh, so no earlier text is available to compare. Say so."
             )
         (old, old_text), (new, new_text) = history[-2], history[-1]
+        if not old_text.strip() or not new_text.strip():
+            return "A stored edition is missing its text. No comparison is possible."
         comparison = compare_texts(old_text, new_text)
+
+        # Use precisely the editions compared in this answer. Keep the stored
+        # message small even for a wholesale replacement of a code.
+        def excerpt(value: str) -> str:
+            return value if len(value) <= 600 else value[:600] + "…"
+
+        pairs = list(comparison.changed[:12])
+        pairs.extend((line, "") for line in comparison.removed[:12])
+        pairs.extend(("", line) for line in comparison.added[:12])
+        changes[str(legal.id)] = {
+            "before": old.revision_number,
+            "after": new.revision_number,
+            "total": len(comparison.changed) + len(comparison.removed) + len(comparison.added),
+            "rows": [{"old": excerpt(a), "new": excerpt(b)} for a, b in pairs[:12]],
+        }
         return (
             f"Revision comparison of {legal.document_number or legal.title} "
             "(Hamroh-retrieved texts: "
