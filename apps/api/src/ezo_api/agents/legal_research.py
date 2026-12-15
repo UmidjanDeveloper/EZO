@@ -47,6 +47,7 @@ from ezo_api.official.lookup import (
     article_text,
     clause_number,
     clause_text,
+    constitution_scope,
     find_act,
     find_by_number,
     lexuz_document_link,
@@ -174,7 +175,7 @@ class LegalResearchAgent(Agent):
         tools = ctx.tools
         text = ctx.turn.text
         norm = normalize(text)
-        link = lexuz_document_link(text)
+        link = lexuz_document_link(text) or constitution_scope(text)
         fresh: set[str] = set()
         number_reported = False
         if "lexuz" in tools.services.settings.official_sources:

@@ -132,3 +132,29 @@ def test_article_and_clause_text_are_cut_out_exactly() -> None:
     assert clause_text(decree, 9) is None
     assert whole_text("x" * 20_000) is None
     assert whole_text(decree) == "FARMON\n1. Bir.\n2. Ikki:\na) uch, to'rt;\nb) besh.\n3. Olti."
+
+
+def test_voice_legal_requests() -> None:
+    from ezo_api.official.lookup import constitution_scope, lexuz_document_link
+
+    assert lexuz_document_link("https://lex.uz/uz/docs/-6445145#-6445182") == ("6445145", "uz")
+    assert lexuz_document_link("https://fakelex.uz/uz/docs/-6445145") is None
+    assert constitution_scope("Konstitutsiyamizning 5-moddasi") == ("6445145", "uz")
+    assert constitution_scope("AQSh Konstitutsiyasi") is None
+    assert act_number("Prezidentning 2025-yildagi 60-sonli qarori") == "ПҚ-60"
+    assert act_number("Prezidentning 60 sonli farmoni") == "ПФ-60"
+    assert act_number("Vazirlar Mahkamasining 60-son qarori") == "ВМҚ-60"
+    assert act_number("Hokimning 60-sonli qarori") is None
+    assert article_number("Article 5") == 5
+
+
+def test_signed_lexuz_element_ids_keep_article_boundaries() -> None:
+    from ezo_api.official.lexuz import elements_text
+
+    body = elements_text(
+        "".join(
+            f'<div class="CLAUSE_DEFAULT lx_elem"><div name="-{i}" id="-{i}">{line}</div></div>'
+            for i, line in enumerate(["5-modda.", "Davlat ramzlari.", "6-modda.", "Toshkent."], 1)
+        )
+    )
+    assert article_text(body, 5) == "5-modda.\nDavlat ramzlari."

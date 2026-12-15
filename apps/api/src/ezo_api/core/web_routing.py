@@ -44,7 +44,8 @@ _UZ_EVENT = (
     r"tashkil|asos sol|saylan|tayinlan|ixtiro|kashf|qurilgan|mustaqil"
 )
 _WORLD_FACT = re.compile(
-    rf"(\bqachon\b.{{0,40}}\b({_UZ_EVENT})|\b({_UZ_EVENT})\w*\s+qachon\b|"
+    r"(\b(?:tumani|viloyati|shahri|тумани|вилояти|шаҳри)\s+(?:haqida|ҳақида)\b|"
+    rf"\bqachon\b.{{0,40}}\b({_UZ_EVENT})|\b({_UZ_EVENT})\w*\s+qachon\b|"
     r"\bkim\b.{0,25}\b(yutdi|yutgan|g'olib|chempion|saylandi|tayinlandi|ixtiro qil|kashf)\w*|"
     r"\b(prezident|bosh vazir|vazir|rais|hokim|rahbar|direktor|chempion|g'olib)\w*\b.{0,25}"
     r"\bkim\b|\bkim\b.{0,25}\b(prezident|bosh vazir|chempion)\w*|"

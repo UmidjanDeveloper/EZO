@@ -573,3 +573,32 @@ async def test_a_repealed_act_is_flagged_first_with_lexuz_notice(
         "uncited": ["Farmonga ko‘ra jarima belgilanadi."],
     }
     assert "clauses" not in legal_meta  # no district question, no district scan
+
+
+async def test_constitution_by_name_exposes_the_exact_part_for_voice(
+    legal: Legal, fake_anthropic: FakeProvider
+) -> None:
+    title = "Ўзбекистон Республикаси Конституцияси"
+    legal.site.routes["/docs/6445145"] = html(
+        f"<title>30.04.2023. {title}</title>"
+        + "".join(
+            f'<div class="{kind} lx_elem"><div name="-{i}" id="-{i}">{line}</div></div>'
+            for i, (kind, line) in enumerate(
+                [
+                    ("CLAUSE_DEFAULT", "5-модда."),
+                    ("ACT_TEXT", "Давлат рамзлари давлат ҳимоясидадир."),
+                    ("CLAUSE_DEFAULT", "6-модда."),
+                    ("ACT_TEXT", "Ўзбекистон Республикасининг пойтахти — Тошкент шаҳри."),
+                ],
+                1,
+            )
+        )
+    )
+    legal.site.routes["/search/nat"] = listing([("y", "6445145", title)])
+    fake_anthropic.reply = "Davlat ramzlari [1]."
+    events = await stream_chat(legal.client, message="Konstitutsiyamizning 5-moddasini ko‘rsat")
+    citations = events[-1][1]["message"]["metadata"]["citations"]
+    part = next(c for c in citations if c.get("official_part"))
+    assert part["url"] == "https://lex.uz/docs/6445145"
+    assert part["heading"] == "5-modda"
+    assert "рамзлари" in part["excerpt"] and "Тошкент" not in part["excerpt"]

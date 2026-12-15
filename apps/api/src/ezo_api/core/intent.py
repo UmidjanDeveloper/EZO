@@ -90,7 +90,7 @@ _SIGNALS: dict[Intent, list[tuple[str, float]]] = {
     Intent.LEGAL_RESEARCH: [
         (r"\b(?:labou?r|civil|tax|criminal|administrative|family|land|customs)\s+code\b", 4),
         (r"\barticle\s+\d+", 3),
-        (r"\b(?:modda|модда|konstitutsiya|конституция)", 4),
+        (r"\b(?:modda|модда|konstitutsiya|konstitusiya|конституци|constitution)", 4),
         (r"\b(?:pq|pf|vmq|пқ|пф|вмқ)\s*[-–]?\s*\d+\b", 4),
         (r"\b(?:qaror|қарор)(?:lar|лар|ni|ни|ini|ини|ning|нинг|ga|га|dan|дан)", 2.5),
         (r"\d+\s*[-–]?\s*(?:sonli|сонли)\s+(?:qaror|қарор)", 4),

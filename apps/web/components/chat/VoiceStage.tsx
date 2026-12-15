@@ -76,6 +76,11 @@ const LIVE_PHASE: Record<LivePhase, VoicePhase> = { connecting: "thinking", list
  * Hands-free conversation with Hamroh: tap the robot, speak, hear the answer.
  * After Hamroh finishes speaking it listens again, like talking to a person.
  */
+// Keep official evidence readable after speech ends, until unpinned or the next turn.
+function isOfficialAct(source: SourceCitation) {
+  return /^https:\/\/(?:www\.)?lex\.uz\/(?:[a-z]{2}\/)?docs\/-?\d+\/?(?:[?#]|$)/i.test(source.url ?? "");
+}
+
 export function VoiceStage({
   session,
   onExit,
@@ -162,7 +167,11 @@ export function VoiceStage({
   }[uiLanguage];
   const [pinned,setPinned] = useState(false);
   const [transcript, setTranscript] = useState(false);
-  const followFace = useCallback((gaze: Parameters<EzoAvatar["setGaze"]>[0]) => avatar?.setGaze(gaze), [avatar]);
+  const faceUntil = useRef(0);
+  const followFace = useCallback((gaze: Parameters<EzoAvatar["setGaze"]>[0]) => {
+    faceUntil.current = gaze ? performance.now() + 800 : 0;
+    avatar?.setGaze(gaze);
+  }, [avatar]);
   const ackRef = useRef(false); // an acknowledgement clip is playing (not a conversation turn)
   const listenAfterAckRef = useRef<() => void>(() => undefined);
   const clap = useClap(avatar, {
@@ -206,7 +215,7 @@ export function VoiceStage({
     : visible === "speaking" ? moodOf(lastAnswer?.content) : undefined;
   const lastAssistant = [...messages].reverse().find((message) => message.role === "assistant");
   const chatCaption = lastAssistant?.error ? lastAssistant.error.message : lastAssistant?.content ?? "";
-  const caption = liveUsed ? liveReply : chatCaption;
+  const caption = liveUsed ? liveReply || (pinned ? liveSource?.output ?? "" : "") : chatCaption;
   const citations = liveUsed ? liveSource?.citations : lastAnswer?.metadata?.citations;
   const sourceAnswer = liveUsed ? liveSource?.output : lastAnswer?.content;
   const presenting = (visible === "speaking" || pinned) && !interp && !transcript && !meeting;
@@ -377,6 +386,7 @@ export function VoiceStage({
           setPhase("idle");
           return;
         }
+        if (reply.metadata?.citations?.some(isOfficialAct)) setPinned(true);
         const replyLanguage = reply.language ?? heardLanguage ?? uiLanguage;
         lastHeardRef.current = replyLanguage;
         setLastHeardLanguage(replyLanguage);
@@ -463,6 +473,7 @@ export function VoiceStage({
             if (!isCurrent()) return;
             setLiveAgent(stageAgentFor(agent, dispatched));
             setLiveSource({ output, citations });
+            if (citations.some(isOfficialAct)) setPinned(true);
           },
           onReply: (text) => isCurrent() && setLiveReply(text),
           onIgnored: () => {
@@ -868,8 +879,8 @@ export function VoiceStage({
         </div>
       </section>}
       <div className="absolute inset-0" data-testid="voice-scene"
-        onPointerMove={(event) => { const r = event.currentTarget.getBoundingClientRect(); avatar?.setGaze({ yaw: (event.clientX-r.left)/r.width*2-1, pitch: (1-(event.clientY-r.top)/r.height*2)*0.6 }); }}
-        onPointerLeave={() => avatar?.setGaze(null)}>
+        onPointerMove={(event) => { if (performance.now() < faceUntil.current) return; const r = event.currentTarget.getBoundingClientRect(); avatar?.setGaze({ yaw: (event.clientX-r.left)/r.width*2-1, pitch: (1-(event.clientY-r.top)/r.height*2)*0.6 }); }}
+        onPointerLeave={() => { if (performance.now() >= faceUntil.current) avatar?.setGaze(null); }}>
         {autoView && <button type="button" className="absolute left-4 top-24 z-40 rounded-xl bg-slate-900 px-3 py-2 text-xs" onClick={()=>setRequested(undefined)}>{council.stage.close} ×</button>}
         <EzoHumanoid recent={requested === "laws" && /(?:oxirgi|so[‘’ʻʼ`']?nggi|yangi|сўнгги|охирги|последн|latest|recent)/iu.test(heard)} view={autoView ?? (stageAgent === "legal_research" ? "laws" : undefined)} state={visible} framing="bust" showAgents activeAgent={daily ? "chancery" : stageAgent}
           daily={daily || autoView ? async line=>{
