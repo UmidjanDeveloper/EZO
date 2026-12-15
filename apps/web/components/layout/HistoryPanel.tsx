@@ -15,6 +15,7 @@ import {
   Landmark,
   Layers,
   LogOut,
+  Map as MapIcon,
   PanelLeftClose,
   Plus,
   Presentation,
@@ -90,6 +91,7 @@ export function HistoryPanel({ onNavigate, onClose }: { onNavigate?: () => void;
     { href: "/projects", label: m.nav.projects, icon: FolderKanban },
     { href: "/district", label: m.nav.district, icon: Landmark },
     { href: "/decisions", label: m.nav.decisions, icon: ScrollText },
+    { href: "/twin", label: m.nav.twin, icon: MapIcon },
     { href: "/chancery", label: m.nav.chancery, icon: Inbox },
     { href: "/schedule", label: m.nav.schedule, icon: CalendarClock },
     { href: "/skills", label: m.nav.skills, icon: Wrench },
@@ -99,7 +101,7 @@ export function HistoryPanel({ onNavigate, onClose }: { onNavigate?: () => void;
     (item) =>
       canSee(role, item.href) &&
       (status?.deployment_profile !== "free-beta" ||
-      !["/student", "/presentations", "/knowledge", "/jarvis", "/admin", "/district", "/decisions", "/chancery", "/schedule", "/skills"].includes(item.href)),
+      !["/student", "/presentations", "/knowledge", "/jarvis", "/admin", "/district", "/twin", "/decisions", "/chancery", "/schedule", "/skills"].includes(item.href)),
   );
 
   return (

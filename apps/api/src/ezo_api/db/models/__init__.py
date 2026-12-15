@@ -59,6 +59,7 @@ from ezo_api.db.models.skills import Skill, SkillRun
 from ezo_api.db.models.student import StudentRawRevision
 from ezo_api.db.models.study import StudentLearningPath, StudyCard, StudyReview
 from ezo_api.db.models.translation import GlossaryTerm
+from ezo_api.db.models.twin import AreaFeature, AreaObservation
 from ezo_api.db.models.user import (
     EmailCode,
     UsageEvent,
@@ -71,6 +72,8 @@ from ezo_api.db.models.user import (
 __all__ = [
     "AgentRun",
     "Appeal",
+    "AreaFeature",
+    "AreaObservation",
     "Artifact",
     "ArtifactVersion",
     "AuditLog",

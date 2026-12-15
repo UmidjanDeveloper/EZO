@@ -56,6 +56,7 @@ from ezo_api.api.routes import (
     system,
     telegram,
     translation,
+    twin,
     vision,
     voice,
     writing,
@@ -385,6 +386,7 @@ def create_app(
         cron,
         dispatches,
         telegram,
+        twin,
     ):
         app.include_router(module.router)
 

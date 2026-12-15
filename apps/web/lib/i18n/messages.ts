@@ -10,10 +10,12 @@ import { dispatch } from "./sections/dispatch";
 import { jarvisConsole } from "./sections/jarvisConsole";
 import { student } from "./sections/student";
 import { studentExtras } from "./sections/studentExtras";
+import { twin } from "./sections/twin";
 
 const uz = {
   admin: admin.uz,
   accounts: accounts.uz,
+  twin: twin.uz,
   jarvisConsole: jarvisConsole.uz,
   dispatch: dispatch.uz,
   student: student.uz,
@@ -56,6 +58,7 @@ const uz = {
     skills: "Ko‘nikmalar",
     schedule: "Jadval",
     decisions: "Yangi qarorlar",
+    twin: "Raqamli egizak",
     menu: "Menyu",
     openHistory: "Suhbatlar tarixini ochish",
     closeHistory: "Suhbatlar tarixini yopish",
@@ -1077,6 +1080,7 @@ export type Messages = typeof uz;
 const en: Messages = {
   admin: admin.en,
   accounts: accounts.en,
+  twin: twin.en,
   jarvisConsole: jarvisConsole.en,
   dispatch: dispatch.en,
   student: student.en,
@@ -1117,6 +1121,7 @@ const en: Messages = {
     skills: "Skills",
     schedule: "Schedule",
     decisions: "New decisions",
+    twin: "Digital twin",
     menu: "Menu",
     openHistory: "Open conversation history",
     closeHistory: "Close conversation history",
@@ -2134,6 +2139,7 @@ const en: Messages = {
 const ru: Messages = {
   admin: admin.ru,
   accounts: accounts.ru,
+  twin: twin.ru,
   jarvisConsole: jarvisConsole.ru,
   dispatch: dispatch.ru,
   student: student.ru,
@@ -2174,6 +2180,7 @@ const ru: Messages = {
     skills: "Навыки",
     schedule: "Расписание",
     decisions: "Новые решения",
+    twin: "Цифровой двойник",
     menu: "Меню",
     openHistory: "Открыть историю разговоров",
     closeHistory: "Закрыть историю разговоров",
