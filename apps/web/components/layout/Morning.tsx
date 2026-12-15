@@ -7,6 +7,7 @@ import { useApiData } from "@/lib/use-api-data";
 import { useI18n } from "@/lib/i18n/context";
 import { speak, speechSynthesisSupported } from "@/lib/speech";
 import { localDate } from "../robot/brief";
+import { councilText } from "../robot/council-text";
 
 const ICONS: Record<string, typeof ListTodo> = {
   meetings: CalendarClock,
@@ -67,7 +68,8 @@ export function BriefCard({
   setSpeaking: (value: boolean) => void;
   language: "uz" | "ru" | "en";
 }) {
-  const label = { uz: "Ertalabki brifing", ru: "Утренний брифинг", en: "Morning briefing" }[language];
+  const t = councilText(language);
+  const label = t.brief.title;
   const listen = { uz: "Eshitish", ru: "Прослушать", en: "Listen" }[language];
   const stop = { uz: "To‘xtatish", ru: "Стоп", en: "Stop" }[language];
   const show = { uz: "Ko‘rsat", ru: "Показать", en: "Show" }[language];
@@ -130,7 +132,7 @@ export function BriefCard({
           </Link>
         ) : null}
       </div>
-      <button onClick={close} type="button" aria-label="×" className="px-2 text-xl">
+      <button onClick={close} type="button" aria-label={t.stage.close} className="px-2 text-xl">
         ×
       </button>
     </aside>

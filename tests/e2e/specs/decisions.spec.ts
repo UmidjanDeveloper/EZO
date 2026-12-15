@@ -26,16 +26,20 @@ test("yangi qarorlar: set the district, paste meeting minutes, see them kept wit
 
 test("morning agenda stays separate from the decision save status", async ({ page }) => {
   await page.clock.setFixedTime(new Date("2026-12-14T03:00:00Z"));
-  await page.route("**/api/chancery/brief", route => route.fulfill({
+  await page.route("**/api/chancery/morning*", route => route.fulfill({
     json: {
-      day: "2026-12-14", due: 2, overdue: 1, current: 8, previous: 3, appeals: 0,
-      agenda: [{ id: "example", time: "09:00", title: "Ertalabki yig‘ilish", place: "A" }],
+      day: "2026-12-14", generated_at: "2026-12-14T08:00+05:00", greeting: "Assalomu alaykum.",
+      items: [{
+        kind: "meetings", count: 1, text: "Bugun bitta yig‘ilishingiz bor.", link: "/chancery",
+        details: ["09:00 · Ertalabki yig‘ilish · A"],
+      }],
+      offer: null, speech: "Assalomu alaykum. Bugun bitta yig‘ilishingiz bor.",
     },
     headers: { "access-control-allow-origin": "http://localhost:3100" },
   }));
   await page.goto("/decisions");
   const report = page.getByRole("complementary", { name: "Kunlik brifing" });
-  await expect(report).toContainText("Ertalabki yig‘ilish");
+  await expect(report).toContainText("Bugun bitta yig‘ilishingiz bor.");
   await page.getByRole("button", { name: "Kuzatuv sozlamalari" }).click();
   await page.getByTestId("decisions-region").fill("Navoiy viloyati, Xatirchi tumani");
   await page.getByTestId("decisions-save").click();
