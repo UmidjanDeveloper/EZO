@@ -1,0 +1,201 @@
+/** Texts of recall, memory versions, step-up checks and meeting speakers.
+ * Uzbek is the reference; en and ru must have every key. */
+const uz = {
+  search: {
+    title: "Xotira qidiruvi",
+    subtitle:
+      "Avvalgi suhbatlar, yig‘ilishlar, topshiriqlar va qarorlar ichidan — har biri sanasi va joyi bilan.",
+    placeholder: "Masalan: gaz quvuri bo‘yicha nima kelishgan edik?",
+    go: "Qidirish",
+    empty: "Mos yozuv topilmadi. Boshqa so‘z bilan urinib ko‘ring.",
+    off: "Eslash o‘chirilgan: avval xotiraga rozilik bering.",
+    kinds: { chat: "Suhbat", meeting: "Yig‘ilish", task: "Topshiriq", decision: "Qaror" },
+    open: "Ochish",
+  },
+  versions: {
+    updated: "Yangilangan",
+    before: "Avval:",
+    revert: "Oldingisini qaytarish",
+    reverted: "Oldingi versiya qaytarildi.",
+    reasons: {
+      lives_in: "yashash joyi o‘zgardi",
+      works_at: "ish joyi o‘zgardi",
+      position: "lavozim o‘zgardi",
+      reply_language: "javob tili o‘zgardi",
+      correction: "tuzatish",
+      favourite: "sevimli narsa o‘zgardi",
+    } as Record<string, string>,
+  },
+  chat: {
+    updated: "Xotira yangilandi: «{before}» → «{after}»",
+    recalled: "Eslangan manbalar",
+  },
+  stepUp: {
+    title: "Maxfiy ma’lumot — qayta tasdiqlang",
+    why: "Bu ma’lumot faqat qayta tasdiqlangandan keyin {minutes} daqiqaga, faqat shu qurilmada ochiladi.",
+    otp: "Autentifikator ilovasidagi 6 raqamli kod",
+    password: "Hisob paroli",
+    submit: "Tasdiqlash",
+    cancel: "Bekor qilish",
+    failed: "Kod yoki parol noto‘g‘ri.",
+    unavailable: "Bu hisobda parol yoki TOTP sozlanmagan: maxfiy ma’lumot ochilmaydi.",
+    hidden: "Maxfiy — yashirilgan",
+    reveal: "Ochish",
+  },
+  meeting: {
+    title: "Yig‘ilish yozuvi — kim nima dedi",
+    subtitle:
+      "Yozuvni yuklang yoki matnni joylashtiring: Hamroh nutqni spikerlarga ajratadi, siz ularga ism berasiz va bayonnoma tuzasiz. Audio saqlanmaydi.",
+    audio: "Audio yozuv",
+    paste: "Matnni joylashtirish",
+    file: "Fayl tanlang (mp3, m4a, wav, webm, ogg)",
+    speakers: "Spikerlar soni (ixtiyoriy)",
+    consent: "Yig‘ilishdagi barcha qatnashchilar yozib olishga rozi",
+    pasteHint: "Har qatorda: Ism: gap. Masalan — Hokim: Gaz masalasi qanday?",
+    analyse: "Spikerlarga ajratish",
+    working: "Tahlil qilinmoqda…",
+    notDiarized:
+      "Bu provayder ovozlarni ajrata olmadi: matn bitta spiker sifatida ko‘rsatildi. ElevenLabs Scribe ulanganda spikerlar alohida chiqadi.",
+    speaker: "Spiker {n}",
+    nameFor: "{id} uchun ism",
+    talk: "{share}% · {words} so‘z",
+    timeline: "Kim qachon gapirdi",
+    toMinutes: "Bayonnoma tuzish",
+    saved: "Bayonnoma saqlandi — u yig‘ilishlar ro‘yxatida va xotira qidiruvida.",
+    failed: "Tahlil qilib bo‘lmadi.",
+  },
+};
+
+type Section = typeof uz;
+
+const en: Section = {
+  search: {
+    title: "Memory search",
+    subtitle: "Across earlier chats, meetings, tasks and decisions — each with its date and place.",
+    placeholder: "For example: what did we agree about the gas line?",
+    go: "Search",
+    empty: "Nothing matched. Try other words.",
+    off: "Recall is off: give memory consent first.",
+    kinds: { chat: "Chat", meeting: "Meeting", task: "Task", decision: "Decision" },
+    open: "Open",
+  },
+  versions: {
+    updated: "Updated",
+    before: "Before:",
+    revert: "Restore previous",
+    reverted: "The previous version is back.",
+    reasons: {
+      lives_in: "moved",
+      works_at: "new workplace",
+      position: "new position",
+      reply_language: "reply language changed",
+      correction: "correction",
+      favourite: "new favourite",
+    },
+  },
+  chat: {
+    updated: "Memory updated: “{before}” → “{after}”",
+    recalled: "Recalled records",
+  },
+  stepUp: {
+    title: "Confidential — confirm it's you",
+    why: "This opens for {minutes} minutes, on this device only, after a fresh check.",
+    otp: "6-digit code from your authenticator app",
+    password: "Account password",
+    submit: "Confirm",
+    cancel: "Cancel",
+    failed: "Wrong code or password.",
+    unavailable: "This account has no password or TOTP set up: confidential data stays closed.",
+    hidden: "Confidential — hidden",
+    reveal: "Reveal",
+  },
+  meeting: {
+    title: "Meeting recording — who said what",
+    subtitle:
+      "Upload a recording or paste the text: Hamroh splits the speech by speaker, you name them and make the minutes. Audio is not stored.",
+    audio: "Audio recording",
+    paste: "Paste text",
+    file: "Choose a file (mp3, m4a, wav, webm, ogg)",
+    speakers: "Number of speakers (optional)",
+    consent: "Everyone in the meeting agreed to be recorded",
+    pasteHint: "One line each: Name: words. For example — Hokim: How is the gas line going?",
+    analyse: "Split by speaker",
+    working: "Analysing…",
+    notDiarized:
+      "This provider could not tell the voices apart: the text is shown as one speaker. With ElevenLabs Scribe connected, speakers come out separately.",
+    speaker: "Speaker {n}",
+    nameFor: "Name for {id}",
+    talk: "{share}% · {words} words",
+    timeline: "Who spoke when",
+    toMinutes: "Make minutes",
+    saved: "Minutes saved — they are in the meetings list and in memory search.",
+    failed: "Could not analyse it.",
+  },
+};
+
+const ru: Section = {
+  search: {
+    title: "Поиск по памяти",
+    subtitle: "По прошлым чатам, совещаниям, поручениям и решениям — с датой и местом.",
+    placeholder: "Например: что мы решили по газопроводу?",
+    go: "Найти",
+    empty: "Ничего не найдено. Попробуйте другие слова.",
+    off: "Вспоминание выключено: сначала дайте согласие на память.",
+    kinds: { chat: "Чат", meeting: "Совещание", task: "Поручение", decision: "Решение" },
+    open: "Открыть",
+  },
+  versions: {
+    updated: "Обновлено",
+    before: "Раньше:",
+    revert: "Вернуть прежнее",
+    reverted: "Прежняя версия возвращена.",
+    reasons: {
+      lives_in: "переезд",
+      works_at: "новое место работы",
+      position: "новая должность",
+      reply_language: "сменился язык ответов",
+      correction: "исправление",
+      favourite: "новое любимое",
+    },
+  },
+  chat: {
+    updated: "Память обновлена: «{before}» → «{after}»",
+    recalled: "Найденные записи",
+  },
+  stepUp: {
+    title: "Конфиденциально — подтвердите",
+    why: "Откроется на {minutes} минут и только на этом устройстве после повторной проверки.",
+    otp: "6-значный код из приложения-аутентификатора",
+    password: "Пароль учётной записи",
+    submit: "Подтвердить",
+    cancel: "Отмена",
+    failed: "Неверный код или пароль.",
+    unavailable: "У этой учётной записи нет пароля или TOTP: конфиденциальные данные закрыты.",
+    hidden: "Конфиденциально — скрыто",
+    reveal: "Показать",
+  },
+  meeting: {
+    title: "Запись совещания — кто что сказал",
+    subtitle:
+      "Загрузите запись или вставьте текст: Hamroh разделит речь по говорящим, вы дадите им имена и составите протокол. Аудио не хранится.",
+    audio: "Аудиозапись",
+    paste: "Вставить текст",
+    file: "Выберите файл (mp3, m4a, wav, webm, ogg)",
+    speakers: "Число говорящих (необязательно)",
+    consent: "Все участники совещания согласны на запись",
+    pasteHint: "По строке: Имя: слова. Например — Хоким: Как дела с газом?",
+    analyse: "Разделить по говорящим",
+    working: "Анализ…",
+    notDiarized:
+      "Этот провайдер не различил голоса: текст показан как один говорящий. С ElevenLabs Scribe говорящие разделяются.",
+    speaker: "Говорящий {n}",
+    nameFor: "Имя для {id}",
+    talk: "{share}% · {words} слов",
+    timeline: "Кто когда говорил",
+    toMinutes: "Составить протокол",
+    saved: "Протокол сохранён — он в списке совещаний и в поиске по памяти.",
+    failed: "Не удалось проанализировать.",
+  },
+};
+
+export const recall = { uz, en, ru };

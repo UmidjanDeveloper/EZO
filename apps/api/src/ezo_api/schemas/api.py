@@ -193,6 +193,10 @@ class MemoryOut(ORMModel):
     last_accessed: datetime | None
     created_at: datetime
     updated_at: datetime
+    history: list[dict[str, Any]] = Field(default_factory=list)
+    """Earlier versions a newer statement replaced, newest last."""
+    masked: bool = False
+    """A sensitive memory listed without its text until a step-up check opens it."""
 
 
 # --- observability ---------------------------------------------------------

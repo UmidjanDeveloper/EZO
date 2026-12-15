@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "@/lib/api";
+import { useStepUp } from "@/components/security/StepUp";
 import { useApiData } from "@/lib/use-api-data";
 import { recordSpeakerSample } from "@/lib/voice/speaker-audio";
 
@@ -15,6 +16,7 @@ export function VoiceMemoryControls({ language, stop }: { language: string; stop
   const [busy, setBusy] = useState(false);
   const [name, setName] = useState("");
   const [error, setError] = useState("");
+  const stepUp = useStepUp();
   const uz = language === "uz"; const ru = language === "ru";
   const label = (a: string, b: string, c: string) => uz ? a : ru ? b : c;
   const prefs = me?.preferences;
@@ -36,18 +38,22 @@ export function VoiceMemoryControls({ language, stop }: { language: string; stop
     <p className="text-sky-100/60">{label("Chatni o‘chirish saqlangan xotiralarni o‘chirmaydi. Ularni Xotira sahifasida boshqaring.", "Удаление чата не удаляет сохранённые воспоминания. Управляйте ими на странице памяти.", "Deleting a chat keeps saved memories. Manage them on the Memory page.")}</p>
     {speaker?.available || speaker?.enrolled ? <>
       <p>{label("Ovoz profili — tajribaviy, kirish huquqini bermaydi.", "Голосовой профиль — экспериментальный, не способ входа.", "Experimental voice matching, not authentication.")}</p>
-      {speaker.enrolled ? <div className="flex items-center gap-2"><span>{speaker.name}</span><button type="button" disabled={busy} onClick={() => void act(() => api.forgetSpeaker())}>{label("Ovoz profilini o‘chirish", "Удалить голосовой профиль", "Delete voice profile")}</button></div> : <>
+      {speaker.enrolled ? <div className="flex items-center gap-2"><span>{speaker.name}</span><button type="button" disabled={busy} onClick={() => void act(() => stepUp.guard(() => api.forgetSpeaker()))}>{label("Ovoz profilini o‘chirish", "Удалить голосовой профиль", "Delete voice profile")}</button></div> : <>
         <input aria-label={label("Ismingiz", "Ваше имя", "Your name")} value={name} maxLength={80} onChange={(e) => setName(e.target.value)} placeholder={label("Ismingiz", "Ваше имя", "Your name")} className="rounded bg-white/10 p-2" />
         <button type="button" disabled={busy || !name.trim()} onClick={() => void act(async () => {
+          // The voice template is confidential: prove it is you before the 8-second sample.
+          if (!(await stepUp.ensure())) return;
           const controller = new AbortController(); recording.current = controller;
           try {
             const sample = await recordSpeakerSample(8, controller.signal);
-            if (!controller.signal.aborted) await api.enrollSpeaker(sample, name.trim());
+            if (!controller.signal.aborted) await stepUp.guard(() => api.enrollSpeaker(sample, name.trim()));
           } finally { recording.current = null; }
         })}>{busy ? label("8 soniya tabiiy gapiring…", "Говорите 8 секунд…", "Speak naturally for 8 seconds…") : label("Ovozim namunasini saqlashga roziman — yozib olish", "Согласен сохранить образец голоса — запись", "I consent to save my voice template — record")}</button>
         <p>{label("Faqat ovoz belgisi saqlanadi, audioyozuv saqlanmaydi.", "Сохраняется только вектор голоса, не аудиозапись.", "Only a voice embedding is saved, not the recording.")}</p>
       </>}
     </> : null}
+    {stepUp.notice ? <p role="alert">{stepUp.notice}</p> : null}
     {error ? <p role="alert">{error}</p> : null}
+    {stepUp.dialog}
   </div>;
 }

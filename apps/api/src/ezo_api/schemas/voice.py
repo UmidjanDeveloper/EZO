@@ -26,6 +26,8 @@ class VoiceStatusOut(BaseModel):
     max_audio_mb: int
     stores_audio: bool
     browser_fallback: bool
+    health: dict[str, dict[str, object]] = Field(default_factory=dict)
+    """Per provider: ok, or resting after repeated failures (and for how many seconds)."""
 
 
 class TranscriptOut(BaseModel):

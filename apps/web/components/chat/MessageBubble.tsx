@@ -14,6 +14,7 @@ import { DispatchCard } from "@/components/dispatch/DispatchCard";
 import { NoticeCard } from "../district/NoticeCard";
 import { EzoLogo } from "../brand/EzoLogo";
 import { Markdown } from "./Markdown";
+import { MemoryNotes } from "./MemoryNotes";
 import { Sources } from "./Sources";
 import { Verification } from "./Verification";
 import { STREAM_INTERRUPTED, type UiMessage } from "./types";
@@ -134,6 +135,8 @@ export function MessageBubble({ message, onShowTrace }: Props) {
         {!message.streaming && message.metadata?.verification ? (
           <Verification data={message.metadata.verification} />
         ) : null}
+
+        {!message.streaming ? <MemoryNotes metadata={message.metadata} texts={m.recall} language={language} /> : null}
 
         {!message.streaming && message.content && !message.error ? (
           <div className="mt-1.5 flex flex-wrap items-center gap-1 text-xs text-ink-faint">

@@ -1,6 +1,6 @@
 "use client";
 
-import type { Memory, MemoryCategory } from "@ezo/shared";
+import { ApiError, type Memory, type MemoryCategory } from "@ezo/shared";
 import { Button, Card, cn, SelectField, Spinner, TextField } from "@ezo/ui";
 import {
   Brain,
@@ -16,7 +16,9 @@ import { api, apiUrl, storedToken } from "@/lib/api";
 import { useApp } from "@/lib/app-state";
 import { useI18n } from "@/lib/i18n/context";
 import { useApiData } from "@/lib/use-api-data";
+import { useStepUp } from "@/components/security/StepUp";
 import { MemoryList } from "./MemoryList";
+import { RecallSearch } from "./RecallSearch";
 import { PageFrame } from "./PageFrame";
 
 type Tab = "memories" | "goals";
@@ -79,6 +81,14 @@ export function MemoryPage() {
   const error = actionError ?? loadError?.message ?? null;
   const [content, setContent] = useState("");
   const [category, setCategory] = useState<MemoryCategory>("preference");
+  const stepUp = useStepUp();
+  const [revealed, setRevealed] = useState<Record<string, string>>({});
+  const [notice, setNotice] = useState<string | null>(null);
+  const shown = memories?.map((memory) =>
+    memory.masked && revealed[memory.id] !== undefined
+      ? { ...memory, content: revealed[memory.id], masked: false }
+      : memory,
+  );
 
   const authHeaders = useCallback(() => {
     const token = storedToken.get().trim();
@@ -191,20 +201,44 @@ export function MemoryPage() {
 
   async function exportMemories() {
     try {
-      const res = await fetch(`${apiUrl()}/api/personal/memories/export`, {
-        headers: authHeaders(),
+      const data = await stepUp.guard(async () => {
+        const res = await fetch(`${apiUrl()}/api/personal/memories/export`, { headers: authHeaders() });
+        if (!res.ok) {
+          const body = (await res.json().catch(() => null)) as { error?: { code?: string; message?: string } } | null;
+          throw new ApiError(res.status, body?.error?.code ?? "export_failed", body?.error?.message ?? res.statusText);
+        }
+        return (await res.json()) as { markdown: string };
       });
-      if (res.ok) {
-        const data = (await res.json()) as { markdown: string };
-        const blob = new Blob([data.markdown], { type: "text/markdown;charset=utf-8" });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement("a");
-        a.href = url;
-        a.download = f(m.memory.exportFileName, { date: new Date().toISOString().split("T")[0] });
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-      }
+      if (!data) return;
+      const blob = new Blob([data.markdown], { type: "text/markdown;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = f(m.memory.exportFileName, { date: new Date().toISOString().split("T")[0] });
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }
+
+  async function revealMemory(memory: Memory) {
+    try {
+      const full = await stepUp.guard(() => api.revealMemory(memory.id));
+      if (full) setRevealed((current) => ({ ...current, [memory.id]: full.content }));
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }
+
+  async function revertMemory(memory: Memory) {
+    try {
+      await api.revertMemory(memory.id);
+      setRevealed((current) => Object.fromEntries(Object.entries(current).filter(([id]) => id !== memory.id)));
+      setNotice(m.recall.versions.reverted);
+      reloadMemories();
     } catch (e) {
       setError((e as Error).message);
     }
@@ -392,6 +426,7 @@ export function MemoryPage() {
 
       {activeTab === "memories" ? (
         <>
+          <RecallSearch />
           <Card className="mb-6">
             <form
               onSubmit={addMemory}
@@ -454,12 +489,23 @@ export function MemoryPage() {
           </div>
 
           {error ? <p className="mb-4 text-sm text-danger">{error}</p> : null}
+          {stepUp.notice ? <p className="mb-4 text-sm text-warning">{stepUp.notice}</p> : null}
+          {notice ? (
+            <p className="mb-4 text-sm text-success" role="status">
+              {notice}
+            </p>
+          ) : null}
           {memories === null && !error ? <Spinner label={m.common.loading} /> : null}
           {memories?.length === 0 ? (
             <p className="text-sm text-ink-muted">{m.memory.empty}</p>
           ) : null}
-          {memories && memories.length > 0 ? (
-            <MemoryList memories={memories} onDelete={(memory) => void removeMemory(memory)} />
+          {shown && shown.length > 0 ? (
+            <MemoryList
+              memories={shown}
+              onDelete={(memory) => void removeMemory(memory)}
+              onRevert={(memory) => void revertMemory(memory)}
+              onReveal={(memory) => void revealMemory(memory)}
+            />
           ) : null}
         </>
       ) : (
@@ -568,6 +614,7 @@ export function MemoryPage() {
           </div>
         </div>
       )}
+      {stepUp.dialog}
     </PageFrame>
   );
 }

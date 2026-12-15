@@ -18,6 +18,15 @@ test("memory: Hamroh remembers explicit facts and the user can delete them", asy
   const list = page.getByTestId("memory-list");
   await expect(list).toContainText("men yashil choyni yaxshi ko‘raman.");
 
+  // Recall searches the user's own earlier chats, each hit linked back to its place.
+  const recall = page.getByTestId("recall-search");
+  await recall.getByRole("textbox").fill("yashil choy haqida nima degan edim?");
+  await recall.getByRole("button", { name: "Qidirish" }).click();
+  const hits = recall.getByTestId("recall-hits");
+  await expect(hits).toContainText("Suhbat");
+  await expect(hits).toContainText("yashil choy");
+  await expect(hits.getByRole("link", { name: "Ochish" }).first()).toHaveAttribute("href", /^\/chat\//);
+
   // Add one manually, then delete both.
   await page.getByLabel("Qo‘shish").fill("Men qisqa javoblarni afzal ko‘raman");
   await page.getByTestId("memory-form").getByRole("button", { name: "Qo‘shish" }).click();

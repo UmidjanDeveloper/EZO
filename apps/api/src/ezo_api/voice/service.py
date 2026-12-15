@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import time
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass, field
 from typing import TypeVar
@@ -17,6 +18,7 @@ from ezo_api.voice.base import (
     VoiceError,
 )
 from ezo_api.voice.elevenlabs import ElevenLabsProvider
+from ezo_api.voice.meeting import MeetingTranscript, Segment
 from ezo_api.voice.openai_audio import OpenAIAudioProvider
 
 logger = logging.getLogger(__name__)
@@ -45,7 +47,25 @@ class VoiceResult[T]:
     attempts: list[VoiceAttempt] = field(default_factory=list)
 
 
+COOL_AFTER = 3
+"""Consecutive failures after which a provider is rested and the next one answers at once."""
+COOL_SECONDS = 60.0
+AUTH_COOL_SECONDS = 600.0
+"""A refused key will not fix itself in a minute."""
+
+
+@dataclass(slots=True)
+class ProviderHealth:
+    failures: int = 0
+    until: float = 0.0
+    last_kind: str | None = None
+
+
 class VoiceService:
+    """Providers in order. One that keeps failing is rested for a while (per process), so
+    a voice reply starts from the next provider instead of waiting for a dead one first;
+    a rested provider is still tried as a last resort when every other one fails."""
+
     def __init__(
         self,
         stt: Sequence[SpeechToTextProvider] = (),
@@ -58,12 +78,51 @@ class VoiceService:
         self.budget, self.max_text, self.max_audio = budget, max_text, max_audio
         self.stt = list(stt)
         self.tts = list(tts)
+        self._health: dict[str, ProviderHealth] = {}
+        self.clock: Callable[[], float] = time.monotonic
+
+    def _resting(self, name: str) -> bool:
+        health = self._health.get(name)
+        return health is not None and health.until > self.clock()
+
+    def _record(self, name: str, kind: str | None) -> None:
+        health = self._health.setdefault(name, ProviderHealth())
+        if kind is None:
+            health.failures, health.until, health.last_kind = 0, 0.0, None
+            return
+        if kind == "bad_audio":
+            return  # the recording was the problem, not the provider
+        health.failures += 1
+        health.last_kind = kind
+        if kind == "auth":
+            health.until = self.clock() + AUTH_COOL_SECONDS
+        elif health.failures >= COOL_AFTER:
+            health.until = self.clock() + COOL_SECONDS
+
+    def health(self) -> dict[str, dict[str, object]]:
+        """Each provider's state for the status page: ok, or resting and for how long."""
+        now = self.clock()
+        names = dict.fromkeys([*(p.name for p in self.stt), *(p.name for p in self.tts)])
+        report: dict[str, dict[str, object]] = {}
+        for name in names:
+            health = self._health.get(name, ProviderHealth())
+            resting = health.until > now
+            report[name] = {
+                "state": "resting" if resting else "ok",
+                "failures": health.failures,
+                "retry_in": round(health.until - now) if resting else 0,
+                "last_error": health.last_kind,
+            }
+        return report
 
     async def _first_working(
         self, providers: Sequence[P], call: Callable[[P], Awaitable[T]]
     ) -> VoiceResult[T]:
         attempts: list[VoiceAttempt] = []
-        for provider in providers:
+        # Ready providers first, in their order; a resting one only as the last resort.
+        order = sorted(range(len(providers)), key=lambda i: self._resting(providers[i].name))
+        for index in order:
+            provider = providers[index]
             try:
                 if self.budget is None:
                     value = await call(provider)
@@ -77,10 +136,12 @@ class VoiceService:
                         raise VoiceError("timeout", "Voice operation deadline exceeded.") from None
             except VoiceError as exc:
                 logger.warning("Voice provider %s failed: %s", provider.name, exc.kind)
+                self._record(provider.name, exc.kind)
                 attempts.append(VoiceAttempt(provider.name, False, exc.kind, exc.message))
                 if exc.kind == "bad_audio":
                     break  # the recording itself is the problem; another provider won't help
                 continue
+            self._record(provider.name, None)
             attempts.append(VoiceAttempt(provider.name, True))
             return VoiceResult(value, attempts)
         raise AllVoiceProvidersFailedError(attempts)
@@ -94,6 +155,54 @@ class VoiceService:
             )
         return await self._first_working(
             self.stt, lambda p: p.transcribe(audio, mime_type, filename, language)
+        )
+
+    async def transcribe_meeting(
+        self,
+        audio: bytes,
+        mime_type: str,
+        filename: str,
+        language: str | None,
+        speakers: int | None,
+    ) -> VoiceResult[MeetingTranscript]:
+        """A meeting by speaker from a provider that can tell voices apart (ElevenLabs
+        Scribe); otherwise the plain transcript as one speaker's text, marked undiarized."""
+        if not audio or len(audio) > self.max_audio:
+            raise AllVoiceProvidersFailedError(
+                [VoiceAttempt("limits", False, "bad_audio", "Audio size limit exceeded.")]
+            )
+        diarizing = [p for p in self.stt if _diarizes(p)]
+        attempts: list[VoiceAttempt] = []
+        if diarizing:
+            try:
+                result = await self._first_working(
+                    diarizing,
+                    lambda p: getattr(p, "transcribe_meeting")(  # noqa: B009
+                        audio, mime_type, language, speakers
+                    ),
+                )
+                return result
+            except AllVoiceProvidersFailedError as exc:
+                attempts = exc.attempts
+                if any(a.kind == "bad_audio" for a in attempts):
+                    raise
+        others = [p for p in self.stt if not _diarizes(p)]
+        if not others:
+            raise AllVoiceProvidersFailedError(
+                attempts or [VoiceAttempt("none", False, "unavailable", "No speech-to-text.")]
+            )
+        plain = await self._first_working(
+            others, lambda p: p.transcribe(audio, mime_type, filename, language)
+        )
+        transcript = plain.value
+        return VoiceResult(
+            MeetingTranscript(
+                [Segment("speaker_0", transcript.text)] if transcript.text else [],
+                transcript.language,
+                transcript.provider,
+                diarized=False,
+            ),
+            attempts + plain.attempts,
         )
 
     async def synthesize(
@@ -119,6 +228,11 @@ class VoiceService:
         result = await self._first_working(able, lambda p: p.synthesize(text, language))
         result.attempts = skipped + result.attempts
         return result
+
+
+def _diarizes(provider: SpeechToTextProvider) -> bool:
+    """Can tell the voices of a meeting apart (ElevenLabs Scribe)."""
+    return callable(getattr(provider, "transcribe_meeting", None))
 
 
 def _supports(provider: TextToSpeechProvider, language: str | None) -> bool:

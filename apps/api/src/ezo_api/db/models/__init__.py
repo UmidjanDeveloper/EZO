@@ -62,6 +62,7 @@ from ezo_api.db.models.translation import GlossaryTerm
 from ezo_api.db.models.twin import AreaFeature, AreaObservation
 from ezo_api.db.models.user import (
     EmailCode,
+    StepUpGrant,
     UsageEvent,
     User,
     UserAvatar,
@@ -123,6 +124,7 @@ __all__ = [
     "SourceRefreshBlob",
     "SourceRefreshPolicy",
     "SourceRefreshRun",
+    "StepUpGrant",
     "StoryAsset",
     "StoryNarration",
     "StoryProject",

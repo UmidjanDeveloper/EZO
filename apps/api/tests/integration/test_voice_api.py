@@ -53,6 +53,7 @@ async def test_status_without_providers_says_browser_fallback(client: AsyncClien
         "max_audio_mb": 10,
         "stores_audio": False,
         "browser_fallback": True,
+        "health": {},
     }
     missing = await client.post("/api/voice/transcribe", files={"audio": ("a.webm", WEBM)})
     assert missing.status_code == 503

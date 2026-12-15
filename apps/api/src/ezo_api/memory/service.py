@@ -5,7 +5,8 @@ from __future__ import annotations
 import logging
 import uuid
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from typing import Any
 
 from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -19,6 +20,7 @@ from ezo_api.memory.extraction import MemoryCandidate, extract_safe_candidates
 from ezo_api.memory.names import is_name_memory
 from ezo_api.memory.scoring import combined_score, hybrid_score, relevance, stems
 from ezo_api.memory.sensitive import sensitive_reason
+from ezo_api.memory.slots import is_correction, slot_of
 
 logger = logging.getLogger(__name__)
 
@@ -29,6 +31,9 @@ DUPLICATE_SIMILARITY = 0.8
 SEMANTIC_MIN = 0.40
 """Below this cosine similarity a memory is not considered related (avoids over-retrieval)."""
 DEFAULT_LIMIT = 6
+CORRECTION_SIMILARITY = 0.3
+"""A correction ("aslida ...") replaces the closest memory of its category above this."""
+MAX_HISTORY = 10
 
 
 @dataclass(frozen=True, slots=True)
@@ -50,6 +55,8 @@ class CaptureResult:
     created: list[Memory]
     reinforced: list[Memory]
     skipped_sensitive: int
+    updated: list[Memory] = field(default_factory=list)
+    """Stale memories replaced by a newer statement (the old text is in their history)."""
 
 
 class MemoryService:
@@ -182,6 +189,59 @@ class MemoryService:
                     return memory
         return None
 
+    async def _find_stale(
+        self,
+        user_id: uuid.UUID,
+        project_id: uuid.UUID | None,
+        candidate: MemoryCandidate,
+        touched: set[uuid.UUID],
+    ) -> tuple[Memory, str] | None:
+        """The memory a new statement makes out of date, and why ("lives_in", "correction")."""
+        slot = slot_of(candidate.content)
+        scope = [
+            m
+            for m in await self._scope(user_id, project_id)
+            if m.id not in touched and not is_name_memory(m.content)
+        ]
+        if slot is not None:
+            for memory in scope:
+                if slot_of(memory.content) == slot:
+                    return memory, slot
+        if not is_correction(candidate.content):
+            return None
+        target = stems(candidate.content)
+        best: tuple[float, Memory] | None = None
+        for memory in scope:
+            if memory.category != candidate.category:
+                continue
+            existing = stems(memory.content)
+            if not target or not existing:
+                continue
+            jaccard = len(target & existing) / len(target | existing)
+            if jaccard >= CORRECTION_SIMILARITY and (best is None or jaccard > best[0]):
+                best = (jaccard, memory)
+        return (best[1], "correction") if best else None
+
+    @staticmethod
+    def supersede(
+        memory: Memory,
+        content: str,
+        reason: str,
+        conversation_id: uuid.UUID | None = None,
+    ) -> None:
+        """Replace a memory's text, keeping the old version in its history."""
+        entry: dict[str, Any] = {
+            "content": memory.content,
+            "until": utcnow().isoformat(),
+            "reason": reason,
+        }
+        memory.history = [*(memory.history or []), entry][-MAX_HISTORY:]
+        memory.content = content
+        memory.sensitive = sensitive_reason(content) is not None
+        if conversation_id is not None:
+            memory.source_conversation_id = conversation_id
+        memory.updated_at = utcnow()
+
     async def capture_from_message(
         self,
         user_id: uuid.UUID,
@@ -218,6 +278,8 @@ class MemoryService:
         renamed: list[Memory] = []
         created: list[Memory] = []
         reinforced: list[Memory] = []
+        updated: list[Memory] = []
+        touched: set[uuid.UUID] = set()
         for candidate in accepted:
             existing = None
             if is_name_memory(candidate.content):
@@ -241,6 +303,16 @@ class MemoryService:
                 existing.confidence = max(existing.confidence, candidate.confidence)
                 existing.updated_at = utcnow()
                 reinforced.append(existing)
+                touched.add(existing.id)
+                continue
+            stale = await self._find_stale(user_id, project_id, candidate, touched)
+            if stale is not None:
+                memory, reason = stale
+                self.supersede(memory, candidate.content, reason, conversation_id)
+                memory.confidence = candidate.confidence
+                memory.importance = max(memory.importance, candidate.importance)
+                updated.append(memory)
+                touched.add(memory.id)
                 continue
             created.append(
                 self._new_from_candidate(user_id, candidate, conversation_id, project_id)
@@ -249,9 +321,9 @@ class MemoryService:
         if created:
             await self.session.flush()
             await self.index_memories(created)
-        if renamed:
-            await self.index_memories(renamed)
-        return CaptureResult(created, reinforced, skipped)
+        if renamed or updated:
+            await self.index_memories([*renamed, *updated])
+        return CaptureResult(created, reinforced, skipped, updated)
 
     @staticmethod
     def _new_from_candidate(

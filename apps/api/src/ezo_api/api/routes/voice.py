@@ -10,8 +10,9 @@ from __future__ import annotations
 import uuid
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import Response
+from pydantic import BaseModel, Field
 from sqlalchemy import select
 
 from ezo_api.api.deps import CurrentUser, ServicesDep, SessionDep, rate_limit
@@ -45,8 +46,10 @@ from ezo_api.schemas.voice import (
     VoiceAttemptOut,
     VoiceStatusOut,
 )
+from ezo_api.security import step_up
 from ezo_api.security.audit import audit
 from ezo_api.translation.translit import detect_script, to_latin
+from ezo_api.voice import meeting
 from ezo_api.voice.audio import sniff_audio
 from ezo_api.voice.realtime import TOOL_NAME, RealtimeError, SessionClaims, instructions
 from ezo_api.voice.service import AllVoiceProvidersFailedError, VoiceAttempt
@@ -124,6 +127,7 @@ async def voice_status(services: ServicesDep, _: CurrentUser) -> VoiceStatusOut:
         max_audio_mb=services.settings.voice_max_audio_mb,
         stores_audio=False,
         browser_fallback=True,
+        health=voice.health(),
     )
 
 
@@ -169,6 +173,97 @@ async def transcribe(
         provider=transcript.provider,
         attempts=_attempts(result.attempts),
     )
+
+
+class MeetingTextIn(BaseModel):
+    text: str = Field(min_length=1, max_length=60_000)
+
+
+@router.post("/meeting", dependencies=[Depends(rate_limit("chat"))])
+async def meeting_transcript(
+    services: ServicesDep,
+    current: CurrentUser,
+    session: SessionDep,
+    audio: UploadFile = File(...),  # noqa: B008 (FastAPI dependency declaration)
+    consent: bool = Form(False),
+    speakers: int | None = Form(default=None, ge=1, le=meeting.MAX_SPEAKERS),
+    language: Literal["uz", "en", "ru"] | None = Form(default=None),
+) -> dict[str, object]:
+    """A meeting recording split into speaker turns. Everyone recorded must have agreed;
+    the audio is used for this request only and never stored."""
+    if not consent:
+        raise HTTPException(
+            422,
+            detail={
+                "code": "consent_required",
+                "message": "Yig'ilish qatnashchilari yozib olishga rozi bo'lishi kerak.",
+            },
+        )
+    if not services.voice.stt:
+        raise _not_configured("speech-to-text")
+    limit = services.settings.voice_max_audio_mb * 1024 * 1024
+    data = await audio.read(limit + 1)
+    if len(data) > limit:
+        mb = services.settings.voice_max_audio_mb
+        raise HTTPException(
+            413,
+            detail={"code": "too_large", "message": f"The recording is larger than {mb} MB."},
+        )
+    kind = sniff_audio(data)
+    if kind is None:
+        raise HTTPException(
+            422,
+            detail={
+                "code": "bad_audio",
+                "message": "The upload is not a supported audio recording.",
+            },
+        )
+    try:
+        result = await services.voice.transcribe_meeting(
+            data, kind.mime_type, f"meeting.{kind.extension}", language, speakers
+        )
+    except AllVoiceProvidersFailedError as exc:
+        raise _all_failed(exc) from exc
+    finally:
+        del data  # never kept beyond this request
+    found = result.value
+    segments = [
+        meeting.Segment(
+            s.speaker, heard_language(s.text, found.language, language)[1], s.start, s.end
+        )
+        for s in found.segments
+    ]
+    audit(
+        session,
+        current.id,
+        "voice.meeting_transcribe",
+        "user",
+        current.id,
+        {"segments": len(segments), "diarized": found.diarized, "provider": found.provider},
+    )
+    await session.commit()
+    return {
+        "diarized": found.diarized,
+        "language": found.language,
+        "provider": found.provider,
+        "segments": [s.as_dict() for s in segments],
+        "speakers": meeting.speakers(segments),
+        "attempts": [a.model_dump() for a in _attempts(result.attempts)],
+    }
+
+
+@router.post("/meeting/parse", dependencies=[Depends(rate_limit("default"))])
+async def meeting_parse(body: MeetingTextIn, _: CurrentUser) -> dict[str, object]:
+    """Speaker turns from a pasted transcript ("Ism: matn" lines); nothing is stored."""
+    segments = meeting.parse_transcript(body.text)
+    return {
+        "diarized": len({s.speaker for s in segments}) > 1,
+        "language": None,
+        "provider": "text",
+        "segments": [s.as_dict() for s in segments],
+        "speakers": meeting.speakers(segments),
+        "attempts": [],
+    }
 
 
 @router.post("/speak", dependencies=[Depends(rate_limit("chat"))])
@@ -584,6 +679,7 @@ async def _speaker_embedding(file: UploadFile, services: ServicesDep) -> list[fl
 
 @router.post("/speaker", dependencies=[Depends(rate_limit("chat"))])
 async def enroll_speaker(
+    request: Request,
     services: ServicesDep,
     current: CurrentUser,
     session: SessionDep,
@@ -598,6 +694,7 @@ async def enroll_speaker(
             422,
             detail={"code": "consent_required", "message": "Voice profile consent is required."},
         )
+    await step_up.require(session, current, services.settings, request)
     name = " ".join(name.split())
     if not name or len(name.split()) > 4 or any(not (c.isalpha() or c in " '-‘’ʻʼ") for c in name):
         raise HTTPException(
@@ -619,8 +716,12 @@ async def enroll_speaker(
 
 
 @router.delete("/speaker", status_code=204, dependencies=[Depends(rate_limit("default"))])
-async def forget_speaker(current: CurrentUser, session: SessionDep) -> Response:
+async def forget_speaker(
+    request: Request, current: CurrentUser, session: SessionDep, services: ServicesDep
+) -> Response:
     from ezo_api.voice import speakers
+
+    await step_up.require(session, current, services.settings, request)
 
     prefs = dict(current.preferences or {})
     prefs.pop(speakers.PROFILE_KEY, None)

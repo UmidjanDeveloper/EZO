@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import uuid
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from sqlalchemy import select
 
 from ezo_api.api.deps import CurrentUser, ServicesDep, SessionDep, rate_limit
@@ -28,6 +28,7 @@ from ezo_api.schemas.personal import (
     PersonalGoalUpdate,
     PersonalIntelligenceProfile,
 )
+from ezo_api.security import step_up
 from ezo_api.security.audit import audit
 
 router = APIRouter(
@@ -258,8 +259,14 @@ async def delete_goal(goal_id: uuid.UUID, session: SessionDep, user: CurrentUser
 
 
 @router.get("/memories/export", response_model=MemoryExportOut)
-async def export_memories(session: SessionDep, user: CurrentUser) -> MemoryExportOut:
-    """Export all personal memories in JSON and structured Markdown formats."""
+async def export_memories(
+    request: Request, session: SessionDep, user: CurrentUser, services: ServicesDep
+) -> MemoryExportOut:
+    """Export all personal memories in JSON and structured Markdown formats (after a
+    recent step-up check: everything Hamroh remembers leaves in one file)."""
+    await step_up.require(session, user, services.settings, request)
+    audit(session, user.id, "memory.export", "memory", None, {"format": "personal"})
+    await session.commit()
     query = (
         select(Memory)
         .where(Memory.user_id == user.id)
