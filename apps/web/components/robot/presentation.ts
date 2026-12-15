@@ -1,9 +1,17 @@
 import type { StageAgent } from "./stage";
 import type { DistrictProject } from "@ezo/shared";
 export type View = "tasks" | "compare" | "budget" | "unemployment" | "risk" | "district" | "laws" | "meetings";
-// Match word starts so "barqaror", "beqaror" and "moddiy" do not open a law.
+// Match word starts so "barqaror", "beqaror" and "moddiy" do not open a law. A bare
+// "qaror" is an everyday decision ("qaror sizniki") and "qonuniy" means lawful: only an
+// act ("prezident qarori", "qarorlar", "60-sonli qaror") or a law itself counts.
+const ACT = String.raw`qaror(?:i|lar)|қарор(?:и|лар)|(?:prezident|vazirlar|hukumat|президент|вазирлар|ҳукумат)\S*\s+(?:\S+\s+)?(?:qaror|қарор)|qabul qilingan qaror|қабул қилинган қарор`;
+const LEGAL = new RegExp(
+  String.raw`(?:^|[^\p{L}])(?:lex[.\s]?uz|лекс[.\s]?уз|${ACT}|modda|модда|farmon|фармон|qonun(?!iy)|қонун(?!ий)|kodeks|кодекс|konstitu|конститу|huquqiy|ҳуқуқий|постановлен|закон(?!н)|стать[яиею]|указ(?![а-я])|decrees?\b|laws?\b|legislation|articles?\s+\d|(?:pq|pf|vmq|пқ|пф|вмқ)\s*[-–]?\s*\d)` +
+    String.raw`|\d+\s*[-–]?\s*(?:(?:sonli|сонли)\s+(?:qaror|қарор)|band(?:lar)?i?(?:ni|ning|ga|da|dan)?(?![a-z])|банд(?:лар)?и?(?:ни|нинг|га|да|дан)?(?![а-я]))`,
+  "iu",
+);
 function legalTopic(text: string) {
-  return /(?:^|[^\p{L}])(?:lex[.\s]?uz|лекс[.\s]?уз|qaror|қарор|modda|модда|farmon|фармон|qonun|қонун|kodeks|кодекс|konstitu|конститу|huquqiy|ҳуқуқий|постановлен|закон|стать[яиею]|указ(?![а-я])|decrees?\b|laws?\b|legislation|articles?\s+\d|(?:pq|pf|vmq|пқ|пф|вмқ)\s*[-–]?\s*\d)|\d+\s*[-–]?\s*(?:band(?:lar)?i?(?:ni|ning|ga|da|dan)?(?![a-z])|банд(?:лар)?и?(?:ни|нинг|га|да|дан)?(?![а-я]))/iu.test(text);
+  return LEGAL.test(text);
 }
 
 export function resolveStage(
