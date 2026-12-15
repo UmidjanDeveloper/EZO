@@ -128,6 +128,12 @@ export interface LegalActPassport {
   editions: number;
   url: string;
   repeal_notice: string | null;
+  comparison?: {
+    before: number;
+    after: number;
+    total: number;
+    rows: { old: string; new: string }[];
+  };
 }
 
 export interface LegalClause {

@@ -72,6 +72,33 @@ export function LegalPassport({ data }: { data: LegalVerification }) {
                 LEX.UZ <ExternalLink size={11} />
               </a>
             </p>
+            {act.comparison && (
+              <details className="mt-2 rounded-lg border border-line p-2" open>
+                <summary className="cursor-pointer font-medium text-ink">
+                  {pick("Saqlangan tahrirlar farqi", "Различия сохранённых редакций", "Stored edition changes")}
+                  {" · "}{act.comparison.before} → {act.comparison.after}
+                  {" · "}{act.comparison.rows.length} / {act.comparison.total}
+                </summary>
+                {!act.comparison.total && <p>{pick("Matn o‘zgarmagan", "Текст не изменился", "Text unchanged")}</p>}
+                {act.comparison.rows.map((row, i) => (
+                  <div className="mt-2 grid gap-2 break-words sm:grid-cols-2" key={i}>
+                    {row.old && <div className="min-w-0 rounded-md bg-danger/10 p-2">
+                      <b className="text-danger">− {pick("Avval", "Было", "Before")}</b>
+                      <p><del>{row.old}</del></p>
+                    </div>}
+                    {row.new && <div className="min-w-0 rounded-md bg-accent/10 p-2 sm:col-start-2">
+                      <b className="text-accent">+ {pick("Keyin", "Стало", "After")}</b>
+                      <p><ins className="no-underline">{row.new}</ins></p>
+                    </div>}
+                  </div>
+                ))}
+                <p className="mt-1 text-ink-muted">
+                  {pick("Hamroh saqlagan oxirgi ikki nusxadan parchalar. To‘liq matnni LEX.UZ’da tekshiring.",
+                    "Выдержки из двух последних сохранённых копий. Полный текст доступен на LEX.UZ.",
+                    "Excerpts from the two latest saved copies. Check LEX.UZ for the full text.")}
+                </p>
+              </details>
+            )}
             {act.repeal_notice ? (
               <p className="mt-1 flex items-start gap-1 text-danger">
                 <ShieldAlert size={13} className="mt-0.5 shrink-0" /> {act.repeal_notice}

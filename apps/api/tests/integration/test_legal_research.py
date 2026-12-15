@@ -143,13 +143,17 @@ async def test_revision_comparison_and_outdated_acts(
     legal.site.routes[f"/docs/{LRU_682}"] = html(amended(UZ_LATIN))
     second = await sync(legal, LRU_682)
     assert second["counts"]["amended"] == 1  # type: ignore[index]
-    await stream_chat(
+    events = await stream_chat(
         legal.client,
         message="Normativ-huquqiy hujjatlar qonunining eski va yangi tahririni solishtir",
     )
     system = system_of(fake_anthropic)
     assert "Revision comparison of O‘RQ-682" in system and "1 added" in system
     assert "not official amendment dates" in system
+    info = events[-1][1]["message"]["metadata"]["verification"]["legal"]
+    changes = info["acts"][0]["comparison"]
+    assert (changes["before"], changes["after"]) == (1, 2)
+    assert any(not row["old"] and row["new"] for row in changes["rows"])
 
     # A repealed act is left out of current-law answers, but found for history questions.
     legal.site.routes["/docs/900"] = html(
