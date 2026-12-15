@@ -1245,3 +1245,74 @@ export interface MorningBrief {
   offer: { question: string; link: string; decision_id: string; drafts: number } | null;
   speech: string;
 }
+
+/** Xatirchi digital twin: confirmed, dated figures per mahalla and the objects in each. */
+export type TwinIndicatorKey = "unemployment" | "poverty" | "tax_arrears" | "population" | "employment";
+export type TwinFeatureKind =
+  | "school"
+  | "kindergarten"
+  | "hospital"
+  | "clinic"
+  | "construction"
+  | "power"
+  | "gas"
+  | "water"
+  | "road";
+export type TwinFeatureStatus = "ok" | "problem" | "building";
+
+export interface TwinIndicator {
+  key: TwinIndicatorKey;
+  dates: string[];
+  latest: string | null;
+  reported: number;
+  average: number | null;
+  max: { area: string; value: number } | null;
+  sources: string[];
+}
+
+export interface TwinFeature {
+  id: string;
+  area: string;
+  kind: TwinFeatureKind;
+  name: string;
+  status: TwinFeatureStatus;
+  note: string;
+  source: string;
+  observed_on: string;
+}
+
+export type TwinReason =
+  | { code: "high"; indicator: TwinIndicatorKey; value: number; threshold: number; on: string }
+  | { code: "rising"; indicator: TwinIndicatorKey; value: number; previous: number; since: string; on: string }
+  | { code: "feature"; kind: TwinFeatureKind; name: string; note: string; on: string };
+
+export interface TwinProblem {
+  area: string;
+  score: number;
+  reasons: TwinReason[];
+}
+
+export interface TwinOverview {
+  areas: string[];
+  indicators: TwinIndicator[];
+  /** indicator -> mahalla -> [[ISO day, value], …] ascending */
+  series: Partial<Record<TwinIndicatorKey, Record<string, [string, number][]>>>;
+  features: TwinFeature[];
+  problems: TwinProblem[];
+  generated_at: string;
+}
+
+export interface TwinObservationImport {
+  indicator: TwinIndicatorKey;
+  source: string;
+  observed_on: string;
+  rows: { area: string; value: number }[];
+  confirmed: boolean;
+}
+
+export interface TwinFeatureImport {
+  source: string;
+  observed_on: string;
+  rows: { area: string; kind: TwinFeatureKind; name: string; status: TwinFeatureStatus; note: string }[];
+  confirmed: boolean;
+}

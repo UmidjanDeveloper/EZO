@@ -32,6 +32,7 @@ from ezo_api.district import service as district
 from ezo_api.district.records import RecordsError, from_table, phone_of
 from ezo_api.security.audit import audit
 from ezo_api.settings import Settings
+from ezo_api.twin import service as twin
 
 router = APIRouter(
     prefix="/api/district", tags=["district"], dependencies=[Depends(rate_limit("default"))]
@@ -395,6 +396,15 @@ async def import_rates(
         day,
     )
     row.snapshot = {**snapshot, "area_import": True}
+    # The twin keeps every dated report (the project keeps only the current and previous).
+    await twin.save_observations(
+        session,
+        user.id,
+        indicator="unemployment",
+        observed_on=body.observed_on,
+        source=body.source.strip(),
+        rows=[(a.name, a.percent) for a in body.areas],
+    )
     row.last_sync_at = utcnow()
     row.last_sync_error = None
     audit(

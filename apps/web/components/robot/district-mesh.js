@@ -3,7 +3,7 @@ import villages from "../../lib/geo/xatirchi-villages.json";
 
 // Extrude the same village boundary rings used by the sign-in map. Nested
 // rings are cut out of their containing shape, rather than filled twice.
-function outlines(path) {
+export function outlines(path) {
   const rings = path
     .split("Z")
     .map((part) => part.trim().replace(/^M/, ""))

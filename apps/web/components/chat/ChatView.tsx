@@ -24,11 +24,13 @@ import { VoiceStage } from "./VoiceStage";
 interface ChatViewProps {
   conversationId?: string;
   projectId?: string;
+  /** "/?ask=…": a question another page (e.g. the digital twin) hands over; sent once. */
+  ask?: string;
 }
 
 type Mode = "text" | "voice";
 
-export function ChatView({ conversationId, projectId }: ChatViewProps) {
+export function ChatView({ conversationId, projectId, ask }: ChatViewProps) {
   const { m, f } = useI18n();
   const { status } = useApp();
   // A configured key the provider rejected, or one that does not look like a key it issues.
@@ -107,6 +109,15 @@ export function ChatView({ conversationId, projectId }: ChatViewProps) {
     },
     [send, take],
   );
+
+  const asked = useRef(false);
+  useEffect(() => {
+    if (!ask?.trim() || asked.current || loading || streaming || messages.length) return;
+    asked.current = true;
+    const keep = projectId ? `?project=${encodeURIComponent(projectId)}` : "";
+    window.history.replaceState(null, "", window.location.pathname + keep);
+    void Promise.resolve().then(() => sendText(ask.trim()));
+  }, [ask, loading, streaming, messages.length, projectId, sendText]);
 
   const empty = !loading && messages.length === 0;
 
