@@ -224,7 +224,7 @@ _SIGNALS: dict[Intent, list[tuple[str, float]]] = {
             r"|последн\w+\s+(документ|новост))\w*.{0,40}\blex\.?uz",
             7,
         ),
-        (r"\b(eng\s+)?(oxirgi|so'nggi|yangi|bugun)\s+qabul qilingan", 7),
+        (r"\b(eng\s+)?(oxirgi|so'nggi|yangi|bugun|kecha|shu hafta)\s+qabul qilingan", 7),
         (r"\bпоследн\w+\s+(документы|постановления|указы|законы|принятые)", 7),
         (r"\b(latest|recent|new)\s+(acts|documents|legislation)\b", 7),
     ],

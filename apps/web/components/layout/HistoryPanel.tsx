@@ -21,6 +21,7 @@ import {
   Presentation,
   ScrollText,
   ShieldCheck,
+  Stethoscope,
   Wrench,
 } from "lucide-react";
 import Link from "next/link";
@@ -96,12 +97,13 @@ export function HistoryPanel({ onNavigate, onClose }: { onNavigate?: () => void;
     { href: "/schedule", label: m.nav.schedule, icon: CalendarClock },
     { href: "/skills", label: m.nav.skills, icon: Wrench },
     { href: "/jarvis", label: m.nav.jarvis ?? "JARVIS", icon: Bot },
+    { href: "/doctor", label: m.nav.doctor, icon: Stethoscope },
     { href: "/admin", label: m.nav.admin, icon: ShieldCheck },
   ].filter(
     (item) =>
       canSee(role, item.href) &&
       (status?.deployment_profile !== "free-beta" ||
-      !["/student", "/presentations", "/knowledge", "/jarvis", "/admin", "/district", "/twin", "/decisions", "/chancery", "/schedule", "/skills"].includes(item.href)),
+      !["/student", "/presentations", "/knowledge", "/jarvis", "/admin", "/district", "/twin", "/decisions", "/chancery", "/schedule", "/skills", "/doctor"].includes(item.href)),
   );
 
   return (

@@ -1381,3 +1381,119 @@ export interface TwinFeatureImport {
   rows: { area: string; kind: TwinFeatureKind; name: string; status: TwinFeatureStatus; note: string }[];
   confirmed: boolean;
 }
+
+// Hamroh doctor (super admin): diagnosis, self-test gate, supervised runtime changes.
+export type DoctorErrorKind =
+  | "auth" | "rate_limit" | "unavailable" | "timeout" | "model_not_found" | "bad_request"
+  | "tool" | "pipeline" | "unknown";
+export type DoctorChangeKind = "pause_provider" | "prefer_provider";
+export type DoctorChangeStatus = "proposed" | "applied" | "rolled_back" | "rejected";
+
+export interface DoctorErrorGroup {
+  kind: DoctorErrorKind;
+  source: string;
+  signature: string;
+  count: number;
+  recovered: number;
+  first_seen: string | null;
+  last_seen: string | null;
+  sample_runs: string[];
+  cause: string;
+  fix: string;
+  remedy: DoctorChangeKind | null;
+}
+
+export interface DoctorAgentScore {
+  agent: string;
+  runs: number;
+  failed: number;
+  success_rate: number;
+  fallback_rate: number;
+  p50_ms: number;
+  p95_ms: number;
+  avg_tokens: number;
+  score: number;
+  status: "ok" | "slow" | "failing";
+  reasons: string[];
+  judged: boolean;
+}
+
+export interface DoctorTurnHealth {
+  turns: number;
+  failed: number;
+  failure_rate: number;
+  p50_ms: number;
+  p95_ms: number;
+}
+
+export interface DoctorKnowledgeHealth {
+  documents: number;
+  indexed: number;
+  partial: number;
+  failed: number;
+  pending: number;
+  readable_share: number;
+  sources: number;
+  stale_sources: { id: string; title: string; checked: string }[];
+  stale_count: number;
+  failed_sources: { id: string; title: string }[];
+  stale_days: number;
+}
+
+export interface DoctorSuite {
+  key: string;
+  total: number;
+  correct: number;
+  accuracy: number;
+  threshold: number;
+  required: boolean;
+  skipped: boolean;
+  passed: boolean;
+  failures: { text: string; expected: string; got: string }[];
+}
+
+export interface DoctorSelfTest {
+  id: string;
+  trigger: string;
+  passed: boolean;
+  suites: DoctorSuite[];
+  version: string | null;
+  duration_ms: number;
+  created_at: string;
+}
+
+export interface DoctorSuggestion {
+  kind: DoctorChangeKind;
+  target: string;
+  reason: string;
+  evidence: Record<string, unknown>;
+}
+
+export interface DoctorChange {
+  id: string;
+  kind: DoctorChangeKind;
+  target: string;
+  reason: string;
+  evidence: Record<string, unknown> | null;
+  status: DoctorChangeStatus;
+  origin: string;
+  baseline: DoctorTurnHealth | null;
+  gate: { passed?: boolean; suites?: DoctorSuite[] } | null;
+  outcome: { verdict?: "worse" | "holding" | "watching"; after?: DoctorTurnHealth; ended?: string } | null;
+  created_at: string;
+  applied_at: string | null;
+  ended_at: string | null;
+}
+
+export interface DoctorOverview {
+  days: number;
+  turns: DoctorTurnHealth;
+  errors: DoctorErrorGroup[];
+  agents: DoctorAgentScore[];
+  knowledge: DoctorKnowledgeHealth;
+  suggestions: DoctorSuggestion[];
+  changes: DoctorChange[];
+  watched: { id: string; verdict: string; after: DoctorTurnHealth }[];
+  self_test: DoctorSelfTest | null;
+  routing: { providers: string[]; paused: string[]; preferred: string | null };
+}

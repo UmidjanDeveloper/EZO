@@ -17,8 +17,8 @@ export function isPublicPath(pathname: string): boolean {
  */
 const HIDDEN: Record<UserRole, readonly string[]> = {
   super_admin: [],
-  hokim: ["/skills", "/jarvis"],
-  user: ["/projects", "/district", "/twin", "/skills", "/jarvis", "/admin"],
+  hokim: ["/skills", "/jarvis", "/doctor"],
+  user: ["/projects", "/district", "/twin", "/skills", "/jarvis", "/admin", "/doctor"],
 };
 
 export function canSee(role: UserRole, href: string): boolean {

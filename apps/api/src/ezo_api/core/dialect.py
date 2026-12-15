@@ -135,13 +135,16 @@ _WORDS: dict[str, str] = {
 # Toshkent colloquial present continuous: -voman/-vossan/-votti/-vommiz/-vossiz/-vopti.
 # These endings do not end literary words.
 _ENDINGS: tuple[tuple[re.Pattern[str], str], ...] = (
-    (re.compile(r"(\w{2,})voman$"), r"\1yapman"),
+    (re.compile(r"(\w{2,})vom?man$"), r"\1yapman"),
     (re.compile(r"(\w{2,})vossan$"), r"\1yapsan"),
     (re.compile(r"(\w{2,})vossiz$"), r"\1yapsiz"),
     (re.compile(r"(\w{2,})vommiz$"), r"\1yapmiz"),
     (re.compile(r"(\w{2,})vot(?:ti|di)$"), r"\1yapti"),
     (re.compile(r"(\w{2,})vopti$"), r"\1yapti"),
 )
+# "-vor" ("chiqarvoring", "o'qivorsin"): the verb is done for someone, "-(i)b yubor".
+_VOR = re.compile(r"([\w']{3,}?)vor(ing|gin|sin|ingiz)?$")
+_VOWELS = set("aeiouoʻ'")
 # Qipchoq present continuous (Navoiy, Xatirchi, Samarqand, Jizzax): "boratti", "kelatman".
 # Only for known verb stems: "davlatti", "xizmatti" are spoken accusatives of nouns.
 _QIPCHOQ_STEMS = (
@@ -185,6 +188,10 @@ def _word(word: str) -> str:
         new, count = pattern.subn(replacement, word)
         if count:
             return new
+    if (vor := _VOR.fullmatch(word)) is not None:
+        stem = vor.group(1)
+        link = "b" if stem[-1] in _VOWELS else "ib"
+        return f"{stem}{link} yubor{vor.group(2) or ''}"
     return word
 
 

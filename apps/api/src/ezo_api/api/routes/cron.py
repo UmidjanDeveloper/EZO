@@ -57,6 +57,16 @@ async def tick(request: Request, services: ServicesDep) -> dict[str, Any]:
         logger.exception("Cron: decisions watch failed")
         result["decisions"] = "failed"
 
+    from ezo_api.improve.changes import watch
+
+    try:
+        async with services.db.sessionmaker() as session:
+            result["doctor"] = len(await watch(session, services.router))
+            await session.commit()
+    except Exception:
+        logger.exception("Cron: runtime change watch failed")
+        result["doctor"] = "failed"
+
     bot_token = (
         settings.telegram_bot_token.get_secret_value().strip()
         if settings.telegram_bot_token
