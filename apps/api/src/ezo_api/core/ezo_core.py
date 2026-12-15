@@ -27,10 +27,12 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ezo_api.academic.requests import citation_request, wants_research_plan
+from ezo_api.agents import legal_insight
 from ezo_api.agents.base import AgentPlan, AgentTurn, GatherContext, Gathered
 from ezo_api.agents.catalog import AGENTS
 from ezo_api.agents.developer import wants_project_edit
 from ezo_api.agents.district import wants_district, wants_district_follow_up
+from ezo_api.agents.evidence import sub_questions
 from ezo_api.agents.learning import wants_learning
 from ezo_api.agents.references import latest_artifact
 from ezo_api.agents.registry import AgentRegistry, AgentSelection
@@ -88,6 +90,9 @@ from ezo_api.providers.router import (
     StreamInterruptedError,
 )
 from ezo_api.providers.types import ChatMessage, ChatRequest, StreamEnd, TextDelta, Usage
+from ezo_api.reasoning import composite as composite_agent
+from ezo_api.reasoning import decompose
+from ezo_api.reasoning.verify import check_reply, conflicts, legal_coverage
 from ezo_api.schedule.requests import wants_schedule
 from ezo_api.skills.service import find_skill
 from ezo_api.tools.base import ToolContext
@@ -737,9 +742,15 @@ class EzoCore:
                 selection = AgentSelection(agent=StudentAdapterAgent(), requested=STUDENT_SPEC)
             else:
                 selection = self.agents.select(intent.intent, turn.forced_agent)
+                if turn.forced_agent is None and turn.channel != "voice" and not turn.attachments:
+                    selection = await self._decomposed(session, user.id, turn.text, selection)
             step.summary = selection.agent.spec.key + (
                 f" covering unavailable {selection.requested.key}" if selection.is_fallback else ""
             )
+            if isinstance(selection.agent, composite_agent.CompositeAgent):
+                step.summary += " parts=" + ",".join(
+                    agent.spec.key for _, agent in selection.agent.parts
+                )
 
         attachments, attachment_names = await _owned_attachments(session, user.id, turn.attachments)
         if reused:
@@ -796,6 +807,28 @@ class EzoCore:
             library=library,
             task_text=task_text,
         )
+
+    async def _decomposed(
+        self, session: AsyncSession, user_id: uuid.UUID, text: str, selection: AgentSelection
+    ) -> AgentSelection:
+        """Several read-only specialists for a request with independent parts."""
+        if self.services is None or not decompose.is_candidate(text):
+            return selection
+        pieces = decompose.pieces(text)[: decompose.MAX_PARTS + 2]
+        named = [await _names_district_project(session, user_id, piece) for piece in pieces]
+        district = frozenset(i for i, hit in enumerate(named) if hit)
+        parts = decompose.split(text, district)
+        if not parts:
+            return selection
+        sqlite = session.get_bind().dialect.name == "sqlite"
+        built = composite_agent.build(
+            selection.agent,
+            parts,
+            self.agents.for_intent,
+            parallel=not sqlite,
+            session_factory=self.services.db.sessionmaker,
+        )
+        return selection if built is None else AgentSelection(built, selection.requested)
 
     async def _load_conversation(
         self, session: AsyncSession, user: User, turn: TurnInput
@@ -933,6 +966,29 @@ class EzoCore:
                     f"sources={len(gathered.sources)} cited={len(check.cited)} "
                     f"removed={check.invalid_numbers}"
                 )
+            with tracer.step("fact_check") as step:
+                facts = check_reply(reply, gathered)
+                verification: dict[str, Any] = {}
+                if facts is not None:
+                    verification["facts"] = facts.as_dict()
+                if gathered.conflicts:
+                    verification["conflicts"] = gathered.conflicts
+                if isinstance(selection.agent, composite_agent.CompositeAgent):
+                    verification["parts"] = selection.agent.outline()
+                legal_turn = prepared.intent.intent == Intent.LEGAL_RESEARCH
+                if gathered.legal or legal_turn:
+                    grounded = bool(gathered.legal or gathered.sources)
+                    coverage = legal_coverage(reply) if grounded else None
+                    legal = dict(gathered.legal)
+                    if coverage is not None:
+                        legal["coverage"] = coverage.as_dict()
+                    if legal:
+                        verification["legal"] = legal
+                if verification:
+                    quality["verification"] = verification
+                step.summary = (
+                    f"checked={facts.checked} supported={facts.supported}" if facts else "skipped"
+                ) + f" conflicts={len(gathered.conflicts)}"
             quality["citation_sources"] = [source.to_metadata() for source in check.cited]
             # Attach only source slices extracted by the connector, never model markdown.
             for index, part in enumerate(gathered.official_parts, start=len(gathered.sources) + 1):
@@ -1065,6 +1121,16 @@ class EzoCore:
                 )
             )
             number_sources(gathered.sources)
+            if gathered.legal:
+                legal_insight.renumber(gathered.legal, gathered.sources)
+            if isinstance(selection.agent, composite_agent.CompositeAgent):
+                note = composite_agent.part_map_note(gathered.sources)
+                if note:
+                    gathered.notes.append(note)
+            found = conflicts(gathered.sources, sub_questions(prepared.user_message.content))
+            gathered.notes.extend(conflict.note() for conflict in found)
+            if found:
+                gathered.conflicts = [conflict.as_dict() for conflict in found]
             step.summary = f"sources={len(gathered.sources)} tools=" + ",".join(
                 f"{c['tool']}:{'ok' if c['ok'] else 'failed'}" for c in gathered.tool_calls
             )
@@ -1258,6 +1324,9 @@ class EzoCore:
                 "citations": quality.get("citation_sources", []),
                 "sources_considered": len(gathered.sources),
                 "artifacts": gathered.artifacts,
+                **(
+                    {"verification": quality["verification"]} if quality.get("verification") else {}
+                ),
                 **({"district_notices": gathered.notices} if gathered.notices else {}),
                 **({"dispatches": gathered.dispatches} if gathered.dispatches else {}),
             },
