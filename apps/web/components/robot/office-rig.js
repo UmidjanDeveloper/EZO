@@ -58,12 +58,21 @@ export async function createOfficeRig(canvas, signal, options = {}) {
   }
   for (const tex of textures) tex.colorSpace = T.SRGBColorSpace;
 
-  const compactGPU = Boolean(options.brains?.low || canvas.clientWidth <= 600);
-  const gl = canvas.getContext("webgl2", { antialias: !compactGPU, alpha: false });
+  const smallScreen = Boolean(options.brains?.low || canvas.clientWidth <= 600);
+  // Software rasterization shares CPU time with speech detection. Avoid MSAA
+  // on slow adapters, including browsers that redact the renderer string.
+  const accelerated = canvas.getContext("webgl2", {
+    antialias: !smallScreen, alpha: false, failIfMajorPerformanceCaveat: true,
+  });
+  const gl = accelerated || canvas.getContext("webgl2", { antialias: false, alpha: false });
   if (!gl) {
     textures.forEach((t) => t.dispose());
     return;
   }
+  const info = gl.getExtension("WEBGL_debug_renderer_info");
+  const software = !accelerated || (info && /swiftshader|llvmpipe|softpipe|software/i.test(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)));
+  const compactGPU = smallScreen || software;
+  const pixelBudget = software ? 360000 : compactGPU ? 850000 : 2200000;
   const renderer = new T.WebGLRenderer({ canvas, context: gl, antialias: !compactGPU });
   const scene = new T.Scene(),
     camera = new T.OrthographicCamera(-836, 836, 470, -470, 1, 6000);
@@ -88,7 +97,7 @@ export async function createOfficeRig(canvas, signal, options = {}) {
     color: 0xe1e6fa,
     metalness: 0.23,
     roughness: 0.3,
-    clearcoat: 0.68,
+    clearcoat: compactGPU ? 0 : 0.68,
     clearcoatRoughness: 0.18,
   });
   const blue = new T.MeshBasicMaterial({ color: 0x49cfff });
@@ -387,7 +396,7 @@ export async function createOfficeRig(canvas, signal, options = {}) {
       lastWidth = w;
       lastHeight = h;
       lastFull = full;
-      renderer.setPixelRatio(Math.min(devicePixelRatio, compactGPU ? 1.45 : 1.6, Math.sqrt((compactGPU ? 850000 : 2200000) / (w * h))));
+      renderer.setPixelRatio(Math.min(devicePixelRatio, compactGPU ? 1.45 : 1.6, Math.sqrt(pixelBudget / (w * h))));
       renderer.setSize(w, h, false);
     }
     {
