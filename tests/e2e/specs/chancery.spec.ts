@@ -53,4 +53,13 @@ test("devonxona: a pasted meeting transcript splits by speaker, gets names and b
   await panel.getByTestId("meeting-save").click();
   await expect(panel.getByRole("status")).toContainText("Bayonnoma saqlandi");
   await expect(page.getByText(/^Bayonnoma · \d{2}\.\d{2}\.\d{4}$/).first()).toBeVisible();
+
+  // Clean up: the minutes were saved as an artifact, and later specs expect none.
+  page.on("dialog", (dialog) => void dialog.accept());
+  await page.goto("/artifacts");
+  const minutes = page.getByTestId("artifact-row");
+  await expect(minutes).toHaveCount(1);
+  await minutes.getByRole("button", { expanded: false }).click();
+  await minutes.getByTestId("artifact-delete").click();
+  await expect(page.getByTestId("artifact-row")).toHaveCount(0);
 });
