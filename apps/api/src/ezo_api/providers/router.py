@@ -208,6 +208,11 @@ class ModelRouter:
         self.preferred_provider = preferred_provider
         # Last outcome per provider in this process, for the status screen (no secrets).
         self.health: dict[str, str] = {}
+        # Approved runtime changes (ezo_api.improve.tuning): providers left out while a
+        # pause is applied, and a provider put first. Never leaves a route without one.
+        self.paused: frozenset[str] = frozenset()
+        self.tuned_preferred: str | None = None
+        self.tuning_checked_at: float | None = None
 
     @property
     def is_offline(self) -> bool:
@@ -227,8 +232,12 @@ class ModelRouter:
                 if c.provider in self.providers
             ]
             if found:
-                if self.preferred_provider:
-                    found.sort(key=lambda c: c.provider.name != self.preferred_provider)
+                if self.paused:
+                    kept = [c for c in found if c.provider.name not in self.paused]
+                    found = kept or found
+                preferred = self.tuned_preferred or self.preferred_provider
+                if preferred:
+                    found.sort(key=lambda c: c.provider.name != preferred)
                 return found
         raise RoutingConfigError(
             "No configured provider appears in models.toml. Add a candidate for one of: "
@@ -290,6 +299,7 @@ class ModelRouter:
             routes[name] = {"description": route.description, "active_candidates": active}
         return {
             "offline": self.is_offline,
-            "preferred_provider": self.preferred_provider,
+            "preferred_provider": self.tuned_preferred or self.preferred_provider,
+            "paused_providers": sorted(self.paused),
             "routes": routes,
         }

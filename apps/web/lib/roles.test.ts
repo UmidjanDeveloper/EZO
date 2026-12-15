@@ -3,7 +3,7 @@ import { canSee, isPublicPath, showsToolBar } from "./roles";
 
 describe("role menus", () => {
   it("shows the admin everything", () => {
-    for (const href of ["/admin", "/skills", "/jarvis", "/projects", "/district"]) expect(canSee("super_admin", href)).toBe(true);
+    for (const href of ["/admin", "/skills", "/jarvis", "/projects", "/district", "/doctor"]) expect(canSee("super_admin", href)).toBe(true);
   });
 
   it("keeps technical tools away from the hokim but lets them manage staff", () => {
@@ -11,12 +11,13 @@ describe("role menus", () => {
     expect(canSee("hokim", "/projects")).toBe(true);
     expect(canSee("hokim", "/skills")).toBe(false);
     expect(canSee("hokim", "/jarvis")).toBe(false);
+    expect(canSee("hokim", "/doctor")).toBe(false);
   });
 
   it("gives employees the everyday tools only", () => {
     for (const href of ["/presentations", "/office", "/knowledge", "/decisions", "/chancery", "/schedule", "/student"])
       expect(canSee("user", href)).toBe(true);
-    for (const href of ["/admin", "/projects", "/district", "/skills", "/jarvis"]) expect(canSee("user", href)).toBe(false);
+    for (const href of ["/admin", "/projects", "/district", "/skills", "/jarvis", "/doctor"]) expect(canSee("user", href)).toBe(false);
   });
 
   it("knows which pages need no sign-in", () => {

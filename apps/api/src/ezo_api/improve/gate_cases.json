@@ -1,0 +1,302 @@
+{
+ "agent_selection": [
+  {
+   "text": "Xatirchi bo‘yicha oxirgi qabul qilingan qarorlar",
+   "expect": "decisions"
+  },
+  {
+   "text": "Охирги қарорларни айт",
+   "expect": "decisions"
+  },
+  {
+   "text": "Kecha qabul qilingan hukumat qarorlari",
+   "expect": "decisions"
+  },
+  {
+   "text": "LEX.UZ da nima yangi?",
+   "expect": "decisions"
+  },
+  {
+   "text": "что нового на lex.uz",
+   "expect": "decisions"
+  },
+  {
+   "text": "latest on lex.uz",
+   "expect": "decisions"
+  },
+  {
+   "text": "Prezident topshiriqlari ro‘yxati",
+   "expect": "decisions"
+  },
+  {
+   "text": "Xatirchi uchun 60-sonli qarorni ko‘rsat",
+   "expect": "legal_research"
+  },
+  {
+   "text": "4-modda nima deydi?",
+   "expect": "legal_research"
+  },
+  {
+   "text": "PQ-60 haqida ayt",
+   "expect": "legal_research"
+  },
+  {
+   "text": "Объясни новый указ президента",
+   "expect": "legal_research"
+  },
+  {
+   "text": "Mehnat kodeksi 77-modda lex.uz",
+   "expect": "legal_research"
+  },
+  {
+   "text": "Mehnat kodeksi bo'yicha ta'til necha kun?",
+   "expect": "legal_research"
+  },
+  {
+   "text": "Prezident farmonini oddiy tilda tushuntir",
+   "expect": "legal_research"
+  },
+  {
+   "text": "Yer kodeksi 24-moddasining amaldagi tahriri",
+   "expect": "legal_research"
+  },
+  {
+   "text": "Ezo, 15 slide presentation tayyorla.",
+   "expect": "presentation"
+  },
+  {
+   "text": "Сделай презентацию на 10 слайдов",
+   "expect": "presentation"
+  },
+  {
+   "text": "Shu biznes rejamdan investor pitch deck qil",
+   "expect": "presentation"
+  },
+  {
+   "text": "Make a 12 slide deck about water supply",
+   "expect": "presentation"
+  },
+  {
+   "text": "Ezo, GitHub projectimdagi bugni top.",
+   "expect": "developer"
+  },
+  {
+   "text": "Kafe uchun sayt tuzib ber",
+   "expect": "developer"
+  },
+  {
+   "text": "Build me a todo app in React",
+   "expect": "developer"
+  },
+  {
+   "text": "Bu PDF hujjatni qisqacha mazmunini yoz",
+   "expect": "document"
+  },
+  {
+   "text": "Shu faylni ingliz tiliga tarjima qil",
+   "expect": "document"
+  },
+  {
+   "text": "Bu ikki hujjatni solishtir",
+   "expect": "document"
+  },
+  {
+   "text": "Сравни эти два документа",
+   "expect": "document"
+  },
+  {
+   "text": "otchotni opkel",
+   "expect": "document"
+  },
+  {
+   "text": "Biznes g'oyamni SWOT tahlil qil",
+   "expect": "business"
+  },
+  {
+   "text": "Составь бизнес-план для пекарни",
+   "expect": "business"
+  },
+  {
+   "text": "Kompaniyam uchun logotip yaratib ber",
+   "expect": "visual"
+  },
+  {
+   "text": "Нарисуй логотип для школы",
+   "expect": "visual"
+  },
+  {
+   "text": "bugungi yangiliklar",
+   "expect": "research"
+  },
+  {
+   "text": "Murojaatlar reestrini ko‘rsat",
+   "expect": "chancery"
+  },
+  {
+   "text": "Muddati o‘tgan topshiriqlar qaysilar?",
+   "expect": "chancery"
+  },
+  {
+   "text": "M-2026-0012 murojaat holati",
+   "expect": "chancery"
+  },
+  {
+   "text": "Haftalik hisobotni tayyorla",
+   "expect": "chancery"
+  },
+  {
+   "text": "Tumandagi loyihalar holati qanday?",
+   "expect": "district"
+  },
+  {
+   "text": "Xatlov natijalari",
+   "expect": "district"
+  },
+  {
+   "text": "Jadvalimni ko‘rsat",
+   "expect": "schedule"
+  },
+  {
+   "text": "Salom, qalaysan?",
+   "expect": "general"
+  },
+  {
+   "text": "What should I cook tonight?",
+   "expect": "general"
+  },
+  {
+   "text": "Assalomu alaykum",
+   "expect": "general"
+  },
+  {
+   "text": "Rahmat, yaxshi ishlading",
+   "expect": "general"
+  }
+ ],
+ "recurring_jobs": [
+  {
+   "text": "Har dushanba ertalab hisobot eslatmasini qo‘y",
+   "expect": "yes"
+  },
+  {
+   "text": "Har dushanba soat 9 da haftalik hisobot tayyorla",
+   "expect": "yes"
+  },
+  {
+   "text": "Каждый понедельник в 9 готовь отчёт",
+   "expect": "yes"
+  },
+  {
+   "text": "Haftalik hisobot jadvalini to‘xtat",
+   "expect": "yes"
+  },
+  {
+   "text": "Ertaga yig‘ilish bor",
+   "expect": "no"
+  },
+  {
+   "text": "Dushanba kuni nima qildik?",
+   "expect": "no"
+  },
+  {
+   "text": "Haftalik hisobotni tayyorla",
+   "expect": "no"
+  },
+  {
+   "text": "Salom",
+   "expect": "no"
+  }
+ ],
+ "dialect": [
+  {
+   "text": "otchotni opkel",
+   "expect": "hisobotni olib kel"
+  },
+  {
+   "text": "planyorkada nima deyishdi",
+   "expect": "yig'ilishda nima deyishdi"
+  },
+  {
+   "text": "zayavkani qachon qivossiz",
+   "expect": "arizani qachon qilyapsiz"
+  },
+  {
+   "text": "u kelatti",
+   "expect": "u kelyapti"
+  },
+  {
+   "text": "xokim bilan gaplashvomman",
+   "expect": "hokim bilan gaplashyapman"
+  },
+  {
+   "text": "prikazni chiqarvoring",
+   "expect": "buyruqni chiqarib yuboring"
+  },
+  {
+   "text": "javobini jo‘natvoring",
+   "expect": "javobini jo'natib yuboring"
+  },
+  {
+   "text": "kerakmas",
+   "expect": "kerak emas"
+  },
+  {
+   "text": "davlatti siyosati",
+   "expect": "davlatti siyosati"
+  },
+  {
+   "text": "devoring baland",
+   "expect": "devoring baland"
+  },
+  {
+   "text": "ketvoman",
+   "expect": "ketyapman"
+  },
+  {
+   "text": "Hokim bilan uchrashdim",
+   "expect": "hokim bilan uchrashdim"
+  }
+ ],
+ "recall": [
+  {
+   "text": "kecha nima kelishgan edik?",
+   "expect": "yes"
+  },
+  {
+   "text": "o‘tgan hafta yig‘ilishda nima qaror qildik",
+   "expect": "yes"
+  },
+  {
+   "text": "gaz bo‘yicha qanday topshiriq bergan edim",
+   "expect": "yes"
+  },
+  {
+   "text": "oldin aytgan gapimni esla",
+   "expect": "yes"
+  },
+  {
+   "text": "what did we decide last week?",
+   "expect": "yes"
+  },
+  {
+   "text": "что мы решили вчера?",
+   "expect": "yes"
+  },
+  {
+   "text": "eslab qol: men choy ichaman",
+   "expect": "no"
+  },
+  {
+   "text": "Salom",
+   "expect": "no"
+  },
+  {
+   "text": "bugun ob-havo qanday",
+   "expect": "no"
+  },
+  {
+   "text": "bu qanday ishlaydi",
+   "expect": "no"
+  }
+ ]
+}

@@ -10,6 +10,7 @@ import { dispatch } from "./sections/dispatch";
 import { jarvisConsole } from "./sections/jarvisConsole";
 import { student } from "./sections/student";
 import { studentExtras } from "./sections/studentExtras";
+import { doctor } from "./sections/doctor";
 import { recall } from "./sections/recall";
 import { twin } from "./sections/twin";
 
@@ -18,6 +19,7 @@ const uz = {
   accounts: accounts.uz,
   twin: twin.uz,
   recall: recall.uz,
+  doctor: doctor.uz,
   jarvisConsole: jarvisConsole.uz,
   dispatch: dispatch.uz,
   student: student.uz,
@@ -61,6 +63,7 @@ const uz = {
     schedule: "Jadval",
     decisions: "Yangi qarorlar",
     twin: "Raqamli egizak",
+    doctor: "Hamroh doktori",
     menu: "Menyu",
     openHistory: "Suhbatlar tarixini ochish",
     closeHistory: "Suhbatlar tarixini yopish",
@@ -1084,6 +1087,7 @@ const en: Messages = {
   accounts: accounts.en,
   twin: twin.en,
   recall: recall.en,
+  doctor: doctor.en,
   jarvisConsole: jarvisConsole.en,
   dispatch: dispatch.en,
   student: student.en,
@@ -1125,6 +1129,7 @@ const en: Messages = {
     schedule: "Schedule",
     decisions: "New decisions",
     twin: "Digital twin",
+    doctor: "Hamroh doctor",
     menu: "Menu",
     openHistory: "Open conversation history",
     closeHistory: "Close conversation history",
@@ -2144,6 +2149,7 @@ const ru: Messages = {
   accounts: accounts.ru,
   twin: twin.ru,
   recall: recall.ru,
+  doctor: doctor.ru,
   jarvisConsole: jarvisConsole.ru,
   dispatch: dispatch.ru,
   student: student.ru,
@@ -2185,6 +2191,7 @@ const ru: Messages = {
     schedule: "Расписание",
     decisions: "Новые решения",
     twin: "Цифровой двойник",
+    doctor: "Доктор Hamroh",
     menu: "Меню",
     openHistory: "Открыть историю разговоров",
     closeHistory: "Закрыть историю разговоров",

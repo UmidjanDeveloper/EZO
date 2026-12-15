@@ -4,6 +4,10 @@
 
 import { SseParser } from "./sse";
 import type {
+  DoctorChange,
+  DoctorChangeKind,
+  DoctorOverview,
+  DoctorSelfTest,
   MorningBrief,
   TwinFeatureImport,
   TwinObservationImport,
@@ -193,6 +197,21 @@ export function createApiClient(options: ApiClientOptions) {
       request<Appeal>(`/api/chancery/appeals/${id}`, { method: "PATCH", ...json(body) }),
     govTasks: () => request<GovTask[]>("/api/chancery/tasks"),
     myActivity: () => request<{managed_totp:boolean;capture:boolean;recall:boolean;speaker:boolean;events:{action:string;at:string}[]}>("/api/chancery/activity"),
+    doctor: (days = 7) => request<DoctorOverview>(`/api/admin/doctor?days=${days}`),
+    doctorSelfTest: () => request<DoctorSelfTest>("/api/admin/doctor/self-test", { method: "POST" }),
+    doctorPropose: (body: {
+      kind: DoctorChangeKind;
+      target: string;
+      reason: string;
+      evidence?: Record<string, unknown>;
+      from_diagnosis?: boolean;
+    }) => request<DoctorChange>("/api/admin/doctor/changes", { method: "POST", ...json(body) }),
+    doctorApply: (id: string) =>
+      request<DoctorChange>(`/api/admin/doctor/changes/${id}/apply`, { method: "POST" }),
+    doctorRollback: (id: string) =>
+      request<DoctorChange>(`/api/admin/doctor/changes/${id}/rollback`, { method: "POST" }),
+    doctorReject: (id: string) =>
+      request<DoctorChange>(`/api/admin/doctor/changes/${id}/reject`, { method: "POST" }),
     twin: () => request<TwinOverview>("/api/twin"),
     twinImportObservations: (body: TwinObservationImport) =>
       request<{ rows: number }>("/api/twin/observations", { method: "POST", ...json(body) }),

@@ -65,6 +65,7 @@ from ezo_api.db.models import (
 from ezo_api.db.models.artifacts import ARTIFACT_TYPES
 from ezo_api.documents.pdf.requests import parse_pdf_request
 from ezo_api.education.catalog import wants_education
+from ezo_api.improve import tuning
 from ezo_api.jarvis.pc import parse_pc_command
 from ezo_api.knowledge.retrieval.citations import (
     CITATION_RULES,
@@ -924,6 +925,8 @@ class EzoCore:
                     gathered = item
             system_prompt = self._compose_prompt(prepared, plan, memories, gathered, recalled)
 
+            # Approved runtime changes (paused / preferred providers), re-read every 30 s.
+            await tuning.sync(self.router, session)
             with tracer.step("route_model") as step:
                 routed = self.router.open(plan.route)
                 step.summary = f"route={plan.route} candidates=" + ",".join(

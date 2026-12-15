@@ -49,7 +49,13 @@ from ezo_api.db.models.learning import (
 )
 from ezo_api.db.models.memory import Memory
 from ezo_api.db.models.missions import ResearchMission
-from ezo_api.db.models.observability import AgentRun, AuditLog, ToolCall
+from ezo_api.db.models.observability import (
+    AgentRun,
+    AuditLog,
+    EvalRun,
+    RuntimeChange,
+    ToolCall,
+)
 from ezo_api.db.models.official import LegalDocument, LegalRevision, OfficialSyncRun
 from ezo_api.db.models.organization import OrganizationAsset, OrganizationProfile
 from ezo_api.db.models.personal import PersonalGoal
@@ -93,6 +99,7 @@ __all__ = [
     "DocumentJobPublication",
     "DocumentRevision",
     "EmailCode",
+    "EvalRun",
     "GlossaryTerm",
     "GovTask",
     "JarvisAuthorization",
@@ -117,6 +124,7 @@ __all__ = [
     "PersonalGoal",
     "Project",
     "ResearchMission",
+    "RuntimeChange",
     "ScheduledJob",
     "ScheduledRun",
     "Skill",

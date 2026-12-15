@@ -80,3 +80,52 @@ class ToolCall(UUIDPrimaryKey, Base):
     error: Mapped[str | None] = mapped_column(Text, nullable=True)
     duration_ms: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, nullable=False)
+
+
+class RuntimeChange(UUIDPrimaryKey, Base):
+    """A supervised change to how Hamroh runs (e.g. pause a provider whose key is rejected).
+
+    Proposed by the doctor from its diagnosis or by the admin; applied only after the admin's
+    approval and a passing self-test; rolled back by the admin or automatically when the
+    failure rate after it is worse than before.
+    """
+
+    __tablename__ = "runtime_changes"
+
+    kind: Mapped[str] = mapped_column(String(30), nullable=False)  # pause_provider|prefer_provider
+    target: Mapped[str] = mapped_column(String(60), nullable=False)
+    reason: Mapped[str] = mapped_column(Text, nullable=False)
+    evidence: Mapped[dict[str, Any]] = mapped_column(JSONType, default=dict, nullable=False)
+    # proposed | applied | rolled_back | rejected
+    status: Mapped[str] = mapped_column(String(16), default="proposed", index=True, nullable=False)
+    origin: Mapped[str] = mapped_column(String(10), default="doctor", nullable=False)
+    proposed_by: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    decided_by: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    baseline: Mapped[dict[str, Any]] = mapped_column(JSONType, default=dict, nullable=False)
+    gate: Mapped[dict[str, Any]] = mapped_column(JSONType, default=dict, nullable=False)
+    outcome: Mapped[dict[str, Any]] = mapped_column(JSONType, default=dict, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, nullable=False)
+    applied_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    ended_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+
+
+class EvalRun(UUIDPrimaryKey, Base):
+    """One run of the self-test gate (offline suites; no model or paid API)."""
+
+    __tablename__ = "eval_runs"
+
+    user_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    trigger: Mapped[str] = mapped_column(String(20), nullable=False)  # manual | apply | cron
+    passed: Mapped[bool] = mapped_column(nullable=False)
+    suites: Mapped[list[dict[str, Any]]] = mapped_column(JSONType, default=list, nullable=False)
+    version: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    duration_ms: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        UTCDateTime, default=utcnow, index=True, nullable=False
+    )
