@@ -398,7 +398,7 @@
   box-shadow:
     0 20px 70px #0006,
     inset 0 1px #a1edff44;
-  animation: project 0.68s 0.32s ease-out backwards;
+  animation: project 0.54s 0.78s ease-out backwards;
 }
 @keyframes project {
   from {

@@ -577,17 +577,20 @@ export async function createOfficeRig(canvas, signal, options = {}) {
     const full = presenting || canvas.dataset.full === "true";
     studio.visible = full;
     const reduced = canvas.dataset.motion === "reduced";
-    const elapsed = Math.max(0, Math.min(0.1, p.time - previousTime));
-    previousTime = p.time;
+    // The avatar simulation caps a frame at 100 ms. Use the same real-time
+    // clock as the CSS panel so a slow GPU cannot leave the face behind it.
+    const now = performance.now() / 1000;
+    const elapsed = Math.max(0, Math.min(1, now - previousTime));
+    previousTime = now;
     const ease = reduced ? 1 : 1 - Math.exp(-elapsed * 6);
     speech += ((reduced ? 0 : Math.min(1,p.jaw*2.5)) - speech)*(1-Math.exp(-elapsed*5));
     if (presenting !== lastPresentation) {
       gesture = aim = turn = 0;
       delete canvas.dataset.turn;
-      if (presenting) enteredAt = lastFull ? p.time - 2.05 : p.time;
+      if (presenting) enteredAt = lastFull ? now - 2.05 : now;
     }
     if (!full) delete canvas.dataset.turn;
-    entrance = reduced || !presenting ? 1 : T.MathUtils.clamp((p.time - enteredAt) / 2.05, 0, 1);
+    entrance = reduced || !presenting ? 1 : T.MathUtils.clamp((now - enteredAt) / 2.05, 0, 1);
     const reveal = T.MathUtils.smoothstep(entrance,0.06,0.62);
     const lift = 1 - T.MathUtils.smoothstep(entrance, 0.12, 0.54);
     const walk = T.MathUtils.smoothstep(entrance, 0.40, 1);
@@ -595,7 +598,7 @@ export async function createOfficeRig(canvas, signal, options = {}) {
     const bodyY = -625 - 18 * Math.sin(Math.PI * walk) ** 2 - 140 * lift;
     robot.position.set(846 + 112 * (1 - walk) * reveal, T.MathUtils.lerp(-600, bodyY, reveal), -225 * (1 - walk));
     shadow.position.set(robot.position.x, -1836, robot.position.z + 40);
-    gesture += ((presenting ? T.MathUtils.smoothstep(entrance, 0.54, 0.92) : 0) - gesture) * ease;
+    gesture = presenting ? T.MathUtils.smoothstep(entrance, 0.54, 0.98) : 0;
     const beam = panel?.querySelector("svg[data-ray]");
     const target = panel?.querySelector("canvas[data-aim]") ?? panel?.querySelector("[data-aim]");
     const origin = panel ? canvas.getBoundingClientRect() : null;
