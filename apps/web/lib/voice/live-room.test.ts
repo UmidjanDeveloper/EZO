@@ -87,6 +87,19 @@ afterEach(() => {
 });
 
 describe("an order interrupted by people in the room", () => {
+  it("starts fresh after barge-in even without a turn-complete event", async () => {
+    const { context, ev } = await connected();
+    context.events.onHeard("Xatirchi xaritasi");
+    context.events.onPhase("speaking");
+    context.events.onReply("Xatirchi");
+    context.events.onPhase("listening");
+    context.events.onHeard("4-modda");
+    expect(ev.onTurnStart).toHaveBeenCalledTimes(2);
+    context.turnDone();
+    await vi.advanceTimersByTimeAsync(5);
+    expect(server.realtimeTurn).toHaveBeenCalledWith(expect.objectContaining({ heard: "4-modda", said: "" }));
+  });
+
   it("keeps evidence across transcript fragments but ignores a superseded tool panel", async () => {
     const { context, ev } = await connected();
     const release = slowAnswer("Xatirchi");

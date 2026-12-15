@@ -164,6 +164,7 @@ export function startLiveConversation(options: {
   // Hamroh through the tool, so this is how it lands in the chat and in memory).
   let turnHeard = "";
   let question = 0;
+  let resumedListening = false;
   let turnSaid = "";
   let turnUsedTool = false;
   // Reports and tool calls run one after another: a new chat is created only once.
@@ -250,7 +251,11 @@ export function startLiveConversation(options: {
       phase = next;
       speakerAudio?.listen(next === "listening");
       // Right after Hamroh's answer the owner may go on without naming it.
-      if (before === "speaking" && next === "listening") followUntil = performance.now() + FOLLOW_UP_MS;
+      if (before === "speaking" && next === "listening") {
+        followUntil = performance.now() + FOLLOW_UP_MS;
+        // Barge-in may arrive without a provider turn-complete event.
+        resumedListening = true;
+      }
       events.onPhase(next);
       if (closing && next === "listening") finish("goodbye", null);
       if (next === "listening") sayLateSoon();
@@ -261,6 +266,12 @@ export function startLiveConversation(options: {
       if (closing && text.trim() && !farewell.includes(text.trim()) && !isFarewell(text)) {
         closing = false;
         clearTimeout(goodbyeTimer);
+      }
+      if (text.trim() && resumedListening) {
+        turnHeard = "";
+        turnSaid = "";
+        turnUsedTool = false;
+        resumedListening = false;
       }
       if (text.trim() && !turnHeard) {
         question++;

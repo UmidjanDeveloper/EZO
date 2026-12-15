@@ -238,7 +238,8 @@ export function startGeminiLive(context: ProviderContext): ProviderSession {
         if (!hybrid) play(event.data, event.rate); // Gemini audio is NEVER audible in hybrid mode.
         break;
       case "interrupted":
-        // Gemini noticed the user too: its answer is over.
+        // Do not concatenate the interrupted question with the next transcript.
+        heard = "";
         dropModelAudio = false;
         ignoring = false;
         replyDone = true;

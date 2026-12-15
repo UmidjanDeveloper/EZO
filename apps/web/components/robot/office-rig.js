@@ -613,7 +613,7 @@ export async function createOfficeRig(canvas, signal, options = {}) {
     {
       const scale = presenting
         ? compact
-          ? Math.min(h / 3330, w / 1500)
+          ? Math.min(h / 4240, w / 1500)
           : Math.min(h / 2350, w / 3320)
         : full
           ? Math.min(h / 2360, w / 1310)
@@ -626,7 +626,7 @@ export async function createOfficeRig(canvas, signal, options = {}) {
       camera.position.y = full ? -995 : Math.max(-470.5, Math.min(-320.5, h / scale / 2 - 941));
       camera.rotation.x = full ? -0.085 : 0;
       if (full) camera.position.y += 255;
-      if (presenting && compact) camera.position.y = 255 - 995 - (0.155 * h) / scale;
+      if (presenting && compact) camera.position.y = 255 - 995 - (0.245 * h) / scale;
       if(presenting && reveal<1){
         const seated = Math.min(h/941,w/T.MathUtils.clamp(1350*w/h,1020,1672));
         const zoom = T.MathUtils.lerp(seated,scale,reveal);
@@ -700,7 +700,7 @@ export async function createOfficeRig(canvas, signal, options = {}) {
     arm.closedHand.visible = !hand.visible;
     if (presenting) {
       const shoulderX = w * (compact ? 0.32 : 0.166) + (284 * w) / (camera.right - camera.left);
-      const shoulderY = h * (compact ? 0.345 : 0.5) - (494 * h) / (camera.top - camera.bottom);
+      const shoulderY = h * (compact ? 0.255 : 0.5) - (494 * h) / (camera.top - camera.bottom);
       const angle = Math.atan2(shoulderY - ty, Math.max(w * 0.01, tx - shoulderX));
       aim += (T.MathUtils.clamp(angle, compact ? -1.55 : -0.65, 0.48) - aim) * ease;
       arm.shoulder.rotation.x *= 1 - gesture;

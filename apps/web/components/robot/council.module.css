@@ -473,7 +473,7 @@
     right: 4%;
     top: auto;
     bottom: 12%;
-    max-height: 41%;
+    max-height: 38%;
   }
   .overlay[data-briefing="true"] .data canvas {
     height: 22vh;
