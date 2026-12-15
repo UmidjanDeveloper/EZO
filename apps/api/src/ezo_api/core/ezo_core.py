@@ -16,7 +16,7 @@ import asyncio
 import logging
 import re
 import uuid
-from collections.abc import AsyncIterator, Callable
+from collections.abc import AsyncIterator, Callable, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import datetime
 from typing import TYPE_CHECKING, Any, Literal
@@ -38,7 +38,7 @@ from ezo_api.agents.references import latest_artifact
 from ezo_api.agents.registry import AgentRegistry, AgentSelection
 from ezo_api.agents.student_adapter import STUDENT_SPEC, StudentAdapterAgent, wants_student
 from ezo_api.apis.router import live_needs
-from ezo_api.core import messages
+from ezo_api.core import dialect, messages
 from ezo_api.core.attachment_follow_up import reuse_recent_attachments
 from ezo_api.core.grounding import freshness, needs_grounding, place_context
 from ezo_api.core.intent import Intent, IntentResult, classify_intent
@@ -72,6 +72,7 @@ from ezo_api.knowledge.retrieval.citations import (
     verify_citations,
 )
 from ezo_api.knowledge.retrieval.sources import number_sources
+from ezo_api.memory import recall as recall_records
 from ezo_api.memory.consent import memory_policy
 from ezo_api.memory.model_extraction import extract_with_model
 from ezo_api.memory.service import MemoryIndex, MemoryService, RetrievedMemory
@@ -913,6 +914,7 @@ class EzoCore:
         try:
             history = await self._load_history(session, prepared)
             memories = await self._retrieve_memories(session, prepared)
+            recalled = await self._recall(session, prepared)
             plan = self._plan(prepared)
             gathered = Gathered()
             async for item in self._gather_with_activity(session, prepared, history):
@@ -920,7 +922,7 @@ class EzoCore:
                     yield item
                 else:
                     gathered = item
-            system_prompt = self._compose_prompt(prepared, plan, memories, gathered)
+            system_prompt = self._compose_prompt(prepared, plan, memories, gathered, recalled)
 
             with tracer.step("route_model") as step:
                 routed = self.router.open(plan.route)
@@ -953,6 +955,8 @@ class EzoCore:
                 )
 
             reply, quality = self._verify(prepared, "".join(parts), end, gathered)
+            if recalled:
+                quality["recalled"] = [hit.as_dict() for hit in recalled]
             if quality.get("appended"):
                 yield CoreDelta(str(quality["appended"]))
 
@@ -1057,6 +1061,28 @@ class EzoCore:
             step.summary = f"{len(retrieved)} memories"
             return retrieved
 
+    async def _recall(
+        self, session: AsyncSession, prepared: PreparedTurn
+    ) -> list[recall_records.RecallHit]:
+        """Earlier chats, meetings, tasks and decisions when the user asks about them."""
+        with prepared.tracer.step("recall") as step:
+            text = prepared.user_message.content
+            if not recall_records.wants_recall(text):
+                step.summary = "not a recall question"
+                return []
+            if not memory_policy(prepared.user.preferences).recall:
+                step.summary = "disabled: memory recall is off (consent revoked or recall off)"
+                return []
+            hits = await recall_records.recall(
+                session,
+                prepared.user.id,
+                text,
+                today=datetime.now(self.tz).date(),
+                exclude_conversation=prepared.conversation.id,
+            )
+            step.summary = f"{len(hits)} records: " + ",".join(h.kind for h in hits)
+            return hits
+
     async def _gather_with_activity(
         self, session: AsyncSession, prepared: PreparedTurn, history: list[ChatMessage]
     ) -> AsyncIterator[CoreActivity | Gathered]:
@@ -1153,12 +1179,29 @@ class EzoCore:
             step.summary = f"route={plan.route} mode={plan.context_mode} steps={len(plan.steps)}"
             return plan
 
+    @staticmethod
+    def _dialect_note(prepared: PreparedTurn) -> tuple[str, ...]:
+        """A literary reading of colloquial / dialect Uzbek, so the model is not misled
+        by "boratti" or "otchotni opkel" (the user's own words stay as they said them)."""
+        if prepared.language != "uz":
+            return ()
+        reading = dialect.standardize(prepared.user_message.content)
+        if len(reading.changes) < 2 or len(reading.text) > 600:
+            return ()
+        pairs = ", ".join(f"{said} = {literary}" for said, literary in reading.changes[:8])
+        return (
+            "The user speaks colloquial or dialect Uzbek. Literary reading of their message: "
+            f"«{reading.text}» ({pairs}). Understand it this way; answer in clear literary "
+            "Uzbek without correcting how they speak.",
+        )
+
     def _compose_prompt(
         self,
         prepared: PreparedTurn,
         plan: AgentPlan,
         memories: list[RetrievedMemory],
         gathered: Gathered,
+        recalled: Sequence[recall_records.RecallHit] = (),
     ) -> str:
         with prepared.tracer.step("compose_prompt") as step:
             humor_pref = (prepared.user.preferences or {}).get("humor", "default")
@@ -1208,7 +1251,21 @@ class EzoCore:
                         if gathered.sources
                         else ""
                     ),
-                    notes=tuple(gathered.notes),
+                    notes=(
+                        *gathered.notes,
+                        *self._dialect_note(prepared),
+                        *(
+                            (
+                                "The user asks about something from earlier. These are their "
+                                "own records that match (cite the date and the place when you "
+                                "use one; if none answers the question, say you found nothing "
+                                "rather than guessing):",
+                                *(hit.as_note() for hit in recalled),
+                            )
+                            if recalled
+                            else ()
+                        ),
+                    ),
                     voice=prepared.channel == "voice",
                     user_first_name=first_name(prepared.user),
                     user_role=getattr(prepared.user, "role", "user") or "user",
@@ -1279,6 +1336,7 @@ class EzoCore:
         usage = end.usage if end else Usage()
 
         saved_memories = 0
+        updated_memories: list[dict[str, str]] = []
         with prepared.tracer.step("save_memory") as step:
             policy = memory_policy(prepared.user.preferences)
             has_consent = policy.consent
@@ -1295,8 +1353,17 @@ class EzoCore:
                     extra=found,
                 )
                 saved_memories = len(capture.created)
+                updated_memories = [
+                    {
+                        "id": str(m.id),
+                        "content": m.content,
+                        "previous": str((m.history or [{}])[-1].get("content", "")),
+                    }
+                    for m in capture.updated
+                ]
                 step.summary = (
                     f"created={len(capture.created)} reinforced={len(capture.reinforced)} "
+                    f"updated={len(capture.updated)} "
                     f"skipped_sensitive={capture.skipped_sensitive}"
                 )
             elif not has_consent:
@@ -1321,6 +1388,8 @@ class EzoCore:
                 "truncated": quality.get("truncated", False),
                 "memories_used": [str(m.memory.id) for m in memories],
                 "memories_saved": saved_memories,
+                **({"memories_updated": updated_memories} if updated_memories else {}),
+                **({"recalled": quality["recalled"]} if quality.get("recalled") else {}),
                 "citations": quality.get("citation_sources", []),
                 "sources_considered": len(gathered.sources),
                 "artifacts": gathered.artifacts,

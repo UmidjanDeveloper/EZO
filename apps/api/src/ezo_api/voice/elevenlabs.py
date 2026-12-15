@@ -24,6 +24,7 @@ from ezo_api.voice.base import (
     VoiceError,
     VoiceErrorKind,
 )
+from ezo_api.voice.meeting import MeetingTranscript, segments_from_words
 
 # Hamroh's languages as Scribe language codes (ISO 639-3), and back.
 STT_LANGUAGES = {"uz": "uzb", "en": "eng", "ru": "rus"}
@@ -35,9 +36,20 @@ logger = logging.getLogger(__name__)
 class _Refused(VoiceError):
     """A non-200 answer, with ElevenLabs' short error code ("-" when it gave none)."""
 
-    def __init__(self, kind: VoiceErrorKind, code: str) -> None:
+    def __init__(self, kind: VoiceErrorKind, code: str, status: int = 0) -> None:
         super().__init__(kind, "ElevenLabs could not complete this request.")
         self.code = code
+        self.status = status
+
+
+RETRY_PAUSE = 0.35
+"""Seconds before the one retry of a passing failure (HTTP 429/5xx, a dropped connection)."""
+
+
+def _transient(error: VoiceError) -> bool:
+    if isinstance(error, _Refused):
+        return error.status == 429 or error.status >= 500
+    return error.kind == "unavailable"  # the connection itself failed
 
 
 def _error_code(body: bytes) -> str:
@@ -82,6 +94,19 @@ class ElevenLabsProvider(SpeechToTextProvider, TextToSpeechProvider):
         self.transport = transport
 
     async def _request(self, path: str, limit: int, **kwargs: Any) -> tuple[bytes, str]:
+        """One call, retried once after a short pause when the failure is passing (a busy
+        or restarting service, a dropped connection); never after a timeout, a refused key
+        or a bad request, which a second try would only repeat more slowly."""
+        try:
+            return await self._request_once(path, limit, **kwargs)
+        except VoiceError as error:
+            if not _transient(error):
+                raise
+            logger.info("ElevenLabs %s: passing failure, one retry", path.split("/")[2])
+            await asyncio.sleep(RETRY_PAUSE)
+            return await self._request_once(path, limit, **kwargs)
+
+    async def _request_once(self, path: str, limit: int, **kwargs: Any) -> tuple[bytes, str]:
         try:
             async with asyncio.timeout(self.timeout):
                 async with (
@@ -116,7 +141,7 @@ class ElevenLabsProvider(SpeechToTextProvider, TextToSpeechProvider):
                             if response.status_code == 429
                             else "unavailable"
                         )
-                        raise _Refused(kind, code)
+                        raise _Refused(kind, code, response.status_code)
                     if response.headers.get("content-encoding", "identity") != "identity":
                         raise VoiceError("failed", "ElevenLabs returned unsupported encoding.")
                     data = bytearray()
@@ -170,6 +195,46 @@ class ElevenLabsProvider(SpeechToTextProvider, TextToSpeechProvider):
             )
             return Transcript(text.strip(), heard, self.name)
         except (ValueError, AttributeError):
+            raise VoiceError("failed", "ElevenLabs returned an invalid transcript.") from None
+
+    async def transcribe_meeting(
+        self, audio: bytes, mime_type: str, language: str | None, num_speakers: int | None
+    ) -> MeetingTranscript:
+        """A whole meeting with each word labelled by speaker (Scribe diarization)."""
+        if not audio or len(audio) > self.max_audio:
+            raise VoiceError("bad_audio", "Recording exceeds the configured audio limit.")
+        fields: dict[str, str | list[str]] = {
+            "model_id": self.stt_model,
+            "tag_audio_events": "false",
+            "diarize": "true",
+            "timestamps_granularity": "word",
+        }
+        if num_speakers:
+            fields["num_speakers"] = str(num_speakers)
+        if language:
+            fields["language_code"] = STT_LANGUAGES.get(language, language)
+        data, mime = await self._request(
+            "/v1/speech-to-text",
+            8_000_000,
+            data=fields,
+            files={"file": ("meeting", audio, mime_type)},
+        )
+        try:
+            if mime != "application/json":
+                raise ValueError
+            result = httpx.Response(200, content=data).json()
+            words = result.get("words")
+            if not isinstance(words, list):
+                raise ValueError
+            detected = result.get("language_code")
+            heard = _FROM_STT.get(detected, detected) if isinstance(detected, str) else language
+            return MeetingTranscript(
+                segments_from_words(w for w in words if isinstance(w, dict)),
+                heard,
+                self.name,
+                diarized=True,
+            )
+        except (ValueError, AttributeError, TypeError):
             raise VoiceError("failed", "ElevenLabs returned an invalid transcript.") from None
 
     def voice_for(self, language: str | None) -> str:

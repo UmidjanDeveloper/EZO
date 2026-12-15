@@ -11,7 +11,7 @@ import re
 from dataclasses import dataclass
 from enum import StrEnum
 
-from ezo_api.core.text import normalize
+from ezo_api.core import dialect
 from ezo_api.developer.requests import is_build_request
 
 
@@ -317,7 +317,9 @@ class IntentResult:
 
 
 def classify_intent(text: str) -> IntentResult:
-    lowered = normalize(text)
+    # Dialect and colloquial Uzbek ("otchotni opkel", "boratti") is matched in its
+    # literary reading as well, next to the words as said.
+    lowered = dialect.both(text)
     scores: dict[Intent, float] = {}
     matched: dict[Intent, list[str]] = {}
     for intent, signals in _COMPILED.items():

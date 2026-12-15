@@ -31,17 +31,16 @@ from typing import Any
 
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
-from sqlalchemy import delete, select
+from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
 from ezo_api.api.deps import CurrentUser, ServicesDep, SessionDep
 from ezo_api.auth.local import USER_TOKEN_PREFIX, token_hash
 from ezo_api.auth.passwords import PasswordError, check_strength, hash_password, verify_password
-from ezo_api.auth.totp import code as totp_code
 from ezo_api.db.base import utcnow
 from ezo_api.db.models import EmailCode, User, UserInvite, UserToken
-from ezo_api.db.models.user import UsedTotp
 from ezo_api.mail import Mail, MailError
+from ezo_api.security import step_up
 from ezo_api.security.audit import audit
 from ezo_api.security.rate_limit import RateLimitExceededError
 
@@ -84,6 +83,11 @@ class OwnerSetupIn(BaseModel):
     otp: str = Field(default="", max_length=6)
     setup_key: str = Field(min_length=16, max_length=500)
     password: str = Field(min_length=1, max_length=200)
+
+
+class StepUpIn(BaseModel):
+    otp: str = Field(default="", max_length=6)
+    password: str = Field(default="", max_length=200)
 
 
 class LoginIn(BaseModel):
@@ -136,31 +140,11 @@ async def _sign_in(
 ) -> dict[str, Any]:
     key = services.settings.totp_keys.get(user.email.strip().lower())
     if key is not None:
-        invalid = HTTPException(
-            401, detail={"code": "otp_required", "message": "TOTP · 6 raqamli yangi kod kiriting."}
-        )
-        now = int(utcnow().timestamp()) // 30
-        if not otp.isascii() or not otp.isdigit():
-            raise invalid
-        counter = next(
-            (
-                n
-                for n in (now, now - 1, now + 1)
-                if hmac.compare_digest(otp, totp_code(key.get_secret_value(), n))
-            ),
-            None,
-        )
-        if counter is None:
-            raise invalid
-        await session.execute(
-            delete(UsedTotp).where(UsedTotp.user_id == user.id, UsedTotp.counter < now - 1)
-        )
-        session.add(UsedTotp(user_id=user.id, counter=counter))
-        try:
-            await session.flush()
-        except IntegrityError as exc:
-            await session.rollback()
-            raise invalid from exc
+        if not await step_up.check_totp(session, user, key.get_secret_value(), otp):
+            raise HTTPException(
+                401,
+                detail={"code": "otp_required", "message": "TOTP · 6 raqamli yangi kod kiriting."},
+            )
         audit(session, user.id, "account.totp_verified", "user", user.id, {})
 
     secret = USER_TOKEN_PREFIX + secrets.token_urlsafe(32)
@@ -563,3 +547,58 @@ async def logout(request: Request, user: CurrentUser, session: SessionDep) -> No
         if row is not None and row.user_id == user.id and row.revoked_at is None:
             row.revoked_at = utcnow()
             await session.commit()
+
+
+@router.get("/step-up")
+async def step_up_status(
+    request: Request, user: CurrentUser, session: SessionDep, services: ServicesDep
+) -> dict[str, Any]:
+    """Whether this sign-in may open confidential data now, and how to prove it if not."""
+    until = await step_up.elevated_until(session, user, services.settings, request)
+    return {
+        "method": step_up.method_for(user, services.settings, request),
+        "elevated": until is not None,
+        "until": until.isoformat() if until else None,
+        "minutes": step_up.STEP_UP_MINUTES,
+    }
+
+
+@router.post("/step-up")
+async def step_up_verify(
+    body: StepUpIn,
+    request: Request,
+    user: CurrentUser,
+    session: SessionDep,
+    services: ServicesDep,
+) -> dict[str, Any]:
+    """A fresh TOTP code (or the password when TOTP is not set up) opens confidential data
+    for this sign-in for a few minutes. Failures look alike and are rate limited."""
+    user_id = user.id  # read before a failed TOTP check rolls the session back
+    _limit(services, request, f"step-up:{user_id}")
+    method = step_up.method_for(user, services.settings, request)
+    if method == "unavailable":
+        raise HTTPException(
+            409,
+            detail={
+                "code": "step_up_unavailable",
+                "message": "Bu hisobda parol yoki TOTP sozlanmagan.",
+            },
+        )
+    ok = await step_up.verify(
+        session, user, services.settings, request, otp=body.otp, password=body.password
+    )
+    if not ok:
+        audit(session, user_id, "account.step_up_failed", "user", user_id, {"method": method})
+        await session.commit()
+        raise HTTPException(
+            401,
+            detail={
+                "code": "step_up_failed",
+                "message": "Kod yoki parol noto'g'ri.",
+                "method": method,
+            },
+        )
+    until = await step_up.grant(session, user_id, request, method)
+    audit(session, user_id, "account.step_up", "user", user_id, {"method": method})
+    await session.commit()
+    return {"elevated": True, "until": until.isoformat(), "method": method}

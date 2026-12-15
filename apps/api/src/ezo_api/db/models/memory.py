@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import uuid
 from datetime import datetime
+from typing import Any
 
 from sqlalchemy import Boolean, Float, ForeignKey, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
@@ -40,3 +41,7 @@ class Memory(UUIDPrimaryKey, Timestamps, Base):
     importance: Mapped[float] = mapped_column(Float, default=0.5, nullable=False)
     sensitive: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     last_accessed: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    history: Mapped[list[dict[str, Any]]] = mapped_column(
+        JSONType, default=list, server_default="[]", nullable=False
+    )
+    """Earlier versions this memory replaced, newest last: {content, until, reason}."""

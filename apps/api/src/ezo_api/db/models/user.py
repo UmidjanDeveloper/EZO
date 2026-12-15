@@ -126,3 +126,19 @@ class UsedTotp(Base):
         ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
     )
     counter: Mapped[int] = mapped_column(primary_key=True)
+
+
+class StepUpGrant(UUIDPrimaryKey, Base):
+    """A short re-check (TOTP or password) that opens confidential data for one sign-in.
+
+    Bound to the hash of the bearer token that proved it, so another device or a stolen
+    older token does not inherit it."""
+
+    __tablename__ = "step_up_grants"
+    __table_args__ = (Index("ix_step_up_grants_user_session", "user_id", "session_sha256"),)
+
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    session_sha256: Mapped[str] = mapped_column(String(64))
+    method: Mapped[str] = mapped_column(String(16))
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+    expires_at: Mapped[datetime] = mapped_column(UTCDateTime)

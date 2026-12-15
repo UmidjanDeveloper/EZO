@@ -61,7 +61,9 @@ async def test_failure_does_not_follow_redirect_or_disclose_body(status: int) ->
 
     with pytest.raises(VoiceError) as caught:
         await adapter(handle).synthesize("Hello", "en")
-    assert len(seen) == 1
+    # Never to the redirect target; a passing failure (429/5xx) is retried once, same URL.
+    assert {r.url.host for r in seen} == {"api.elevenlabs.io"}
+    assert len(seen) == (2 if status in (429, 500, 503) else 1)
     assert "fixture-secret" not in str(caught.value) and "transcript" not in str(caught.value)
 
 
