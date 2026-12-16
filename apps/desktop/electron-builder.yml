@@ -24,3 +24,7 @@ nsis:
 linux:
   target: [dir]
   icon: assets/icon.png
+extraResources:
+  - from: voice
+    to: voice
+    filter: ["listen.py", "speaker.py", "setup.py", "LICENSE", "NOTICE"]
