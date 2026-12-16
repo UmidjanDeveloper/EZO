@@ -106,3 +106,16 @@ it("noisy-room mode: an answer to words that were not for Hamroh is never spoken
   expect(ctx.turnDone).toHaveBeenCalledOnce();
   session.stop();
 });
+
+it("reads the Atlas action just once instead of a conflicting model answer",async()=>{
+ const {ctx}=context();
+ ctx.presentationReply=()=>"Xatirchi xaritasini ochdim.";
+ const session=startGeminiLive(ctx);
+ await flush(); emit({setupComplete:{}});
+ emit({serverContent:{outputTranscription:{text:"Rasmiy manbalarda"}}});
+ emit({serverContent:{outputTranscription:{text:" topilmadi."},turnComplete:true}});
+ await flush();await flush();
+ expect(server.realtimeSpeak).toHaveBeenCalledOnce();
+ expect(server.realtimeSpeak).toHaveBeenCalledWith("signed-session","Xatirchi xaritasini ochdim.","uz",expect.any(AbortSignal));
+ session.stop();
+});

@@ -201,3 +201,27 @@ describe("the noisy-room mode", () => {
     expect(track.enabled).toBe(true);
   });
 });
+
+it.each(["Xatirchining raqamli egizagini ko‘rsat","Xatirchi tumanining bugungi holatini ko‘rsat","3D kartani och"])("handles %s without internet research", async (text) => {
+  const { context, ev } = await connected();
+  const open = vi.fn();
+  (ev as LiveEvents).onAtlas = open;
+  context.events.onHeard(text);
+  const output = await context.tool("token-1","ezo",{request:"Internetdan egizak haqida ma’lumot top"},new AbortController().signal);
+  expect(output).toContain("69 ta mahalla");
+  expect(open).toHaveBeenCalledWith(text);
+  expect(server.realtimeTool).not.toHaveBeenCalled();
+  context.events.onReply(output);
+  context.turnDone();
+  await vi.advanceTimersByTimeAsync(10);
+  expect(open).toHaveBeenCalledTimes(1);
+  expect(server.realtimeTurn).toHaveBeenCalledWith(expect.objectContaining({heard:text,said:output,tool_used:false}));
+});
+it("handles the map command in a tool call before the transcript",async()=>{
+ const {context,ev}=await connected();
+ const open=vi.fn();
+ (ev as LiveEvents).onAtlas=open;
+ await context.tool("token-1","ezo",{request:"Xatirchi xaritasini och"},new AbortController().signal);
+ expect(open).toHaveBeenCalledWith("Xatirchi xaritasini och");
+ expect(server.realtimeTool).not.toHaveBeenCalled();
+});

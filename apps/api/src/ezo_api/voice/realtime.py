@@ -158,6 +158,12 @@ def instructions(language: Language | None, about_user: Sequence[str] = ()) -> s
             "berasan."
         ),
         "",
+        "ATLAS",
+        "- Xatirchining raqamli egizagini, bugungi holatini yoki 3D xaritasini ko‘rsatish "
+        "Hamroh ichidagi Atlasni ochish buyrug‘i. Darhol ezo asbobiga aynan foydalanuvchi "
+        "so‘zlarini uzat. Internetdan egizak mavjudligini qidirma. Asbob javobini qisqa "
+        "ayt, berilmagan ko‘rsatkichlarni taxmin qilma.",
+        "",
         "TIL",
         (
             "- Har doim foydalanuvchi gapirgan tilda javob ber: o'zbekcha — o'zbekcha, "
