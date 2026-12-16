@@ -1,10 +1,12 @@
 import { expect, test } from "@playwright/test";
+import { heardLines, recordHeard } from "./heard";
 
 /**
  * The browser's speech services are replaced with deterministic fakes:
  * the "microphone" hears one sentence, and spoken replies are recorded.
  */
 test.beforeEach(async ({ page }) => {
+  await recordHeard(page);
   // Hands-free calling has its own spec; here only taps start a turn.
   await page.addInitScript(() => localStorage.setItem("ezo-handsfree", "off"));
   await page.addInitScript(() => {
@@ -60,7 +62,7 @@ test("voice: talk to Hamroh like to a person", async ({ page }) => {
   await page.getByTestId("voice-toggle").click();
 
   // Hamroh heard the sentence, answered, and spoke the answer aloud.
-  await expect(page.getByTestId("voice-heard")).toContainText("Salom Hamroh, qalaysan?");
+  await expect.poll(() => heardLines(page)).toContain("Salom Hamroh, qalaysan?");
   await expect(page.getByTestId("voice-caption")).toContainText("oflayn rejimda");
   await expect
     .poll(() => page.evaluate(() => (window as unknown as { __ezoSpoken: string[] }).__ezoSpoken.length))
