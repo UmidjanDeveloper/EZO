@@ -96,6 +96,15 @@ function Trend({ rows }: { rows: Row[] }) {
       </h2>
       <p>
         {f.latest[0]} dan {f.day} gacha · Ishsizlik
+        {f.low !== null && f.high !== null && f.high > f.low && <> · 80% oraliq {fmt(f.low)}–{fmt(f.high)}%</>}
+      </p>
+      <p data-testid="atlas-forecast-check">
+        <b>Ishonch: {{ low: "past", medium: "o‘rta", high: "yuqori" }[f.confidence]}.</b>{" "}
+        {f.checks
+          ? <>Orqaga sinov: {f.checks} ta o‘tgan hisobotda o‘rtacha xato {fmt(f.mae ?? 0)} punkt (“o‘zgarmaydi” taxminida {fmt(f.naiveMae ?? 0)}).</>
+          : "Orqaga sinov uchun o‘tgan hisobotlar yetarli emas."}
+        {f.checks < 3 && " Ishonch oralig‘i uchun kamida 3 ta sinov kerak."}{" "}
+        Bu prognoz, rasmiy raqam emas.
       </p>
       <svg viewBox="0 0 500 130" className={s.chart} aria-label="Ishsizlik tarixi va 30 kunlik taxmin">
         <polyline points={points.slice(0, -1).join(" ")} stroke="#59e6ed" fill="none" strokeWidth="3" />

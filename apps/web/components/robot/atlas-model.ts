@@ -67,6 +67,26 @@ export function scenarios(budget: number, unit: number, reserve: number) {
 }
 export type Row = [string, number];
 // Robust day-based Theil–Sen slope over the last 12 distinct observations.
+const MONTH_MS = 30 * 86400000;
+/** Median change per 30 days over every pair of reports (the API's `twin/forecast.py`). */
+function slope(data: Row[]) {
+  const changes = data
+    .flatMap(([d, v], i) =>
+      data.slice(i + 1).map(([day, value]) => ((value - v) * MONTH_MS) / (Date.parse(day) - Date.parse(d))),
+    )
+    .sort((a, b) => a - b);
+  const mid = changes.length / 2;
+  return (changes[Math.floor(mid)] + changes[Math.ceil(mid) - 1]) / 2;
+}
+const clampPercent = (v: number) => Math.min(100, Math.max(0, v));
+const round2 = (v: number) => Math.round(v * 100) / 100;
+
+/**
+ * The next 30 days, back-tested on the mahalla's own past reports: each past report is
+ * predicted from the ones before it and compared with "nothing changes". The 80% range comes
+ * from those errors; with fewer than 3 of them there is no range and confidence is low.
+ * Same method and thresholds as the API (`twin/forecast.py`).
+ */
 export function forecast(rows: Row[]) {
   const data = [
     ...new Map(
@@ -84,23 +104,45 @@ export function forecast(rows: Row[]) {
     .sort(([a], [b]) => a.localeCompare(b))
     .slice(-12);
   const latest = data.at(-1);
-  if (!latest || data.length < 4 || Date.parse(latest[0]) - Date.parse(data[0][0]) < 30 * 86400000) return;
-  const changes = data
-    .flatMap(([d, v], i) =>
-      data
-        .slice(i + 1)
-        .map(([day, value]) => ((value - v) * 30 * 86400000) / (Date.parse(day) - Date.parse(d))),
-    )
-    .sort((a, b) => a - b);
-  const mid = changes.length / 2;
-  const delta = (changes[Math.floor(mid)] + changes[Math.ceil(mid) - 1]) / 2;
-  const next = Math.min(100, Math.max(0, latest[1] + delta));
+  if (!latest || data.length < 4 || Date.parse(latest[0]) - Date.parse(data[0][0]) < MONTH_MS) return;
+  const next = clampPercent(latest[1] + slope(data));
+  const errors = data.slice(3).map(([day, value], k) => {
+    const train = data.slice(0, k + 3);
+    const last = train.at(-1)!;
+    const guess = clampPercent(last[1] + (slope(train) * (Date.parse(day) - Date.parse(last[0]))) / MONTH_MS);
+    return [Math.abs(guess - value), Math.abs(last[1] - value)] as const;
+  });
+  const checks = errors.length;
+  const mae = checks ? errors.reduce((sum, [e]) => sum + e, 0) / checks : null;
+  const naiveMae = checks ? errors.reduce((sum, [, n]) => sum + n, 0) / checks : null;
+  let low: number | null = null;
+  let high: number | null = null;
+  if (checks >= 3) {
+    const gaps = data.slice(1).map(([d], i) => (Date.parse(d) - Date.parse(data[i][0])) / 86400000).sort((a, b) => a - b);
+    const sorted = errors.map(([e]) => e).sort((a, b) => a - b);
+    const spread = sorted[Math.max(0, Math.ceil(0.8 * sorted.length) - 1)] * Math.sqrt(Math.max(1, 30 / Math.max(1, gaps[Math.floor(gaps.length / 2)])));
+    low = round2(clampPercent(next - spread));
+    high = round2(clampPercent(next + spread));
+  }
+  const confidence: "low" | "medium" | "high" =
+    checks < 3 || mae === null || naiveMae === null || mae >= naiveMae
+      ? "low"
+      : checks >= 6 && mae <= 0.5 * naiveMae && high !== null && low !== null && high - low <= 2
+        ? "high"
+        : "medium";
+  const steps = data.slice(1).map(([, v], i) => v - data[i][1]);
   return {
     data,
     latest,
-    next,
-    day: new Date(Date.parse(latest[0]) + 30 * 86400000).toISOString().slice(0, 10),
-    mixed: changes[0] < 0 && changes.at(-1)! > 0,
+    next: round2(next),
+    day: new Date(Date.parse(latest[0]) + MONTH_MS).toISOString().slice(0, 10),
+    mixed: Math.min(...steps) < 0 && Math.max(...steps) > 0,
+    low,
+    high,
+    checks,
+    mae: mae === null ? null : round2(mae),
+    naiveMae: naiveMae === null ? null : round2(naiveMae),
+    confidence,
   };
 }
 export function important(text: string) {
