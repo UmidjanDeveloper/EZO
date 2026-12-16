@@ -114,7 +114,15 @@ test("a11y: the desktop settings window has no serious or critical axe violation
   };
   await page.addInitScript(
     ({ settings, strings, languages }) => {
+      type VoiceState = { mode: string; message: string; installed: boolean; owner: boolean };
+      let update: (state: VoiceState) => void;
       (window as unknown as Record<string, unknown>).ezoSettings = {
+        level: () => undefined,
+        state: (callback: typeof update) => { update = callback; },
+        local: (action: string) => {
+          const listening = action === "listen";
+          update({ mode: listening ? "listen" : "idle", message: listening ? "Tinglayapman" : "Tayyor", installed: true, owner: false });
+        },
         get: async () => ({ settings, hasToken: false, secureStorage: true, shortcuts: ["Control+Alt+Space"], platform: "win32", strings, languages }),
         save: async () => settings,
         setToken: async () => undefined,
@@ -134,6 +142,15 @@ test("a11y: the desktop settings window has no serious or critical axe violation
   await page.goto(`file://${SETTINGS}`);
   await expect(page.locator("#language")).toHaveValue("uz");
   await expect(page.locator("#folders")).toContainText("Documents");
+  await expect(page.locator("#vMessage")).toHaveText("Tayyor");
+  await page.check("#vExtra");
+  page.once("dialog", dialog => dialog.accept());
+  await page.click("#vStart");
+  await expect(page.locator("#vMessage")).toHaveText("Tinglayapman");
+  await expect(page.locator("#vExtra")).toBeDisabled();
+  await page.click("#vStop");
+  await expect(page.locator("#vExtra")).not.toBeChecked();
+  await expect(page.locator("#vStart")).toBeVisible();
   await scan(page);
 });
 
