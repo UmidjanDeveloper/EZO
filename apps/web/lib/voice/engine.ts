@@ -238,6 +238,12 @@ export function voiceVolume(): number {
 }
 let currentRequest: AbortController | null = null;
 let finishCurrent: (() => void) | null = null;
+let lastSpoken = "";
+
+/** What Hamroh is saying (or said last): its echo in the microphone is not the owner. */
+export function spokenText(): string {
+  return lastSpoken;
+}
 
 /** Stop whatever Hamroh is saying (server or browser voice). */
 export function stopVoice(): void {
@@ -260,6 +266,7 @@ export function stopVoice(): void {
  * fails) the browser voice. Resolves with the engine that spoke.
  */
 export async function speakReply(text: string, language: LanguageCode, status: VoiceStatus | null): Promise<EngineKind> {
+  lastSpoken = text;
   if (status && status.text_to_speech.length > 0) {
     const controller = new AbortController();
     currentRequest = controller;

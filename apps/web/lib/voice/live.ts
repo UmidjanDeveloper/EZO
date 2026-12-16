@@ -24,13 +24,18 @@ import { voiceVolume } from "./engine";
 import { startThinkingChime } from "./thinking-chime";
 import { watchSpeakerAudio } from "./speaker-audio";
 import { LiveQueue } from "./live-queue";
+import { interruptOf, type Interrupt } from "./interrupt";
+import { keywordWatchAllowed } from "./barge-in";
+import { watchSpeech } from "../speech";
 import {
   FOLLOW_UP_MS,
   LATE_RESULT_DELAY_MS,
   NOT_FOR_HAMROH,
   ORDER_CANCELLED,
   ORDER_PENDING,
+  CORRECTION_HINT,
   ROOM_HINT,
+  STOP_HINT,
   cancelsOrder,
   isAddressed,
   latePrompt,
@@ -196,6 +201,49 @@ export function startLiveConversation(options: {
     if (!focus) return;
     working = Math.max(0, working + delta);
     stream?.getAudioTracks().forEach((track) => { track.enabled = working === 0; });
+    watchKeywords(working > 0);
+  };
+  /** The owner called Hamroh while it works: they are heard again (the order still runs). */
+  const releaseMicrophone = () => {
+    working = 0;
+    stream?.getAudioTracks().forEach((track) => { track.enabled = true; });
+    watchKeywords(false);
+  };
+  /**
+   * While the microphone is held, the browser still listens for Hamroh's keywords
+   * ("Hamroh", "to'xta", "yo'q, unaqa demadim"), where the device allows two listeners.
+   */
+  let keywordWatch: (() => void) | null = null;
+  const watchKeywords = (on: boolean) => {
+    if (!on || ended) {
+      keywordWatch?.();
+      keywordWatch = null;
+      return;
+    }
+    if (keywordWatch || !keywordWatchAllowed()) return;
+    keywordWatch = watchSpeech(options.language ?? "uz", (text) => {
+      const kind = interruptOf(text, turnSaid);
+      if (kind) onKeyword(kind);
+    });
+  };
+  /** This turn's keyword, acted on once ("to'xta" may still become "yo'q, unaqa demadim"). */
+  let interrupted: Interrupt | null = null;
+  /** "Hamroh" / "to'xta" / "yo'q, unaqa demadim" while Hamroh speaks or works: stop and listen. */
+  const onKeyword = (kind: Interrupt) => {
+    if (ended || interrupted === kind || interrupted === "correct") return;
+    interrupted = kind;
+    if (kind !== "call") {
+      // A stop or a correction drops the order too; a call only wants Hamroh's ear.
+      orders.forEach((order) => order.abort());
+      orders.clear();
+      pendingLate = null;
+      clearTimeout(lateTimer);
+    }
+    releaseMicrophone();
+    followUntil = Math.max(followUntil, performance.now() + FOLLOW_UP_MS);
+    session?.interrupt?.();
+    if (kind === "correct") session?.contextualUpdate?.(CORRECTION_HINT);
+    else if (kind === "stop") session?.contextualUpdate?.(STOP_HINT);
   };
   const addressed = (): boolean => {
     if (decided !== null) return decided;
@@ -226,6 +274,7 @@ export function startLiveConversation(options: {
     pendingLate = null;
     orders.forEach((order) => order.abort());
     orders.clear();
+    watchKeywords(false);
     chimes.forEach((stop) => stop());
     chimes.clear();
     speakerAudio?.stop(); speakerAudio = null;
@@ -302,9 +351,14 @@ export function startLiveConversation(options: {
         shown = "";
         initialCommand = "";
         decided = null;
+        interrupted = null;
         events.onTurnStart?.();
       }
       if (text.trim() && !turnHeard && speakerAudio) { speakerEpoch++; speakerStatus = "uncertain"; }
+      // Hamroh's keywords while it speaks or works: stop the voice (and the order) and listen.
+      const busy = phase === "speaking" || phase === "thinking" || orders.size > 0 || Boolean(pendingLate);
+      const keyword = busy && text.trim() ? interruptOf(text, turnSaid) : null;
+      if (keyword && (keyword === "call" || isAddressed({ focus, heard: text, now: performance.now(), followUntil }))) onKeyword(keyword);
       // "To'xta" / "bekor qil": the owner drops the order that is still running (or waiting to be said).
       if ((orders.size || pendingLate) && cancelsOrder(text) && isAddressed({ focus, heard: text, now: performance.now(), followUntil })) {
         orders.forEach((order) => order.abort());

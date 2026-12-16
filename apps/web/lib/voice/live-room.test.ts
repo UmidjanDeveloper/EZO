@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { LiveEvents, ProviderContext } from "./live-core";
-import { NOT_FOR_HAMROH, ORDER_PENDING } from "./room";
+import { CORRECTION_HINT, NOT_FOR_HAMROH, ORDER_PENDING, STOP_HINT } from "./room";
 
-const provider = vi.hoisted(() => ({ context: null as ProviderContext | null, say: vi.fn(), stop: vi.fn(), hint: vi.fn() }));
+const provider = vi.hoisted(() => ({ context: null as ProviderContext | null, say: vi.fn(), stop: vi.fn(), hint: vi.fn(), interrupt: vi.fn() }));
 const server = vi.hoisted(() => ({
   realtimeTurn: vi.fn(async () => ({ conversation_id: "chat-1", saved: true, memories_saved: 0, pass_to_tool: false })),
   realtimeHangup: vi.fn(async () => undefined),
@@ -14,7 +14,7 @@ vi.mock("../api", () => ({ api: server }));
 vi.mock("./live-gemini", () => ({
   startGeminiLive: (context: ProviderContext) => {
     provider.context = context;
-    return { stop: provider.stop, say: provider.say, contextualUpdate: provider.hint };
+    return { stop: provider.stop, say: provider.say, contextualUpdate: provider.hint, interrupt: provider.interrupt };
   },
 }));
 vi.mock("./live-openai", () => ({ startOpenAILive: vi.fn() }));
@@ -69,6 +69,7 @@ beforeEach(() => {
   provider.context = null;
   provider.say.mockClear();
   provider.hint.mockClear();
+  provider.interrupt.mockClear();
   server.realtimeTool.mockReset();
   server.realtimeTurn.mockClear();
   track.enabled = true;
@@ -272,4 +273,89 @@ it("never opens the map for a legal question", async () => {
   expect(context.holdSpeech?.()).toBe(false);
   await context.tool("token-1","ezo",{request:"Konstitutsiyaning 5-moddasi"},new AbortController().signal);
   expect(open).not.toHaveBeenCalled();
+});
+
+describe("Hamroh's keywords while it speaks or works", () => {
+  it("'to'xta' over its voice stops it and tells the model to wait", async () => {
+    const { context } = await connected();
+    context.events.onHeard("Xatirchi haqida gapir");
+    context.events.onPhase("speaking");
+    context.events.onReply("Xatirchi tumani Jizzax viloyatida joylashgan bo'lib");
+    context.events.onHeard("to'xta");
+    expect(provider.interrupt).toHaveBeenCalledTimes(1);
+    expect(provider.hint).toHaveBeenCalledWith(STOP_HINT);
+  });
+
+  it("'yo'q, unaqa demadim' drops the running order and asks again", async () => {
+    const { context } = await connected();
+    const release = slowAnswer("Uyshun mahallasi: 12 ta muammo");
+    context.events.onHeard("Uyshun mahallasini ko'rsat");
+    const asked = context.tool("token-1", "ezo", { request: "Uyshun mahallasini ko'rsat" }, new AbortController().signal);
+    context.events.onPhase("thinking");
+    await vi.advanceTimersByTimeAsync(10);
+    context.events.onPhase("listening");
+    context.events.onHeard("yo'q");
+    context.events.onHeard("yo'q unaqa demadim");
+    expect(provider.interrupt).toHaveBeenCalledTimes(1);
+    expect(provider.hint).toHaveBeenCalledWith(CORRECTION_HINT);
+    await expect(asked).resolves.toMatch(/bekor/);
+    release();
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(provider.say).not.toHaveBeenCalled(); // the misunderstood answer is never said
+  });
+
+  it("its name while it works keeps the order and opens the microphone again", async () => {
+    const { context } = await connected(true);
+    const release = slowAnswer("Hisobot tayyor.");
+    context.events.onHeard("Hamroh, hisobot tayyorla");
+    const asked = context.tool("token-1", "ezo", { request: "Hamroh, hisobot tayyorla" }, new AbortController().signal);
+    await vi.advanceTimersByTimeAsync(10);
+    context.events.onPhase("thinking");
+    expect(track.enabled).toBe(false); // noisy room: the room is not heard while Hamroh works
+    context.events.onHeard("Hamroh");
+    expect(track.enabled).toBe(true);
+    expect(provider.interrupt).toHaveBeenCalledTimes(1);
+    expect(provider.hint).not.toHaveBeenCalledWith(STOP_HINT);
+    release();
+    await vi.advanceTimersByTimeAsync(10);
+    await expect(asked).resolves.toBe("Hisobot tayyor."); // the order was not dropped
+  });
+
+  it("hears the keyword through the browser while the noisy-room microphone is held", async () => {
+    const recognitions: Array<{ onresult: ((event: unknown) => void) | null; abort: () => void }> = [];
+    class FakeRecognition {
+      lang = ""; continuous = false; interimResults = false;
+      onresult: ((event: unknown) => void) | null = null;
+      onerror = null; onend = null;
+      start() { recognitions.push(this); }
+      stop() {}
+      abort = vi.fn();
+    }
+    vi.stubGlobal("window", { WebSocket: class {}, AudioWorkletNode: class {}, RTCPeerConnection: class {}, SpeechRecognition: FakeRecognition });
+    const { context } = await connected(true);
+    slowAnswer("Hisobot tayyor.");
+    context.events.onHeard("Hamroh, hisobot tayyorla");
+    const asked = context.tool("token-1", "ezo", { request: "Hamroh, hisobot tayyorla" }, new AbortController().signal);
+    await vi.advanceTimersByTimeAsync(10);
+    expect(track.enabled).toBe(false);
+    expect(recognitions).toHaveLength(1);
+    // Hamroh's own words in the microphone are not the owner.
+    context.events.onReply("Kutib turing, hisobot tayyorlanmoqda.");
+    recognitions[0]!.onresult?.({ resultIndex: 0, results: { length: 1, 0: { isFinal: false, length: 1, 0: { transcript: "kutib turing" } } } });
+    expect(provider.interrupt).not.toHaveBeenCalled();
+    recognitions[0]!.onresult?.({ resultIndex: 0, results: { length: 1, 0: { isFinal: false, length: 1, 0: { transcript: "to'xta" } } } });
+    expect(provider.interrupt).toHaveBeenCalledTimes(1);
+    expect(track.enabled).toBe(true);
+    expect(recognitions[0]!.abort).toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(10);
+    await expect(asked).resolves.toMatch(/bekor/);
+  });
+
+  it("does not treat a question or chatter as a keyword", async () => {
+    const { context } = await connected();
+    context.events.onHeard("Xatirchi haqida gapir");
+    context.events.onPhase("speaking");
+    context.events.onHeard("Hamroh, Xatirchida ishsizlik qancha?");
+    expect(provider.interrupt).not.toHaveBeenCalled();
+  });
 });

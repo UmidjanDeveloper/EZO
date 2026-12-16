@@ -8,7 +8,7 @@ import { LocalMeeting } from "../robot/LocalMeeting";
 import { councilText } from "../robot/council-text";
 import { api } from "@/lib/api";
 import { useI18n } from "@/lib/i18n/context";
-import { hasVoiceFor, speechRecognitionSupported, toSpeakableText } from "@/lib/speech";
+import { hasVoiceFor, speechRecognitionSupported, toSpeakableText, watchSpeech } from "@/lib/speech";
 import { useApiData } from "@/lib/use-api-data";
 import {
   listenWithBrowser,
@@ -17,6 +17,7 @@ import {
   SERVER_FAILED,
   serverRecordingSupported,
   speakReply,
+  spokenText as voiceSpokenText,
   stopVoice,
   storedVoiceVolume,
   unlockVoiceOutput,
@@ -38,7 +39,8 @@ import { CALLED_REPLY, type HandsFreeTrigger } from "@/lib/voice/handsfree";
 import { useHandsFree } from "@/lib/voice/use-hands-free";
 import { liveVoiceSupported, startLiveConversation, type LiveFailure, type LiveHandle, type LivePhase } from "@/lib/voice/live";
 import { loadElevenLabs } from "@/lib/voice/live-elevenlabs";
-import { bargeInAllowed, watchForBargeIn } from "@/lib/voice/barge-in";
+import { bargeInAllowed, keywordWatchAllowed, watchForBargeIn } from "@/lib/voice/barge-in";
+import { interruptOf } from "@/lib/voice/interrupt";
 import { publishMouthShape, publishVoiceLevel } from "@/lib/voice/level";
 import { currentSubtitle, subtitleAt } from "@/lib/voice/subtitle";
 import type { useChatSession } from "./useChatSession";
@@ -700,10 +702,32 @@ export function VoiceStage({
   }, [called, canLive, daily, privateMeeting, meeting, greeting, m.voice.greeting.line, startLive, uiLanguage, voiceStatus, voiceStatusError]);
 
   // Turn-by-turn mode: talking over Hamroh stops it and listens (where the device allows it).
+  // Its keywords ("Hamroh", "to'xta", "yo'q, unaqa demadim") also work while it is still
+  // working on the answer; in a busy room only they do, so other people's talk does not.
   useEffect(() => {
-    if (daily || privateMeeting || phase !== "speaking" || livePhase || ackRef.current || !engine || !bargeInAllowed()) return;
-    return watchForBargeIn(() => listenRef.current());
-  }, [daily, privateMeeting, engine, livePhase, phase]);
+    if (daily || privateMeeting || livePhase || ackRef.current || !engine || interp || !bargeInAllowed()) return;
+    if (phase !== "speaking" && phase !== "thinking") return;
+    const stops: Array<() => void> = [];
+    let done = false;
+    const interrupt = () => {
+      if (done) return;
+      done = true;
+      stops.forEach((stop) => stop());
+      stopStreaming(); // the answer being prepared is dropped too
+      listenRef.current();
+    };
+    // Phones beep on every recognition start: there the old loudness barge-in stays.
+    const keywords = speechRecognitionSupported() && keywordWatchAllowed();
+    if (phase === "speaking" && (!busyRoom || !keywords)) stops.push(watchForBargeIn(interrupt));
+    else if (keywords) {
+      const language = choice !== "auto" ? choice : (lastHeardRef.current ?? uiLanguage);
+      stops.push(watchSpeech(language, (text) => { if (interruptOf(text, voiceSpokenText())) interrupt(); }));
+    }
+    return () => {
+      done = true;
+      stops.forEach((stop) => stop());
+    };
+  }, [busyRoom, choice, daily, privateMeeting, engine, interp, livePhase, phase, stopStreaming, uiLanguage]);
 
   // Switching live conversation off in the settings ends a running one.
   useEffect(() => {
