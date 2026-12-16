@@ -286,6 +286,14 @@ export function startOpenAILive(context: ProviderContext): ProviderSession {
 
   return {
     stop,
+    interrupt() {
+      if (closed || channel.readyState !== "open") return;
+      turn += 1;
+      toolAbort?.abort();
+      if (responseActive) send({ type: "response.cancel" });
+      if (speaking) send({ type: "output_audio_buffer.clear" });
+      events.onPhase("listening");
+    },
     contextualUpdate: (text) => { if (!closed) send({ type: "conversation.item.create", item: { type: "message", role: "system", content: [{ type: "input_text", text }] } }); },
     say(text) {
       if (closed || channel.readyState !== "open") return;

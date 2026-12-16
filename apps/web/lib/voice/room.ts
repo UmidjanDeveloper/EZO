@@ -76,5 +76,14 @@ export const ROOM_HINT =
 export const ORDER_PENDING =
   "Buyruq hali bajarilmoqda. Natija tayyor bo'lganda Hamroh uni o'zi aytadi: hozir bu haqda gapirma va asbobni qayta chaqirma.";
 
+/** Hint for the model after the owner said "yo'q, unaqa demadim": it misunderstood. */
+export const CORRECTION_HINT =
+  "The owner says you misunderstood them. Stop the previous answer and drop its task. Do not repeat it; " +
+  "briefly ask, in their language, what they meant and listen.";
+
+/** Hint for the model after the owner said "to'xta" over it: stop and wait. */
+export const STOP_HINT =
+  "The owner told you to stop. Do not continue or repeat the previous answer. Wait for their next words.";
+
 /** Tool answer when the owner cancelled the order. */
 export const ORDER_CANCELLED = "Foydalanuvchi buyruqni bekor qildi. Bajarildi dema.";

@@ -121,6 +121,54 @@ export function listenOnce(language: LanguageCode, handlers: ListenHandlers): ()
   return () => recognition.stop();
 }
 
+/**
+ * Keep listening in the background (while Hamroh speaks or works) and pass every partial
+ * transcript to `onWords` until stopped. Recognition sessions end on their own after silence,
+ * so they are restarted; a lost microphone or a refused permission just ends the watch
+ * (the stop button still works). Returns a stop function.
+ */
+export function watchSpeech(language: LanguageCode, onWords: (text: string) => void): () => void {
+  const Recognition = recognitionConstructor();
+  if (!Recognition) return () => undefined;
+  let stopped = false;
+  let current: SpeechRecognitionLike | null = null;
+  let restarts = 0;
+  const begin = () => {
+    if (stopped || restarts++ > 60) return;
+    const recognition = new Recognition();
+    current = recognition;
+    recognition.lang = SPEECH_LOCALES[language];
+    recognition.continuous = true;
+    recognition.interimResults = true;
+    let fatal = false;
+    recognition.onresult = (event) => {
+      let text = "";
+      for (let i = event.resultIndex; i < event.results.length; i += 1) {
+        text += event.results[i]?.[0]?.transcript ?? "";
+      }
+      if (!stopped && text.trim()) onWords(text.trim());
+    };
+    recognition.onerror = (event) => {
+      fatal = ["not-allowed", "service-not-allowed", "audio-capture", "language-not-supported"].includes(event.error);
+    };
+    recognition.onend = () => {
+      if (current === recognition) current = null;
+      if (!stopped && !fatal) begin();
+    };
+    try {
+      recognition.start();
+    } catch {
+      current = null;
+    }
+  };
+  begin();
+  return () => {
+    stopped = true;
+    current?.abort();
+    current = null;
+  };
+}
+
 /** Turn Markdown into plain sentences that sound natural when read aloud. */
 export function toSpeakableText(markdown: string): string {
   return markdown

@@ -75,6 +75,8 @@ export interface ProviderContext {
 export interface ProviderSession {
   stop(): void;
   contextualUpdate?(text: string): void;
+  /** Stop Hamroh's current answer at once (the owner called it, said "to'xta" or corrected it) and listen. */
+  interrupt?(): void;
   /** Typed words from the user (interrupts Hamroh). */
   say?(text: string): void;
 }

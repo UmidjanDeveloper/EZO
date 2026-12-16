@@ -49,6 +49,14 @@ export function bargeInAllowed(): boolean {
   return !ios;
 }
 
+/**
+ * Listening for Hamroh's keywords in the background while the live microphone is open too.
+ * Phones may give the microphone to one listener only, so there it stays off.
+ */
+export function keywordWatchAllowed(): boolean {
+  return bargeInAllowed() && !/Android|Mobi/i.test(navigator.userAgent);
+}
+
 /** Watch the microphone; calls `onSpeech` once when the user talks over Hamroh. Returns a stop function. */
 export function watchForBargeIn(onSpeech: () => void): () => void {
   let stopped = false;
