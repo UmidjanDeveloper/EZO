@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { TwinOverview, TwinReason } from "@ezo/shared";
 import villages from "../../lib/geo/xatirchi-villages.json";
 import { MapModel } from "./CouncilOverlay";
-import { budgetMillions, forecast, scenarios, type Row } from "./atlas-model";
+import { budgetMillions, forecast, provenance, scenarios, type Row } from "./atlas-model";
 import { AtlasBlocks } from "./AtlasBlocks";
 import s from "./atlas.module.css";
 
@@ -96,6 +96,15 @@ function Trend({ rows }: { rows: Row[] }) {
       </h2>
       <p>
         {f.latest[0]} dan {f.day} gacha · Ishsizlik
+        {f.low !== null && f.high !== null && f.high > f.low && <> · 80% oraliq {fmt(f.low)}–{fmt(f.high)}%</>}
+      </p>
+      <p data-testid="atlas-forecast-check">
+        <b>Ishonch: {{ low: "past", medium: "o‘rta", high: "yuqori" }[f.confidence]}.</b>{" "}
+        {f.checks
+          ? <>Orqaga sinov: {f.checks} ta o‘tgan hisobotda o‘rtacha xato {fmt(f.mae ?? 0)} punkt (“o‘zgarmaydi” taxminida {fmt(f.naiveMae ?? 0)}).</>
+          : "Orqaga sinov uchun o‘tgan hisobotlar yetarli emas."}
+        {f.checks < 3 && " Ishonch oralig‘i uchun kamida 3 ta sinov kerak."}{" "}
+        Bu prognoz, rasmiy raqam emas.
       </p>
       <svg viewBox="0 0 500 130" className={s.chart} aria-label="Ishsizlik tarixi va 30 kunlik taxmin">
         <polyline points={points.slice(0, -1).join(" ")} stroke="#59e6ed" fill="none" strokeWidth="3" />
@@ -306,6 +315,18 @@ export function Atlas({
                 <p>
                   {area} · Ishsizlik {last?.[0]} · {values.length} / {villages.length} mahallada hisobot bor.
                   {newest && <> Eng so‘nggi sana {newest}. Shu sanadagi {recent.length} ta hisobot ichida eng yuqori ko‘rsatkich {recent[0].name}da — {fmt(recent[0].percent)}%.</>}
+                </p>
+                <p data-testid="atlas-provenance">
+                  <small>
+                    {provenance({
+                      demo,
+                      sources: twin?.indicators.find((i) => i.key === "unemployment")?.sources ?? [],
+                      newest,
+                      reported: recent.length,
+                      total: villages.length,
+                      generatedAt: twin?.generated_at,
+                    })}
+                  </small>
                 </p>
               </>
             )}

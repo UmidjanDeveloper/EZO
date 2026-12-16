@@ -1,5 +1,5 @@
 import { it, expect } from "vitest";
-import { atlasIntent, budgetMillions, forecast, scenarios } from "./atlas-model";
+import { atlasIntent, budgetMillions, forecast, provenance, scenarios } from "./atlas-model";
 it("keeps legislation out of simulation", () => {
   expect(atlasIntent("Qarori asosida bandlik ssenariysi")).toBeUndefined();
   expect(atlasIntent("5 milliard so‘mni bandlikka yo‘naltirsak")).toBe("decision");
@@ -68,3 +68,34 @@ it.each([
   "Xatirchi xaritasi bo‘yicha 60-sonli qarorni ko‘rsat",
   "Bank kartamni ko‘rsat",
 ])("does not hijack %s", (command) => expect(atlasIntent(command)).toBeUndefined());
+
+it("says where the map's figures and borders come from", () => {
+  const base = { demo: false, sources: ["Bandlik bo‘limi"], newest: "2026-12-14", reported: 69, total: 69, generatedAt: "2026-12-16T08:00:00Z" };
+  expect(provenance(base)).toBe(
+    "Manba: Bandlik bo‘limi. Chegaralar: hokimiyat bergan mahallalar xaritasi (sxema, aniq koordinata emas).",
+  );
+  // An old report and a partial one are said so; nothing is filled in.
+  const old = provenance({ ...base, newest: "2026-11-01", reported: 12 });
+  expect(old).toContain("diqqat: oxirgi hisobot 45 kun oldin (2026-11-01)");
+  expect(old).toContain("qamrov 12/69 — qolgan mahallalarda hisobot yo‘q");
+  expect(provenance({ ...base, sources: [] })).toContain("Manba: ko‘rsatilmagan");
+  // No report: no figures on the map. Sample figures never pass for real ones.
+  expect(provenance({ ...base, newest: undefined, reported: 0 })).toMatch(/^Hisobot yuklanmagan: xaritada raqam ko‘rsatilmaydi\./);
+  expect(provenance({ ...base, demo: true })).toMatch(/^Namuna raqamlar — haqiqiy hisobot emas\./);
+});
+
+const monthly = (values: number[]) =>
+  values.map((v, i) => [new Date(Date.UTC(2026, 0, 1) + i * 30 * 86400000).toISOString().slice(0, 10), v] as [string, number]);
+it("back-tests the forecast on the mahalla's own past, like the API", () => {
+  // The same series and numbers as apps/api/tests/unit/test_twin_forecast.py.
+  const steady = forecast(monthly([5, 5.5, 6, 6.5, 7, 7.5, 8, 8.5, 9]))!;
+  expect([steady.next, steady.day, steady.checks, steady.mae, steady.naiveMae]).toEqual([9.5, "2026-09-28", 6, 0, 0.5]);
+  expect([steady.low, steady.high, steady.confidence]).toEqual([9.5, 9.5, "high"]);
+  expect(forecast(monthly([5, 5.5, 6, 6.5, 7, 7.5]))!.confidence).toBe("medium");
+  const noisy = forecast(monthly([6, 7, 6, 7, 6, 7, 6]))!;
+  expect(noisy.mae! >= noisy.naiveMae!).toBe(true);
+  expect([noisy.confidence, noisy.mixed]).toEqual(["low", true]);
+  expect(noisy.low! < noisy.high!).toBe(true);
+  const short = forecast(monthly([5, 5.2, 5.1, 5.6]))!;
+  expect([short.checks, short.low, short.high, short.confidence]).toEqual([1, null, null, "low"]);
+});

@@ -80,6 +80,40 @@ def test_a_quoted_title_names_the_act(text: str) -> None:
     )
 
 
+@pytest.mark.parametrize(
+    ("text", "query"),
+    [
+        ("Статья 131 Трудового кодекса", "меҳнат кодекси"),
+        ("Что говорит статья 131 Трудового кодекса?", "меҳнат кодекси"),
+        ("Трудовой кодекс, статья 5", "меҳнат кодекси"),
+        ("Labour Code article 131", "меҳнат кодекси"),
+        ("labor code art. 5", "меҳнат кодекси"),
+        ("Семейный кодекс статья 10", "оила кодекси"),
+        ("Налогового кодекса статья 1", "солиқ кодекси"),
+        ("Уголовно-процессуальный кодекс", "жиноят-процессуал кодекси"),
+        ("Уголовный кодекс", "жиноят кодекси"),
+        ("Земельный кодекс", "ер кодекси"),
+        (
+            "Кодекс об административной ответственности, статья 47",
+            "маъмурий жавобгарлик тўғрисидаги кодекси",
+        ),
+        ("Code of Administrative Liability", "маъмурий жавобгарлик тўғрисидаги кодекси"),
+        # Uzbek names keep the user's own words (LEX.UZ's search reads Latin as Cyrillic).
+        ("Mehnat kodeksining 131-moddasi", "mehnat кодекси"),
+        ("Меҳнат кодексининг 131-моддаси", "меҳнат кодекси"),
+    ],
+)
+def test_russian_and_english_code_names_search_the_uzbek_title(text: str, query: str) -> None:
+    act = named_act(text)
+    assert act is not None and act.kind == "code"
+    assert act.queries()[0] == query
+
+
+def test_a_word_code_alone_is_not_an_act() -> None:
+    assert named_act("Promo code for the shop") is None
+    assert named_act("Write Python code for a calculator") is None
+
+
 def _hit(details: str) -> SearchHit:
     return SearchHit(source_doc_id="1", title="t", status="in_force", details=details)
 

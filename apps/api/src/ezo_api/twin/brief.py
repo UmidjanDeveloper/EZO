@@ -15,6 +15,7 @@ import re
 from datetime import date, timedelta
 from typing import Any
 
+from ezo_api.twin import forecast as projection
 from ezo_api.twin.command import AtlasCommand
 
 LABELS = {
@@ -442,19 +443,43 @@ def _forecast(result, indicators, series, overview, today) -> None:  # type: ign
     rows = (series.get(key) or {}).get(area or "", [])
     result["selected_area"] = area
     result["data"] = {"observations": len(rows)}
-    if len(rows) < 4:
+    found = projection.project(rows, percent=key in PERCENT)
+    if found is None:
         result["missing"].append(
-            "Prognoz uchun kamida 4 ta sanali hisobot kerak, "
+            f"Prognoz uchun kamida {projection.MIN_REPORTS} ta sanali hisobot "
+            f"({projection.MIN_SPAN_DAYS} kundan uzoq davrda) kerak, "
             f"{area or 'mahalla'} uchun {len(rows)} ta bor"
         )
         result["speech"] = "Prognoz qilib bo'lmaydi: " + result["missing"][0] + "."
         return
-    result["verified"] = True
+    # The reports are confirmed; the forecast made from them is not a fact.
+    result["verified"] = False
     _sources(result, indicators.get(key) or {})
-    result["speech"] = (
-        f"{area} uchun {len(rows)} ta hisobot asosida prognoz oynasini ochdim. "
-        "Natija taxmin, xatolik oralig'i bilan ko'rsatiladi."
-    )
+    result["data"] = {"forecast": found.as_dict()}
+    name = LABELS.get(key, key)
+    words = [
+        f"{area}: {name} {_value(key, found.latest)} ({found.latest_day}).",
+        f"{found.day} uchun taxmin — {_value(key, found.value)}",
+    ]
+    if found.low is not None and found.high is not None and found.high > found.low:
+        words[-1] += f", 80% oraliq {_fmt(found.low)}–{_fmt(found.high)}."
+    elif found.low is not None:
+        words[-1] += "; o'tgan hisobotlardagi sinovda xato bo'lmagan."
+    else:
+        words[-1] += "; ishonch oralig'ini hisoblash uchun tarix yetarli emas."
+    if found.checks:
+        words.append(
+            f"Orqaga sinov: {found.checks} ta o'tgan hisobotda o'rtacha xato "
+            f'{_fmt(found.mae or 0)} punkt ("o\'zgarmaydi" taxminida {_fmt(found.naive_mae or 0)}).'
+        )
+    level = {"low": "past", "medium": "o'rta", "high": "yuqori"}[found.confidence]
+    words.append(f"Ishonch: {level} — {found.reason}.")
+    if found.mixed:
+        words.append("Yo'nalish o'zgarib turgan.")
+    words.append("Bu prognoz, rasmiy raqam emas.")
+    result["speech"] = " ".join(words)
+    if found.confidence == "low":
+        result["missing"].append("Ishonchli prognoz uchun ko'proq sanali hisobot kerak")
 
 
 def _simulate(result: dict[str, Any], text: str) -> dict[str, Any]:

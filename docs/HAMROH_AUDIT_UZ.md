@@ -93,3 +93,24 @@ Real provayder: **BLOCKED** — sandboxdan Gemini Live, ElevenLabs va 987.uz ga 
 bo'lmaydi. 987.uz da tekshirish uchun quyidagilarni ayting: "Xatirchining bugungi holati
 qanday?", "Eng muammoli mahallalar qaysilar?", "Dehqonobodni ko'rsat", "Endi shu
 mahalladagi maktablarni ko'rsat", "Oldingi mahallaga qayt", "Xaritani yop".
+
+## 6. Kalit so'zlar: Hamroh gapirayotganda yoki ishlayotganda uni to'xtatish
+
+Hamroh gapirib yoki topshiriqni bajarib turganida egasining qisqa so'zlari uni darhol to'xtatadi va tinglashga o'tkazadi (`apps/web/lib/voice/interrupt.ts`):
+
+| Tur | Misollar | Nima bo'ladi |
+|---|---|---|
+| Chaqirish | "Hamroh", "Hamroh, eshit", "Ҳамроҳ", "Хамрох" | Ovoz to'xtaydi, tinglaydi. Topshiriq **davom etadi**, natijasi keyin aytiladi. Shovqinli xonada mikrofon qayta ochiladi |
+| To'xtatish | "to'xta", "bas", "jim bo'l", "yetadi", "kutib turing", "bekor qil", "стоп", "хватит", "stop", "wait" | Ovoz va bajarilayotgan topshiriq to'xtaydi; model davom ettirmaydi, keyingi gapni kutadi |
+| Tuzatish | "yo'q, unaqa demadim", "yo'q, unaqa emas", "men unday demadim", "noto'g'ri tushunding", "не так", "я не это сказал", "that's not what I said" | Ovoz va noto'g'ri tushunilgan topshiriq bekor bo'ladi; model nimani nazarda tutganingizni qisqa so'raydi |
+
+Qoidalar:
+- 8 so'zdan uzun gap kalit so'z emas, balki yangi savol hisoblanadi (uni provayderning o'z barge-in'i boshqaradi).
+- Hamrohning o'z ovozi mikrofonga qaytib kirsa (aytayotgan matnidagi ibora), bu e'tiborga olinmaydi.
+- "yo'q" yolg'iz o'zi Hamrohning savoliga javob bo'lishi mumkin, shuning uchun kalit so'z emas.
+
+Rejimlar:
+- **Jonli suhbat:** provayder (Gemini/OpenAI/ElevenLabs) eshitgan so'z tekshiriladi. Gemini va OpenAI ovozi darhol uziladi (`interrupt`). Shovqinli xona rejimida Hamroh ishlayotganda mikrofon yopiq turadi, shuning uchun brauzer fonda faqat kalit so'zlarni tinglaydi (kompyuterda; telefonda ikkinchi tinglovchi ochilmaydi).
+- **Navbatma-navbat rejim:** gapirish va o'ylash paytida kalit so'zlar ishlaydi. Shovqinli xonada faqat ular ishlaydi (boshqalarning gapi to'xtatmaydi), oddiy rejimda esa avvalgidek har qanday baland ovoz to'xtatadi. Telefonda (har startda signal chalinadi) eski ovoz-balandligi usuli qoladi.
+
+Testlar (mock): `interrupt.test.ts` 47 ta, `live-room.test.ts` 5 ta yangi, `speech.test.ts` 3 ta yangi, e2e `voice.spec.ts` "to'xta" testi. Haqiqiy provayderlar va mikrofon bilan sinov: **BLOCKED** (sandboxda mikrofon va production kalitlari yo'q).

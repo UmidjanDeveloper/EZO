@@ -1,8 +1,10 @@
 import { expect, test, type Page } from "@playwright/test";
+import { heardLines, recordHeard } from "./heard";
 
 // The spoken greeting on opening the stage has its own test (voice.spec.ts); here it would
 // add an extra utterance to every count.
 test.beforeEach(async ({ page }) => {
+  await recordHeard(page);
   await page.addInitScript(() => localStorage.setItem("ezo-voice-greeting", "off"));
   // The fake microphone here speaks; hands-free calling (its own spec) would hear it too.
   await page.addInitScript(() => localStorage.setItem("ezo-handsfree", "off"));
@@ -137,7 +139,7 @@ test("server voice: record, transcribe, answer, speak; tap to interrupt", async 
   const chatRequest = page.waitForRequest((request) => request.url().includes("/api/chat/stream"));
   await page.getByTestId("voice-toggle").click();
   await expect(page.getByTestId("voice-status")).toHaveText("Tinglayapman…");
-  await expect(page.getByTestId("voice-heard")).toContainText("Salom Hamroh, qalaysan?", { timeout: 15_000 });
+  await expect.poll(() => heardLines(page), { timeout: 15_000 }).toContain("Salom Hamroh, qalaysan?");
   // Listening → recognizing (the recording ended; the server is turning it into words: an
   // honest in-between state) → thinking, in that order, on the figure and the words.
   const seen = await sequence(page);
@@ -164,9 +166,11 @@ test("server voice: record, transcribe, answer, speak; tap to interrupt", async 
   await page.getByTestId("voice-settings").locator(":scope > summary").click();
   expect(await page.evaluate(() => localStorage.getItem("ezo-voice-volume"))).toBe("0.4");
 
-  // Barge-in: tap the robot while Hamroh speaks → it stops and listens.
+  // Barge-in: tap the robot while Hamroh speaks → it stops and listens. Listening lasts only
+  // as long as the fake microphone "speaks", so the recorded states are checked, not a poll.
+  const beforeTap = (await sequence(page)).length;
   await stage.getByRole("button", { name: "Gapiryapman… (bo‘lish uchun bosing)" }).click();
-  await expect(page.getByTestId("voice-status")).toHaveText("Tinglayapman…");
+  await expect.poll(async () => (await sequence(page)).slice(beforeTap)).toContain("status=Tinglayapman…");
   await expect(page.getByTestId("voice-status")).toHaveText("Gaplashish uchun robotga bosing", { timeout: 10_000 });
   expect(uploads).toBe(2);
   const browserSpoken = await page.evaluate(() => (window as unknown as { __ezoSpoken: string[] }).__ezoSpoken);
@@ -226,7 +230,7 @@ test("auto language: Hamroh hears Russian and answers with a Russian voice", asy
   const chatRequest = page.waitForRequest((request) => request.url().includes("/api/chat/stream"));
   await page.getByTestId("voice-toggle").click();
 
-  await expect(page.getByTestId("voice-heard")).toContainText("Привет, как дела?", { timeout: 10_000 });
+  await expect.poll(() => heardLines(page), { timeout: 10_000 }).toContain("Привет, как дела?");
   const sent = (await chatRequest).postDataJSON() as { language_hint?: string };
   expect(sent.language_hint).toBe("ru");
   await expect.poll(() => spokenLanguages).toEqual(["ru"]);
