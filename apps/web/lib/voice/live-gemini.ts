@@ -65,6 +65,7 @@ export function startGeminiLive(context: ProviderContext): ProviderSession {
   let heard = "";
   let reply = "";
   let replyDone = true;
+  let localReply = false;
   let sawModelAudio = false;
   /** The current answer is to words that were not for Hamroh (noisy-room mode): dropped. */
   let ignoring = false;
@@ -208,6 +209,7 @@ export function startGeminiLive(context: ProviderContext): ProviderSession {
     if (!replyDone) return;
     replyDone = false;
     reply = "";
+    localReply = false;
     sawModelAudio = false;
     hybrid?.begin();
     if (hybrid) events.onPhase("thinking");
@@ -226,7 +228,19 @@ export function startGeminiLive(context: ProviderContext): ProviderSession {
         break;
       case "said":
         newReplyIfDone();
-        if (ignoring) break;
+        if (ignoring || localReply) break;
+        // In hybrid mode only the text sent to ElevenLabs is audible. Speak the
+        // local action once, even if Gemini free-answers or paraphrases it.
+        if (hybrid && !reply) {
+          const line = context.presentationReply?.();
+          if (line) {
+            localReply = true;
+            reply = line;
+            events.onReply(line);
+            hybrid.append(line);
+            break;
+          }
+        }
         events.onReply((reply += event.text));
         hybrid?.append(event.text);
         break;

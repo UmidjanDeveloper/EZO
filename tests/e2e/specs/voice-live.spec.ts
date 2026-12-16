@@ -222,3 +222,51 @@ test("live voice falls back to the turn-by-turn voice when it cannot connect", a
   // ...and it carries on turn by turn: the browser recognizer is listening.
   await expect.poll(() => page.evaluate(() => (window as unknown as { __ezoRecognizing: number }).__ezoRecognizing)).toBeGreaterThan(0);
 });
+
+test("Gemini Live: spoken Atlas commands open the district map without research", async ({ page }) => {
+  await fakeMicrophone(page);
+  await page.route("**/api/voice/status", route => route.fulfill({ json: {
+    speech_to_text: [], text_to_speech: [], realtime: true, realtime_providers: ["gemini"],
+    realtime_max_minutes: 15, max_audio_mb: 10, stores_audio: false, browser_fallback: true,
+  }}));
+  await page.route("**/api/voice/realtime/gemini", route => route.fulfill({ json: {
+    ws_url: "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1alpha.GenerativeService.BidiGenerateContentConstrained?access_token=auth_tokens/test-token",
+    token: "signed.session", setup: { model: "models/test-live", tools: [] }, max_seconds: 900,
+  }}));
+  await page.route("**/api/voice/realtime/turn", route => route.fulfill({ json: { saved: true, pass_to_tool: false } }));
+  await page.route("**/api/twin", route => route.fulfill({ json: {
+    areas: ["Mustaqillik"], indicators: [], features: [], problems: [],
+    series: { unemployment: { Mustaqillik: [["2026-05-08", 5.2]] } },
+  }}));
+  let searches = 0;
+  await page.route("**/api/voice/realtime/tool", route => {
+    searches++;
+    return route.fulfill({ json: { ok: true, output: "Topilmadi", agent: "research" } });
+  });
+  let say!: (payload: unknown) => void;
+  const replies: string[] = [];
+  await page.routeWebSocket(/generativelanguage\.googleapis\.com/, socket => {
+    say = payload => socket.send(JSON.stringify(payload));
+    socket.onMessage(message => {
+      const data = JSON.parse(String(message));
+      if (data.setup) say({setupComplete: {}});
+      if (data.toolResponse) replies.push(String(message));
+    });
+  });
+  await page.goto("/");
+  await page.getByTestId("mode-voice").click();
+  await page.getByTestId("voice-toggle").click();
+  await expect(page.getByTestId("voice-live-badge")).toBeVisible();
+  await expect(page.getByTestId("voice-status")).toHaveText("Tinglayapman — bemalol gapiring");
+  for (const [i, text] of ["Xatirchining raqamli egizagini ko‘rsat", "Xatirchi tumanining bugungi holatini ko‘rsat"].entries()) {
+    say({serverContent: {inputTranscription: {text}}});
+    say({toolCall: {functionCalls: [{id: "atlas-"+i, name: "ezo", args: {request: "Search for a district digital twin"}}]}});
+    await expect.poll(() => replies[i]).toContain("69 ta mahalla");
+    say({serverContent:{outputTranscription:{text:"Xaritani ochdim."},turnComplete:true}});
+    await expect(page.getByLabel("Xatirchi 3D")).toBeVisible();
+    await expect(page.getByRole("combobox", {name:"Mahalla"})).toHaveValue("Mustaqillik");
+    await page.locator("aside[data-briefing=true]").getByRole("button",{name:"Yopish ×"}).click();
+    await expect(page.getByLabel("Xatirchi 3D")).toHaveCount(0);
+  }
+  expect(searches).toBe(0);
+});

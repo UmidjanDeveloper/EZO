@@ -29,6 +29,7 @@ import type { EzoAvatar } from "@ezo/avatar";
 import { FaceTracking } from "../robot/FaceTracking";
 import { EzoHumanoid } from "../robot/EzoHumanoid";
 import { meetingRoster } from "@/lib/voice/meeting-roster";
+import { atlasResponse } from "../robot/atlas-model";
 import { presentationFor, resolveStage, type View } from "../robot/presentation";
 import { moodOf, stageAgentFor, type StageAgent } from "../robot/stage";
 import { ClapRow, useClap } from "./ClapControls";
@@ -112,6 +113,7 @@ export function VoiceStage({
   const [phase, setPhase] = useState<VoicePhase>("idle");
   const [greetingLine, setGreetingLine] = useState<string | null>(null);
   const [requested,setRequested] = useState<View>();
+  const [atlasCommand, setAtlasCommand] = useState("");
   const [heard, setHeard] = useState("");
   const [notice, setNotice] = useState<string | null>(null);
   // Failures the owner must see (microphone refused, no voice, a live session that failed) stay on
@@ -221,8 +223,8 @@ export function VoiceStage({
   const presenting = (visible === "speaking" || pinned) && !interp && !transcript && !meeting;
   const hasLaw = citations?.some(source => /^https:\/\/(www\.)?lex\.uz\//i.test(source.url ?? "")) || sourceAnswer?.includes("```lexuz");
   const stage = resolveStage(requested, answeringAgent, caption, presenting && Boolean(hasLaw));
-  const autoView = !daily && !privateMeeting && !meeting && !interp && !transcript && stage.view !== "laws" ? stage.view : undefined;
-  const stageAgent = autoView || presenting ? stage.agent : answeringAgent;
+  const autoView = !atlasCommand && !daily && !privateMeeting && !meeting && !interp && !transcript && stage.view !== "laws" ? stage.view : undefined;
+  const stageAgent = atlasCommand ? "district" : autoView || presenting ? stage.agent : answeringAgent;
   // Like film subtitles: only the sentence being spoken, replaced by the next one. The live
   // voice's words arrive as they are spoken; a recorded reply is followed by its play time.
   const [played, setPlayed] = useState<{ text: string; ms: number }>({ text: "", ms: 0 });
@@ -309,8 +311,9 @@ export function VoiceStage({
         gotText = true;
         setPinned(false);
         setHeard(text);
+        setAtlasCommand("");
         if (!meeting) setDaily(false);
-        setRequested(meeting ? undefined : presentationFor(text));
+        setRequested(meeting || atlasResponse(text) ? undefined : presentationFor(text));
         if (meeting) {
           const line = info?.speaker ? info.speaker + ": " + text : text;
           setNotes(previous => previous ? previous + "\n" + line : line);
@@ -379,6 +382,19 @@ export function VoiceStage({
           await interpretTurn(text, heardLanguage, active, currentTurn);
           return;
         }
+        const local = atlasResponse(text);
+        if (local) {
+          setAtlasCommand(text);
+          setRequested(undefined);
+          setTranscript(false);
+          setDaily(false);
+          setPhase("speaking");
+          try { await speakReply(local, "uz", voiceStatus); }
+          catch { if (mountedRef.current && currentTurn === turnRef.current) setProblem(m.voice.failed); }
+          if (mountedRef.current && currentTurn === turnRef.current) listenRef.current();
+          return;
+        }
+        setAtlasCommand("");
         setPhase("thinking");
         const reply = await send(text, "voice", { speechSeconds, languageHint: heardLanguage });
         if (!mountedRef.current || currentTurn !== turnRef.current) return;
@@ -429,8 +445,9 @@ export function VoiceStage({
       setNotice(null); setProblem(null);
       setGreetingLine(null);
       setHeard(firstText ?? "");
+      setAtlasCommand("");
       setDaily(false);
-      setRequested(presentationFor(firstText??""));
+      setRequested(atlasResponse(firstText??"") ? undefined : presentationFor(firstText??""));
       setLiveReply("");
       setLiveAgent(undefined);
       setLiveSource(undefined);
@@ -460,10 +477,20 @@ export function VoiceStage({
           onHeard: (text) => {
             if (!isCurrent()) return;
             setHeard(text);
-            if(text.trim()) setRequested(presentationFor(text));
+            if(text.trim()) setRequested(atlasResponse(text) ? undefined : presentationFor(text));
+          },
+          onAtlas: (command) => {
+            if (!isCurrent()) return;
+            setAtlasCommand(command);
+            setRequested(undefined);
+            setTranscript(false);
+            setDaily(false);
+            setLiveAgent("district");
+            setLiveSource(undefined);
           },
           onTurnStart: () => {
             if (!isCurrent()) return;
+            setAtlasCommand("");
             setLiveReply("");
             setPinned(false);
             setLiveAgent(undefined);
@@ -478,6 +505,7 @@ export function VoiceStage({
           onReply: (text) => isCurrent() && setLiveReply(text),
           onIgnored: () => {
             if (!isCurrent()) return;
+            setAtlasCommand("");
             // Words from the room never switch the presentation either.
             setRequested(undefined);
             setRoomHint(ROOM_TEXT[uiLanguage].ignored);
@@ -882,7 +910,7 @@ export function VoiceStage({
         onPointerMove={(event) => { if (performance.now() < faceUntil.current) return; const r = event.currentTarget.getBoundingClientRect(); avatar?.setGaze({ yaw: (event.clientX-r.left)/r.width*2-1, pitch: (1-(event.clientY-r.top)/r.height*2)*0.6 }); }}
         onPointerLeave={() => { if (performance.now() >= faceUntil.current) avatar?.setGaze(null); }}>
         {autoView && <button type="button" className="absolute left-4 top-24 z-40 rounded-xl bg-slate-900 px-3 py-2 text-xs" onClick={()=>setRequested(undefined)}>{council.stage.close} ×</button>}
-        <EzoHumanoid atlasQuery={!privateMeeting&&!daily&&!meeting&&!interp&&!transcript&&!(presenting&&hasLaw)&&stage.view!=="laws"?heard:undefined} recent={requested === "laws" && /(?:oxirgi|so[‘’ʻʼ`']?nggi|yangi|сўнгги|охирги|последн|latest|recent)/iu.test(heard)} view={autoView ?? (stageAgent === "legal_research" ? "laws" : undefined)} state={visible} framing="bust" showAgents activeAgent={daily ? "chancery" : stageAgent}
+        <EzoHumanoid onAtlasClose={()=>setAtlasCommand("")} atlasQuery={!privateMeeting&&!daily&&!meeting&&!interp&&!transcript&&(atlasCommand||stage.view!=="laws")?atlasCommand:undefined} recent={requested === "laws" && /(?:oxirgi|so[‘’ʻʼ`']?nggi|yangi|сўнгги|охирги|последн|latest|recent)/iu.test(heard)} view={autoView ?? (stageAgent === "legal_research" ? "laws" : undefined)} state={visible} framing="bust" showAgents activeAgent={daily ? "chancery" : stageAgent}
           daily={daily || autoView ? async line=>{
             if(phase!=="idle") return;
             const turn=++turnRef.current;

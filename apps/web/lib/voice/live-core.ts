@@ -20,6 +20,7 @@ export interface LiveEvents {
   /** What the user said in the current turn (grows while they speak). */
   onHeard(text: string): void;
   onTurnStart?(): void;
+  onAtlas?(command: string): void;
   /** What Hamroh is saying in the current reply (grows while it speaks). */
   onReply(text: string): void;
   /** The agent that answered through Hamroh's tool (and whether a Telegram message was prepared). */
@@ -46,6 +47,7 @@ export interface ProviderContext {
    * (and again when the transcript arrives); `false` means drop that answer.
    */
   addressed(): boolean;
+  presentationReply?(): string | undefined;
   /** Said first instead of a greeting (e.g. what followed "Hamroh" in a wake phrase). */
   firstText: string | null;
   /** Runs the `ezo` tool on the server; resolves with the text for the model. */

@@ -135,8 +135,8 @@ export function Atlas({
   close: () => void;
 }) {
   const [tab, show] = useState<Tab>(initial);
-  const [area, choose] = useState(
-    villages.find((v) => query.toLowerCase().includes(v.name.toLowerCase()))?.name ?? "Dehqonobod",
+  const [selected, choose] = useState(
+    villages.find((v) => query.toLowerCase().includes(v.name.toLowerCase()))?.name ?? (demo ? "Dehqonobod" : ""),
   );
   const [twin, load] = useState<TwinOverview>();
   const [error, fail] = useState(false);
@@ -163,6 +163,9 @@ export function Atlas({
   const values = Object.entries(series).flatMap(([name, rows]) =>
     rows.length ? [{ name, percent: rows[rows.length - 1][1] }] : [],
   );
+  const newest = values.map(({name})=>series[name].at(-1)![0]).sort().at(-1);
+  const recent = values.filter(({name})=>series[name].at(-1)![0]===newest).sort((a,b)=>b.percent-a.percent);
+  const area = selected || recent[0]?.name || villages[0].name;
   const last = series[area]?.at(-1);
   const order = values
     .sort((a, b) => b.percent - a.percent)
@@ -171,9 +174,9 @@ export function Atlas({
   useEffect(() => {
     if (!tour || !order) return;
     const names = order.split("|");
-    const timer = setInterval(() => choose((a) => names[(names.indexOf(a) + 1) % names.length]), 4500);
+    const timer = setInterval(() => choose((a) => names[(names.indexOf(a || area) + 1) % names.length]), 4500);
     return () => clearInterval(timer);
-  }, [order, tour]);
+  }, [order, tour, area]);
   return (
     <aside
       className={s.atlas}
@@ -259,8 +262,8 @@ export function Atlas({
                   <b>{last ? fmt(last[1]) + "%" : "Hisobot yo‘q"}</b>
                 </div>
                 <p>
-                  {area} · Ishsizlik {last?.[0]} · {values.length} mahalla bo‘yicha so‘nggi qiymatlar. Sanalar
-                  farq qilishi mumkin.
+                  {area} · Ishsizlik {last?.[0]} · {values.length} / {villages.length} mahallada hisobot bor.
+                  {newest && <> Eng so‘nggi sana {newest}. Shu sanadagi {recent.length} ta hisobot ichida eng yuqori ko‘rsatkich {recent[0].name}da — {fmt(recent[0].percent)}%.</>}
                 </p>
               </>
             )}

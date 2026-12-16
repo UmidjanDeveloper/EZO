@@ -51,3 +51,20 @@ it("keeps the attributed Yangirabot extract readable", () => {
   expect(shapes.filter((f) => !f.road)).toHaveLength(34);
   expect(shapes.some((f) => f.name === "Zarafshon trakti")).toBe(true);
 });
+
+it.each([
+  "Hamroh, Xatirchining raqamli egizagini ko‘rsat",
+  "Xatirchi tumanining bugungi holatini ko‘rsat",
+  "Xatirchining bugungi holati qanday?",
+  "3D kartani och",
+  "Hamroh, xaritani chiqar",
+  "Хатирчи туманининг рақамли эгизагини кўрсат",
+  "Xatirchi xaritasi",
+])("opens Atlas for %s", (command) => expect(atlasIntent(command)).toBe("map"));
+it.each([
+  "Raqamli egizak nima?",
+  "Xatirchi tumani ob-havosini ko‘rsat",
+  "Xatirchi xaritasini Telegramga yubor",
+  "Xatirchi xaritasi bo‘yicha 60-sonli qarorni ko‘rsat",
+  "Bank kartamni ko‘rsat",
+])("does not hijack %s", (command) => expect(atlasIntent(command)).toBeUndefined());

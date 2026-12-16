@@ -1,6 +1,22 @@
+import { presentationFor } from "./presentation";
+
 export function atlasIntent(text: string) {
-  const q = text.toLowerCase().replace(/[‘’ʻʼ`']/g, "");
-  if (/lex\.?uz|qarori|modda|farmon|qonun|kodeks|bandi|закон|статья/.test(q)) return;
+  const q = text
+    .toLowerCase()
+    .replace(/[‘’ʻʼ`']/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  // Keep legal evidence, external research and actions out of the local viewer.
+  if (
+    presentationFor(text) === "laws" ||
+    /telegram|yubor|jonat|vazifa|topshiriq|internet|rasmiy manba|yangilik|ob[- ]?havo|ochma|korsatma|bank kart|plastik kart|погод|weather/.test(
+      q,
+    )
+  )
+    return;
+  const place = /[xh]at[iı]rch[iy]|khatirchi|хатирчи|янгиработ|yangirabot|tuman|mahalla/.test(q);
+  const display =
+    /korsat|korsin|chiqar|ochib|(?:^| )och(?:$|[.!?, ])|otkaz|namoyish|покаж|кўрсат|чиқар|show|open/.test(q);
   if (
     /ssenariy|simulyat|сценари|scenario|(?:bandlik|ish orin).*(?:ajrat|sarfl|yonaltir)|(?:ajrat|sarfl|yonaltir).*bandlik/.test(
       q,
@@ -9,7 +25,46 @@ export function atlasIntent(text: string) {
     return "decision";
   if (/prognoz|bashorat|forecast|прогноз/.test(q) && /ishsizlik|безработиц|unemployment/.test(q))
     return "trend";
-  if (/atlas|raqamli egizak|digital twin|цифровой двойник/.test(q)) return "map";
+  if (!display && /nima|qachon|yaratilganmi|bormi|degani|what is|что такое/.test(q)) return;
+  if (
+    /(?:kocha|bino|улиц|здани|куча|кўча|buildings?|streets?)/.test(q) &&
+    (display || /3\s*[dд]/.test(q)) &&
+    (place || /3\s*[dд]|atlas/.test(q))
+  )
+    return "blocks";
+  const twin = /raqamli\s*eg[iy]za[kg]|рақамли\s*эгиза[кг]|digital twin|цифрово[йг] двойник/.test(q);
+  const atlas = /(?:^|\s)(?:atlas|атлас)(?:ni|ни|ga|га)?(?:$|[ .!?,])/.test(q);
+  const map =
+    /(?:^|\s)(?:[xh]arita|харита|карта|karta|map\b)|(?:3|uch|три)\s*[- ]?[dд]\s*(?:karta|xarita|model|карта|харита)/.test(
+      q,
+    );
+  const localStatus =
+    place &&
+    /(?:bugungi|hozirgi|umumiy|бугунги|ҳозирги)\s+(?:holat|ahvol|ҳолат|аҳвол)|tumani(?:ning)? (?:holat|ahvol)|tuman holat/.test(
+      q,
+    );
+  if (
+    twin ||
+    atlas ||
+    localStatus ||
+    (map &&
+      (place ||
+        /3\s*[dд]|uch d/.test(q) ||
+        (/^(?:hamroh[ ,]+)?(?:xarita|harita|karta)(?:ni)?\s/.test(q) && display)))
+  )
+    return "map";
+}
+
+export function atlasResponse(text: string) {
+  const tab = atlasIntent(text);
+  if (tab === "map")
+    return "Xatirchining 69 ta mahallasi xaritada. Mahallani tanlasangiz, oxirgi ishsizlik hisoboti va sanasini ko‘rasiz. Sanasi eski hisobot bugungi holatni tasdiqlamaydi.";
+  if (tab === "blocks")
+    return "Yangirabot markazidagi 34 ta bino konturi va yo‘llarni ko‘rsatyapman. Qamrov qisman, balandliklar shartli.";
+  if (tab === "trend")
+    return "Ishsizlik prognozi oynasini ochdim. Hisoblash uchun kamida 30 kunlik davrdagi to‘rtta hisobot kerak.";
+  if (tab === "decision")
+    return "Bandlik bo‘yicha uchta shartli ssenariyni ochdim. Budjet, xarajat va zaxirani o‘zgartirib natijalarni solishtiring.";
 }
 export function budgetMillions(text: string) {
   const m = text

@@ -17,6 +17,7 @@
  * narsa kerak emas", "xayr"): Hamroh says goodbye, then the microphone goes off.
  */
 
+import { atlasResponse } from "../../components/robot/atlas-model";
 import { closesConversation, GOODBYE_GRACE_MS, isFarewell } from "./farewell";
 import { voiceVolume } from "./engine";
 import { startThinkingChime } from "./thinking-chime";
@@ -244,6 +245,23 @@ export function startLiveConversation(options: {
     options.onConversation?.(id);
   };
 
+  // The presentation outlives interim transcript clears and the provider's answer.
+  let shown = "";
+  let initialCommand = options.firstText?.trim() ?? "";
+  const showAtlas = (command: string) => {
+    if (shown !== command && events.onAtlas && atlasResponse(command)) {
+      shown = command;
+      events.onAtlas(command);
+    }
+  };
+
+  const presentationReply = () => {
+    const command = turnHeard || initialCommand;
+    if (!command || !events.onAtlas || !atlasResponse(command) || !addressed()) return;
+    if (speakerAudio && shown !== command && !(verifiedEpoch === speakerEpoch && verifiedStatus === "recognized")) return;
+    showAtlas(command);
+    return atlasResponse(command);
+  };
   const tracked: LiveEvents = {
     ...events,
     onPhase(next) {
@@ -275,6 +293,8 @@ export function startLiveConversation(options: {
       }
       if (text.trim() && !turnHeard) {
         question++;
+        shown = "";
+        initialCommand = "";
         decided = null;
         events.onTurnStart?.();
       }
@@ -295,6 +315,7 @@ export function startLiveConversation(options: {
         events.onReply(""); // an answer to the room is not shown
         return;
       }
+      if (text && !shown) presentationReply();
       turnSaid = text;
       events.onReply(text);
     },
@@ -310,7 +331,9 @@ export function startLiveConversation(options: {
       decided = null;
       return;
     }
+    if (!ended && !shown && turnHeard) presentationReply();
     decided = null;
+    initialCommand = "";
     const heard = turnHeard.trim();
     const said = turnSaid.trim();
     const usedTool = turnUsedTool;
@@ -439,6 +462,14 @@ export function startLiveConversation(options: {
   ) => {
     const ownerQuestion = question;
     const request = keep ?? signal;
+    const heard = turnHeard || initialCommand;
+    const argument = typeof args.request === "string" ? args.request.trim() : "";
+    // Prefer the unmodified utterance. A tool call can arrive before the transcript,
+    // or expand "open my map" into an unrelated internet search.
+    const local = mark && name === PASS_ON_TOOL && events.onAtlas
+      ? (atlasResponse(heard) ? heard : !heard ? argument : "")
+      : "";
+    const line = atlasResponse(local);
     // "Ting-ting" while Hamroh works, so the wait does not sound like a dropped call.
     const stopChime = startThinkingChime(audio, voiceVolume);
     chimes.add(stopChime);
@@ -450,6 +481,13 @@ export function startLiveConversation(options: {
     return queueWork.run(async () => {
       const identity = await identify();
       if (identity !== null && identity !== "recognized") return "Ovoz hali tanilmadi. Shaxsiy xotira va amallarni ishlatma. Yana bir necha soniya tabiiy gapirishini so‘ra.";
+      if (line) {
+        if (ended || signal.aborted || request.aborted || ownerQuestion !== question) return ORDER_CANCELLED;
+        showAtlas(local);
+        if (!turnHeard) turnHeard = local;
+        // No server chat request ran. Let realtimeTurn save this exchange once.
+        return line;
+      }
       try {
         const result = await api.realtimeTool(
           { token: sessionToken, name, arguments: args, conversation_id: conversationId, language: options.language },
@@ -491,6 +529,7 @@ export function startLiveConversation(options: {
       events: tracked,
       focus,
       addressed,
+      presentationReply,
       firstText: options.firstText ?? null,
       tool,
       conversationId: () => conversationId,
