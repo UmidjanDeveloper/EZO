@@ -99,6 +99,7 @@ from ezo_api.schedule.requests import wants_schedule
 from ezo_api.skills.service import find_skill
 from ezo_api.tools.base import ToolContext
 from ezo_api.translation.requests import wants_translation
+from ezo_api.twin.command import atlas_command
 from ezo_api.visual.kinds import wants_edit as wants_visual_edit
 from ezo_api.weather import default_place, places_in, wants_weather
 from ezo_api.writing.catalog import wants_writing
@@ -574,6 +575,17 @@ class EzoCore:
             elif turn.forced_agent is None and not turn.attachments and wants_schedule(turn.text):
                 # "Har dushanba soat 9 da haftalik hisobot tayyorla": a recurring job (Jadval).
                 intent = IntentResult(Intent.SCHEDULE, 1.0, ("recurring",), intent.scores)
+            elif (
+                turn.forced_agent is None
+                and not turn.attachments
+                and intent.intent
+                in (Intent.GENERAL, Intent.RESEARCH, Intent.DISTRICT, Intent.BUSINESS)
+                and (atlas := atlas_command(turn.text)) is not None
+            ):
+                # "Xatirchining raqamli egizagini ko'rsat", "Xatirchining bugungi holati
+                # qanday?", "Eng muammoli mahallalar", "Xaritani yop": Hamroh's own map and
+                # dated figures (the twin), never a web search about the district.
+                intent = IntentResult(Intent.DISTRICT, 1.0, ("atlas", atlas.kind), intent.scores)
             elif (
                 turn.forced_agent is None
                 and not turn.attachments
@@ -1401,6 +1413,7 @@ class EzoCore:
                 ),
                 **({"district_notices": gathered.notices} if gathered.notices else {}),
                 **({"dispatches": gathered.dispatches} if gathered.dispatches else {}),
+                **({"presentation": gathered.presentation} if gathered.presentation else {}),
             },
         )
         session.add(message)

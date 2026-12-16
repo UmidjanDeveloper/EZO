@@ -119,3 +119,18 @@ it("reads the Atlas action just once instead of a conflicting model answer",asyn
  expect(server.realtimeSpeak).toHaveBeenCalledWith("signed-session","Xatirchi xaritasini ochdim.","uz",expect.any(AbortSignal));
  session.stop();
 });
+it("drops the model's own words about the district's figures until Hamroh answers",async()=>{
+ const {ctx}=context();
+ let hold=true;
+ ctx.holdSpeech=()=>hold;
+ const session=startGeminiLive(ctx);
+ await flush(); emit({setupComplete:{}});
+ emit({serverContent:{outputTranscription:{text:"Rasmiy manbalarda topilmadi."}}});
+ await flush();
+ hold=false;
+ emit({serverContent:{outputTranscription:{text:"5 ta mahallada hisobot bor."},turnComplete:true}});
+ await flush();await flush();
+ expect(server.realtimeSpeak).toHaveBeenCalledOnce();
+ expect(server.realtimeSpeak).toHaveBeenCalledWith("signed-session","5 ta mahallada hisobot bor.","uz",expect.any(AbortSignal));
+ session.stop();
+});

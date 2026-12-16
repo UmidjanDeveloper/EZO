@@ -18,6 +18,11 @@ import type { Mood } from "./stage";
 
 interface EzoHumanoidProps {
   atlasQuery?: string;
+  /** The mahalla, object layer and indicator a command asked for (from the conversation). */
+  atlasArea?: string;
+  atlasLayer?: string;
+  atlasFocus?: string;
+  onAtlasArea?: (area: string) => void;
   onAtlasClose?: () => void;
   state: EzoState;
   /** "bust": head and shoulders on the voice stage; "head": a compact face. */
@@ -54,7 +59,7 @@ interface EzoHumanoidProps {
  * (on the voice stage) the six agents' brains above its head, lit when that agent answers. The
  * voice controller drives it in chat and live talk.
  */
-export function EzoHumanoid({ atlasQuery, onAtlasClose, recent, view, daily, state, framing = "bust", showAgents = false, councilMode = false, reply = "", spoken, sourceAnswer, citations, activeAgent, mood, className, label, frame = false, followPointer = false, onPointerGaze, onAvatar }: EzoHumanoidProps) {
+export function EzoHumanoid({ atlasQuery, atlasArea, atlasLayer, atlasFocus, onAtlasArea, onAtlasClose, recent, view, daily, state, framing = "bust", showAgents = false, councilMode = false, reply = "", spoken, sourceAnswer, citations, activeAgent, mood, className, label, frame = false, followPointer = false, onPointerGaze, onAvatar }: EzoHumanoidProps) {
   const { m, language } = useI18n();
   const agentIndex = STAGE_AGENTS.findIndex(agent => agent.id === activeAgent);
   const agentRef = useRef(agentIndex);
@@ -266,7 +271,7 @@ export function EzoHumanoid({ atlasQuery, onAtlasClose, recent, view, daily, sta
       {/* Controls and evidence panels sit beside the image, not inside it: an image's children are presentational. */}
       {/* The 3D stage's brains: a decorative layer of its own over the picture. */}
       {councilMode && showAgents && <canvas ref={brainRef} className="pointer-events-none absolute inset-0 h-full w-full" aria-hidden="true" />}
-      {atlas&&<Atlas key={atlasQuery} initial={intent} query={atlasQuery} close={()=>{setManual(undefined);dismiss(atlasQuery);onAtlasClose?.()}}/>}
+      {atlas&&<Atlas key={atlasQuery} initial={intent} query={atlasQuery} area={atlasArea} layer={atlasLayer} focus={atlasFocus} onArea={onAtlasArea} close={()=>{setManual(undefined);dismiss(atlasQuery);onAtlasClose?.()}}/>}
       {rig&&!atlas&&!daily&&atlasQuery!==undefined&&<button type="button" className="absolute left-32 top-24 z-20 rounded-xl border border-white/20 bg-slate-950/85 px-3 py-2 text-xs text-white" onClick={()=>{setFull(false);setManual(atlasQuery)}}>Atlas</button>}
       {rig&&councilMode&&!atlas&&!full&&!daily&&atlasQuery!==undefined&&<StudioSky/>}
       {rig && !atlas && !daily && <button type="button" aria-pressed={full} className="absolute left-4 top-24 z-20 rounded-xl border border-white/20 bg-slate-950/85 px-3 py-2 text-xs text-white" onClick={() => setFull(value => !value)}>

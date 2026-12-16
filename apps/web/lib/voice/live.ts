@@ -18,6 +18,7 @@
  */
 
 import { atlasResponse } from "../../components/robot/atlas-model";
+import { atlasCommand } from "../intent/command";
 import { closesConversation, GOODBYE_GRACE_MS, isFarewell } from "./farewell";
 import { voiceVolume } from "./engine";
 import { startThinkingChime } from "./thinking-chime";
@@ -249,19 +250,24 @@ export function startLiveConversation(options: {
   let shown = "";
   let initialCommand = options.firstText?.trim() ?? "";
   const showAtlas = (command: string) => {
-    if (shown !== command && events.onAtlas && atlasResponse(command)) {
+    if (shown !== command && events.onAtlas && atlasCommand(command)) {
       shown = command;
       events.onAtlas(command);
     }
   };
+  /** A question about the district's own figures: answered only by Hamroh's tool. */
+  const dataCommand = (text: string) => Boolean(text && atlasCommand(text) && !atlasResponse(text));
 
   const presentationReply = () => {
     const command = turnHeard || initialCommand;
-    if (!command || !events.onAtlas || !atlasResponse(command) || !addressed()) return;
+    if (!command || !events.onAtlas || !atlasCommand(command) || !addressed()) return;
     if (speakerAudio && shown !== command && !(verifiedEpoch === speakerEpoch && verifiedStatus === "recognized")) return;
     showAtlas(command);
     return atlasResponse(command);
   };
+  // The model's words about the district's figures wait for Hamroh's answer: before it they
+  // are a guess or a web search ("rasmiy manbalarda topilmadi"), so they are not spoken.
+  const holdSpeech = () => !turnUsedTool && dataCommand(turnHeard || initialCommand) && addressed();
   const tracked: LiveEvents = {
     ...events,
     onPhase(next) {
@@ -350,6 +356,12 @@ export function startLiveConversation(options: {
     }
     if (!heard || !token) return; // Hamroh spoke first (greeting) or nothing was heard
     const sessionToken = token;
+    if (!ended && !usedTool && dataCommand(heard)) {
+      // The model did not ask Hamroh: the figures come from Hamroh now (its tool keeps the turn).
+      speakerAudio?.clear();
+      passOn(sessionToken, heard);
+      return;
+    }
     const verification = identify();
     speakerAudio?.clear();
     void queueWork.run(async () => {
@@ -470,6 +482,13 @@ export function startLiveConversation(options: {
       ? (atlasResponse(heard) ? heard : !heard ? argument : "")
       : "";
     const line = atlasResponse(local);
+    // The district's figures: Hamroh gets the user's own words, not the model's rewrite
+    // ("Search for a district digital twin"), and the map opens while it works.
+    const figures = name === PASS_ON_TOOL && !line ? (dataCommand(heard) ? heard : !heard && dataCommand(argument) ? argument : "") : "";
+    if (figures) {
+      args = { ...args, request: figures };
+      showAtlas(figures);
+    }
     // "Ting-ting" while Hamroh works, so the wait does not sound like a dropped call.
     const stopChime = startThinkingChime(audio, voiceVolume);
     chimes.add(stopChime);
@@ -496,6 +515,7 @@ export function startLiveConversation(options: {
         if (result.ok && mark && !signal.aborted && ownerQuestion === question) turnUsedTool = true;
         if (result.ok && !request.aborted && !signal.aborted && ownerQuestion === question) {
           events.onAgent?.(result.agent ?? null, Boolean(result.dispatched), result.output, result.citations ?? []);
+          if (result.presentation) events.onPresentation?.(result.presentation);
         }
         follow(result.conversation_id);
         return result.output;
@@ -530,6 +550,7 @@ export function startLiveConversation(options: {
       focus,
       addressed,
       presentationReply,
+      holdSpeech,
       firstText: options.firstText ?? null,
       tool,
       conversationId: () => conversationId,

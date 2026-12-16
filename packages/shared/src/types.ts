@@ -84,6 +84,8 @@ export interface MessageMetadata {
   district_notices?: DistrictNotice[];
   /** Telegram tasks / meeting notices drafted, sent or summarised in this turn. */
   dispatches?: Dispatch[];
+  /** An Atlas command's structured result (see HamrohPresentation). */
+  presentation?: HamrohPresentation;
   /** Uploaded documents attached to a user message (ids, and their names). */
   attachments?: string[];
   attachment_names?: string[];
@@ -564,6 +566,30 @@ export interface RealtimeToolResult {
   /** A Telegram message was prepared in this answer. */
   dispatched?: boolean;
   citations?: SourceCitation[];
+  /** Hamroh's structured result (an Atlas command), the same one the screen uses. */
+  presentation?: HamrohPresentation | null;
+}
+
+/**
+ * Hamroh's structured answer to an Atlas command, built from the twin's dated rows. The
+ * 3D screen (view, mahalla, indicator, layer) and the voice (`speech`) use the same one.
+ */
+export interface HamrohPresentation {
+  intent: string;
+  agent: string;
+  visualization: "atlas_map" | "atlas_blocks" | "atlas_trend" | "atlas_decision" | "atlas_compare" | "none";
+  action: "show" | "close" | "back" | "simulate";
+  selected_area: string | null;
+  indicator: string | null;
+  layer: string | null;
+  data: Record<string, unknown>;
+  sources: string[];
+  /** True only when the numbers come from imported, dated rows. */
+  verified: boolean;
+  /** What the data does not have, said aloud instead of a guess. */
+  missing: string[];
+  speech: string;
+  follow_up_actions: string[];
 }
 
 /** One finished live-voice exchange as the server kept it. */

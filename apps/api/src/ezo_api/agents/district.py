@@ -32,7 +32,7 @@ from ezo_api.agents.catalog import AGENTS
 from ezo_api.agents.llm import complete
 from ezo_api.core.intent import Intent
 from ezo_api.core.text import normalize
-from ezo_api.db.models import DistrictAssignment, DistrictMember, DistrictProject
+from ezo_api.db.models import DistrictAssignment, DistrictMember, DistrictProject, Message
 from ezo_api.district import ask as mahalla_ask
 from ezo_api.district import report as project_report
 from ezo_api.district import service as district
@@ -40,6 +40,9 @@ from ezo_api.district.progress import describe
 from ezo_api.providers.router import AllProvidersFailedError, StreamInterruptedError
 from ezo_api.providers.types import ChatMessage
 from ezo_api.tools.document_tools import artifact_entry
+from ezo_api.twin import brief as atlas_brief
+from ezo_api.twin import service as twin
+from ezo_api.twin.command import AtlasCommand, atlas_command, find_area
 from ezo_api.weather import places_in
 
 WARN = re.compile(
@@ -111,10 +114,24 @@ def wants_district_follow_up(text: str) -> bool:
     return bool(WARN.search(normalize(text)))
 
 
+ATLAS_INSTRUCTIONS = """Role: Hamroh's digital twin (Atlas) for the Xatirchi district hokim.
+- Hamroh's notes contain the ATLAS RESULT: figures from imported, confirmed, dated reports, the source and date of each, and what is missing. Say it in the user's language, keeping every number, mahalla name, date and source exactly as written. Never add a number, cause, object or date that is not in the result, and never say something is "today" when the result says the report is older.
+- Order for a leader: 1) main conclusion, 2) verified numbers, 3) causes the reports show, 4) recommended actions (as checks to make, not as facts), 5) source and data date, 6) next practical step. Skip a part the result does not have; never pad it.
+- If the result lists missing data, say exactly what is missing. Do not search or guess.
+- Keep it short and plain (it is often read aloud). No markdown tables."""
+
+
 class DistrictAgent(Agent):
     spec = AGENTS[Intent.DISTRICT]
 
     def plan(self, turn: AgentTurn) -> AgentPlan:
+        if turn.intent.signals[:1] == ("atlas",):
+            return AgentPlan(
+                route="chat",
+                context_mode="professional",
+                instructions=ATLAS_INSTRUCTIONS,
+                steps=("atlas_command", "twin_overview", "generate"),
+            )
         return AgentPlan(
             route="chat",
             context_mode="professional",
@@ -136,6 +153,9 @@ class DistrictAgent(Agent):
 
         text = ctx.turn.text
         space = await workspace.owner_id(db, tools.user_id)
+        if ctx.turn.intent.signals[:1] == ("atlas",) and (command := atlas_command(text)):
+            await self._atlas(ctx, gathered, command, space)
+            return gathered
         rows = await district.projects(db, space)
         if not rows:
             gathered.notes.append(
@@ -169,6 +189,31 @@ class DistrictAgent(Agent):
             )
         await db.flush()
         return gathered
+
+    async def _atlas(
+        self, ctx: GatherContext, gathered: Gathered, command: AtlasCommand, space: uuid.UUID
+    ) -> None:
+        """An Atlas command answered from the twin's dated rows (no web, no guesses)."""
+        db = ctx.tools.session
+        areas = await _recent_areas(db, ctx.tools.conversation_id, ctx.turn.text)
+        # "Shu mahalla" is the last mahalla named; "oldingi" is the one before it.
+        context = (
+            areas[1]
+            if command.kind == "back" and len(areas) > 1
+            else (None if command.kind == "back" else (areas[0] if areas else None))
+        )
+        overview = None if command.kind in ("close", "simulate") else await twin.overview(db, space)
+        result = atlas_brief.build(command, overview, text=ctx.turn.text, context_area=context)
+        gathered.presentation = result
+        gathered.tool_calls.append(
+            {"tool": "twin_atlas", "ok": True, "kind": command.kind, "verified": result["verified"]}
+        )
+        gathered.notes.append(
+            "ATLAS RESULT (built by Hamroh from its own imported, dated rows; the screen shows "
+            "the same data):\n"
+            + result["speech"]
+            + ("\nMISSING: " + "; ".join(result["missing"]) if result["missing"] else "")
+        )
 
     async def _report(
         self,
@@ -458,3 +503,23 @@ class DistrictAgent(Agent):
                 + " — add a phone number (for SMS through Eskiz) or link their Telegram on the Tuman markazi page."
             )
         gathered.notes.append(note)
+
+
+async def _recent_areas(db, conversation_id: uuid.UUID | None, text: str) -> list[str]:  # type: ignore[no-untyped-def]
+    """Mahallas named in this conversation, newest first (without repeats)."""
+    names: list[str] = []
+    said = [text]
+    if conversation_id is not None:
+        said += list(
+            await db.scalars(
+                select(Message.content)
+                .where(Message.conversation_id == conversation_id, Message.role == "user")
+                .order_by(Message.created_at.desc())
+                .limit(12)
+            )
+        )
+    for words in said:
+        area = find_area(words)
+        if area and area not in names:
+            names.append(area)
+    return names
