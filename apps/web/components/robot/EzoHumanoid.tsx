@@ -7,6 +7,9 @@ import type { EzoState } from "@/lib/ezo-state";
 import { useI18n } from "@/lib/i18n/context";
 import { subscribeMouthShape, subscribeVoiceLevel } from "@/lib/voice/level";
 import type { MouthShape } from "@/lib/voice/mouth";
+import {Atlas} from "./Atlas";
+import {atlasIntent} from "./atlas-model";
+import {StudioSky} from "./StudioSky";
 import { CouncilOverlay } from "./CouncilOverlay";
 import { NeuralAgents, STAGE_AGENTS } from "./NeuralAgents";
 import type { Portrait } from "./office-portrait";
@@ -14,6 +17,7 @@ import type { StageCitation } from "./articles";
 import type { Mood } from "./stage";
 
 interface EzoHumanoidProps {
+  atlasQuery?: string;
   state: EzoState;
   /** "bust": head and shoulders on the voice stage; "head": a compact face. */
   framing?: Framing;
@@ -49,7 +53,7 @@ interface EzoHumanoidProps {
  * (on the voice stage) the six agents' brains above its head, lit when that agent answers. The
  * voice controller drives it in chat and live talk.
  */
-export function EzoHumanoid({ recent, view, daily, state, framing = "bust", showAgents = false, councilMode = false, reply = "", spoken, sourceAnswer, citations, activeAgent, mood, className, label, frame = false, followPointer = false, onPointerGaze, onAvatar }: EzoHumanoidProps) {
+export function EzoHumanoid({ atlasQuery, recent, view, daily, state, framing = "bust", showAgents = false, councilMode = false, reply = "", spoken, sourceAnswer, citations, activeAgent, mood, className, label, frame = false, followPointer = false, onPointerGaze, onAvatar }: EzoHumanoidProps) {
   const { m, language } = useI18n();
   const agentIndex = STAGE_AGENTS.findIndex(agent => agent.id === activeAgent);
   const agentRef = useRef(agentIndex);
@@ -64,6 +68,16 @@ export function EzoHumanoid({ recent, view, daily, state, framing = "bust", show
   const onPointerGazeRef = useRef(onPointerGaze);
   const labels = useMemo(() => words(m), [m]);
   const agentLabels = useRef<(HTMLDivElement | null)[]>([]);
+  const [manual,setManual]=useState<string>();
+  const [dismissed,dismiss]=useState<string>();
+  const intent=atlasIntent(atlasQuery??"");
+  const atlas=atlasQuery!==undefined&&(manual===atlasQuery||!!intent&&dismissed!==atlasQuery);
+  const [previousQuery,track]=useState(atlasQuery);
+  if(previousQuery!==atlasQuery){
+    track(atlasQuery);
+    setManual(undefined);
+    dismiss(undefined);
+  }
   const [rig, setRig] = useState(false);
   const [full, setFull] = useState(false);
   const [live, setLive] = useState(false);
@@ -251,10 +265,13 @@ export function EzoHumanoid({ recent, view, daily, state, framing = "bust", show
       {/* Controls and evidence panels sit beside the image, not inside it: an image's children are presentational. */}
       {/* The 3D stage's brains: a decorative layer of its own over the picture. */}
       {councilMode && showAgents && <canvas ref={brainRef} className="pointer-events-none absolute inset-0 h-full w-full" aria-hidden="true" />}
-      {rig && !daily && <button type="button" aria-pressed={full} className="absolute left-4 top-24 z-20 rounded-xl border border-white/20 bg-slate-950/85 px-3 py-2 text-xs text-white" onClick={() => setFull(value => !value)}>
+      {atlas&&<Atlas key={atlasQuery} initial={intent} query={atlasQuery} close={()=>{setManual(undefined);dismiss(atlasQuery)}}/>}
+      {rig&&!atlas&&!daily&&atlasQuery!==undefined&&<button type="button" className="absolute left-32 top-24 z-20 rounded-xl border border-white/20 bg-slate-950/85 px-3 py-2 text-xs text-white" onClick={()=>{setFull(false);setManual(atlasQuery)}}>Atlas</button>}
+      {rig&&councilMode&&!atlas&&!full&&!daily&&atlasQuery!==undefined&&<StudioSky/>}
+      {rig && !atlas && !daily && <button type="button" aria-pressed={full} className="absolute left-4 top-24 z-20 rounded-xl border border-white/20 bg-slate-950/85 px-3 py-2 text-xs text-white" onClick={() => setFull(value => !value)}>
         {full ? {uz:"Kabinet",ru:"Кабинет",en:"Office"}[language] : {uz:"To‘liq tana",en:"Full body",ru:"В полный рост"}[language]}
       </button>}
-      {councilMode && activeAgent && <CouncilOverlay recent={recent} view={view} brains={showAgents && live} daily={daily} language={language} active={activeAgent} reply={reply} spoken={spoken} citations={citations} sourceAnswer={sourceAnswer} />}
+      {!atlas && councilMode && activeAgent && <CouncilOverlay recent={recent} view={view} brains={showAgents && live} daily={daily} language={language} active={activeAgent} reply={reply} spoken={spoken} citations={citations} sourceAnswer={sourceAnswer} />}
     </div>
   );
 }

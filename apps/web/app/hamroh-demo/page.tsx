@@ -1,4 +1,6 @@
 "use client";
+import {Atlas} from "@/components/robot/Atlas";
+import {StudioSky} from "@/components/robot/StudioSky";
 import type { Gaze } from "@ezo/avatar";
 import type { Portrait } from "@/components/robot/office-portrait";
 import css from "./demo.module.css";
@@ -38,6 +40,7 @@ const citations = [
   },
 ];
 export default function Demo() {
+  const [atlas,openAtlas]=useState(false);
   const [daily, dailyMode] = useState(false);
   const [step, setStep] = useState(-1);
   const cues = ["Mustaqillik", "Dehqonobod", "Sangijuman", "4-modda", "5-modda", "Bayonnoma"];
@@ -79,6 +82,7 @@ export default function Demo() {
     let stage: Portrait | undefined;
     const toggle = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
+        openAtlas(false);
         dailyMode(false);
         setStep(-1);
         setFull(false);
@@ -159,7 +163,7 @@ export default function Demo() {
   }, []);
   return (
     <main
-      className={css.scene}
+      className={css.scene} data-atlas={atlas}
       data-open={controls}
       onPointerUp={() => { if (canvas.current) delete canvas.current.dataset.turn; }}
       onPointerLeave={() => { if (canvas.current) delete canvas.current.dataset.turn; }}
@@ -211,12 +215,15 @@ export default function Demo() {
         onClick={() => {
           dailyMode(false);
           setStep(-1);
+          if(atlas)return;
           show(!controls);
           setActive(-1);
           setMode("Tayyor");
           look(null);
         }}
       />
+      {!full&&controls&&step<0&&!daily&&agent<0&&<StudioSky/>}
+      {atlas&&<Atlas demo close={()=>openAtlas(false)}/>}
       {failure && <p>Sahna yuklanmadi</p>}
       <header>
         <button
@@ -230,10 +237,11 @@ export default function Demo() {
         >
           {full ? "Kabinet" : "To‘liq tana"}
         </button>
+        <button onClick={()=>{setFull(false);dailyMode(false);setStep(-1);setActive(-1);setMode("Tayyor");openAtlas(true)}}>Atlas</button>
         <small>Namuna</small>
         <FaceTracking language="uz" look={look} />
       </header>
-      {controls && !full && (
+      {controls && !full && !atlas && (
         <CouncilOverlay
           demoBrief={daily ? (map) => <SampleBrief map={map} /> : undefined}
           spoken={cues[step]}
