@@ -518,6 +518,7 @@ async def realtime_tool(
         agent=reply.message.agent,
         dispatched=bool(reply.message.metadata.get("dispatches")),
         citations=reply.message.metadata.get("citations") or [],
+        presentation=reply.message.metadata.get("presentation"),
     )
 
 

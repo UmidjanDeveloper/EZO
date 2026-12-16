@@ -3,7 +3,7 @@
  * `live.ts` so the provider modules do not import it back (no import cycle).
  */
 
-import type { LanguageCode, RealtimeProvider, SourceCitation } from "@ezo/shared";
+import type { HamrohPresentation, LanguageCode, RealtimeProvider, SourceCitation } from "@ezo/shared";
 import { ApiError } from "@ezo/shared";
 import type { MouthShape } from "./mouth";
 
@@ -21,6 +21,8 @@ export interface LiveEvents {
   onHeard(text: string): void;
   onTurnStart?(): void;
   onAtlas?(command: string): void;
+  /** Hamroh's structured result for an Atlas command (the mahalla and figures it chose). */
+  onPresentation?(presentation: HamrohPresentation): void;
   /** What Hamroh is saying in the current reply (grows while it speaks). */
   onReply(text: string): void;
   /** The agent that answered through Hamroh's tool (and whether a Telegram message was prepared). */
@@ -48,6 +50,11 @@ export interface ProviderContext {
    */
   addressed(): boolean;
   presentationReply?(): string | undefined;
+  /**
+   * True while the model's own words must not be spoken: a question about the district's
+   * figures before Hamroh's tool has answered it (the model would guess or search).
+   */
+  holdSpeech?(): boolean;
   /** Said first instead of a greeting (e.g. what followed "Hamroh" in a wake phrase). */
   firstText: string | null;
   /** Runs the `ezo` tool on the server; resolves with the text for the model. */

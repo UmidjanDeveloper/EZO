@@ -1,70 +1,36 @@
-import { presentationFor } from "./presentation";
+import { atlasCommand, LOCAL_KINDS, type AtlasCommand } from "@/lib/intent/command";
 
-export function atlasIntent(text: string) {
-  const q = text
-    .toLowerCase()
-    .replace(/[‘’ʻʼ`']/g, "")
-    .replace(/\s+/g, " ")
-    .trim();
-  // Keep legal evidence, external research and actions out of the local viewer.
-  if (
-    presentationFor(text) === "laws" ||
-    /telegram|yubor|jonat|vazifa|topshiriq|internet|rasmiy manba|yangilik|ob[- ]?havo|ochma|korsatma|bank kart|plastik kart|погод|weather/.test(
-      q,
-    )
-  )
-    return;
-  const place = /[xh]at[iı]rch[iy]|khatirchi|хатирчи|янгиработ|yangirabot|tuman|mahalla/.test(q);
-  const display =
-    /korsat|korsin|chiqar|ochib|(?:^| )och(?:$|[.!?, ])|otkaz|namoyish|покаж|кўрсат|чиқар|show|open/.test(q);
-  if (
-    /ssenariy|simulyat|сценари|scenario|(?:bandlik|ish orin).*(?:ajrat|sarfl|yonaltir)|(?:ajrat|sarfl|yonaltir).*bandlik/.test(
-      q,
-    )
-  )
-    return "decision";
-  if (/prognoz|bashorat|forecast|прогноз/.test(q) && /ishsizlik|безработиц|unemployment/.test(q))
-    return "trend";
-  if (!display && /nima|qachon|yaratilganmi|bormi|degani|what is|что такое/.test(q)) return;
-  if (
-    /(?:kocha|bino|улиц|здани|куча|кўча|buildings?|streets?)/.test(q) &&
-    (display || /3\s*[dд]/.test(q)) &&
-    (place || /3\s*[dд]|atlas/.test(q))
-  )
-    return "blocks";
-  const twin = /raqamli\s*eg[iy]za[kg]|рақамли\s*эгиза[кг]|digital twin|цифрово[йг] двойник/.test(q);
-  const atlas = /(?:^|\s)(?:atlas|атлас)(?:ni|ни|ga|га)?(?:$|[ .!?,])/.test(q);
-  const map =
-    /(?:^|\s)(?:[xh]arita|харита|карта|karta|map\b)|(?:3|uch|три)\s*[- ]?[dд]\s*(?:karta|xarita|model|карта|харита)/.test(
-      q,
-    );
-  const localStatus =
-    place &&
-    /(?:bugungi|hozirgi|umumiy|бугунги|ҳозирги)\s+(?:holat|ahvol|ҳолат|аҳвол)|tumani(?:ning)? (?:holat|ahvol)|tuman holat/.test(
-      q,
-    );
-  if (
-    twin ||
-    atlas ||
-    localStatus ||
-    (map &&
-      (place ||
-        /3\s*[dд]|uch d/.test(q) ||
-        (/^(?:hamroh[ ,]+)?(?:xarita|harita|karta)(?:ni)?\s/.test(q) && display)))
-  )
-    return "map";
+type Tab = "map" | "blocks" | "trend" | "decision";
+const TABS: Partial<Record<AtlasCommand["kind"], Tab>> = {
+  streets: "blocks",
+  forecast: "trend",
+  compare: "trend",
+  simulate: "decision",
+};
+
+/** The Atlas tab the words open (undefined: not an Atlas command, or "close the map"). */
+export function atlasIntent(text: string): Tab | undefined {
+  const command = atlasCommand(text);
+  if (!command || command.kind === "close") return;
+  return TABS[command.kind] ?? "map";
 }
 
+/**
+ * What Hamroh says on the device for a UI-only command. Commands about the district's
+ * figures (status, problem areas, an indicator, a mahalla, objects, a comparison or a
+ * forecast) return nothing here: their words come from the API's dated rows, so the screen
+ * and the voice say the same numbers.
+ */
 export function atlasResponse(text: string) {
-  const tab = atlasIntent(text);
-  if (tab === "map")
-    return "Xatirchining 69 ta mahallasi xaritada. Mahallani tanlasangiz, oxirgi ishsizlik hisoboti va sanasini ko‘rasiz. Sanasi eski hisobot bugungi holatni tasdiqlamaydi.";
-  if (tab === "blocks")
+  const command = atlasCommand(text);
+  if (!command || !LOCAL_KINDS.includes(command.kind)) return;
+  if (command.kind === "close") return "Xaritani yopdim.";
+  if (command.kind === "back") return "Oldingi mahallaga qaytdim.";
+  if (command.kind === "streets")
     return "Yangirabot markazidagi 34 ta bino konturi va yo‘llarni ko‘rsatyapman. Qamrov qisman, balandliklar shartli.";
-  if (tab === "trend")
-    return "Ishsizlik prognozi oynasini ochdim. Hisoblash uchun kamida 30 kunlik davrdagi to‘rtta hisobot kerak.";
-  if (tab === "decision")
+  if (command.kind === "simulate")
     return "Bandlik bo‘yicha uchta shartli ssenariyni ochdim. Budjet, xarajat va zaxirani o‘zgartirib natijalarni solishtiring.";
+  return "Xatirchining 69 ta mahallasi xaritada. Mahallani tanlasangiz, oxirgi ishsizlik hisoboti va sanasini ko‘rasiz. Sanasi eski hisobot bugungi holatni tasdiqlamaydi.";
 }
 export function budgetMillions(text: string) {
   const m = text

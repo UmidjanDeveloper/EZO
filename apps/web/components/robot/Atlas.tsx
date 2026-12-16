@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import type { TwinOverview } from "@ezo/shared";
+import { useCallback, useEffect, useRef, useState } from "react";
+import type { TwinOverview, TwinReason } from "@ezo/shared";
 import villages from "../../lib/geo/xatirchi-villages.json";
 import { MapModel } from "./CouncilOverlay";
 import { budgetMillions, forecast, scenarios, type Row } from "./atlas-model";
@@ -15,6 +15,19 @@ const sample: Record<string, Row[]> = Object.fromEntries(
 const labels = { map: "Xarita", blocks: "Ko‘cha va bino", trend: "Prognoz", decision: "Ssenariy" };
 export type Tab = keyof typeof labels;
 const fmt = (n: number) => n.toLocaleString("fr-FR", { maximumFractionDigits: 2 });
+const KINDS: Record<string, string> = {
+  school: "maktab", kindergarten: "bog‘cha", hospital: "kasalxona", clinic: "poliklinika",
+  gas: "gaz", power: "elektr", water: "suv", road: "yo‘l", construction: "qurilish",
+};
+const INDICATOR: Record<string, string> = {
+  unemployment: "ishsizlik", poverty: "kambag‘allik", tax_arrears: "soliq qarzi", employment: "bandlik", population: "aholi",
+};
+/** Why a mahalla is flagged, from the rule that flagged it (figure, threshold, dates). */
+export function reasonText(r: TwinReason) {
+  if (r.code === "high") return `${INDICATOR[r.indicator] ?? r.indicator} ${fmt(r.value)} — eng yuqori chorakda (chegara ${fmt(r.threshold)}, ${r.on})`;
+  if (r.code === "rising") return `${INDICATOR[r.indicator] ?? r.indicator} ${fmt(r.previous)} → ${fmt(r.value)} (${r.since} → ${r.on})`;
+  return `${KINDS[r.kind] ?? r.kind}: ${r.name} — ${r.note || "muammo"} (${r.on})`;
+}
 function Decision({ query }: { query: string }) {
   const [budget, set] = useState(String(budgetMillions(query) ?? 5000));
   const [unit, cost] = useState("50"),
@@ -127,17 +140,46 @@ export function Atlas({
   demo = false,
   initial = "map",
   query = "",
+  area: asked,
+  layer,
+  focus,
+  onArea,
   close,
 }: {
   demo?: boolean;
   initial?: Tab;
   query?: string;
+  /** The mahalla a command (or the conversation: "shu mahalla", "oldingi") asked for. */
+  area?: string;
+  /** Objects of one kind in that mahalla ("maktablarni ko‘rsat"). */
+  layer?: string;
+  /** "problems": the flagged mahallas with their reasons. */
+  focus?: string;
+  onArea?: (name: string) => void;
   close: () => void;
 }) {
   const [tab, show] = useState<Tab>(initial);
-  const [selected, choose] = useState(
-    villages.find((v) => query.toLowerCase().includes(v.name.toLowerCase()))?.name ?? (demo ? "Dehqonobod" : ""),
+  const [selected, setSelected] = useState(
+    asked ?? villages.find((v) => query.toLowerCase().includes(v.name.toLowerCase()))?.name ?? (demo ? "Dehqonobod" : ""),
   );
+  // A new spoken area (e.g. "oldingi mahallaga qayt" said twice) moves the selection.
+  const [previousAsk, trackAsk] = useState(asked);
+  if (previousAsk !== asked) {
+    trackAsk(asked);
+    if (asked) setSelected(asked);
+  }
+  const onAreaRef = useRef(onArea);
+  useEffect(() => {
+    onAreaRef.current = onArea;
+  }, [onArea]);
+  // A picked or toured mahalla is remembered for "shu mahalla" and "oldingi mahalla".
+  const choose = useCallback((next: string | ((name: string) => string)) => {
+    setSelected((name) => {
+      const value = typeof next === "function" ? next(name) : next;
+      if (value !== name) queueMicrotask(() => onAreaRef.current?.(value));
+      return value;
+    });
+  }, []);
   const [twin, load] = useState<TwinOverview>();
   const [error, fail] = useState(false);
   const [tour, play] = useState(false);
@@ -176,7 +218,7 @@ export function Atlas({
     const names = order.split("|");
     const timer = setInterval(() => choose((a) => names[(names.indexOf(a || area) + 1) % names.length]), 4500);
     return () => clearInterval(timer);
-  }, [order, tour, area]);
+  }, [order, tour, area, choose]);
   return (
     <aside
       className={s.atlas}
@@ -266,6 +308,38 @@ export function Atlas({
                   {newest && <> Eng so‘nggi sana {newest}. Shu sanadagi {recent.length} ta hisobot ichida eng yuqori ko‘rsatkich {recent[0].name}da — {fmt(recent[0].percent)}%.</>}
                 </p>
               </>
+            )}
+            {tab === "map" && twin && focus === "problems" && (
+              <section aria-label="Muammoli mahallalar">
+                {twin.problems.length ? (
+                  twin.problems.slice(0, 5).map((p) => (
+                    <p key={p.area}>
+                      <button onClick={() => choose(p.area)}>{p.area}</button> · {p.reasons.map(reasonText).join("; ")}
+                    </p>
+                  ))
+                ) : (
+                  <p>Hisobotlar bo‘yicha muammoli mahalla aniqlanmadi yoki ma’lumot yetarli emas.</p>
+                )}
+              </section>
+            )}
+            {tab === "map" && twin && layer && (
+              <section aria-label={`${area} · ${KINDS[layer] ?? layer}`}>
+                {(() => {
+                  const rows = twin.features.filter((f) => f.area === area && f.kind === layer);
+                  return rows.length ? (
+                    rows.map((f) => (
+                      <p key={f.id}>
+                        {f.name} · {f.status} · {f.observed_on} · {f.source}
+                      </p>
+                    ))
+                  ) : (
+                    <p>
+                      {area} uchun {KINDS[layer] ?? layer} ro‘yxati Hamrohga yuklanmagan — xaritada mavjud bo‘lmagan obyekt
+                      ko‘rsatilmaydi.
+                    </p>
+                  );
+                })()}
+              </section>
             )}
             {tab === "trend" && <Trend rows={series[area] ?? []} />}
             {tab === "blocks" && (

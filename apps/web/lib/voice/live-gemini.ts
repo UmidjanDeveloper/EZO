@@ -229,6 +229,8 @@ export function startGeminiLive(context: ProviderContext): ProviderSession {
       case "said":
         newReplyIfDone();
         if (ignoring || localReply) break;
+        // Hybrid voice: words about the district's figures before Hamroh's answer are dropped.
+        if (hybrid && context.holdSpeech?.()) break;
         // In hybrid mode only the text sent to ElevenLabs is audible. Speak the
         // local action once, even if Gemini free-answers or paraphrases it.
         if (hybrid && !reply) {

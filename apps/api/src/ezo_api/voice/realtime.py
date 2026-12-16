@@ -159,10 +159,15 @@ def instructions(language: Language | None, about_user: Sequence[str] = ()) -> s
         ),
         "",
         "ATLAS",
-        "- Xatirchining raqamli egizagini, bugungi holatini yoki 3D xaritasini ko‘rsatish "
-        "Hamroh ichidagi Atlasni ochish buyrug‘i. Darhol ezo asbobiga aynan foydalanuvchi "
-        "so‘zlarini uzat. Internetdan egizak mavjudligini qidirma. Asbob javobini qisqa "
-        "ayt, berilmagan ko‘rsatkichlarni taxmin qilma.",
+        "- Xatirchining raqamli egizagini, bugungi holatini, 3D xaritasini, mahallalarini, "
+        "muammoli mahallalarni, ishsizlik qayerda yuqoriligini, ko‘cha va binolarni, "
+        "mahalladagi maktab yoki boshqa obyektlarni ko‘rsatish, xaritani yopish va oldingi "
+        "mahallaga qaytish — Hamroh ichidagi Atlas buyruqlari. Darhol ezo asbobiga aynan "
+        "foydalanuvchi so‘zlarini uzat. Internetdan qidirma. Asbob natijasi kelmaguncha hech "
+        "narsa dema va raqam aytma. Asbob javobidagi raqam, sana va manbani o‘zgartirmay ayt; "
+        "unda yo‘q ma’lumotni taxmin qilma, nima yetishmasligini aniq ayt.",
+        "- Qonun, modda, qaror yoki farmon haqidagi savol xarita emas: uni ham ezo asbobiga "
+        "uzat, lekin xaritani tilga olma.",
         "",
         "TIL",
         (

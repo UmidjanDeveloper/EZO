@@ -202,7 +202,7 @@ describe("the noisy-room mode", () => {
   });
 });
 
-it.each(["Xatirchining raqamli egizagini ko‘rsat","Xatirchi tumanining bugungi holatini ko‘rsat","3D kartani och"])("handles %s without internet research", async (text) => {
+it.each(["Xatirchining raqamli egizagini ko‘rsat","Xaritani chiqar","3D kartani och"])("handles %s without internet research", async (text) => {
   const { context, ev } = await connected();
   const open = vi.fn();
   (ev as LiveEvents).onAtlas = open;
@@ -224,4 +224,52 @@ it("handles the map command in a tool call before the transcript",async()=>{
  await context.tool("token-1","ezo",{request:"Xatirchi xaritasini och"},new AbortController().signal);
  expect(open).toHaveBeenCalledWith("Xatirchi xaritasini och");
  expect(server.realtimeTool).not.toHaveBeenCalled();
+});
+
+const brief = {
+  intent: "atlas.status", agent: "district", visualization: "atlas_map", action: "show",
+  selected_area: "Mustaqillik", indicator: null, layer: null, data: {}, sources: ["Tuman statistika bo'limi"],
+  verified: true, missing: [], speech: "2026-12-15 holatiga 5 ta mahalla bo'yicha hisobot bor.", follow_up_actions: [],
+};
+it.each(["Xatirchi tumanining bugungi holatini ko‘rsat","Eng muammoli mahallalar qaysilar?","Endi shu mahalladagi maktablarni ko‘rsat"])(
+  "asks Hamroh with the user's own words for the district's figures: %s", async (text) => {
+  const { context, ev } = await connected();
+  const open = vi.fn();
+  const shown = vi.fn();
+  (ev as LiveEvents).onAtlas = open;
+  (ev as LiveEvents).onPresentation = shown;
+  server.realtimeTool.mockResolvedValueOnce({ ok: true, output: brief.speech, conversation_id: "chat-1", agent: "district", presentation: brief });
+  context.events.onHeard(text);
+  // Before Hamroh answered, the model's own words are held back (they would be a guess).
+  expect(context.holdSpeech?.()).toBe(true);
+  const output = await context.tool("token-1","ezo",{request:"Search the internet for Khatirchi monuments"},new AbortController().signal);
+  expect(output).toBe(brief.speech);
+  expect(open).toHaveBeenCalledWith(text);
+  expect(server.realtimeTool).toHaveBeenCalledWith(expect.objectContaining({ arguments: { request: text } }), expect.anything());
+  expect(shown).toHaveBeenCalledWith(brief);
+  expect(context.holdSpeech?.()).toBe(false);
+});
+it("passes a figures question the model answered itself on to Hamroh", async () => {
+  const { context } = await connected();
+  server.realtimeTool.mockResolvedValueOnce({ ok: true, output: brief.speech, conversation_id: "chat-1", agent: "district" });
+  context.events.onHeard("Xatirchining bugungi holati qanday?");
+  context.events.onReply("Rasmiy manbalarda topilmadi.");
+  context.turnDone();
+  await vi.advanceTimersByTimeAsync(10);
+  expect(server.realtimeTool).toHaveBeenCalledWith(
+    expect.objectContaining({ arguments: { request: "Xatirchining bugungi holati qanday?" } }), expect.anything(),
+  );
+  // The wrong free answer is not saved as the exchange; the tool kept the real one.
+  expect(server.realtimeTurn).not.toHaveBeenCalled();
+  expect(provider.say).toHaveBeenCalledWith(expect.stringContaining(brief.speech));
+});
+it("never opens the map for a legal question", async () => {
+  const { context, ev } = await connected();
+  const open = vi.fn();
+  (ev as LiveEvents).onAtlas = open;
+  server.realtimeTool.mockResolvedValueOnce({ ok: true, output: "5-modda: ...", conversation_id: "chat-1", agent: "legal_research" });
+  context.events.onHeard("Konstitutsiyaning 5-moddasi");
+  expect(context.holdSpeech?.()).toBe(false);
+  await context.tool("token-1","ezo",{request:"Konstitutsiyaning 5-moddasi"},new AbortController().signal);
+  expect(open).not.toHaveBeenCalled();
 });

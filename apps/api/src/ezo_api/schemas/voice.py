@@ -104,6 +104,9 @@ class RealtimeToolOut(BaseModel):
     agent: str | None = None
     dispatched: bool = False
     citations: list[dict[str, Any]] = Field(default_factory=list)
+    # Hamroh's structured result (an Atlas command: view, mahalla, indicator, verified
+    # data, what is missing, the words to say): the screen and the voice use the same one.
+    presentation: dict[str, Any] | None = None
 
 
 class RealtimeTurnIn(BaseModel):

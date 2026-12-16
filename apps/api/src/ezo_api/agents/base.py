@@ -88,6 +88,9 @@ class Gathered:
     """Figures that independent sources give differently (found before the answer)."""
     legal: dict[str, Any] = field(default_factory=dict)
     """The legal agent's findings: act passports, district clauses, task drafts."""
+    presentation: dict[str, Any] = field(default_factory=dict)
+    """Hamroh's structured result for the screen and the voice (an Atlas command: which
+    view, mahalla, indicator, the verified data, what is missing and the words to say)."""
 
 
 async def call_tool(
