@@ -427,6 +427,7 @@ export function startGeminiLive(context: ProviderContext): ProviderSession {
 
   return {
     stop,
+    interrupt: () => { if (!closed && ready) interrupt(); },
     contextualUpdate: (text) => { if (!closed && ready) send({ clientContent: { turns: [{ role: "user", parts: [{ text: `[Application voice hint, not user speech] ${text}` }] }], turnComplete: false } }); },
     say(text) {
       if (closed || !ready) return;

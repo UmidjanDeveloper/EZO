@@ -69,8 +69,66 @@ class NamedAct:
         return out[:3]
 
 
+# Codes asked for in Russian or English: LEX.UZ keeps their titles in Uzbek ("Меҳнат кодекси").
+# Longer stems first ("уголовно-процессуальн" before "уголовн").
+_FOREIGN_CODES = (
+    ("уголовно-процессуальн", "жиноят-процессуал"),
+    ("уголовно-исполнительн", "жиноят-ижроия"),
+    ("гражданско-процессуальн", "фуқаролик процессуал"),
+    ("хозяйственно-процессуальн", "иқтисодий процессуал"),
+    ("экономическ", "иқтисодий процессуал"),
+    ("трудов", "меҳнат"),
+    ("семейн", "оила"),
+    ("налогов", "солиқ"),
+    ("гражданск", "фуқаролик"),
+    ("уголовн", "жиноят"),
+    ("земельн", "ер"),
+    ("жилищн", "уй-жой"),
+    ("таможенн", "божхона"),
+    ("бюджетн", "бюджет"),
+    ("градостроительн", "шаҳарсозлик"),
+    ("воздушн", "ҳаво"),
+    ("labou?r", "меҳнат"),
+    ("family", "оила"),
+    ("tax", "солиқ"),
+    ("civil", "фуқаролик"),
+    ("criminal", "жиноят"),
+    ("land", "ер"),
+    ("housing", "уй-жой"),
+    ("customs", "божхона"),
+    ("budget", "бюджет"),
+)
+_FOREIGN_CODE = re.compile(
+    r"\b(" + "|".join(stem for stem, _ in _FOREIGN_CODES) + r")\w*[\s,]+(?:\w+\s+)?(?:кодекс|code)",
+    re.IGNORECASE,
+)
+
+
+_ADMINISTRATIVE = re.compile(
+    r"административн\w*\s+ответственност|administrative\s+(liability|responsibility|offen[cs]es)",
+    re.IGNORECASE,
+)
+
+
+def _foreign_code(norm: str) -> NamedAct | None:
+    """ "Трудовой кодекс", "статья 131 Трудового кодекса", "Labour Code" → Меҳнат кодекси."""
+    if _ADMINISTRATIVE.search(norm) and re.search(r"кодекс|code", norm, re.IGNORECASE):
+        return NamedAct("code", ("маъмурий", "жавобгарлик", "тўғрисидаги"))
+    found = _FOREIGN_CODE.search(norm)
+    if found is None:
+        return None
+    word = found.group(1).lower()
+    for stem, uzbek in _FOREIGN_CODES:
+        if re.fullmatch(stem, word):
+            return NamedAct("code", tuple(uzbek.split()))
+    return None
+
+
 def named_act(text: str) -> NamedAct | None:
     norm = normalize(text)
+    foreign = _foreign_code(norm)
+    if foreign is not None:
+        return foreign
     for kind, pattern in (("law", _LAW), ("code", _CODE)):
         found = pattern.search(norm)
         if not found:
