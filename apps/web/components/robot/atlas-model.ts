@@ -111,3 +111,33 @@ export function important(text: string) {
     ) ?? lines[0]
   );
 }
+
+/** Same as the API's twin brief: a report older than this is said to be old. */
+export const STALE_DAYS = 7;
+const DAY_MS = 86_400_000;
+
+/**
+ * Where the map's figures and borders come from, in one line under the map. Sample figures
+ * say so; real ones name their source, their date's age and how much of the district they cover.
+ */
+export function provenance(
+  options: {
+    demo: boolean;
+    sources: string[];
+    newest: string | undefined;
+    reported: number;
+    total: number;
+    generatedAt: string | undefined;
+  },
+): string {
+  const borders = "Chegaralar: hokimiyat bergan mahallalar xaritasi (sxema, aniq koordinata emas).";
+  if (options.demo) return `Namuna raqamlar — haqiqiy hisobot emas. ${borders}`;
+  if (!options.newest) return `Hisobot yuklanmagan: xaritada raqam ko‘rsatilmaydi. ${borders}`;
+  const parts = [`Manba: ${options.sources.length ? options.sources.join(", ") : "ko‘rsatilmagan"}`];
+  const age = options.generatedAt
+    ? Math.floor((Date.parse(options.generatedAt) - Date.parse(options.newest)) / DAY_MS)
+    : NaN;
+  if (age > STALE_DAYS) parts.push(`diqqat: oxirgi hisobot ${age} kun oldin (${options.newest})`);
+  if (options.reported < options.total) parts.push(`qamrov ${options.reported}/${options.total} — qolgan mahallalarda hisobot yo‘q`);
+  return `${parts.join(" · ")}. ${borders}`;
+}

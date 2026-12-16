@@ -1,5 +1,5 @@
 import { it, expect } from "vitest";
-import { atlasIntent, budgetMillions, forecast, scenarios } from "./atlas-model";
+import { atlasIntent, budgetMillions, forecast, provenance, scenarios } from "./atlas-model";
 it("keeps legislation out of simulation", () => {
   expect(atlasIntent("Qarori asosida bandlik ssenariysi")).toBeUndefined();
   expect(atlasIntent("5 milliard so‘mni bandlikka yo‘naltirsak")).toBe("decision");
@@ -68,3 +68,18 @@ it.each([
   "Xatirchi xaritasi bo‘yicha 60-sonli qarorni ko‘rsat",
   "Bank kartamni ko‘rsat",
 ])("does not hijack %s", (command) => expect(atlasIntent(command)).toBeUndefined());
+
+it("says where the map's figures and borders come from", () => {
+  const base = { demo: false, sources: ["Bandlik bo‘limi"], newest: "2026-12-14", reported: 69, total: 69, generatedAt: "2026-12-16T08:00:00Z" };
+  expect(provenance(base)).toBe(
+    "Manba: Bandlik bo‘limi. Chegaralar: hokimiyat bergan mahallalar xaritasi (sxema, aniq koordinata emas).",
+  );
+  // An old report and a partial one are said so; nothing is filled in.
+  const old = provenance({ ...base, newest: "2026-11-01", reported: 12 });
+  expect(old).toContain("diqqat: oxirgi hisobot 45 kun oldin (2026-11-01)");
+  expect(old).toContain("qamrov 12/69 — qolgan mahallalarda hisobot yo‘q");
+  expect(provenance({ ...base, sources: [] })).toContain("Manba: ko‘rsatilmagan");
+  // No report: no figures on the map. Sample figures never pass for real ones.
+  expect(provenance({ ...base, newest: undefined, reported: 0 })).toMatch(/^Hisobot yuklanmagan: xaritada raqam ko‘rsatilmaydi\./);
+  expect(provenance({ ...base, demo: true })).toMatch(/^Namuna raqamlar — haqiqiy hisobot emas\./);
+});

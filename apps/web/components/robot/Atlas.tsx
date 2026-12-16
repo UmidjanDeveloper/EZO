@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { TwinOverview, TwinReason } from "@ezo/shared";
 import villages from "../../lib/geo/xatirchi-villages.json";
 import { MapModel } from "./CouncilOverlay";
-import { budgetMillions, forecast, scenarios, type Row } from "./atlas-model";
+import { budgetMillions, forecast, provenance, scenarios, type Row } from "./atlas-model";
 import { AtlasBlocks } from "./AtlasBlocks";
 import s from "./atlas.module.css";
 
@@ -306,6 +306,18 @@ export function Atlas({
                 <p>
                   {area} · Ishsizlik {last?.[0]} · {values.length} / {villages.length} mahallada hisobot bor.
                   {newest && <> Eng so‘nggi sana {newest}. Shu sanadagi {recent.length} ta hisobot ichida eng yuqori ko‘rsatkich {recent[0].name}da — {fmt(recent[0].percent)}%.</>}
+                </p>
+                <p data-testid="atlas-provenance">
+                  <small>
+                    {provenance({
+                      demo,
+                      sources: twin?.indicators.find((i) => i.key === "unemployment")?.sources ?? [],
+                      newest,
+                      reported: recent.length,
+                      total: villages.length,
+                      generatedAt: twin?.generated_at,
+                    })}
+                  </small>
                 </p>
               </>
             )}
