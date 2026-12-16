@@ -30,6 +30,7 @@ import { FaceTracking } from "../robot/FaceTracking";
 import { EzoHumanoid } from "../robot/EzoHumanoid";
 import { meetingRoster } from "@/lib/voice/meeting-roster";
 import { atlasResponse } from "../robot/atlas-model";
+import { atlasCommand as parseAtlas, nextHistory, resolveArea, type HamrohPresentation } from "@/lib/intent/command";
 import { presentationFor, resolveStage, type View } from "../robot/presentation";
 import { moodOf, stageAgentFor, type StageAgent } from "../robot/stage";
 import { ClapRow, useClap } from "./ClapControls";
@@ -114,6 +115,30 @@ export function VoiceStage({
   const [greetingLine, setGreetingLine] = useState<string | null>(null);
   const [requested,setRequested] = useState<View>();
   const [atlasCommand, setAtlasCommand] = useState("");
+  // The mahalla, layer and indicator the Atlas shows; "shu mahalla" / "oldingi" use the history.
+  const [atlasView, setAtlasView] = useState<{ area?: string; layer?: string; indicator?: string }>({});
+  const atlasAreas = useRef<string[]>([]);
+  /** Opens (or closes) the Atlas for spoken words; returns the command, if they are one. */
+  const applyAtlas = useCallback((text: string) => {
+    const command = parseAtlas(text);
+    if (!command) return;
+    if (command.kind === "close") {
+      setAtlasCommand("");
+      return command;
+    }
+    const area = resolveArea(command, atlasAreas.current);
+    atlasAreas.current = nextHistory(command, atlasAreas.current, area);
+    setAtlasView({ area, layer: command.layer, indicator: command.indicator });
+    setAtlasCommand(text);
+    return command;
+  }, []);
+  /** The API chose the mahalla (e.g. the most problematic one): the screen follows it. */
+  const followPresentation = useCallback((presentation?: HamrohPresentation | null) => {
+    const area = presentation?.selected_area;
+    if (!area) return;
+    atlasAreas.current = nextHistory({ kind: "select_area", visualization: "atlas_map" }, atlasAreas.current, area);
+    setAtlasView((view) => ({ ...view, area }));
+  }, []);
   const [heard, setHeard] = useState("");
   const [notice, setNotice] = useState<string | null>(null);
   // Failures the owner must see (microphone refused, no voice, a live session that failed) stay on
@@ -313,7 +338,7 @@ export function VoiceStage({
         setHeard(text);
         setAtlasCommand("");
         if (!meeting) setDaily(false);
-        setRequested(meeting || atlasResponse(text) ? undefined : presentationFor(text));
+        setRequested(meeting || parseAtlas(text) ? undefined : presentationFor(text));
         if (meeting) {
           const line = info?.speaker ? info.speaker + ": " + text : text;
           setNotes(previous => previous ? previous + "\n" + line : line);
@@ -382,22 +407,28 @@ export function VoiceStage({
           await interpretTurn(text, heardLanguage, active, currentTurn);
           return;
         }
-        const local = atlasResponse(text);
-        if (local) {
-          setAtlasCommand(text);
+        const mapCommand = applyAtlas(text);
+        if (mapCommand) {
           setRequested(undefined);
           setTranscript(false);
           setDaily(false);
+        } else setAtlasCommand("");
+        // Opening, closing and going back are answered here; the district's figures come
+        // from the API (its dated rows), so the screen and the voice say the same numbers.
+        const local = mapCommand?.kind === "back" && !atlasView.area && atlasAreas.current.length === 0
+          ? "Oldingi mahalla esimda yo‘q. Mahalla nomini ayting."
+          : atlasResponse(text);
+        if (local) {
           setPhase("speaking");
           try { await speakReply(local, "uz", voiceStatus); }
           catch { if (mountedRef.current && currentTurn === turnRef.current) setProblem(m.voice.failed); }
           if (mountedRef.current && currentTurn === turnRef.current) listenRef.current();
           return;
         }
-        setAtlasCommand("");
         setPhase("thinking");
         const reply = await send(text, "voice", { speechSeconds, languageHint: heardLanguage });
         if (!mountedRef.current || currentTurn !== turnRef.current) return;
+        if (mapCommand) followPresentation(reply?.metadata?.presentation);
         if (!reply || !reply.content) {
           setPhase("idle");
           return;
@@ -415,7 +446,7 @@ export function VoiceStage({
         if (!mountedRef.current || currentTurn !== turnRef.current) return;
         listenRef.current(); // keep the conversation going
     },
-    [f, m.voice, send, switchInterpreter, uiLanguage, voiceStatus],
+    [applyAtlas, atlasView.area, f, followPresentation, m.voice, send, switchInterpreter, uiLanguage, voiceStatus],
   );
   useEffect(() => {
     respondRef.current = respond;
@@ -447,7 +478,7 @@ export function VoiceStage({
       setHeard(firstText ?? "");
       setAtlasCommand("");
       setDaily(false);
-      setRequested(atlasResponse(firstText??"") ? undefined : presentationFor(firstText??""));
+      setRequested(parseAtlas(firstText??"") ? undefined : presentationFor(firstText??""));
       setLiveReply("");
       setLiveAgent(undefined);
       setLiveSource(undefined);
@@ -477,11 +508,11 @@ export function VoiceStage({
           onHeard: (text) => {
             if (!isCurrent()) return;
             setHeard(text);
-            if(text.trim()) setRequested(atlasResponse(text) ? undefined : presentationFor(text));
+            if(text.trim()) setRequested(parseAtlas(text) ? undefined : presentationFor(text));
           },
           onAtlas: (command) => {
             if (!isCurrent()) return;
-            setAtlasCommand(command);
+            if (applyAtlas(command)?.kind === "close") return;
             setRequested(undefined);
             setTranscript(false);
             setDaily(false);
@@ -496,6 +527,7 @@ export function VoiceStage({
             setLiveAgent(undefined);
             setLiveSource(undefined);
           },
+          onPresentation: (presentation) => isCurrent() && followPresentation(presentation),
           onAgent: (agent, dispatched, output, citations) => {
             if (!isCurrent()) return;
             setLiveAgent(stageAgentFor(agent, dispatched));
@@ -544,7 +576,7 @@ export function VoiceStage({
       });
       liveRef.current = handle;
     },
-    [choice, engine, liveProviders, m.voice.live, voiceStatus?.realtime_max_minutes, voiceStatus?.realtime_output_voice, uiLanguage],
+    [applyAtlas, choice, engine, followPresentation, liveProviders, m.voice.live, voiceStatus?.realtime_max_minutes, voiceStatus?.realtime_output_voice, uiLanguage],
   );
   const stopLive = useCallback(() => {
     const handle = liveRef.current;
@@ -910,7 +942,7 @@ export function VoiceStage({
         onPointerMove={(event) => { if (performance.now() < faceUntil.current) return; const r = event.currentTarget.getBoundingClientRect(); avatar?.setGaze({ yaw: (event.clientX-r.left)/r.width*2-1, pitch: (1-(event.clientY-r.top)/r.height*2)*0.6 }); }}
         onPointerLeave={() => { if (performance.now() >= faceUntil.current) avatar?.setGaze(null); }}>
         {autoView && <button type="button" className="absolute left-4 top-24 z-40 rounded-xl bg-slate-900 px-3 py-2 text-xs" onClick={()=>setRequested(undefined)}>{council.stage.close} ×</button>}
-        <EzoHumanoid onAtlasClose={()=>setAtlasCommand("")} atlasQuery={!privateMeeting&&!daily&&!meeting&&!interp&&!transcript&&(atlasCommand||stage.view!=="laws")?atlasCommand:undefined} recent={requested === "laws" && /(?:oxirgi|so[‘’ʻʼ`']?nggi|yangi|сўнгги|охирги|последн|latest|recent)/iu.test(heard)} view={autoView ?? (stageAgent === "legal_research" ? "laws" : undefined)} state={visible} framing="bust" showAgents activeAgent={daily ? "chancery" : stageAgent}
+        <EzoHumanoid onAtlasClose={()=>setAtlasCommand("")} atlasArea={atlasView.area} atlasLayer={atlasView.layer} atlasFocus={atlasView.indicator} onAtlasArea={(area)=>{atlasAreas.current=nextHistory({kind:"select_area",visualization:"atlas_map"},atlasAreas.current,area)}} atlasQuery={!privateMeeting&&!daily&&!meeting&&!interp&&!transcript&&(atlasCommand||stage.view!=="laws")?atlasCommand:undefined} recent={requested === "laws" && /(?:oxirgi|so[‘’ʻʼ`']?nggi|yangi|сўнгги|охирги|последн|latest|recent)/iu.test(heard)} view={autoView ?? (stageAgent === "legal_research" ? "laws" : undefined)} state={visible} framing="bust" showAgents activeAgent={daily ? "chancery" : stageAgent}
           daily={daily || autoView ? async line=>{
             if(phase!=="idle") return;
             const turn=++turnRef.current;

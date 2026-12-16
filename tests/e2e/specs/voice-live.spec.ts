@@ -238,10 +238,20 @@ test("Gemini Live: spoken Atlas commands open the district map without research"
     areas: ["Mustaqillik"], indicators: [], features: [], problems: [],
     series: { unemployment: { Mustaqillik: [["2026-05-08", 5.2]] } },
   }}));
-  let searches = 0;
+  // Only the district's figures go to Hamroh, with the user's own words (not the model's
+  // "Search for a district digital twin"); opening the map is answered on the device.
+  const asked: string[] = [];
   await page.route("**/api/voice/realtime/tool", route => {
-    searches++;
-    return route.fulfill({ json: { ok: true, output: "Topilmadi", agent: "research" } });
+    asked.push((route.request().postDataJSON() as { arguments: { request: string } }).arguments.request);
+    return route.fulfill({ json: {
+      ok: true, conversation_id: null, agent: "district",
+      output: "2026-05-08 holatiga 1 ta mahalla bo'yicha hisobot bor. Eng yuqori — Mustaqillik (5,2%).",
+      presentation: {
+        intent: "atlas.status", agent: "district", visualization: "atlas_map", action: "show",
+        selected_area: "Mustaqillik", indicator: null, layer: null, data: {}, sources: [], verified: true,
+        missing: ["68 ta mahallada 2026-05-08 sanali hisobot yo'q"], speech: "", follow_up_actions: [],
+      },
+    }});
   });
   let say!: (payload: unknown) => void;
   const replies: string[] = [];
@@ -261,12 +271,13 @@ test("Gemini Live: spoken Atlas commands open the district map without research"
   for (const [i, text] of ["Xatirchining raqamli egizagini ko‘rsat", "Xatirchi tumanining bugungi holatini ko‘rsat"].entries()) {
     say({serverContent: {inputTranscription: {text}}});
     say({toolCall: {functionCalls: [{id: "atlas-"+i, name: "ezo", args: {request: "Search for a district digital twin"}}]}});
-    await expect.poll(() => replies[i]).toContain("69 ta mahalla");
+    await expect.poll(() => replies[i]).toContain(i === 0 ? "69 ta mahalla" : "Mustaqillik (5,2%)");
+    expect(asked).toEqual(i === 0 ? [] : [text]);
     say({serverContent:{outputTranscription:{text:"Xaritani ochdim."},turnComplete:true}});
     await expect(page.getByLabel("Xatirchi 3D")).toBeVisible();
     await expect(page.getByRole("combobox", {name:"Mahalla"})).toHaveValue("Mustaqillik");
     await page.locator("aside[data-briefing=true]").getByRole("button",{name:"Yopish ×"}).click();
     await expect(page.getByLabel("Xatirchi 3D")).toHaveCount(0);
   }
-  expect(searches).toBe(0);
+  expect(asked).toEqual(["Xatirchi tumanining bugungi holatini ko‘rsat"]);
 });
