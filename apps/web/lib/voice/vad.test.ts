@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_VAD, rmsOf, speakingSeconds, vadStart, vadStep, type VadAction, type VadConfig } from "./vad";
+import { DEFAULT_VAD, rmsOf, speakingSeconds, vadStart, vadStep, vadWindow, type VadAction, type VadConfig } from "./vad";
 
 const config: VadConfig = { threshold: 0.1, endSilenceMs: 1000, noSpeechMs: 3000, maxMs: 10_000 };
 
@@ -63,4 +63,16 @@ describe("long exam answers", () => {
     expect(run(LONG_ANSWER_VAD)).toBe("continue");
     expect(LONG_ANSWER_VAD.maxMs).toBeGreaterThanOrEqual(120_000);
   });
+});
+
+it("measures short speech across delayed rendering frames without replaying old PCM", () => {
+  const pcm = new Float32Array(32768);
+  pcm.fill(0.5, pcm.length - 24000);
+  const [first] = vadWindow(vadStart(0), pcm, 48000, 24000, 0, 500);
+  pcm.fill(0);
+  pcm.fill(0.5, 0, pcm.length - 14400);
+  const [last] = vadWindow(first, pcm, 48000, 24000, 500, 1000);
+  expect(speakingSeconds(last)).toBe(0.7);
+  expect(vadWindow(last, pcm, 48000, 0, 1000, 2000)[1]).toBe("end");
+  expect(vadWindow(vadStart(0), pcm, 48000, 4800, 0, 100)[0].speechAt).toBeNull();
 });

@@ -116,7 +116,7 @@ export async function createOfficeRig(canvas, signal, options = {}) {
     return part;
   }
   add(scene, new T.HemisphereLight(0xc3e2ff, 0x405174, 1.75));
-  add(scene, new T.DirectionalLight(0xffe1bb, 2.3), -500, 900, 400);
+  const keyLight=add(scene, new T.DirectionalLight(0xffe1bb, 2.3), -500, 900, 400);
   add(scene, new T.DirectionalLight(0x68bfff, 3.2), 700, 300, -300);
   // Wall washers with a warm key and cool fill, independent of the avatar.
   const office = node(scene);
@@ -339,6 +339,16 @@ export async function createOfficeRig(canvas, signal, options = {}) {
   const footPosition = new T.Vector3();
   // The stage wrapper holds the evidence panels next to the image layer that holds the canvas.
   const host = canvas.closest("[data-hamroh-stage]") ?? canvas.parentElement;
+  // Emit in world space from the tabletop. Share the existing WebGL context.
+  const count=compactGPU?140:480;
+  const buffer=new T.BufferGeometry();
+  const dust=new T.BufferAttribute(new Float32Array(count*3),3);
+  buffer.setAttribute("position",dust);
+  const photons=add(scene,new T.Points(buffer,new T.PointsMaterial({
+    transparent:true,depthWrite:false,blending:T.AdditiveBlending,color:0x63ecff,size:compactGPU?2:3,
+  })));
+  photons.frustumCulled=false;
+  let shot=0, lastSpeech=-10;
   let lastWidth = 0,
     lastHeight = 0,
     lastFull;
@@ -359,6 +369,14 @@ export async function createOfficeRig(canvas, signal, options = {}) {
     previousTime = now;
     const ease = reduced ? 1 : 1 - Math.exp(-elapsed * 6);
     speech += ((reduced ? 0 : Math.min(1,p.jaw*2.5)) - speech)*(1-Math.exp(-elapsed*5));
+    if(p.jaw>.09)lastSpeech=now;
+    shot=T.MathUtils.damp(shot, !requested && entrance===0 && !reduced && now-lastSpeech<.8 ? 1 : 0,1.45,elapsed);
+    if(reduced)shot=0;
+    const sky=host?.querySelector("[data-sky]")?.dataset.sky;
+    const rainy=sky==="rain";
+    const daylight=sky==="sun"?3.3:sky==="night"?1.22:rainy?1.6:2.3;
+    keyLight.intensity=T.MathUtils.damp(keyLight.intensity,requested?2.3:daylight,3,elapsed);
+    keyLight.color.setHex(requested?0xffe1bb:sky==="sun"?0xffd495:sky==="night"||rainy?0x9ebeff:0xffe1bb);
     if (presenting !== lastPresentation) {
       turn = 0;
       delete canvas.dataset.turn;
@@ -406,6 +424,7 @@ export async function createOfficeRig(canvas, signal, options = {}) {
       const standing = Math.min(h / 2360, w / 1310);
       const briefing = compact ? Math.min(h / 4240, w / 1500) : Math.min(h / 2350, w / 3320);
       const scale = T.MathUtils.lerp(seated, T.MathUtils.lerp(standing, briefing, framing), reveal);
+      camera.zoom=1+shot*.048;
       camera.left = -w / scale / 2;
       camera.right = -camera.left;
       camera.top = h / scale / 2;
@@ -419,6 +438,11 @@ export async function createOfficeRig(canvas, signal, options = {}) {
       );
       camera.position.y -= motion.forward * .83 * T.MathUtils.smoothstep(entrance, .06, .24);
       camera.rotation.x = -.085 * reveal;
+      // Arc around the face while preserving the framing and pointer projection.
+      const angle=shot*.036*(1-reveal);
+      camera.rotation.y=angle;
+      camera.position.x+=Math.sin(angle)*2770;
+      camera.position.y+=shot*20;
       camera.updateProjectionMatrix();
     }
     const t = canvas.dataset.motion === "reduced" ? 0 : p.time;
@@ -525,6 +549,24 @@ export async function createOfficeRig(canvas, signal, options = {}) {
       }
     }
 
+    const projecting=presenting&&entrance<1;
+    photons.visible=!reduced&&(projecting||(!full&&rainy));
+    if(photons.visible){
+      const lift=T.MathUtils.smoothstep(entrance,0,.88);
+      photons.material.opacity=projecting ? .85*Math.sin(Math.PI*entrance):.34;
+      for(let i=0;i<count;i++){
+        const u=i*.618033989%1,v=i*.75487766%1;
+        if(projecting){
+          const r=Math.sqrt(v)*(180+lift*740);
+          const a=u*6.283+lift*2;
+          dust.setXYZ(i,845+Math.cos(a)*r+lift*1060,-810+Math.sin(a)*r*.23+lift*(v*920-380),550+Math.sin(a)*r*.45);
+        }else{
+          const drop=(v+now*(.39+u*.35))%1;
+          dust.setXYZ(i,(i%2?1250:0)+u*410-drop*50,-940*drop,-210+v*85);
+        }
+      }
+      dust.needsUpdate=true;
+    }
     renderer.render(scene, camera);
     drawBrainLayer(p, w, h, !full);
   }
@@ -535,7 +577,7 @@ export async function createOfficeRig(canvas, signal, options = {}) {
     dispose() {
       const materials = new Set();
       scene.traverse((o) => {
-        if (o.isMesh) {
+        if (o.isMesh || o.isPoints) {
           o.geometry.dispose();
           for (const m of [o.material].flat()) materials.add(m);
         }

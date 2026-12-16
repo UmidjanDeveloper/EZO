@@ -659,3 +659,9 @@
   background: #1c506b;
   text-decoration: underline;
 }
+.deck mark{background:linear-gradient(100deg,#0b5c7266,#1fbfbf33);box-decoration-break:clone;color:#d1ffff;border-bottom:1px solid #6ee7f7;padding:1px 0}
+.deck article{position:relative;isolation:isolate;box-shadow:inset 0 1px #bafaff59,0 15px 44px #0099ff19}
+@media(prefers-reduced-motion:no-preference){
+ .deck article:before{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(transparent 43%,#54ddff22 49%,#7bfaff88 50%,transparent 51%);background-size:100% 220%;animation:scanPage 1.3s both}
+ @keyframes scanPage{from{background-position:0 100%}to{background-position:0 0}}
+}

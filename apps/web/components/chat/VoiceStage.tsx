@@ -882,7 +882,7 @@ export function VoiceStage({
         onPointerMove={(event) => { if (performance.now() < faceUntil.current) return; const r = event.currentTarget.getBoundingClientRect(); avatar?.setGaze({ yaw: (event.clientX-r.left)/r.width*2-1, pitch: (1-(event.clientY-r.top)/r.height*2)*0.6 }); }}
         onPointerLeave={() => { if (performance.now() >= faceUntil.current) avatar?.setGaze(null); }}>
         {autoView && <button type="button" className="absolute left-4 top-24 z-40 rounded-xl bg-slate-900 px-3 py-2 text-xs" onClick={()=>setRequested(undefined)}>{council.stage.close} ×</button>}
-        <EzoHumanoid recent={requested === "laws" && /(?:oxirgi|so[‘’ʻʼ`']?nggi|yangi|сўнгги|охирги|последн|latest|recent)/iu.test(heard)} view={autoView ?? (stageAgent === "legal_research" ? "laws" : undefined)} state={visible} framing="bust" showAgents activeAgent={daily ? "chancery" : stageAgent}
+        <EzoHumanoid atlasQuery={!privateMeeting&&!daily&&!meeting&&!interp&&!transcript&&!(presenting&&hasLaw)&&stage.view!=="laws"?heard:undefined} recent={requested === "laws" && /(?:oxirgi|so[‘’ʻʼ`']?nggi|yangi|сўнгги|охирги|последн|latest|recent)/iu.test(heard)} view={autoView ?? (stageAgent === "legal_research" ? "laws" : undefined)} state={visible} framing="bust" showAgents activeAgent={daily ? "chancery" : stageAgent}
           daily={daily || autoView ? async line=>{
             if(phase!=="idle") return;
             const turn=++turnRef.current;

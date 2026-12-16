@@ -1,0 +1,285 @@
+import { useEffect, useState } from "react";
+import type { TwinOverview } from "@ezo/shared";
+import villages from "../../lib/geo/xatirchi-villages.json";
+import { MapModel } from "./CouncilOverlay";
+import { budgetMillions, forecast, scenarios, type Row } from "./atlas-model";
+import { AtlasBlocks } from "./AtlasBlocks";
+import s from "./atlas.module.css";
+
+const sample: Record<string, Row[]> = Object.fromEntries(
+  ["Mustaqillik", "Dehqonobod", "Sangijuman"].map((a, i) => [
+    a,
+    [6.1, 6.5, 6.4, 6.9, 7.1].map((n, j) => ["2026-0" + (j + 1) + "-01", +(n + i * 0.8).toFixed(1)] as Row),
+  ]),
+);
+const labels = { map: "Xarita", blocks: "Ko‘cha va bino", trend: "Prognoz", decision: "Ssenariy" };
+export type Tab = keyof typeof labels;
+const fmt = (n: number) => n.toLocaleString("fr-FR", { maximumFractionDigits: 2 });
+function Decision({ query }: { query: string }) {
+  const [budget, set] = useState(String(budgetMillions(query) ?? 5000));
+  const [unit, cost] = useState("50"),
+    [reserve, save] = useState("10");
+  const rows = reserve.trim() ? scenarios(Number(budget), Number(unit), Number(reserve)) : [];
+  return (
+    <>
+      <h2 data-aim="">Bandlikka investitsiya</h2>
+      <div className={s.row}>
+        {(
+          [
+            ["Budjet · mln so‘m", budget, set],
+            ["1 ish o‘rni · mln", unit, cost],
+            ["Zaxira · %", reserve, save],
+          ] as const
+        ).map(([title, value, update]) => (
+          <label key={title}>
+            {title}
+            <input type="number" min="0" step="any" value={value} onChange={(e) => update(e.target.value)} />
+          </label>
+        ))}
+      </div>
+      <p>Xarajatlar shartli. Natija kafolatlangan ish o‘rinlari sonini bildirmaydi.</p>
+      {!rows.length ? (
+        <p role="alert">
+          Musbat budjet va xarajat kiriting. Zaxira 0 dan 100% gacha, 100% dan kichik bo‘lsin.
+        </p>
+      ) : (
+        rows.map((r) => (
+          <div className={s.case} key={r.name}>
+            <div>
+              {r.name}
+              <b>{fmt(r.jobs)} ta ish o‘rni</b>
+            </div>
+            <i style={{ width: (100 * r.jobs) / Math.max(1, rows[2].jobs) + "%" }} />
+            <small>
+              Har biri {fmt(r.cost)} mln · Sarf {fmt(r.spent)} mln · Qoldiq {fmt(r.balance)} mln
+            </small>
+          </div>
+        ))
+      )}
+      {rows.length > 0 && (
+        <p>
+          Hisoblash uchun budjetdan {fmt((+budget * +reserve) / 100)} mln so‘m zaxira ayirilib, qolgan mablag‘
+          bitta ish o‘rni narxiga bo‘linadi. Narx ±20% o‘zgartiriladi. Doimiy xarajatlar hisobga olinmagan.
+        </p>
+      )}
+    </>
+  );
+}
+function Trend({ rows }: { rows: Row[] }) {
+  const f = forecast(rows);
+  if (!f) return <p>30 kun yoki undan ko‘proq davr uchun kamida 4 ta turli sanadagi hisobot kerak.</p>;
+  const values = [...f.data, [f.day, f.next] as Row],
+    lo = Math.min(...values.map((r) => r[1])) - 0.3,
+    hi = Math.max(...values.map((r) => r[1])) + 0.3;
+  const start = Date.parse(values[0][0]);
+  const points = values.map(([date, v]) => [
+    10 + (480 * (Date.parse(date) - start)) / (Date.parse(f.day) - start),
+    119 - (105 * (v - lo)) / (hi - lo),
+  ]);
+  return (
+    <>
+      <h2 data-aim="">
+        {fmt(f.latest[1])}% → {fmt(f.next)}%
+      </h2>
+      <p>
+        {f.latest[0]} dan {f.day} gacha · Ishsizlik
+      </p>
+      <svg viewBox="0 0 500 130" className={s.chart} aria-label="Ishsizlik tarixi va 30 kunlik taxmin">
+        <polyline points={points.slice(0, -1).join(" ")} stroke="#59e6ed" fill="none" strokeWidth="3" />
+        <polyline
+          points={points.slice(-2).join(" ")}
+          stroke="#ffc774"
+          fill="none"
+          strokeWidth="3"
+          strokeDasharray="6 6"
+        />
+        {values.map(([d, v], i) => (
+          <circle
+            key={d}
+            cx={points[i][0]}
+            cy={points[i][1]}
+            r="5"
+            fill={i === values.length - 1 ? "#ffc774" : "#bbffff"}
+          >
+            <title>
+              {d} · {v}%
+            </title>
+          </circle>
+        ))}
+      </svg>
+      <p>
+        {f.data.length} kuzatuv bo‘yicha juft sanalar orasidagi kunlik o‘zgarishlar medianasi olindi. Sariq
+        chiziq oxirgi hisobotdan keyingi 30 kunlik taxmin.{" "}
+        {f.mixed && "Yo‘nalish o‘zgarib turgan, natijaga ehtiyotkorlik bilan qarang."}
+      </p>
+      <details>
+        <summary>Hisoblash manbalari</summary>
+        {f.data.map(([date, v]) => (
+          <p key={date}>
+            {date} · {v}%
+          </p>
+        ))}
+      </details>
+    </>
+  );
+}
+export function Atlas({
+  demo = false,
+  initial = "map",
+  query = "",
+  close,
+}: {
+  demo?: boolean;
+  initial?: Tab;
+  query?: string;
+  close: () => void;
+}) {
+  const [tab, show] = useState<Tab>(initial);
+  const [area, choose] = useState(
+    villages.find((v) => query.toLowerCase().includes(v.name.toLowerCase()))?.name ?? "Dehqonobod",
+  );
+  const [twin, load] = useState<TwinOverview>();
+  const [error, fail] = useState(false);
+  const [tour, play] = useState(false);
+  const [revision, retry] = useState(0);
+  useEffect(() => {
+    if (demo || tab === "decision" || twin) return;
+    let alive = true;
+    void import("@/lib/api")
+      .then(({ api }) => api.twin())
+      .then(
+        (data) => {
+          if (alive) load(data);
+        },
+        () => {
+          if (alive) fail(true);
+        },
+      );
+    return () => {
+      alive = false;
+    };
+  }, [demo, tab, twin, revision]);
+  const series = demo ? sample : (twin?.series.unemployment ?? {});
+  const values = Object.entries(series).flatMap(([name, rows]) =>
+    rows.length ? [{ name, percent: rows[rows.length - 1][1] }] : [],
+  );
+  const last = series[area]?.at(-1);
+  const order = values
+    .sort((a, b) => b.percent - a.percent)
+    .map((v) => v.name)
+    .join("|");
+  useEffect(() => {
+    if (!tour || !order) return;
+    const names = order.split("|");
+    const timer = setInterval(() => choose((a) => names[(names.indexOf(a) + 1) % names.length]), 4500);
+    return () => clearInterval(timer);
+  }, [order, tour]);
+  return (
+    <aside
+      className={s.atlas}
+      data-briefing="true"
+      data-gesture={tab === "map" || tab === "blocks" ? "point" : "explain"}
+      onPointerMove={(e) => e.stopPropagation()}
+      onClick={(e) => e.stopPropagation()}
+    >
+      <svg className={s.ray} data-ray="" aria-hidden="true" fill="none" stroke="#95f5ff">
+        <path />
+        <g>
+          <circle r="11" />
+          <circle r="4" fill="white" />
+        </g>
+      </svg>
+      <div
+        className={s.panel}
+        onScroll={(e) => {
+          if (e.currentTarget.scrollTop > 5) play(false);
+        }}
+      >
+        <div className={s.top}>
+          <strong>HAMROH / ATLAS</strong>
+          <small>{tab === "decision" ? "Shartli hisob" : demo ? "Namuna" : "Raqamli egizak"}</small>
+          <button onClick={close}>Yopish ×</button>
+        </div>
+        <nav>
+          {(Object.keys(labels) as Tab[]).map((t) => (
+            <button
+              key={t}
+              aria-pressed={tab === t}
+              onClick={() => {
+                show(t);
+                play(false);
+              }}
+            >
+              {labels[t]}
+            </button>
+          ))}
+        </nav>
+        {tab === "decision" ? (
+          <Decision query={query} />
+        ) : (
+          <>
+            <div className={s.row}>
+              <select
+                aria-label="Mahalla"
+                value={area}
+                onChange={(e) => {
+                  play(false);
+                  choose(e.target.value);
+                }}
+              >
+                {villages.map((v) => (
+                  <option key={v.id}>{v.name}</option>
+                ))}
+              </select>
+              {tab === "map" && values.length > 1 && (
+                <button onClick={() => play(!tour)}>{tour ? "To‘xtatish" : "Sayohat ▷"}</button>
+              )}
+            </div>
+            {!demo &&
+              !twin &&
+              (error ? (
+                <button
+                  onClick={() => {
+                    fail(false);
+                    retry((v) => v + 1);
+                  }}
+                >
+                  Ma’lumot yuklanmadi · Qayta urinish
+                </button>
+              ) : (
+                <p>Hisobotlar yuklanmoqda…</p>
+              ))}
+            {tab === "map" && (
+              <>
+                <div className={s.world}>
+                  <MapModel focus={area} choose={choose} values={values} />
+                </div>
+                <div className={s.top}>
+                  <strong>Xatirchi · 69 mahalla</strong>
+                  <b>{last ? fmt(last[1]) + "%" : "Hisobot yo‘q"}</b>
+                </div>
+                <p>
+                  {area} · Ishsizlik {last?.[0]} · {values.length} mahalla bo‘yicha so‘nggi qiymatlar. Sanalar
+                  farq qilishi mumkin.
+                </p>
+              </>
+            )}
+            {tab === "trend" && <Trend rows={series[area] ?? []} />}
+            {tab === "blocks" && (
+              <>
+                <AtlasBlocks key={area} area={area} />
+                {twin?.features
+                  .filter((f) => f.area === area)
+                  .map((f) => (
+                    <p key={f.id}>
+                      {f.name} · {f.observed_on} · {f.source}
+                    </p>
+                  ))}
+              </>
+            )}
+          </>
+        )}
+      </div>
+    </aside>
+  );
+}

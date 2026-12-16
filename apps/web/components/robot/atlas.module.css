@@ -1,0 +1,239 @@
+.atlas {
+  position: absolute;
+  inset: 0;
+  z-index: 35;
+  color: #eaf8ff;
+  pointer-events: none;
+  font: 14px system-ui;
+  background: radial-gradient(ellipse at 68% 50%, #04547c45, transparent 51%);
+}
+.panel {
+  pointer-events: auto;
+  position: absolute;
+  right: 5%;
+  width: 58%;
+  top: 10%;
+  max-height: 76%;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: clamp(14px, 2vw, 32px);
+  background: linear-gradient(125deg, #0d273ce8, #071423eb);
+  border: 1px solid #8cddff55;
+  border-radius: 24px;
+  box-shadow: 0 24px 68px #0004;
+  scrollbar-width: thin;
+  animation: lift 1.65s both;
+}
+.panel nav,
+.row,
+.top,
+.case div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.panel nav {
+  margin: 14px 0;
+  flex-wrap: wrap;
+  justify-content: start;
+}
+.panel strong {
+  color: #98edf7;
+  letter-spacing: 0.1em;
+  font-size: 12px;
+}
+.panel button,
+.panel select,
+.panel input {
+  font: inherit;
+  cursor: pointer;
+  border-radius: 12px;
+  border: 1px solid #76c1e54d;
+  background: #071727;
+  color: #eefaff;
+  padding: 9px 13px;
+  max-width: 100%;
+}
+.panel button:hover,
+.panel button[aria-pressed="true"] {
+  background: #98edf7;
+  color: #081c29;
+}
+.panel h2 {
+  font: bold clamp(20px, 2.3vw, 36px) system-ui;
+  margin: 14px 0;
+}
+.panel label {
+  flex: 1;
+  min-width: 0;
+  font-size: 12px;
+}
+.panel input {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+  font-size: 16px;
+}
+.panel p,
+.panel small {
+  font-size: 13px;
+  line-height: 1.45;
+  color: #b1cce0;
+  margin: 8px 0;
+}
+.panel b {
+  color: #ffcc85;
+  font-size: 17px;
+}
+.world {
+  position: relative;
+  height: clamp(160px, 35dvh, 460px);
+  background: radial-gradient(ellipse, #0b86ae42, transparent 70%);
+  animation: lift 2s both;
+}
+.world canvas,
+.world svg,
+.chart,
+.blocks {
+  height: 100%;
+  width: 100%;
+  touch-action: none;
+  cursor: grab;
+}
+.chart,
+.blocks {
+  height: 24dvh;
+  display: block;
+  cursor: pointer;
+  touch-action: auto;
+}
+.case {
+  margin: 14px 0;
+}
+.case i {
+  display: block;
+  height: 5px;
+  border-radius: 6px;
+  background: linear-gradient(90deg, #318ae0, #65fff0);
+  margin: 6px 0;
+  transition: width 0.4s;
+}
+.ray {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 2;
+  filter: drop-shadow(0 0 5px #38dfff);
+  opacity: 0;
+}
+.ray path {
+  stroke-dasharray: 6 6;
+  animation: flow 2s linear infinite;
+}
+@keyframes flow {
+  to {
+    stroke-dashoffset: -96;
+  }
+}
+@keyframes lift {
+  0% {
+    transform: translate(-25%, 44%) scale(0.08, 0.01);
+    opacity: 0;
+  }
+  25% {
+    opacity: 0.7;
+    transform: translate(-20%, 32%) scale(0.4, 0.07);
+  }
+  100% {
+    transform: none;
+    opacity: 1;
+  }
+}
+@media (max-aspect-ratio: 94/100) {
+  .panel {
+    width: 96%;
+    right: 2%;
+    top: 43%;
+    max-height: 44%;
+    padding: 12px;
+    border-radius: 16px;
+  }
+  .panel nav {
+    margin: 6px 0;
+    gap: 4px;
+  }
+  .panel button,
+  .panel select {
+    font-size: 12px;
+    padding: 7px;
+  }
+  .panel small,
+  .panel strong,
+  .panel p {
+    font-size: 11px;
+  }
+  .world {
+    height: 18vh;
+  }
+  .panel b {
+    font-size: 14px;
+  }
+  .panel input {
+    padding: 6px;
+  }
+  .panel label {
+    font-size: 11px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .panel,
+  .world,
+  .ray path {
+    animation: none;
+  }
+}
+.sky {
+  position: absolute;
+  top: calc(6% + 40px);
+  left: 4%;
+  z-index: 19;
+  display: grid;
+  font: 12px system-ui;
+  color: #ceebfb;
+}
+.sky select,
+.sky a {
+  max-width: 155px;
+  border-radius: 9px;
+  background: #091829de;
+  border: 1px solid #79b7cc66;
+  padding: 6px;
+}
+.sky a {
+  font-size: 10px;
+}
+*:has(> [data-briefing="true"]) > .sky {
+  visibility: hidden;
+}
+[data-hamroh-stage] > .sky {
+  top: 143px;
+  left: 16px;
+  z-index: 20;
+}
+.panel a {
+  text-decoration: underline;
+  color: #8edcec;
+}
+.panel summary {
+  cursor: pointer;
+  margin: 8px 0;
+}
+.panel .blocks {
+  background: radial-gradient(ellipse, #0b526a85, transparent);
+  height: 29dvh;
+}
+.panel select {
+  margin: 4px 0;
+}

@@ -20,7 +20,7 @@ import { listenOnce, speak as browserSpeak, speechRecognitionSupported, stopSpea
 import { createLevelMeter, levelFromSamples } from "@ezo/avatar";
 import { publishMouthShape, publishVoiceLevel } from "./level";
 import { voiceFromSamples, createMouthTracker } from "./mouth";
-import { DEFAULT_VAD, rmsOf, speakingSeconds, vadStart, vadStep } from "./vad";
+import { DEFAULT_VAD, speakingSeconds, vadStart, vadWindow } from "./vad";
 
 export type EngineKind = "server" | "browser";
 
@@ -105,16 +105,23 @@ export const listenWithServer = (
     const context = new AudioContext();
     void context.resume().catch(() => undefined); // may start suspended without a fresh gesture
     const analyser = context.createAnalyser();
-    analyser.fftSize = 2048;
+    analyser.fftSize = 32768;
     context.createMediaStreamSource(stream).connect(analyser);
     const samples = new Float32Array(analyser.fftSize);
-    let vad = vadStart(performance.now());
+    let previous = performance.now();
+    let audioTime = context.currentTime;
+    let vad = vadStart(previous);
     let heardSpeech = false;
 
     const timer = window.setInterval(() => {
       analyser.getFloatTimeDomainData(samples);
-      publishVoiceLevel(levelFromSamples(samples));
-      const [next, action] = vadStep(vad, rmsOf(samples), performance.now(), vadConfig);
+      publishVoiceLevel(levelFromSamples(samples.subarray(-2048)));
+      const now = performance.now();
+      const current = context.currentTime;
+      const frames = (current - audioTime) * context.sampleRate;
+      const [next, action] = vadWindow(vad, samples, context.sampleRate, frames, previous, now, vadConfig);
+      audioTime = current;
+      previous = now;
       vad = next;
       if (vad.speechAt !== null && !heardSpeech) {
         heardSpeech = true;

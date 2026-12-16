@@ -130,3 +130,5 @@
   padding: 9px 12px;
   font-size: 12px;
 }
+.scene[data-atlas=true]>header,.scene[data-atlas=true]>button,.scene[data-atlas=true]>footer{display:none!important}
+@media(max-width:520px){.scene>header{gap:5px;inset-inline:1%;padding-inline:6px}.scene>header small{display:none}.scene>header label{font-size:10px}}

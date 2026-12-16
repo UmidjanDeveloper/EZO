@@ -6,6 +6,7 @@ import { articlesFor, clauseNumbers, articleNumbers, type Article, type StageCit
 import { LegalPanel } from "./LegalPanel";
 import { Briefing } from "./Briefing";
 import { councilText } from "./council-text";
+import {important} from "./atlas-model";
 import styles from "./council.module.css";
 
 function normalize(text: string) {
@@ -13,7 +14,7 @@ function normalize(text: string) {
 }
 
 type Measurement = { name: string; percent: number };
-function MapModel({
+export function MapModel({
   focus,
   choose,
   values,
@@ -72,6 +73,8 @@ function ArticleDeck({ items, spoken }: { items: Article[]; spoken: string }) {
   const automatic = items.findIndex((a) => a.heading === number + "-modda" || a.heading === clause + "-band");
   const index = Math.min(items.length - 1, manual ?? Math.max(0, automatic));
   const item = items[index];
+  const highlight=important(item.text);
+  const start=highlight?item.text.indexOf(highlight):-1;
   return (
     <div className={styles.deck} onPointerMove={(e) => e.stopPropagation()}>
       <nav>
@@ -107,7 +110,7 @@ function ArticleDeck({ items, spoken }: { items: Article[]; spoken: string }) {
           LEX.UZ ↗ · {item.heading}
         </a>
         <div>{item.title}</div>
-        <p>{item.text}</p>
+        <p>{highlight?<>{item.text.slice(0,start)}<mark>{highlight}</mark>{item.text.slice(start+highlight.length)}</>:item.text}</p>
       </article>
     </div>
   );
