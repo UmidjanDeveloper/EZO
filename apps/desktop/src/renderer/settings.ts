@@ -27,6 +27,9 @@ interface DesktopSettings {
 type SettingsStrings = Record<string, string>;
 
 interface SettingsBridge {
+  local(action: string, extra?: boolean): void;
+  state(fn: (value: { mode: string; message: string; installed: boolean; owner: boolean }) => void): void;
+  level(fn: (value: number) => void): void;
   get(): Promise<{
     settings: DesktopSettings;
     hasToken: boolean;
@@ -52,7 +55,17 @@ interface SettingsBridge {
 
 const bridge = (window as unknown as { ezoSettings: SettingsBridge }).ezoSettings;
 const byId = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
-const FLAGS = ["allowVolume", "allowTyping", "allowScreen", "speakReplies", "allowMicrophone", "lowPower", "clapListening", "clapStartsListening", "allowPcControl"] as const;
+const FLAGS = [
+  "allowVolume",
+  "allowTyping",
+  "allowScreen",
+  "speakReplies",
+  "allowMicrophone",
+  "lowPower",
+  "clapListening",
+  "clapStartsListening",
+  "allowPcControl",
+] as const;
 let t: SettingsStrings = {};
 let secure = true;
 let pairingPoll: number | undefined;
@@ -86,7 +99,11 @@ function renderFolders(settings: DesktopSettings): void {
 }
 
 function tokenState(hasToken: boolean): void {
-  byId("tokenState").textContent = !secure ? fmt("noSecureStorage") : hasToken ? fmt("tokenSaved") : fmt("tokenMissing");
+  byId("tokenState").textContent = !secure
+    ? fmt("noSecureStorage")
+    : hasToken
+      ? fmt("tokenSaved")
+      : fmt("tokenMissing");
 }
 
 async function renderJarvis(settings: DesktopSettings): Promise<void> {
@@ -109,7 +126,8 @@ async function renderJarvis(settings: DesktopSettings): Promise<void> {
 }
 
 async function init(): Promise<void> {
-  const { settings, hasToken, secureStorage, shortcuts, strings, languages } = await bridge.get();
+  const { settings, hasToken, secureStorage, shortcuts, strings, languages, platform } = await bridge.get();
+  if (platform === "win32") initLab();
   t = strings;
   secure = secureStorage;
   document.documentElement.lang = settings.language;
@@ -244,9 +262,75 @@ function diagnosticsReport(report: Record<string, unknown>): string {
   const lines: string[] = ["Hamroh Windows diagnostics"];
   const walk = (prefix: string, value: unknown) => {
     if (value && typeof value === "object" && !Array.isArray(value)) {
-      for (const [key, inner] of Object.entries(value as Record<string, unknown>)) walk(prefix ? `${prefix}.${key}` : key, inner);
+      for (const [key, inner] of Object.entries(value as Record<string, unknown>))
+        walk(prefix ? `${prefix}.${key}` : key, inner);
     } else lines.push(`${prefix}: ${Array.isArray(value) ? value.join(",") : String(value ?? "—")}`);
   };
   walk("", report);
   return lines.join("\n");
+}
+
+function initLab() {
+  byId("voiceLab").hidden = false;
+  const start = byId<HTMLButtonElement>("vStart"),
+    stop = byId<HTMLButtonElement>("vStop"),
+    owner = byId<HTMLButtonElement>("vOwner"),
+    extra = byId<HTMLInputElement>("vExtra"),
+    install = byId<HTMLButtonElement>("vInstall"),
+    level = byId<HTMLProgressElement>("vLevel");
+  let ready = false,
+    profile = false;
+  bridge.level((v) => (level.value = v));
+  bridge.state((s) => {
+    const idle = s.mode === "idle";
+    ready = s.installed;
+    profile = s.owner;
+    byId("vMessage").textContent = s.message;
+    byId("vBadge").textContent =
+      (profile ? "Voice ID · " : "") + (idle ? "Kutish" : s.mode === "install" ? "Yuklash" : "● Mikrofon");
+    start.hidden = !idle;
+    stop.hidden = idle;
+    install.disabled = extra.disabled = !idle;
+    start.textContent = ready ? "Tinglash" : "Modullarni yuklash";
+    owner.hidden = !idle || (!ready && !profile);
+    owner.textContent = profile ? "Profilni o‘chirish" : "Ovozimni tanitish";
+    if (idle) {
+      level.value = 0;
+      extra.checked = false;
+    }
+  });
+  install.onclick = () => {
+    if (
+      confirm(
+        "Python 3.11 x64 kerak. PyPI va Hugging Face orqali mahalliy ovoz modullarini yuklab o‘rnatamizmi? Kamida 2 GB bo‘sh joy tavsiya etiladi.",
+      )
+    )
+      bridge.local("install");
+  };
+  start.onclick = () => {
+    if (!ready) {
+      install.click();
+      return;
+    }
+    if (
+      confirm(
+        "Mikrofon oynani kichraytirganda ham tinglaydi. " +
+          (profile ? "Ovoz filtri xato qilishi mumkin." : "Yaqindagi har kim ruxsat berilgan buyruqlarni ayta oladi.") +
+          " Boshlaymizmi?",
+      )
+    )
+      bridge.local("listen", extra.checked);
+  };
+  stop.onclick = () => bridge.local("stop");
+  owner.onclick = () => {
+    if (
+      confirm(
+        profile
+          ? "Ovoz profilini o‘chirasizmi? Keyingi seansda hammaning ovozi qabul qilinadi."
+          : "Uchta iborani bittadan o‘qing. Ovoz belgilarini shu Windows hisobida shifrlab saqlashga rozimisiz? Audio saqlanmaydi.",
+      )
+    )
+      bridge.local(profile ? "forget" : "enroll");
+  };
+  bridge.local("status");
 }

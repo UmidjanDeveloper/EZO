@@ -16,6 +16,24 @@
       <p id="welcomeStep3"></p>
       <button id="welcomeDone" data-i18n="welcomeDone">Tushundim, boshlaymiz</button>
     </section>
+    <section id="voiceLab" hidden>
+      <div class="row"><strong>HAMROH <small> / WINDOWS</small></strong><span id="vBadge"></span></div>
+      <h2>Ovozli boshqaruv <span>UZ</span></h2>
+      <progress id="vLevel" aria-label="Mikrofon darajasi" max="100" value="0"></progress>
+      <p id="vMessage" role="status"></p>
+      <div class="row">
+        <button id="vStart">Tinglash</button><button id="vStop">To‘xtatish</button>
+        <button id="vOwner"></button>
+      </div>
+      <label class="check"><input id="vExtra" type="checkbox" /> Shu seansda Office, Chrome, Lex.uz, gov.uz va 987.uz ga ruxsat</label>
+      <p>«Hamroh, soat necha?» · «Hamroh, Lex.uz ni och» · «Hamroh, ovozni oshir» · «Hamroh, yig‘ilish rejimini yoq»</p>
+      <details><summary>Ulash va maxfiylik</summary>
+        <p>Windows x64 va Python 3.11 (py launcher) kerak. Modullar internetdan bir marta yuklanadi. Qayta o‘rnatish ham shu yerda.</p>
+        <button id="vInstall">Modullarni yuklash</button>
+        <p>Oynani kichraytirsangiz tinglash davom etadi. Yopsangiz yoki kompyuterni qulflasangiz to‘xtaydi. Ruxsatlarni pastda sozlang. Yig‘ilish uchun Bloknot va Office kerak.</p>
+        <p>«Hamroh, ekranni tushuntir» uchun ekran ruxsati, mahalliy Ollama va gemma3:4b kerak. Oddiy mikrofon tugmasi esa avvalgidek serverdan foydalanadi.</p>
+      </details>
+    </section>
     <section>
       <h2 data-i18n="server">Hamroh serveri</h2>
       <label><span data-i18n="serverUrl">Server manzili</span> <input id="apiUrl" placeholder="https://api.sizning-domen.uz" /></label>

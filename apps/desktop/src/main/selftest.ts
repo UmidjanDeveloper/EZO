@@ -9,6 +9,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import type { Actions } from "./actions";
 import { findFiles } from "./files";
+import { voiceCommand } from "./voiceCommands";
 import { parseIntent } from "./intents";
 
 export interface CheckResult {
@@ -115,7 +116,9 @@ export async function runSelfTest(deps: SelfTestDeps): Promise<CheckResult[]> {
 
   results.push(
     await check("calculator: open the real app", async () => {
-      await deps.actions.openApp("calculator");
+      const cmd = voiceCommand("Hamroh, kalkulyatorni och.");
+      if (!cmd || typeof cmd === "string" || !("app" in cmd) || cmd.app !== "calculator") throw new Error("local command failed");
+      await deps.actions.openApp(cmd.app);
       await sleep(4000);
       const list = await powershell(
         "Get-Process | Where-Object { $_.ProcessName -match '^(calc|CalculatorApp|win32calc|Calculator)$' } | ForEach-Object { $_.ProcessName }",

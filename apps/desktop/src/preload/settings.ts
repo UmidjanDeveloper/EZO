@@ -2,6 +2,9 @@
 import { contextBridge, ipcRenderer } from "electron";
 
 contextBridge.exposeInMainWorld("ezoSettings", {
+  local: (action: string, extra: boolean) => ipcRenderer.send("local:control", action, extra),
+  state: (fn: (value: unknown) => void) => ipcRenderer.on("local:state", (_, value) => fn(value)),
+  level: (fn: (value: number) => void) => ipcRenderer.on("local:level", (_, value) => fn(value)),
   get: () => ipcRenderer.invoke("settings:get"),
   save: (patch: unknown) => ipcRenderer.invoke("settings:save", patch),
   setToken: (token: string | null) => ipcRenderer.invoke("settings:token", token),

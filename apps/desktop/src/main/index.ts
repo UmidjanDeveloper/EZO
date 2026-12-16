@@ -25,6 +25,7 @@ import {
   shell,
   Tray,
 } from "electron";
+import { localVoice } from "./localVoice";
 import { createActions } from "./actions";
 import { createEzoClient, EzoApiError, type JarvisTaskView, type ServerStatus } from "./api";
 import { createAssistant } from "./assistant";
@@ -553,10 +554,13 @@ function openSettings(): void {
       nodeIntegration: false,
     },
   });
+  settingsWindow.webContents.on("render-process-gone",stopLocal);
+  settingsWindow.webContents.on("did-start-loading",stopLocal);
   secureWindow(settingsWindow);
   void settingsWindow.loadURL(`${APP_ORIGIN}/settings.html`);
   settingsWindow.on("closed", () => {
     settingsWindow = null;
+    stopLocal();
   });
 }
 
@@ -574,7 +578,14 @@ function applyLanguage(): void {
   void refreshStatus();
 }
 
+let stopLocal = () => {};
 function registerIpc(): void {
+  stopLocal = localVoice(() => settingsWindow, {
+    settings: () => settings,
+    actions,
+    site: url => shell.openExternal(url),
+    launch: name => run("cmd.exe", ["/d", "/c", "start", "", name]),
+  }, captureScreen);
   ipcMain.handle("pill:init", () => pillInit());
   ipcMain.handle("turn:audio", (_event, audio: unknown, mimeType: unknown) =>
     turn(async () => {
@@ -696,6 +707,7 @@ function registerIpc(): void {
       jarvisFolder: settings.jarvisFolder,
       jarvisDeviceId: settings.jarvisDeviceId,
     });
+    stopLocal();
     saveSettings(merged);
     registerShortcut();
     if (settings.language !== before) applyLanguage();

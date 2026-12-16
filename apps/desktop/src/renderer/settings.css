@@ -19,3 +19,15 @@ li button { margin-left: 8px; padding: 2px 8px; }
 details { padding: 14px 0; border-top: 1px solid rgba(128,128,128,.3); }
 summary { cursor: pointer; font-size: 15px; font-weight: 600; }
 .diag { font-size: 12px; white-space: pre-wrap; background: rgba(128,128,128,.12); padding: 8px 10px; border-radius: 8px; user-select: text; max-height: 320px; overflow: auto; }
+#voiceLab { padding:20px; border:1px solid #355270; border-radius:18px; background:radial-gradient(ellipse at top right,#174758,transparent 65%),#08152a; color:#edf8ff; margin:16px 0; }
+#voiceLab strong { letter-spacing:.2em; font-size:11px; }
+#voiceLab small,#vBadge,#voiceLab h2 span { color:#7de9e1; font-size:11px; }
+#vBadge { margin-left:auto; }
+#voiceLab h2 { font-size:23px; margin:14px 0 0; }
+#voiceLab progress { width:100%; height:7px; accent-color:#49edd7; }
+#voiceLab p,#voiceLab label { font-size:13px; color:#bfd2e5; line-height:1.55; }
+#voiceLab #vMessage { color:white; font-size:15px; overflow-wrap:anywhere; max-height:180px; overflow:auto; }
+#voiceLab button { background:#29445b; padding:10px 16px; font-weight:600; }
+#voiceLab #vStart { color:#092032; background:#71eee3; }
+#voiceLab #vStop { background:#a52e43; }
+#voiceLab details { padding-bottom:0; }
