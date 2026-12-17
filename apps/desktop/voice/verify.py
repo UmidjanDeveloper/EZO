@@ -14,3 +14,11 @@ segments, _ = model.transcribe(audio, language="uz", beam_size=1, vad_filter=Tru
 list(segments)
 assert sounddevice.get_portaudio_version()
 print("Offline runtime, Uzbek decoder, VAD and speaker embedding loaded")
+
+from document import summary
+import io
+import zipfile
+testfile = io.BytesIO()
+with zipfile.ZipFile(testfile, "w") as z:
+    z.writestr("word/document.xml", '<w:document xmlns:w="urn:test"><w:p><w:r><w:t>Muddat 12.05.2026</w:t></w:r></w:p></w:document>')
+assert "12.05.2026" in summary(testfile)

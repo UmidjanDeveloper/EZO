@@ -25,6 +25,9 @@ import {
   shell,
   Tray,
 } from "electron";
+import { signIn,HAMROH_API } from "./account";
+import { quickCommand } from "./quick";
+import { runQuick } from "./quickRun";
 import { localVoice } from "./localVoice";
 import { createActions } from "./actions";
 import { createEzoClient, EzoApiError, type JarvisTaskView, type ServerStatus } from "./api";
@@ -452,6 +455,13 @@ interface TurnResponse {
 }
 
 async function respond(text: string, heard: Lang | null = null): Promise<TurnResponse> {
+  const quick = quickCommand(text);
+  if (quick && process.platform === "win32") {
+    const signal = currentTurn?.signal;
+    tell("stage","working");
+    const reply = await runQuick(quick, () => !signal?.aborted).catch(() => "Amal bajarilmadi. Dastur va internetni tekshiring.");
+    return {transcript:text,reply};
+  }
   const result = await assistant.handle(text, heard);
   const out: TurnResponse = { transcript: text, reply: result.reply, acted: result.acted };
   if (settings.speakReplies && !currentTurn?.signal.aborted) {
@@ -694,6 +704,55 @@ function registerIpc(): void {
     }
   });
 
+  let signingIn=false;
+  function disconnect() {
+    stopLocal();
+    currentTurn?.abort();
+    trackedTasks.clear();
+    writeDeviceKey(null);
+    writeToken(null);
+    saveSettings({...settings,conversationId:null,jarvisDeviceId:null,jarvisFolder:null,allowPcControl:false});
+  }
+  ipcMain.handle("account:login", async(event,email,password,otp)=>{
+    if(event.sender!==settingsWindow?.webContents||signingIn||![email,password,otp].every(v=>typeof v==="string"))return {message:"Qayta urining."};
+    if(!safeStorage.isEncryptionAvailable())return {message:t().dialogs.noSecureStorage};
+    signingIn=true;
+    try{
+      const data=await signIn(email,password,otp);
+      if(!data.token)return {message:data.message,otp:data.otp};
+      if(event.sender!==settingsWindow?.webContents)return;
+      disconnect();
+      saveSettings({...settings,apiUrl:HAMROH_API,onboarded:true});
+      if(!writeToken(data.token))return {message:t().dialogs.noSecureStorage};
+      void refreshStatus();
+      try{
+        const api=client();
+        const key=generateDeviceKey();
+        const pair=await api.requestPairing(pairingRequest(key,"Hamroh Windows","windows"));
+        if(readToken()!==data.token)return;
+        const response=await fetch(HAMROH_API+"/api/jarvis/devices/"+encodeURIComponent(pair.device.id)+"/confirm",{method:"POST",redirect:"error",headers:{"Content-Type":"application/json",Authorization:"Bearer "+data.token},body:JSON.stringify({code:pair.code}),signal:AbortSignal.timeout(15000)});
+        if(!response.ok||readToken()!==data.token)throw Error();
+        writeDeviceKey(key);
+        saveSettings({...settings,jarvisDeviceId:pair.device.id});
+        return {ok:true,message:"Hamroh va JARVIS ulandi."};
+      }catch{return {ok:true,message:"Hisob ulandi. JARVIS ulanmagan. Pastdagi ulash bo‘limidan qayta urining."}}
+    }catch{return {message:"Ulanish xatosi. Internet va serverni tekshiring."}}
+    finally{signingIn=false}
+  });
+  ipcMain.handle("account:logout",async(event)=>{
+    if(event.sender!==settingsWindow?.webContents||signingIn)return false;
+    const token=readToken();
+    const id=settings.jarvisDeviceId;
+    const api=client();
+    const hosted=settings.apiUrl===HAMROH_API;
+    disconnect();
+    if(hosted&&token){
+      if(id)await api.revokeDevice(id).catch(()=>undefined);
+      await fetch(HAMROH_API+"/api/auth/logout",{method:"POST",redirect:"error",headers:{Authorization:"Bearer "+token},signal:AbortSignal.timeout(8000)}).catch(()=>undefined);
+    }
+    void refreshStatus();
+    return true;
+  });
   ipcMain.handle("settings:get", () => ({
     settings,
     hasToken: Boolean(readToken()),
@@ -714,13 +773,17 @@ function registerIpc(): void {
       jarvisDeviceId: settings.jarvisDeviceId,
     });
     stopLocal();
-    saveSettings(merged);
+    if(merged.apiUrl!==settings.apiUrl){
+      disconnect();
+      saveSettings({...settings,apiUrl:merged.apiUrl});
+    }else saveSettings(merged);
     registerShortcut();
     if (settings.language !== before) applyLanguage();
     else tell("init", pillInit());
     return settings;
   });
   ipcMain.handle("settings:token", (_event, token: unknown) => {
+    disconnect();
     const ok = writeToken(typeof token === "string" && token.trim() ? token.trim() : null);
     void refreshStatus();
     return ok;

@@ -27,6 +27,8 @@ interface DesktopSettings {
 type SettingsStrings = Record<string, string>;
 
 interface SettingsBridge {
+  login(email: string, password: string, otp: string): Promise<{ message: string; otp?: boolean; ok?: boolean }>;
+  logout(): Promise<boolean>;
   local(action: string, extra?: boolean): void;
   state(fn: (value: { mode: string; message: string; installed: boolean; owner: boolean }) => void): void;
   level(fn: (value: number) => void): void;
@@ -128,6 +130,49 @@ async function renderJarvis(settings: DesktopSettings): Promise<void> {
 async function init(): Promise<void> {
   const { settings, hasToken, secureStorage, shortcuts, strings, languages, platform } = await bridge.get();
   if (platform === "win32") initLab();
+  const account = byId<HTMLFormElement>("account");
+  const exit = byId<HTMLButtonElement>("logout");
+  const info = byId("accountStatus");
+  account.hidden = hasToken;
+  exit.hidden = !hasToken;
+  info.textContent = hasToken ? "Ulanish ma’lumotlari saqlangan." : "";
+  account.onsubmit = async (event) => {
+    event.preventDefault();
+    const btn = byId<HTMLButtonElement>("signIn");
+    const pw = byId<HTMLInputElement>("password");
+    const otp = byId<HTMLInputElement>("otp");
+    btn.disabled = true;
+    info.textContent = "Ulanmoqda…";
+    try {
+      const result = await bridge.login(byId<HTMLInputElement>("email").value, pw.value, otp.value);
+      info.textContent = result.message;
+      if (result.otp) {
+        otp.hidden = false;
+        otp.value = "";
+        otp.focus();
+        return;
+      }
+      pw.value = "";
+      otp.value = "";
+      if (result.ok) {
+        account.hidden = true;
+        exit.hidden = false;
+        const current = await bridge.get();
+        byId<HTMLInputElement>("apiUrl").value = current.settings.apiUrl;
+        tokenState(true);
+        await renderJarvis(current.settings);
+      }
+    } catch {
+      info.textContent = "Ulanish amalga oshmadi.";
+    } finally {
+      btn.disabled = false;
+    }
+  };
+  exit.onclick = async () => {
+    exit.disabled = true;
+    if (await bridge.logout()) location.reload();
+    else exit.disabled = false;
+  };
   t = strings;
   secure = secureStorage;
   document.documentElement.lang = settings.language;
@@ -224,6 +269,7 @@ async function init(): Promise<void> {
   byId("clearToken").addEventListener("click", async () => {
     await bridge.setToken(null);
     tokenState(false);
+    location.reload();
   });
   byId("test").addEventListener("click", async () => {
     const out = byId("testResult");
@@ -285,8 +331,7 @@ function initLab() {
     ready = s.installed;
     profile = s.owner;
     byId("vMessage").textContent = s.message;
-    byId("vBadge").textContent =
-      (profile ? "Voice ID · " : "") + (idle ? "Kutish" : "● Mikrofon");
+    byId("vBadge").textContent = (profile ? "Voice ID · " : "") + (idle ? "Kutish" : "● Mikrofon");
     start.hidden = !idle;
     stop.hidden = idle;
     extra.disabled = !idle;

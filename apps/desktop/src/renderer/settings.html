@@ -2,24 +2,38 @@
 <html lang="uz">
   <head>
     <meta charset="utf-8" />
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; script-src 'self'; style-src 'self'" />
     <title data-i18n="title">Hamroh sozlamalari</title>
     <link rel="stylesheet" href="settings.css" />
   </head>
   <body>
-    <h1 data-i18n="title">Hamroh sozlamalari</h1>
+    <main>
+    <header class="brand"><img src="icon.png" width="46" height="46" alt="" /><h1>HAMROH</h1><span>WINDOWS · 0.3.0</span></header>
+    <section class="accountBox">
+      <form id="account">
+        <h2>Hamroh hisobiga kirish</h2>
+        <div class="credentials">
+          <input aria-label="Login yoki email" placeholder="Login yoki email" id="email" autocomplete="username" required maxlength="320"/>
+          <input aria-label="Parol" placeholder="Parol" type="password" id="password" autocomplete="current-password" required maxlength="200"/>
+        </div>
+        <input hidden id="otp" inputmode="numeric" autocomplete="one-time-code" placeholder="6 raqamli kod" maxlength="6" aria-label="Tasdiqlash kodi"/>
+        <button id="signIn">Kirish va JARVIS’ni ulash</button>
+      </form>
+      <span id="accountStatus" role="status"></span>
+      <button hidden id="logout" class="secondary">Hisobdan chiqish</button>
+    </section>
     <section id="voiceLab" hidden>
-      <div class="row"><strong>HAMROH <small> / WINDOWS 0.2.0</small></strong><span id="vBadge"></span></div>
-      <h2>Ovozli boshqaruv <span>UZ</span></h2>
-      <p>Internetsiz ishlaydi. Python, server manzili va token kiritish shart emas.</p>
+      <div class="row"><strong>MAHALLIY <small> / UZ</small></strong><span id="vBadge"></span></div>
+      <h2>Ovozli boshqaruv</h2>
+      <p>Word fayllari shu kompyuterda tahlil qilinadi. Media qidiruvi va Telegram internetdan foydalanadi.</p>
       <progress id="vLevel" aria-label="Mikrofon darajasi" max="100" value="0"></progress>
       <p id="vMessage" role="status"></p>
       <div class="row">
         <button id="vStart" disabled>Tinglash</button><button id="vStop" hidden>To‘xtatish</button>
         <button id="vOwner" hidden></button>
       </div>
-      <label class="check"><input id="vExtra" type="checkbox" /> Shu seansda Office, Chrome, Lex.uz, gov.uz va 987.uz ga ruxsat</label>
-      <p>«Hamroh, soat necha?» · «Hamroh, Lex.uz ni och» · «Hamroh, ovozni oshir» · «Hamroh, yig‘ilish rejimini yoq»</p>
+      <label class="check"><input id="vExtra" type="checkbox" /> Ish rejimi · shu seansda Office, Chrome, tizim ilovalari, ovoz va rasmiy saytlarni boshqarish</label>
+      <p>«Hamroh, Word faylini tahlil qil»<br/>«Hamroh, YouTube’da Xatirchi haqida video och»<br/>«Hamroh, Yandex’da musiqa qo‘y»</p>
       <details><summary>Ulash va maxfiylik</summary>
         <p>Oynani kichraytirsangiz tinglash davom etadi. Yopsangiz yoki kompyuterni qulflasangiz to‘xtaydi. Ruxsatlarni pastda sozlang. Yig‘ilish uchun Bloknot va Office kerak.</p>
         <p>«Hamroh, ekranni tushuntir» uchun ekran ruxsati, mahalliy Ollama va gemma3:4b kerak. Oddiy mikrofon tugmasi esa avvalgidek serverdan foydalanadi.</p>
@@ -109,6 +123,7 @@
         <span id="diagnosticsState" class="muted" role="status"></span>
       </div>
     </details>
+    </main>
     <script src="settings.js"></script>
   </body>
 </html>

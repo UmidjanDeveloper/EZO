@@ -39,38 +39,21 @@ const aliases: Record<string, keyof typeof targets> = {
   "hamroh sayti": "hamroh",
 };
 type Command =
-  | { app: AppId }
-  | { volume: VolumeChange }
-  | { target: keyof typeof targets }
-  | "screen"
-  | "clock"
-  | "meeting";
+  { app: AppId } | { volume: VolumeChange } | { target: keyof typeof targets } | "screen" | "clock" | "meeting";
 
 export function voiceCommand(raw: string): Command | null {
-  const wake = /^(?:hamroh|hamrox|hamro[hx]jon|xamroh)[ ,!:.—-]+(.+)$/.exec(
-    normalize(raw),
-  );
+  const wake = /^(?:hamroh|hamrox|hamro[hx]jon|xamroh)[ ,!:.—-]+(.+)$/.exec(normalize(raw));
   if (!wake) return null;
   const s = wake[1]!.replace(/[.!?]+$/, "").trim();
   if (/^(?:hozir )?soat (?:necha|nechi)$/.test(s)) return "clock";
   if (/^yig'ilish (rejimini yoq|uchun tayyorla)$/.test(s)) return "meeting";
   if (/^ekran(?:ni|imni) (?:tushuntir|tahlil qil)$/.test(s)) return "screen";
-  const volume = /^ovoz(?:ni)? (ko'tar|oshir|pasaytir|kamaytir|o'chir)$/.exec(
-    s,
-  )?.[1];
+  const volume = /^ovoz(?:ni)? (ko'tar|oshir|pasaytir|kamaytir|o'chir)$/.exec(s)?.[1];
   if (volume)
     return {
-      volume:
-        volume === "o'chir"
-          ? "mute"
-          : /oshir|ko'tar/.test(volume)
-            ? "up"
-            : "down",
+      volume: volume === "o'chir" ? "mute" : /oshir|ko'tar/.test(volume) ? "up" : "down",
     };
-  const name =
-    /^(.+?)(?: sayti)?(?:[' -]?(?:ni|ga))? (?:och|ochib ber|ishga tushir|kir)$/.exec(
-      s,
-    )?.[1];
+  const name = /^(.+?)(?: sayti)?(?:[' -]?(?:ni|ga))? (?:och|ochib ber|ishga tushir|kir)$/.exec(s)?.[1];
   if (!name) return null;
   if (Object.hasOwn(apps, name)) return { app: apps[name]! };
   if (Object.hasOwn(aliases, name)) return { target: aliases[name]! };
@@ -85,12 +68,7 @@ export interface LocalDeps {
   vision(): Promise<string>;
 }
 
-export async function executeVoice(
-  cmd: Command,
-  d: LocalDeps,
-  extended: boolean,
-  active: () => boolean,
-) {
+export async function executeVoice(cmd: Command, d: LocalDeps, extended: boolean, active: () => boolean) {
   const s = d.settings();
   const denied = "Sozlamalarda bu amal uchun ruxsat bering.";
   if (!active()) return "To‘xtatildi";
@@ -101,11 +79,9 @@ export async function executeVoice(
     }).format(new Date());
   if (cmd === "screen") return s.allowScreen ? d.vision() : denied;
   if (cmd === "meeting") {
-    if (!extended || !s.apps.notepad)
-      return "Office va Bloknot uchun ruxsat bering.";
+    if (!extended) return "Ish rejimini yoqing.";
     await d.launch(targets.powerpoint);
-    if (!active() || !d.settings().apps.notepad)
-      return "PowerPoint ishga tushirildi. Bloknot ochilmadi.";
+    if (!active()) return "PowerPoint ishga tushirildi. Bloknot ochilmadi.";
     try {
       await d.actions.openApp("notepad");
     } catch {
@@ -114,12 +90,12 @@ export async function executeVoice(
     return "PowerPoint va Bloknot ishga tushirildi.";
   }
   if ("volume" in cmd) {
-    if (!s.allowVolume) return denied;
+    if (!extended && !s.allowVolume) return denied;
     await d.actions.changeVolume(cmd.volume);
     return "Ovoz tugmasi bosildi.";
   }
   if ("app" in cmd) {
-    if (!s.apps[cmd.app]) return denied;
+    if (!extended && !s.apps[cmd.app]) return denied;
     await d.actions.openApp(cmd.app);
     return "Dasturga ochish buyrug‘i berildi.";
   }

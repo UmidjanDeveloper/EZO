@@ -34,3 +34,4 @@ await build({
 for (const file of ["pill.html", "pill.css", "settings.html", "settings.css"]) {
   cpSync(`src/renderer/${file}`, `dist/${file}`);
 }
+cpSync("assets/icon.png", "dist/icon.png");

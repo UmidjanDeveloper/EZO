@@ -74,3 +74,9 @@ button { -webkit-app-region: no-drag; cursor: pointer; }
 .indicator { font-size: 10px; letter-spacing: .06em; text-transform: uppercase; opacity: .55; }
 .clap-heard { font-size: 12px; color: #ffd36b; }
 .clap-row { flex-wrap: wrap; }
+.pill,.stage,.panel { background:linear-gradient(115deg,#10293b,#081524 72%); box-shadow:inset 0 0 0 1px #2b5267,0 4px 14px #0005; }
+.pill .icon { color:#cde5f2; }
+.pill .icon:hover { background:#21445b;color:#81f7e7; }
+.pill.idle .orb,.pill.offline .orb {background:url(icon.png) center / 42px no-repeat;}
+.pill:is(.idle,.offline) .orb :is(.face,.core,.ring) {visibility:hidden;}
+.stage-view { background:radial-gradient(ellipse at 45% 40%,#15445c,#081321 72%); }
