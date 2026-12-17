@@ -67,7 +67,10 @@ jobs:
         run: |
           $report = Join-Path $env:RUNNER_TEMP "selftest.json"
           $folder = Join-Path $env:RUNNER_TEMP "ezo-allowed"
-          $p = Start-Process $env:EZO_EXE -ArgumentList "--self-test=$report", "--self-test-folder=$folder" -Wait -PassThru
+          $p = Start-Process $env:EZO_EXE -ArgumentList "--self-test=$report", "--self-test-folder=$folder" -PassThru
+          # -Wait includes descendants such as Chrome, which intentionally outlive the assistant.
+          if (-not $p.WaitForExit(180000)) { throw "Hamroh self-test did not exit within three minutes" }
+          if (-not (Test-Path $report)) { throw "Hamroh self-test did not produce a report" }
           Get-Content $report
           Copy-Item (Join-Path $folder "screen.png") $env:RUNNER_TEMP -ErrorAction SilentlyContinue
           if ($p.ExitCode -ne 0) { throw "self-test exit code $($p.ExitCode)" }
