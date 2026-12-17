@@ -276,7 +276,6 @@ function initLab() {
     stop = byId<HTMLButtonElement>("vStop"),
     owner = byId<HTMLButtonElement>("vOwner"),
     extra = byId<HTMLInputElement>("vExtra"),
-    install = byId<HTMLButtonElement>("vInstall"),
     level = byId<HTMLProgressElement>("vLevel");
   let ready = false,
     profile = false;
@@ -287,11 +286,11 @@ function initLab() {
     profile = s.owner;
     byId("vMessage").textContent = s.message;
     byId("vBadge").textContent =
-      (profile ? "Voice ID · " : "") + (idle ? "Kutish" : s.mode === "install" ? "Yuklash" : "● Mikrofon");
+      (profile ? "Voice ID · " : "") + (idle ? "Kutish" : "● Mikrofon");
     start.hidden = !idle;
     stop.hidden = idle;
-    install.disabled = extra.disabled = !idle;
-    start.textContent = ready ? "Tinglash" : "Modullarni yuklash";
+    extra.disabled = !idle;
+    start.disabled = !ready;
     owner.hidden = !idle || (!ready && !profile);
     owner.textContent = profile ? "Profilni o‘chirish" : "Ovozimni tanitish";
     if (idle) {
@@ -299,19 +298,8 @@ function initLab() {
       extra.checked = false;
     }
   });
-  install.onclick = () => {
-    if (
-      confirm(
-        "Python 3.11 x64 kerak. PyPI va Hugging Face orqali mahalliy ovoz modullarini yuklab o‘rnatamizmi? Kamida 2 GB bo‘sh joy tavsiya etiladi.",
-      )
-    )
-      bridge.local("install");
-  };
   start.onclick = () => {
-    if (!ready) {
-      install.click();
-      return;
-    }
+    if (!ready) return;
     if (
       confirm(
         "Mikrofon oynani kichraytirganda ham tinglaydi. " +

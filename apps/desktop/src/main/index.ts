@@ -541,7 +541,13 @@ function setExpanded(next: boolean): void {
 }
 
 function openSettings(): void {
-  if (settingsWindow) return settingsWindow.focus();
+  if (settingsWindow) {
+    if (settingsWindow.isMinimized()) settingsWindow.restore();
+    settingsWindow.show();
+    settingsWindow.focus();
+    settingsWindow.webContents.send("local:show");
+    return;
+  }
   settingsWindow = new BrowserWindow({
     width: 560,
     height: 760,
@@ -818,6 +824,7 @@ function createTrayMenu(): void {
     Menu.buildFromTemplate([
       { label: `${t().tray.showHide}  (Ctrl+Alt+H)`, click: togglePill },
       { label: expanded ? t().tray.collapse : t().tray.expand, click: () => setExpanded(!expanded) },
+      ...(process.platform === "win32" ? [{ label: "Ovozli boshqaruv", click: openSettings }] : []),
       { label: t().tray.settings, click: openSettings },
       { type: "separator" },
       { label: t().tray.quit, click: () => app.quit() },
@@ -852,12 +859,13 @@ if (!selfTestArg && !app.requestSingleInstanceLock()) {
     registerIpc();
     createPill();
     createTray();
+    app.on("second-instance", openSettings);
     registerShortcut();
     setInterval(() => void pollJarvis(), JARVIS_POLL_MS);
     setInterval(() => void refreshStatus(), STATUS_POLL_MS);
     void refreshStatus();
     // A new install, or a remote server without a token: the owner must see where to connect.
-    if (firstRun || !settings.onboarded || (!readToken() && settings.apiUrl.startsWith("https:"))) openSettings();
+    if (process.platform === "win32" || firstRun || !settings.onboarded || (!readToken() && settings.apiUrl.startsWith("https:"))) openSettings();
   });
   app.on("before-quit", () => tell("visibility", false)); // release the microphone first
   app.on("will-quit", () => globalShortcut.unregisterAll());

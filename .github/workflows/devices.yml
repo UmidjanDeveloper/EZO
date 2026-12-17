@@ -28,6 +28,12 @@ jobs:
       - run: pnpm install --frozen-lockfile --filter @ezo/desktop...
       - name: Unit tests
         run: pnpm --filter @ezo/desktop test
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: "3.11"
+      - name: Package private Python and verified offline models
+        shell: pwsh
+        run: ./apps/desktop/scripts/voice-runtime.ps1
       - name: Build the NSIS installer (unsigned)
         env:
           EZO_BUILD_SHA: ${{ github.sha }}
@@ -43,19 +49,19 @@ jobs:
           if (-not $exe) { throw "Hamroh.exe was not installed under %LOCALAPPDATA%\Programs" }
           "installed: $($exe.FullName)" | Tee-Object -FilePath $env:RUNNER_TEMP/install.txt -Append
           "EZO_EXE=$($exe.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
-      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
-        with:
-          python-version: "3.11"
       - name: Check installed local voice resources and synthetic microphone input
         shell: pwsh
         run: |
           $voice = Join-Path (Split-Path $env:EZO_EXE) "resources/voice"
-          foreach ($file in "setup.py","listen.py","speaker.py","LICENSE","NOTICE") {
+          foreach ($file in "verify.py","listen.py","speaker.py","LICENSE","NOTICE") {
             if (-not (Test-Path (Join-Path $voice $file))) { throw "missing $file" }
           }
-          python -m pip install --only-binary=:all: numpy==2.2.6
-          if ($LASTEXITCODE) { throw "numpy setup failed" }
-          python apps/desktop/voice/test_voice.py
+          $runtime = Join-Path (Split-Path $env:EZO_EXE) "resources/voice-runtime"
+          Push-Location $runtime
+          & .\python.exe -B "$voice/verify.py"
+          if ($LASTEXITCODE) { throw "installed models failed" }
+          Pop-Location
+          & "$runtime/python.exe" -B apps/desktop/voice/test_voice.py
       - name: Real Windows self-test (Calculator, file search, dictation, volume keys, screenshot)
         shell: pwsh
         run: |
@@ -79,13 +85,20 @@ jobs:
           $shortcut = Join-Path ([Environment]::GetFolderPath("Desktop")) "Hamroh.lnk"
           "uninstalled: Hamroh.exe removed; desktop shortcut present after uninstall: $(Test-Path $shortcut)" | Tee-Object -FilePath $env:RUNNER_TEMP/install.txt -Append
           if (Test-Path $shortcut) { throw "desktop shortcut left behind" }
+      - name: Downloadable Windows setup only
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: Hamroh-Windows-x64
+          path: apps/desktop/release/Hamroh-Setup-*.exe
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 30
       - name: Keep the evidence
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: ezo-windows
           path: |
-            apps/desktop/release/Hamroh-Setup-*.exe
             ${{ runner.temp }}/selftest.json
             ${{ runner.temp }}/install.txt
             ${{ runner.temp }}/install.txt

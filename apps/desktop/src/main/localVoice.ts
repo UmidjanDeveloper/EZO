@@ -28,10 +28,11 @@ export function localVoice(
   const scripts = app.isPackaged
     ? path.join(process.resourcesPath, "voice")
     : path.join(app.getAppPath(), "voice");
-  const python = path.join(dir, "env", "Scripts", "python.exe");
+  const runtime = path.join(scripts, "..", "voice-runtime");
+  const python = path.join(runtime, "python.exe");
   const profile = path.join(dir, "owner.bin");
   const installed = () =>
-    existsSync(python) && existsSync(path.join(dir, "ready-v1"));
+    existsSync(python) && existsSync(path.join(runtime, "speech", "model.bin")) && existsSync(path.join(runtime, "speaker.onnx"));
   let child: ChildProcess | undefined,
     epoch = 0,
     busy = false,
@@ -62,63 +63,6 @@ export function localVoice(
     v.length === 256 &&
     v.every(Number.isFinite) &&
     Math.abs(Math.hypot(...v) - 1) < 0.01;
-  async function install(id: number) {
-    mkdirSync(dir, { recursive: true });
-    async function step(message: string, file: string, args: string[]) {
-      if (id !== epoch) return;
-      notify(message);
-      await new Promise<void>((resolve, reject) => {
-        const proc = spawn(file, args, {
-          cwd: dir,
-          windowsHide: true,
-          stdio: "ignore",
-        });
-        child = proc;
-        proc.on("error", reject);
-        proc.on("close", (code) => (code === 0 ? resolve() : reject()));
-      }).catch(() => {
-        throw Error(message);
-      });
-    }
-    try {
-      await step("1/3 · Python 3.11 x64", "py.exe", [
-        "-3.11",
-        "-I",
-        "-m",
-        "venv",
-        path.join(dir, "env"),
-      ]);
-      await step("2/3 · Kutubxonalar", python, [
-        "-I",
-        "-m",
-        "pip",
-        "--isolated",
-        "install",
-        "--only-binary=:all:",
-        "faster-whisper==1.2.1",
-        "sounddevice==0.5.3",
-        "numpy==2.2.6",
-        "onnxruntime==1.22.1",
-        "huggingface-hub==0.34.4",
-      ]);
-      await step("3/3 · Whisper va WeSpeaker", python, [
-        "-E",
-        "-s",
-        "-B",
-        path.join(scripts, "setup.py"),
-      ]);
-      if (id === epoch) {
-        writeFileSync(path.join(dir, "ready-v1"), "1");
-        stop("O‘rnatildi. Endi tinglashni yoqing.");
-      }
-    } catch (e) {
-      if (id === epoch)
-        stop(
-          String(e) +
-            " — o‘rnatilmadi. Python, internet va diskni tekshirib qayta urining.",
-        );
-    }
-  }
   async function command(text: string, id: number) {
     if (busy || id !== epoch) return;
     const cmd = voiceCommand(text);
@@ -192,6 +136,7 @@ export function localVoice(
     }
   }
   function start(id: number, enroll: boolean) {
+    if (enroll) mkdirSync(dir, { recursive: true });
     const owner = existsSync(profile)
       ? JSON.parse(safeStorage.decryptString(readFileSync(profile)))
       : null;
@@ -205,7 +150,7 @@ export function localVoice(
         path.join(scripts, "listen.py"),
         enroll ? "enroll" : "listen",
       ],
-      { cwd: dir, windowsHide: true, stdio: ["pipe", "pipe", "ignore"] },
+      { cwd: runtime, windowsHide: true, stdio: ["pipe", "pipe", "ignore"] },
     );
     child = proc;
     const fail = () => {
@@ -267,15 +212,10 @@ export function localVoice(
     if (action === "stop") return stop();
     if (action === "status")
       return notify(
-        installed() ? "Tayyor" : "Birinchi marta modullarni yuklang.",
+        installed() ? "Tayyor. «Tinglash»ni bosing." : "Ovoz fayllari yetishmayapti. To‘liq Windows paketini qayta o‘rnating.",
       );
     if (mode !== "idle") return;
     try {
-      if (action === "install") {
-        mode = "install";
-        void install(++epoch);
-        return;
-      }
       if (action === "forget") {
         rmSync(profile, { force: true });
         rmSync(profile + ".tmp", { force: true });
@@ -284,7 +224,7 @@ export function localVoice(
       if (action !== "listen" && action !== "enroll") return;
       if (!deps.settings().allowMicrophone)
         return notify("Avval mikrofon ruxsatini yoqing.");
-      if (!installed()) return notify("Avval modullarni yuklang.");
+      if (!installed()) return notify("To‘liq Windows paketini qayta o‘rnating.");
       if (
         action === "enroll" &&
         (!safeStorage.isEncryptionAvailable() || existsSync(profile))
