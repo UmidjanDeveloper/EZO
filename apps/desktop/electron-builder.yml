@@ -27,4 +27,7 @@ linux:
 extraResources:
   - from: voice
     to: voice
-    filter: ["listen.py", "speaker.py", "setup.py", "LICENSE", "NOTICE"]
+    filter: ["listen.py", "speaker.py", "verify.py", "LICENSE", "NOTICE"]
+  - from: voice-runtime
+    to: voice-runtime
+    filter: ["**/*"]

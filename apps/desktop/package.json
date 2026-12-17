@@ -1,6 +1,6 @@
 {
   "name": "@ezo/desktop",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "Hamroh \u2014 Windows desktop companion (floating pill, voice, permitted local actions).",
   "author": "Hamroh",
@@ -11,7 +11,7 @@
     "typecheck": "tsc --noEmit",
     "lint": "tsc --noEmit",
     "test": "vitest run",
-    "dist:win": "pnpm build && electron-builder --win nsis --x64 --publish never",
+    "dist:win": "node -e \"require('fs').accessSync('voice-runtime/speech/model.bin')\" && pnpm build && electron-builder --win nsis --x64 --publish never",
     "dist:dir": "pnpm build && electron-builder --dir --publish never"
   },
   "devDependencies": {

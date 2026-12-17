@@ -19,3 +19,5 @@ contextBridge.exposeInMainWorld("ezoSettings", {
   jarvisStatus: () => ipcRenderer.invoke("jarvis:status"),
   diagnostics: () => ipcRenderer.invoke("diag:get"),
 });
+
+ipcRenderer.on("local:show", () => window.scrollTo(0, 0));
