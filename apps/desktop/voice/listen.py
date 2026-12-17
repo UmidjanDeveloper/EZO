@@ -3,6 +3,8 @@ import os
 import sys
 import json
 import time
+import threading
+import queue
 from collections import deque
 import numpy as np
 import speaker
@@ -11,23 +13,27 @@ os.environ["HF_HUB_OFFLINE"] = "1"
 os.environ["HF_HUB_DISABLE_TELEMETRY"] = "1"
 
 
+output_lock = threading.Lock()
+
+
 def emit(**event):
-    print(json.dumps(event, allow_nan=False), flush=True)
+    with output_lock:
+        print(json.dumps(event, allow_nan=False), flush=True)
 
 
-def clips(stream):
-    # 20 ms blocks, 240 ms pre-roll, adaptive noise floor and 600 ms release.
+def clips(stream, enroll=False):
+    # 20 ms blocks, 240 ms pre-roll, adaptive noise floor and a shorter release for quick commands.
     lead = deque(maxlen=12)
     floor = .001
     active = []
-    quiet = loud = 0
+    quiet = loud = voiced_frames = 0
     last = 0
     while True:
         samples, overflow = stream.read(320)
         if overflow:
             active.clear()
             lead.clear()
-            quiet = loud = 0
+            quiet = loud = voiced_frames = 0
             continue
         x = samples[:, 0].copy()
         level = float(np.sqrt(np.mean(x*x)))
@@ -41,21 +47,67 @@ def clips(stream):
             if not voiced:
                 floor = min(.02, floor * .97 + .03 * level)
             if loud >= 4:
+                voiced_frames = loud
                 active.extend(lead)
                 lead.clear()
                 loud = 0
         else:
             active.append(x)
+            voiced_frames += int(voiced)
             quiet = 0 if voiced else quiet + 1
-            if quiet >= 30 or len(active) >= 500:
-                if quiet >= 30 and len(active) >= 68:
-                    yield np.concatenate(active[:-22])
+            release = 30 if enroll or len(active) - quiet > 125 else 14
+            if quiet >= release or len(active) >= 500:
+                if quiet >= release and voiced_frames >= 10:
+                    yield np.concatenate(active[:len(active) - quiet + 6])
                 active.clear()
-                quiet = 0
+                quiet = voiced_frames = 0
+
+
+def captured(stream, enroll):
+    # Keep draining PortAudio during CPU inference, without accumulating stale actions.
+    pending = queue.Queue(maxsize=2)
+    closing = threading.Event()
+
+    def read():
+        try:
+            for audio in clips(stream, enroll):
+                if closing.is_set():
+                    return
+                try:
+                    pending.put_nowait((time.monotonic(), audio))
+                except queue.Full:
+                    continue
+        except Exception as error:
+            if not closing.is_set():
+                pending.put(error)
+
+    threading.Thread(target=read, daemon=True).start()
+    try:
+        while True:
+            item = pending.get()
+            if isinstance(item, Exception):
+                raise item
+            at, audio = item
+            if time.monotonic() - at <= 2:
+                yield audio
+    finally:
+        closing.set()
+
+
+def recognize(model, audio):
+    # The microphone gate already trimmed silence. Use a single greedy pass for
+    # short commands, and preserve the wider search for longer speech.
+    quick = len(audio) < 3 * 16000
+    segments, _ = model.transcribe(
+        audio, language="uz", beam_size=1 if quick else 3,
+        temperature=0.0 if quick else (0.0, 0.2, 0.4),
+        hotwords="Hamroh, Chrome, GitHub, YouTube, Yandex, Word, Telegram",
+        condition_on_previous_text=False, vad_filter=False)
+    return " ".join(s.text.strip() for s in segments
+                    if s.no_speech_prob < .6 and s.avg_logprob >= -1.0)
 
 
 def main():
-    import threading
     def guard():
         sys.stdin.read()
         os._exit(0)
@@ -71,7 +123,7 @@ def main():
     samples = []
     with sd.InputStream(channels=1, samplerate=16000, dtype="float32", blocksize=320) as stream:
         emit(ready=True)
-        for audio in clips(stream):
+        for audio in captured(stream, enroll):
             if enroll or profile is not None:
                 if len(audio) < 19200:
                     emit(retry=True)
@@ -91,9 +143,7 @@ def main():
                 if not float(vector @ np.asarray(profile)) >= .45:
                     emit(rejected=True)
                     continue
-            segments, _ = model.transcribe(audio, language="uz", beam_size=3,
-                                           condition_on_previous_text=False, vad_filter=True)
-            text = " ".join(s.text.strip() for s in segments if s.no_speech_prob < .6)
+            text = recognize(model, audio)
             if text:
                 emit(text=text[:200])
 

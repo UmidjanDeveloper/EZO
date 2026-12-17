@@ -1,6 +1,7 @@
 // The floating pill: idle → listening → recognizing → thinking/working → speaking, always
 // with a visible state and a real stop. Audio is recorded only while the red listening
 // state is shown. Every word comes from the main process in the owner's language.
+import { endOfSpeech } from "./endOfSpeech";
 import { createLevelMeter, createVoiceFrame, EzoAvatar, type AvatarState, type LevelMeter, type VoiceFrame } from "@ezo/avatar";
 import { AcknowledgementSpeaker, acknowledgement, ClapSession, VoiceReaction, type Diagnostics, type MicrophoneStatus } from "@ezo/perception-client";
 
@@ -293,10 +294,17 @@ let meterFrame = 0;
 function followLevel(source: MediaStream | HTMLMediaElement | null): void {
   cancelAnimationFrame(meterFrame);
   meter?.close();
-  meter = face && source ? createLevelMeter(source) : null;
+  const recording = source instanceof MediaStream;
+  const finished = endOfSpeech();
+  meter = source && (face || recording) ? createLevelMeter(source) : null;
   const tick = () => {
     if (!meter) return;
-    face?.setLevel(meter.read());
+    const level = meter.read();
+    face?.setLevel(level);
+    if (recording && state === "listening" && finished(level, performance.now())) {
+      stopListening();
+      return;
+    }
     meterFrame = requestAnimationFrame(tick);
   };
   if (meter) meterFrame = requestAnimationFrame(tick);

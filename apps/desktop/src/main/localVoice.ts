@@ -1,4 +1,4 @@
-import { quickCommand } from "./quick";
+import { listeningCommand } from "./quick";
 import { runQuick } from "./quickRun";
 import { spawn, type ChildProcess } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync, renameSync } from "node:fs";
@@ -49,9 +49,20 @@ export function localVoice(
   const valid = (v: unknown) =>
     Array.isArray(v) && v.length === 256 && v.every(Number.isFinite) && Math.abs(Math.hypot(...v) - 1) < 0.01;
   async function command(text: string, id: number) {
-    if (busy || id !== epoch) return;
+    if (id !== epoch) return;
     const cmd = voiceCommand(text);
-    const quick = /^(?:hamroh|xamroh|hamrox)[, !:.]+/i.test(text) ? quickCommand(text) : null;
+    const quick = listeningCommand(text);
+    // A slow media search or Ollama response must not block the home shortcut.
+    if (quick?.kind === "youtubeHome" || quick?.kind === "website") {
+      try {
+        const result = await runQuick(quick, () => id === epoch);
+        if (id === epoch) notify(result);
+      } catch {
+        if (id === epoch) notify("Sayt ochilmadi. Windows’da standart brauzerni tekshiring.");
+      }
+      return;
+    }
+    if (busy) return;
     if (!cmd && !quick) {
       if (/^([hx]amro[hx])/i.test(text)) notify("Buyruq tanilmadi. Quyidagi namunalardan foydalaning.");
       return;
@@ -162,8 +173,9 @@ export function localVoice(
             );
           return;
         }
-        if (e.ready) notify("Tinglayapman. «Hamroh» va buyruqni birga ayting.");
-        if (typeof e.text === "string" && !(last === e.text && Date.now() - when < 3500)) {
+        if (e.ready) notify("Tinglayapman. «YouTube’ni och» deb ayting.");
+
+        if (typeof e.text === "string" && !(last === e.text && Date.now() - when < 1500)) {
           last = e.text;
           when = Date.now();
           void command(last, id);

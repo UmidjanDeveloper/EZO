@@ -347,7 +347,7 @@ function initLab() {
     if (!ready) return;
     if (
       confirm(
-        "Mikrofon oynani kichraytirganda ham tinglaydi. " +
+        "Mikrofon oynani kichraytirganda ham tinglaydi. YouTube va GitHub bosh sahifalari «Hamroh» demasdan ham ochiladi. " +
           (profile ? "Ovoz filtri xato qilishi mumkin." : "Yaqindagi har kim ruxsat berilgan buyruqlarni ayta oladi.") +
           " Boshlaymizmi?",
       )
