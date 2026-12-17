@@ -13,6 +13,15 @@ class FakeMic:
 
 
 class TestAudio(unittest.TestCase):
+    def test_short_command_dispatches_after_280ms_of_silence(self):
+        mic = FakeMic([.0003] * 12 + [.08] * 25 + [.0003] * 14)
+        audio = next(clips(mic))
+        self.assertGreaterEqual(len(audio), 8000)
+
+    def test_enrollment_preserves_longer_pause(self):
+        mic = FakeMic([.08] * 42 + [.0003] * 16 + [.09] * 40 + [.0003] * 30)
+        self.assertGreater(len(next(clips(mic, enroll=True))), 16000 * 1.7)
+
     def test_noise_and_two_utterances(self):
         gap = [.0003] * 48
         mic = FakeMic(gap + [.12] * 2 + gap + [.08] * 95 + gap + [.07] * 80 + gap)

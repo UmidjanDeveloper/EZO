@@ -10,6 +10,8 @@ import path from "node:path";
 import type { Actions } from "./actions";
 import { findFiles } from "./files";
 import { voiceCommand } from "./voiceCommands";
+import { quickCommand, listeningCommand } from "./quick";
+import { runQuick } from "./quickRun";
 import { parseIntent } from "./intents";
 
 export interface CheckResult {
@@ -172,6 +174,23 @@ export async function runSelfTest(deps: SelfTestDeps): Promise<CheckResult[]> {
       return `${png.length} bytes`;
     }),
   );
+
+  if (process.env.GITHUB_ACTIONS === "true") {
+    results.push(
+      await check("Chrome: launch GitHub from a typed or recognized Uzbek command", async () => {
+        const phrase = "chromdan githubni och";
+        const cmd = quickCommand(phrase);
+        if (cmd?.kind !== "website" || !cmd.chrome || cmd.url !== "https://github.com/" ||
+            JSON.stringify(listeningCommand(phrase)) !== JSON.stringify(cmd)) throw new Error("Incorrect route");
+        const reply = await runQuick(cmd, () => true);
+        if (reply.includes("standart")) throw new Error("Chrome unavailable");
+        await sleep(2000);
+        const running = await powershell("(Get-Process -Name chrome -ErrorAction Stop).Count");
+        if (!(Number(running) > 0)) throw new Error("No Chrome process");
+        return "Chrome process running after launch with https://github.com/ (page content not asserted)";
+      }),
+    );
+  }
 
   await powershell("Stop-Process -Name notepad, calc, CalculatorApp, win32calc -Force -ErrorAction SilentlyContinue").catch(
     () => undefined,

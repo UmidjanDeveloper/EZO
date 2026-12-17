@@ -12,6 +12,7 @@ assert vector.shape == (256,) and np.isfinite(vector).all()
 model = WhisperModel("speech", device="cpu", compute_type="int8", local_files_only=True)
 segments, _ = model.transcribe(audio, language="uz", beam_size=1, vad_filter=True)
 list(segments)
+listen.recognize(model, audio)
 assert sounddevice.get_portaudio_version()
 print("Offline runtime, Uzbek decoder, VAD and speaker embedding loaded")
 
