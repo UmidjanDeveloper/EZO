@@ -31,3 +31,20 @@ summary { cursor: pointer; font-size: 15px; font-weight: 600; }
 #voiceLab #vStart { color:#092032; background:#71eee3; }
 #voiceLab #vStop { background:#a52e43; }
 #voiceLab details { padding-bottom:0; }
+:root { color-scheme:dark; background:#081321; color:#eaf6ff; }
+body { max-width:760px; margin:auto; background:transparent; color:inherit; }
+.brand { display:flex; align-items:center; gap:12px; margin-bottom:18px; }
+.brand h1 { font-weight:650; font-size:18px; letter-spacing:.24em; margin:0; }
+.brand span { margin-left:auto; color:#90b6cd; font-size:11px; letter-spacing:.09em; }
+.accountBox { padding:18px; border:1px solid #294356; border-radius:18px; background:#101f32; }
+.credentials { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+input:not([type=checkbox]),select { color:#eef8ff; background:#081625; border:1px solid #395467; padding:10px; min-width:0; border-radius:9px; }
+input::placeholder {color:#adc1d0}
+input {accent-color:#63e5d6}
+#signIn { background:#9ff2e8; color:#062833; font-weight:650; margin-top:12px; width:100%; padding:10px; }
+#accountStatus:not(:empty) { display:block; padding:8px 0; color:#bcdde9; }
+#otp {margin-top:8px}
+button:hover {filter:brightness(1.12)}
+button:disabled {cursor:default; opacity:.65}
+#vMessage {white-space:pre-wrap; user-select:text}
+@media(max-width:450px){.credentials {grid-template-columns:1fr}.brand span{display:none}}

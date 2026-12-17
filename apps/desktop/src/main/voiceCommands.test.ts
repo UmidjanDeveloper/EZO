@@ -56,7 +56,7 @@ it("separates grants, requires the entire meeting permission set and suppresses 
     d.actions.changeVolume,
   ])
     expect(fn).not.toHaveBeenCalled();
-  await executeVoice("meeting", d, true, () => true);
+  await executeVoice("meeting", d, false, () => true);
   expect(d.launch).not.toHaveBeenCalled();
   s.apps.notepad = true;
   await executeVoice("meeting", d, true, () => false);

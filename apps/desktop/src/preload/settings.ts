@@ -5,6 +5,8 @@ contextBridge.exposeInMainWorld("ezoSettings", {
   local: (action: string, extra: boolean) => ipcRenderer.send("local:control", action, extra),
   state: (fn: (value: unknown) => void) => ipcRenderer.on("local:state", (_, value) => fn(value)),
   level: (fn: (value: number) => void) => ipcRenderer.on("local:level", (_, value) => fn(value)),
+  login:(email:string,password:string,otp:string)=>ipcRenderer.invoke("account:login",email,password,otp),
+  logout:()=>ipcRenderer.invoke("account:logout"),
   get: () => ipcRenderer.invoke("settings:get"),
   save: (patch: unknown) => ipcRenderer.invoke("settings:save", patch),
   setToken: (token: string | null) => ipcRenderer.invoke("settings:token", token),
