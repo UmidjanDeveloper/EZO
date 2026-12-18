@@ -3,13 +3,22 @@
 Windows 10/11 x64 va mikrofon kerak. Python va modellar o‘rnatuvchiga kiritilgan.
 Windows sozlamalarida ish stoli dasturlariga mikrofon ruxsatini bering.
 
-1. Hamroh-Setup-0.4.0.exe ni ishga tushiring. Hamroh ochilganda «Tinglash»ni bosing. Server va token kerak emas.
+1. Hamroh-Setup-0.4.1.exe ni ishga tushiring. Hamroh ochilganda «Tinglash»ni bosing. Server va token kerak emas.
 2. Kerakli dastur, ovoz va ekran ruxsatlarini yoqing. Ish rejimi mahalliy dasturlar va ovoz uchun seans davomida umumiy ruxsat beradi. Ruxsatni o‘zgartirish faol seansni to‘xtatadi.
 3. Ixtiyoriy «Ovozimni tanitish» uchun tinch joyda ekranda chiqqan uch jumlani alohida o‘qing. Har biridan keyin yangi jumlani kuting. Bu qulaylik filtri. Yozuv orqali takrorlashdan himoya qilmaydi, autentifikatsiya sifatida ishlatmang. Profil bo‘lmasa atrofdagilar ham buyruq bera oladi.
 4. Zarur bo‘lsa Office va saytlarni shu seans uchun yoqing. «Tinglash»ni bosing. Tayyor xabari chiqqach «Hamroh» va buyruqni bitta gapda ayting. Bir oz jim turing. Natija shu oynada ko‘rinadi.
 
+## Ovozli suhbat
+
+Suzuvchi oynada mikrofon tugmasi yoki o‘zingiz tanlagan klaviatura birikmasi bilan suhbatni boshlang. Bu rejimda nutq serverda matnga aylantiriladi. Hamroh javobini savol belgisi bilan tugatsa, ovoz tugagach mikrofon qayta ochiladi. O‘sha suhbatda javob berish uchun 15 soniya ichida gap boshlang. Jimlikda mikrofon yopiladi. To‘xtatish uchun ■ ni bosing yoki «Suhbatni tugat» deng. Sozlamalarda savoldan keyin tinglashni o‘chirishingiz mumkin. Matnli suhbatda mikrofon avtomatik yoqilmaydi.
+
+Mahalliy «Tinglash» rejimi alohida ishlaydi. «Telegramni och» uchun Telegram hisobini Hamrohga bog‘lash shart emas. Nutq «Hamroq» deb yozilsa ham buyruq taniladi.
+
 | Buyruq | Natija |
 | --- | --- |
+| Telegramni och | Telegram Desktop odatiy joylardan ishga tushiriladi. Ishga tushmasa, Telegram Web ochiladi |
+| Xromdan Telegramni och | Telegram Web Chrome orqali ochiladi |
+| Hamroh, Xromdan YouTube’ni och | YouTube bosh sahifasi Chrome orqali ochiladi |
 | Hamroh, Telegramda @example ga yoz: Majlis soat o‘nda | Telegram Desktop’da qoralama. Jo‘natishni o‘zingiz bosing |
 | Hamroh, Word faylini tahlil qil | Word’da ochiq saqlangan mahalliy DOCX yoki bir marta tanlangan fayl. So‘zlar, muddatlar va vazifa parchalari |
 | Hamroh, YouTube’da Xatirchi haqida video och | Qidiruv va birinchi videoni ochishga urinish |

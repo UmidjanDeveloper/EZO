@@ -29,6 +29,7 @@ import {
 import { signIn,HAMROH_API } from "./account";
 import { quickCommand } from "./quick";
 import { runQuick } from "./quickRun";
+import { stripWake } from "./commandText";
 import { localVoice } from "./localVoice";
 import { createActions } from "./actions";
 import { createEzoClient, EzoApiError, type JarvisTaskView, type ServerStatus } from "./api";
@@ -96,7 +97,7 @@ function serveAppOrigin(): void {
 let pill: BrowserWindow | null = null;
 /** Small pill (one row) or the expanded stage with the full humanoid. */
 let expanded = false;
-const PILL_SIZE = { width: 360, height: 72 } as const;
+const PILL_SIZE = { width: 440, height: 72 } as const;
 const STAGE_SIZE = { width: 420, height: 640 } as const;
 let settingsWindow: BrowserWindow | null = null;
 let tray: Tray | null = null;
@@ -196,7 +197,7 @@ interface PillInit {
   language: Lang;
   status: PillStatus;
   /** What the owner allowed in settings; the renderer never asks the OS for more. */
-  media: { microphone: boolean };
+  media: { microphone: boolean; followUp: boolean };
   lowPower: boolean;
   voiceVolume: number;
   clap: { listening: boolean; startsListening: boolean };
@@ -210,7 +211,7 @@ function pillInit(): PillInit {
     shortcut: settings.shortcut.replace("Control", "Ctrl"),
     language: settings.language,
     status: lastStatus,
-    media: { microphone: settings.allowMicrophone },
+    media: { microphone: settings.allowMicrophone, followUp: settings.followUp },
     lowPower: settings.lowPower,
     voiceVolume: settings.voiceVolume,
     clap: { listening: settings.clapListening, startsListening: settings.clapStartsListening },
@@ -448,6 +449,7 @@ const assistant = createAssistant({
 });
 
 interface TurnResponse {
+  continueVoice?: boolean;
   transcript?: string;
   reply?: string;
   acted?: boolean;
@@ -465,12 +467,20 @@ async function respond(text: string, heard: Lang | null = null): Promise<TurnRes
     const reply = await runQuick(quick, () => !signal?.aborted).catch(() => "Amal bajarilmadi. Dastur va internetni tekshiring.");
     return {transcript:text,reply};
   }
-  if (/^(?:hamroh[, ]+)?telegram(?:da|dan|ga)?\s+@/iu.test(text.trim())) {
+  const command = stripWake(text);
+  if (/^(?:suhbatni tugat|tinglashni to['’‘ʻ]xtat|mikrofonni o['’‘ʻ]chir)[.!?]*$/iu.test(command))
+    return { transcript: text, reply: "Tinglash tugadi." };
+  if (/^telegram(?:da|dan|ga)?\s+@/iu.test(command)) {
     return {transcript:text,reply:"Manzil va buyruqni tekshiring. Masalan, «Telegramda @example ga javob yoz»."};
   }
-  const result = await assistant.handle(text, heard);
+  const result = await assistant.handle(command || text, heard);
   if(signal?.aborted)return {cancelled:true};
-  const out: TurnResponse = { transcript: text, reply: result.reply, acted: result.acted };
+  const out: TurnResponse = {
+    transcript: text,
+    reply: result.reply,
+    acted: result.acted,
+    continueVoice: result.intent === "chat" && /[?？][”»\s]*$/u.test(result.reply),
+  };
   if (settings.speakReplies && !result.acted && !signal?.aborted) {
     try {
       out.audio = await client(signal).speak(result.reply, result.language);
@@ -514,9 +524,9 @@ function secureWindow(win: BrowserWindow): void {
 function createPill(): void {
   const { workArea } = screen.getPrimaryDisplay();
   pill = new BrowserWindow({
-    width: 360,
+    width: PILL_SIZE.width,
     height: 72,
-    x: Math.round(workArea.x + workArea.width / 2 - 180),
+    x: Math.round(workArea.x + workArea.width / 2 - PILL_SIZE.width / 2),
     y: workArea.y + 12,
     frame: false,
     transparent: true,

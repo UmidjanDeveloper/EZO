@@ -1,3 +1,4 @@
+import { WAKE } from "./commandText";
 import { listeningCommand } from "./quick";
 import { runQuick } from "./quickRun";
 import { spawn, type ChildProcess } from "node:child_process";
@@ -53,7 +54,7 @@ export function localVoice(
     const cmd = voiceCommand(text);
     const quick = listeningCommand(text);
     // A slow media search or Ollama response must not block the home shortcut.
-    if (quick?.kind === "youtubeHome" || quick?.kind === "website") {
+    if (quick?.kind === "telegramApp" || quick?.kind === "youtubeHome" || quick?.kind === "website") {
       try {
         const result = await runQuick(quick, () => id === epoch);
         if (id === epoch) notify(result);
@@ -64,7 +65,7 @@ export function localVoice(
     }
 
     if (!cmd && !quick) {
-      if (/^([hx]amro[hx])/i.test(text)) notify("Buyruq tanilmadi. Quyidagi namunalardan foydalaning.");
+      if (WAKE.test(text.trim())) notify("Buyruq tanilmadi. Quyidagi namunalardan foydalaning.");
       return;
     }
     // Slow inference, documents and messaging cannot starve unrelated local commands.

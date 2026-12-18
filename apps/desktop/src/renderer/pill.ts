@@ -6,6 +6,7 @@ import { createLevelMeter, createVoiceFrame, EzoAvatar, type AvatarState, type L
 import { AcknowledgementSpeaker, acknowledgement, ClapSession, VoiceReaction, type Diagnostics, type MicrophoneStatus } from "@ezo/perception-client";
 
 interface TurnResponse {
+  continueVoice?: boolean;
   transcript?: string;
   reply?: string;
   acted?: boolean;
@@ -21,7 +22,7 @@ interface PillInit {
   shortcut: string;
   language: string;
   status: PillStatus;
-  media?: { microphone: boolean };
+  media?: { microphone: boolean; followUp?: boolean };
   lowPower?: boolean;
   voiceVolume?: number;
   clap?: { listening: boolean; startsListening: boolean };
@@ -97,14 +98,14 @@ let state: State = "idle";
 let status: PillStatus = { online: true, ai: true, voice: true, text: "" };
 let recorder: MediaRecorder | null = null;
 let stream: MediaStream | null = null;
-let chunks: Blob[] = [];
-let cancelled = false;
+let silenceTimer: number | undefined;
+let awaitingSpeech = false;
 let player: HTMLAudioElement | null = null;
 let recordingTimer: number | undefined;
 let turnId = 0;
 let settleTimer: number | undefined;
 const SUCCESS_MS = 1600; // the figure's own gold burst lasts this long
-let media: { microphone: boolean } = { microphone: true };
+let media: { microphone: boolean; followUp?: boolean } = { microphone: true };
 let lowPower = false;
 let voiceVolume = 1;
 let clapSettings = { listening: false, startsListening: false };
@@ -175,7 +176,7 @@ const reaction = new VoiceReaction(speaker, (event) => {
   } else if (event.type === "end" && acknowledging) {
     acknowledging = false;
     clapSession?.setInteraction(null);
-    if (clapSettings.startsListening && media.microphone && state === "speaking") void startListening();
+    if (clapSettings.startsListening && media.microphone && state === "speaking") void startListening("clap");
     else if (state === "speaking") setState("idle");
   }
 });
@@ -295,7 +296,10 @@ function followLevel(source: MediaStream | HTMLMediaElement | null): void {
   cancelAnimationFrame(meterFrame);
   meter?.close();
   const recording = source instanceof MediaStream;
-  const finished = endOfSpeech();
+  const finished = endOfSpeech(() => {
+    awaitingSpeech = false;
+    window.clearTimeout(silenceTimer);
+  });
   meter = source && (face || recording) ? createLevelMeter(source) : null;
   const tick = () => {
     if (!meter) return;
@@ -412,7 +416,9 @@ async function renderHistory(): Promise<void> {
   list.scrollTop = list.scrollHeight;
 }
 
-async function startListening(): Promise<void> {
+async function startListening(source: "manual" | "followUp" | "clap" = "manual"): Promise<void> {
+  if (!visible || stream) return;
+  const turn = ++turnId;
   stopSpeaking();
   if (!media.microphone) {
     setState("error", fmt("micOff"));
@@ -420,50 +426,65 @@ async function startListening(): Promise<void> {
     return;
   }
   try {
-    stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+    const input = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+    if (turn !== turnId || !visible || !media.microphone || (source === "followUp" && !media.followUp)) {
+      input.getTracks().forEach(track => track.stop());
+      return;
+    }
+    stream = input;
+    const chunks: Blob[] = [];
+    const mimeType = MediaRecorder.isTypeSupported("audio/webm;codecs=opus") ? "audio/webm;codecs=opus" : "audio/webm";
+    recorder = new MediaRecorder(input, { mimeType });
+    recorder.ondataavailable = (event) => event.data.size && chunks.push(event.data);
+    recorder.onstop = async () => {
+      if (turn !== turnId) return;
+      recorder = null;
+      if (stream) stopListening();
+      if (!chunks.length) return setState("idle");
+      const audio = await new Blob(chunks, { type: mimeType }).arrayBuffer();
+      if (turn !== turnId) return;
+      handle(await ezo.sendAudio(audio, mimeType), turn, source !== "clap");
+    };
+    recorder.start();
+    awaitingSpeech = source === "followUp";
+    if (awaitingSpeech) silenceTimer = window.setTimeout(() => {
+      if (turn === turnId && awaitingSpeech) stopListening(true);
+    }, 15000);
+    followLevel(input);
+    setState("listening", awaitingSpeech ? fmt("followUpHint") : undefined);
+    renderMedia();
+    recordingTimer = window.setTimeout(() => stopListening(), MAX_RECORDING_MS);
   } catch {
+    if (turn !== turnId) return;
+    if (stream) stopListening(true);
     setState("error", fmt("micDenied"));
     showPanel("", fmt("micDeniedDetail"));
-    return;
   }
-  chunks = [];
-  cancelled = false;
-  const mimeType = MediaRecorder.isTypeSupported("audio/webm;codecs=opus") ? "audio/webm;codecs=opus" : "audio/webm";
-  recorder = new MediaRecorder(stream, { mimeType });
-  recorder.ondataavailable = (event) => event.data.size && chunks.push(event.data);
-  recorder.onstop = () => void finishRecording(mimeType);
-  recorder.start();
-  followLevel(stream);
-  setState("listening");
-  renderMedia();
-  recordingTimer = window.setTimeout(() => stopListening(), MAX_RECORDING_MS);
 }
 
 function stopListening(cancel = false): void {
-  cancelled = cancel;
+  const discard = cancel || awaitingSpeech;
+  if (discard) ++turnId;
+  awaitingSpeech = false;
+  window.clearTimeout(silenceTimer);
   window.clearTimeout(recordingTimer);
   followLevel(null);
   if (recorder && recorder.state !== "inactive") recorder.stop();
-  stream?.getTracks().forEach((track) => track.stop()); // the OS mic indicator turns off here
+  recorder = null;
+  stream?.getTracks().forEach((track) => track.stop());
   stream = null;
+  setState(discard ? "idle" : "recognizing");
   renderMedia();
 }
 
-async function finishRecording(mimeType: string): Promise<void> {
-  recorder = null;
-  if (cancelled || chunks.length === 0) {
-    setState("idle");
-    return;
-  }
-  const audio = await new Blob(chunks, { type: mimeType }).arrayBuffer();
-  chunks = [];
-  const turn = ++turnId;
-  setState("recognizing");
-  handle(await ezo.sendAudio(audio, mimeType), turn);
-}
-
-function handle(response: TurnResponse, turn: number): void {
-  if (turn !== turnId || response.cancelled) return; // the owner pressed stop meanwhile
+function handle(response: TurnResponse, turn: number, voice = false): void {
+  if (turn !== turnId || response.cancelled) return;
+  const settle = () => {
+    if (turn !== turnId) return;
+    setState(response.acted ? "success" : "idle", response.acted ? fmt("acted") : undefined);
+    if (voice && response.continueVoice && media.followUp && media.microphone && visible)
+      void startListening("followUp");
+  };
   if (response.error) {
     setState("error", response.error.slice(0, 60));
     showPanel(response.transcript ?? "", response.error);
@@ -475,16 +496,23 @@ function handle(response: TurnResponse, turn: number): void {
     const current = new Audio(url);
     current.volume = voiceVolume;
     player = current;
-    current.onplaying = () => followLevel(current);
+    current.onplaying = () => { if (player === current) followLevel(current); };
     current.onended = () => {
+      if (player !== current) return;
       URL.revokeObjectURL(url);
       followLevel(null);
-      if (player === current) setState(response.acted ? "success" : "idle");
+      player = null;
+      settle();
     };
     setState("speaking");
-    void player.play().catch(() => setState("error", fmt("readAloudFailed")));
+    current.onerror = () => {
+      if (player !== current) return;
+      stopSpeaking();
+      setState("error", fmt("readAloudFailed"));
+    };
+    void current.play().catch(() => current.onerror?.(new Event("error")));
   } else {
-    setState(response.acted ? "success" : "idle", response.acted ? fmt("acted") : undefined);
+    settle();
   }
 }
 
@@ -492,6 +520,7 @@ function stopSpeaking(): void {
   followLevel(null);
   if (player) {
     player.pause();
+    URL.revokeObjectURL(player.src);
     player = null;
   }
 }
@@ -499,8 +528,8 @@ function stopSpeaking(): void {
 /** Stops whatever is happening: recording, the request on the server, or the voice. */
 function stopEverything(detail?: string): void {
   if (state === "listening") stopListening(true);
+  turnId += 1;
   if (BUSY.has(state)) {
-    turnId += 1;
     ezo.cancelTurn();
   }
   stopSpeaking();
@@ -523,14 +552,16 @@ $("stageFace").addEventListener("pointermove", (event) => {
 });
 $("stageFace").addEventListener("pointerleave", () => face?.setGaze(null));
 stopButton.addEventListener("click", () => stopEverything(fmt("stopped")));
-$("gear").addEventListener("click", () => ezo.openSettings());
+$("gear").addEventListener("click", () => { stopEverything(); ezo.openSettings(); });
 $("keyboard").addEventListener("click", () => {
+  stopEverything();
   panel.hidden = false;
   ezo.setFocusable(true);
   resize();
   question.focus();
 });
 $("history").addEventListener("click", () => {
+  stopEverything();
   if (!$("historyView").hidden) {
     $("historyView").hidden = true;
     hidePanelIfEmpty();
@@ -541,11 +572,13 @@ $("history").addEventListener("click", () => {
   void renderHistory();
 });
 $<HTMLSelectElement>("conversations").addEventListener("change", async (event) => {
+  stopEverything();
   const id = (event.target as HTMLSelectElement).value || null;
   await ezo.switchConversation(id);
   void renderHistory();
 });
 $("newConversation").addEventListener("click", async () => {
+  stopEverything();
   await ezo.switchConversation(null);
   void renderHistory();
 });
@@ -560,7 +593,8 @@ question.addEventListener("blur", () => {
 $("ask").addEventListener("submit", async (event) => {
   event.preventDefault();
   const text = question.value.trim();
-  if (!text || state==="listening") return;
+  if (!text) return;
+  if (stream) stopEverything();
   if(BUSY.has(state)||state==="speaking")stopEverything();
   question.value = "";
   ezo.setFocusable(false); // give focus back to the app you were using (for dictation)
@@ -589,7 +623,7 @@ function applyInit(init: PillInit): void {
   face?.setLowPower(lowPower);
   clapSettings = init.clap ?? clapSettings;
   if (!clapSettings.listening || !media.microphone) clapSession?.stopClap();
-  if (!media.microphone && state === "listening") stopListening(true);
+  if ((!media.microphone || !media.followUp && awaitingSpeech) && stream) stopListening(true);
   $("expand").setAttribute("aria-label", expanded ? fmt("collapse") : fmt("expand"));
   $("expand").title = expanded ? fmt("collapse") : fmt("expand");
   renderClap();
@@ -629,8 +663,7 @@ ezo.onInit((init) => applyInit(init as PillInit));
 ezo.onVisibility?.((next) => {
   visible = next !== false;
   if (!visible) {
-    if (state === "listening") stopListening(true);
-    stopSpeaking();
+    stopEverything();
     reaction.stop();
   }
   clapSession?.setVisible(visible); // hidden: clap microphone off, nothing restarts by itself
