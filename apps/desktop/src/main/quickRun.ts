@@ -1,4 +1,4 @@
-import { openWebsite } from "./browserLaunch";
+import { openTelegram, openWebsite } from "./browserLaunch";
 import { app, BrowserWindow, dialog, shell, session } from "electron";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
@@ -9,6 +9,7 @@ let player: BrowserWindow | null = null;
 let generation = 0;
 export async function runQuick(cmd: Quick, active: () => boolean) {
   if (!active()) return "Bekor qilindi";
+  if (cmd.kind === "telegramApp") return openTelegram(active);
   if (cmd.kind === "website") return openWebsite(cmd);
   if (cmd.kind === "youtubeHome") {
     await shell.openExternal("https://www.youtube.com/");

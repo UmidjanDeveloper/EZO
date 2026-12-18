@@ -1,8 +1,9 @@
 import { websiteCommand, type Website } from "./browserCommand";
-const WAKE = /^(?:[hx]amro[hx]?|ҳамроҳ|хамрох)[, !:.—-]+/iu;
+import { WAKE, stripWake } from "./commandText";
 
 export type Quick =
   | Website
+  | { kind: "telegramApp" }
   | { kind: "youtubeHome" }
   | { kind: "youtube" | "music"; query: string }
   | { kind: "telegram"; username: string; text: string }
@@ -10,9 +11,7 @@ export type Quick =
   | { kind: "document"; format: string }
   | { kind: "word" };
 export function quickCommand(raw: string): Quick | null {
-  const text = raw
-    .trim()
-    .replace(WAKE, "")
+  const text = stripWake(raw)
     .replace(/[‘’ʻʼ`]/g, "'")
     .replace(/\s+/g, " ");
   if (text.length > 600) return null;
@@ -45,6 +44,8 @@ export function quickCommand(raw: string): Quick | null {
   )
     return { kind: "youtubeHome" };
   const site = websiteCommand(s);
+  if (site?.url === "https://web.telegram.org/" && !site.chrome && !/web|\.org/iu.test(s))
+    return { kind: "telegramApp" };
   if (site) return site;
   const video = /^(?:youtube|yutub|you tube)[' -]*(?:da|dan)?\s+(.+?)\s+(?:och|qo'y|qo'yib ber|top|yoq)$/iu.exec(s);
   if (video) return { kind: "youtube", query: video[1]! };
@@ -59,6 +60,10 @@ export function quickCommand(raw: string): Quick | null {
 // Only these fixed home pages can open without the wake word in a listening session.
 export function listeningCommand(text: string): Quick | null {
   const cmd = quickCommand(text);
-  if (cmd?.kind === "website" && ["https://github.com/", "https://www.youtube.com/"].includes(cmd.url)) return cmd;
-  return cmd?.kind === "youtubeHome" || WAKE.test(text.trim()) ? cmd : null;
+  if (
+    cmd?.kind === "website" &&
+    ["https://web.telegram.org/", "https://github.com/", "https://www.youtube.com/"].includes(cmd.url)
+  )
+    return cmd;
+  return cmd?.kind === "telegramApp" || cmd?.kind === "youtubeHome" || WAKE.test(text.trim()) ? cmd : null;
 }

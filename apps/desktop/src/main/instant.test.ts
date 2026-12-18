@@ -80,3 +80,77 @@ it("requires the wake word for other domains", () => {
     url: "https://example.uz/",
   });
 });
+
+import { openTelegram } from "./browserLaunch";
+import { voiceCommand } from "./voiceCommands";
+import path from "node:path";
+
+it.each([
+  "Hamroq Telegramni och.",
+  "telegramni och",
+  "Xamroq, Tele gram ni ochib ber!",
+  "Ҳамроқ, Телеграмни оч",
+  "Iltimos, Telegram’ni oching",
+])("opens the desktop client for %s", (input) => {
+  expect(quickCommand(input)).toEqual({ kind: "telegramApp" });
+  expect(listeningCommand(input)).toEqual(quickCommand(input));
+});
+it.each(["Hamroq, Xromdan YouTube'ni och", "Hamroq, Xromdan YouTube'ni och.", "Xamroq, Xromdan You Tube ni ochib ber"])(
+  "opens YouTube in Chrome for %s",
+  (input) => {
+    expect(quickCommand(input)).toEqual({ kind: "website", chrome: true, url: "https://www.youtube.com/" });
+    expect(listeningCommand(input)).toEqual(quickCommand(input));
+  },
+);
+it("keeps web requests separate and handles ASR spelling for apps", () => {
+  expect(listeningCommand("Xromdan Telegramni och")).toEqual({
+    kind: "website",
+    chrome: true,
+    url: "https://web.telegram.org/",
+  });
+  expect(quickCommand("Telegram Webni och")).toMatchObject({ kind: "website", chrome: false });
+  expect(voiceCommand("Hamroq, kalkulatorni och.")).toEqual({ app: "calculator" });
+});
+it.each([
+  "Hamroq Telegramni ochma",
+  "Telegramni qanday ochaman?",
+  "Hamroq, Telegramni och va yoz",
+  "Telegramni ochish kerakmi?",
+])("ignores %s", (input) => expect(quickCommand(input)).toBeNull());
+it("launches only a fixed desktop client and falls back to web on failure", async () => {
+  launch.mockClear();
+  const start = vi.fn(async () => {});
+  const env = { APPDATA: path.resolve("test") };
+  await openTelegram(() => true, start, env);
+  expect(start).toHaveBeenCalledExactlyOnceWith(path.join(env.APPDATA, "Telegram Desktop", "Telegram.exe"), []);
+  expect(launch).not.toHaveBeenCalled();
+  await openTelegram(
+    () => true,
+    async () => {
+      throw Error();
+    },
+    env,
+  );
+  expect(launch).toHaveBeenCalledExactlyOnceWith("https://web.telegram.org/");
+});
+it("does not fall through to web after cancellation", async () => {
+  launch.mockClear();
+  let active = true;
+  await openTelegram(
+    () => active,
+    async () => {
+      active = false;
+      throw Error();
+    },
+    { APPDATA: path.resolve("test") },
+  );
+  expect(launch).not.toHaveBeenCalled();
+});
+it("releases the idle timeout only after sustained speech", () => {
+  const start = vi.fn();
+  const check = endOfSpeech(start);
+  for (let t = 20; t <= 1000; t += 20) check(t === 20 ? 1 : 0, t);
+  expect(start).not.toHaveBeenCalled();
+  for (let t = 1020; t <= 1400; t += 20) check(0.8, t);
+  expect(start).toHaveBeenCalledTimes(1);
+});

@@ -15,6 +15,7 @@ export interface DesktopSettings {
   allowScreen: boolean;
   allowVolume: boolean;
   speakReplies: boolean;
+  followUp: boolean;
   /** The microphone can be switched off entirely. */
   allowMicrophone: boolean;
   /** Economy drawing (30 fps) for laptops on battery or little RAM. */
@@ -47,6 +48,7 @@ export const DEFAULT_SETTINGS: DesktopSettings = {
   allowScreen: false,
   allowVolume: false,
   speakReplies: true,
+  followUp: true,
   allowMicrophone: true,
   lowPower: false,
   onboarded: false,
@@ -98,6 +100,7 @@ export function sanitizeSettings(raw: unknown): DesktopSettings {
     allowScreen: bool("allowScreen", false),
     allowVolume: bool("allowVolume", false),
     speakReplies: bool("speakReplies", true),
+    followUp: bool("followUp", true),
     allowMicrophone: bool("allowMicrophone", true),
     lowPower: bool("lowPower", false),
     onboarded: bool("onboarded", false),

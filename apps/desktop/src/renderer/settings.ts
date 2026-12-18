@@ -12,6 +12,7 @@ interface DesktopSettings {
   allowScreen: boolean;
   allowVolume: boolean;
   speakReplies: boolean;
+  followUp: boolean;
   allowMicrophone: boolean;
   lowPower: boolean;
   onboarded: boolean;
@@ -64,6 +65,7 @@ const FLAGS = [
   "allowTyping",
   "allowScreen",
   "speakReplies",
+  "followUp",
   "allowMicrophone",
   "lowPower",
   "clapListening",

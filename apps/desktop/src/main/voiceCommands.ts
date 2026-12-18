@@ -1,3 +1,4 @@
+import { WAKE, stripWake } from "./commandText";
 import { normalize, type AppId, type VolumeChange } from "./intents";
 import type { DesktopSettings } from "./settings";
 import type { Actions } from "./actions";
@@ -42,9 +43,8 @@ type Command =
   { app: AppId } | { volume: VolumeChange } | { target: keyof typeof targets } | "screen" | "clock" | "meeting";
 
 export function voiceCommand(raw: string): Command | null {
-  const wake = /^(?:hamroh|hamrox|hamro[hx]jon|xamroh)[ ,!:.—-]+(.+)$/.exec(normalize(raw));
-  if (!wake) return null;
-  const s = wake[1]!.replace(/[.!?]+$/, "").trim();
+  if (!WAKE.test(raw.trim())) return null;
+  const s = normalize(stripWake(raw)).replace(/[.!?]+$/, "").trim();
   if (/^(?:hozir )?soat (?:necha|nechi)$/.test(s)) return "clock";
   if (/^yig'ilish (rejimini yoq|uchun tayyorla)$/.test(s)) return "meeting";
   if (/^ekran(?:ni|imni) (?:tushuntir|tahlil qil)$/.test(s)) return "screen";

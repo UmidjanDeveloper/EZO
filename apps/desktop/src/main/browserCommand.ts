@@ -17,6 +17,10 @@ const sites: Record<string, string> = {
   gmail: "mail.google.com",
   jimeyl: "mail.google.com",
   telegram: "web.telegram.org",
+  телеграм: "web.telegram.org",
+  telegrom: "web.telegram.org",
+  telegramdesktop: "web.telegram.org",
+  telegramilovasi: "web.telegram.org",
   telegramweb: "web.telegram.org",
   instagram: "www.instagram.com",
   facebook: "www.facebook.com",
@@ -48,7 +52,7 @@ const onlyChrome = new RegExp("^" + chromeName + "$", "iu");
 
 export function websiteCommand(input: string): Website | null {
   const match =
-    /^(?:iltimos,? )?(.+?)[, ]+(?:och(?:ib ber(?:ing)?|ing|gin)?|kir(?:ib ber)?|ishga tushir|оч(?:иб бер|инг)?)(?:,? iltimos)?$/iu.exec(
+    /^(?:iltimos,? )?(?:menga )?(.+?)[, ]+(?:och(?:ib ber(?:ing)?|ib qo'y|ing|gin)?|kir(?:ib ber)?|ishga tushir|оч(?:иб бер|инг)?)(?:,? iltimos)?$/iu.exec(
       input.toLowerCase(),
     );
   if (!match) return null;
