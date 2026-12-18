@@ -3,7 +3,7 @@
 Windows 10/11 x64 va mikrofon kerak. Python va modellar o‘rnatuvchiga kiritilgan.
 Windows sozlamalarida ish stoli dasturlariga mikrofon ruxsatini bering.
 
-1. Hamroh-Setup-0.4.1.exe ni ishga tushiring. Hamroh ochilganda «Tinglash»ni bosing. Server va token kerak emas.
+1. Hamroh-Setup-0.4.2.exe ni ishga tushiring. Hamroh ochilganda «Tinglash»ni bosing. Server va token kerak emas.
 2. Kerakli dastur, ovoz va ekran ruxsatlarini yoqing. Ish rejimi mahalliy dasturlar va ovoz uchun seans davomida umumiy ruxsat beradi. Ruxsatni o‘zgartirish faol seansni to‘xtatadi.
 3. Ixtiyoriy «Ovozimni tanitish» uchun tinch joyda ekranda chiqqan uch jumlani alohida o‘qing. Har biridan keyin yangi jumlani kuting. Bu qulaylik filtri. Yozuv orqali takrorlashdan himoya qilmaydi, autentifikatsiya sifatida ishlatmang. Profil bo‘lmasa atrofdagilar ham buyruq bera oladi.
 4. Zarur bo‘lsa Office va saytlarni shu seans uchun yoqing. «Tinglash»ni bosing. Tayyor xabari chiqqach «Hamroh» va buyruqni bitta gapda ayting. Bir oz jim turing. Natija shu oynada ko‘rinadi.
@@ -60,3 +60,16 @@ Seans va so‘nggi 30 ta javob hisoboti Windows hisobida shifrlanadi. Hisobotni 
 ## Hujjatlar
 
 «Hamroh, hujjatni tahlil qil» — DOCX, PDF, TXT, XLSX yoki CSV faylini tanlang. Fayl serverga uzatilmaydi. Word, PDF va matndan muhim sana, topshiriq va mas’ullarga oid parchalar olinadi. Matn qatlamisiz PDF uchun OCR kerak. PDF dastlabki 30 sahifa bilan cheklanadi. Jadvalning birinchi varag‘idan 50 tagacha ustun va dastlabki 10 000 qator olinadi. Jami qiymatlar arifmetik yig‘indi, formulalar qayta hisoblanmaydi. Fayl hajmi 25 MB gacha, UTF-8 TXT va CSV uchun 4 MB gacha.
+
+## Ochilgan YouTube videosini boshqarish
+
+«Hamroh, YouTube’da Xatirchi haqida video och» deb boshlang. Hamroh media oynasida video yuklangach quyidagi buyruqlar ishlaydi.
+
+- «Hamroh, YouTubedagi videoni ozroq o‘tkazib o‘rtasiga qo‘y»
+- «Hamroh, videoni 30 soniya oldinga o‘tkaz»
+- «Hamroh, videoni bir daqiqa orqaga qaytar»
+- «Hamroh, videoni 02:35 ga qo‘y»
+- «Hamroh, videoni 75 foizga o‘tkaz»
+- «Hamroh, videoni to‘xtat» yoki «Hamroh, videoni davom ettir»
+
+Buyruqlar faqat Hamrohning o‘z YouTube oynasiga ta’sir qiladi. Alohida Chrome oynasi va jonli efirda vaqtni o‘zgartirish qo‘llanmaydi. Reklama tugashini kuting.

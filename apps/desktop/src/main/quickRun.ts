@@ -1,3 +1,4 @@
+import { controlVideo } from "./playback";
 import { openTelegram, openWebsite } from "./browserLaunch";
 import { app, BrowserWindow, dialog, shell, session } from "electron";
 import { execFile } from "node:child_process";
@@ -9,6 +10,15 @@ let player: BrowserWindow | null = null;
 let generation = 0;
 export async function runQuick(cmd: Quick, active: () => boolean) {
   if (!active()) return "Bekor qilindi";
+  if (cmd.kind === "playback") {
+    if (!player || player.isDestroyed() || !player.webContents.getURL().startsWith("https://www.youtube.com/"))
+      return "Hamroh oynasida YouTube videosi yo‘q. «YouTube’da Xatirchi haqida video och» deb ayting.";
+    const win = player;
+    const result = await win.webContents.executeJavaScriptInIsolatedWorld(1001, [
+      {code: "(" + controlVideo.toString() + ")(" + JSON.stringify(cmd) + ")"},
+    ]).catch(() => "Videoni boshqarib bo‘lmadi.");
+    return active() && win === player && !win.isDestroyed() ? String(result) : "Bekor qilindi";
+  }
   if (cmd.kind === "telegramApp") return openTelegram(active);
   if (cmd.kind === "website") return openWebsite(cmd);
   if (cmd.kind === "youtubeHome") {

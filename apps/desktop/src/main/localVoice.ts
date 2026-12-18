@@ -54,7 +54,7 @@ export function localVoice(
     const cmd = voiceCommand(text);
     const quick = listeningCommand(text);
     // A slow media search or Ollama response must not block the home shortcut.
-    if (quick?.kind === "telegramApp" || quick?.kind === "youtubeHome" || quick?.kind === "website") {
+    if (quick?.kind === "playback" || quick?.kind === "telegramApp" || quick?.kind === "youtubeHome" || quick?.kind === "website") {
       try {
         const result = await runQuick(quick, () => id === epoch);
         if (id === epoch) notify(result);

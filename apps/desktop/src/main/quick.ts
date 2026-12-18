@@ -1,7 +1,9 @@
+import { playbackCommand, type Playback } from "./playback";
 import { websiteCommand, type Website } from "./browserCommand";
 import { WAKE, stripWake } from "./commandText";
 
 export type Quick =
+  | Playback
   | Website
   | { kind: "telegramApp" }
   | { kind: "youtubeHome" }
@@ -43,6 +45,8 @@ export function quickCommand(raw: string): Quick | null {
     )
   )
     return { kind: "youtubeHome" };
+  const playback = playbackCommand(s);
+  if (playback) return playback;
   const site = websiteCommand(s);
   if (site?.url === "https://web.telegram.org/" && !site.chrome && !/web|\.org/iu.test(s))
     return { kind: "telegramApp" };
