@@ -22,6 +22,7 @@ export interface TurnResult {
 
 export interface AssistantDeps {
   settings(): DesktopSettings;
+  signal?(): AbortSignal|undefined;
   client(): EzoClient;
   actions: Actions;
   findFiles(query: string, roots: readonly string[]): Promise<FileHit[]>;
@@ -58,6 +59,7 @@ export function createAssistant(deps: AssistantDeps) {
 
   /** `heard`: the language the server recognised in the user's speech (null for typed text). */
   async function handle(text: string, heard: Lang | null = null): Promise<TurnResult> {
+    const signal=deps.signal?.();
     const intent = parseIntent(text);
     const settings = deps.settings();
     const lang = heard ?? guessLanguage(text);
@@ -84,7 +86,9 @@ export function createAssistant(deps: AssistantDeps) {
         case "find_file":
         case "open_file": {
           if (settings.allowedFolders.length === 0) return say(t.addFolder);
-          lastResults = await deps.findFiles(intent.query, settings.allowedFolders);
+          const found = await deps.findFiles(intent.query, settings.allowedFolders);
+          signal?.throwIfAborted();
+          lastResults = found;
           if (lastResults.length === 0) return say(t.notFound(intent.query));
           if (intent.kind === "open_file" && lastResults.length === 1) return openHit(lastResults[0]!, lang);
           return say(t.found(lastResults.length, listHits(lastResults)));
@@ -100,7 +104,9 @@ export function createAssistant(deps: AssistantDeps) {
           if (!settings.allowScreen) return say(t.needPermission);
           const ok = await deps.confirm(t.screenConfirm);
           if (!ok) return say(t.cancelled);
+          signal?.throwIfAborted();
           const png = await deps.captureScreen();
+          signal?.throwIfAborted();
           return say(await deps.client().describeImage(png, intent.question, lang), true);
         }
 
@@ -119,6 +125,7 @@ export function createAssistant(deps: AssistantDeps) {
 
         case "chat": {
           const answer = await deps.client().chat(intent.text, settings.conversationId, heard);
+          signal?.throwIfAborted();
           deps.saveConversation(answer.conversationId);
           return { intent: intent.kind, reply: answer.text, acted: false, language: answer.language ?? lang };
         }

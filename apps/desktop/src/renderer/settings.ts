@@ -1,3 +1,4 @@
+import { initMessaging } from "./messaging";
 // Settings window: server, token (write-only), language, revocable permissions and allowed folders.
 
 type AppId = "calculator" | "notepad" | "paint" | "explorer";
@@ -26,7 +27,8 @@ interface DesktopSettings {
 
 type SettingsStrings = Record<string, string>;
 
-interface SettingsBridge {
+type MessagingBridge = Parameters<typeof initMessaging>[0];
+interface SettingsBridge extends MessagingBridge {
   login(email: string, password: string, otp: string): Promise<{ message: string; otp?: boolean; ok?: boolean }>;
   logout(): Promise<boolean>;
   local(action: string, extra?: boolean): void;
@@ -129,7 +131,10 @@ async function renderJarvis(settings: DesktopSettings): Promise<void> {
 
 async function init(): Promise<void> {
   const { settings, hasToken, secureStorage, shortcuts, strings, languages, platform } = await bridge.get();
-  if (platform === "win32") initLab();
+  if (platform === "win32") {
+    initLab();
+    initMessaging(bridge);
+  }
   const account = byId<HTMLFormElement>("account");
   const exit = byId<HTMLButtonElement>("logout");
   const info = byId("accountStatus");

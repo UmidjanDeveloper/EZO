@@ -14,38 +14,56 @@ export async function runQuick(cmd: Quick, active: () => boolean) {
     await shell.openExternal("https://www.youtube.com/");
     return "YouTube bosh sahifasi brauzerga yuborildi.";
   }
-  if (cmd.kind === "telegram") {
-    await shell.openExternal(
-      "tg://resolve?domain=" + encodeURIComponent(cmd.username) + "&text=" + encodeURIComponent(cmd.text),
-    );
-    return "@" + cmd.username + " uchun Telegram qoralamasi ochildi. Tekshirib, yuborishni bosing.";
+  if (cmd.kind === "telegram" || cmd.kind === "telegramReport") {
+    const { telegramAction, linkedTelegram } = await import("./messenger");
+    if (!active()) return "Bekor qilindi";
+    if (cmd.kind === "telegram" && cmd.text && !linkedTelegram()) {
+      await shell.openExternal(
+        "tg://resolve?domain=" + encodeURIComponent(cmd.username) + "&text=" + encodeURIComponent(cmd.text),
+      );
+      return "Telegram Desktop’ga qoralama uzatildi. Hisobot uchun sozlamalarda Telegramni ulang.";
+    }
+    return cmd.kind === "telegram"
+      ? telegramAction("prepare", { username: cmd.username, reply: cmd.text }, active)
+      : telegramAction("report", {}, active);
   }
-  if (cmd.kind === "word") {
+  if (cmd.kind === "word" || cmd.kind === "document") {
+    const extensions =
+      cmd.kind === "word"
+        ? ["docx"]
+        : ["excel", "eksel", "xlsx"].includes(cmd.format)
+          ? ["xlsx", "csv"]
+          : ["txt", "csv", "pdf"].includes(cmd.format)
+            ? [cmd.format]
+            : ["docx", "pdf", "xlsx", "csv", "txt"];
     // Only query the current saved Word document. No recursive disk access.
-    const current = await promisify(execFile)(
-      "powershell.exe",
-      [
-        "-NoProfile",
-        "-NonInteractive",
-        "-Command",
-        "[Console]::OutputEncoding=[Text.Encoding]::UTF8; $d=[Runtime.InteropServices.Marshal]::GetActiveObject('Word.Application').ActiveDocument; if($d.Saved -and $d.Path){$d.FullName}",
-      ],
-      { windowsHide: true, timeout: 3500 },
-    )
-      .then((r) => r.stdout.trim())
-      .catch(() => "");
+    const current =
+      cmd.kind === "document"
+        ? ""
+        : await promisify(execFile)(
+            "powershell.exe",
+            [
+              "-NoProfile",
+              "-NonInteractive",
+              "-Command",
+              "[Console]::OutputEncoding=[Text.Encoding]::UTF8; $d=[Runtime.InteropServices.Marshal]::GetActiveObject('Word.Application').ActiveDocument; if($d.Saved -and $d.Path){$d.FullName}",
+            ],
+            { windowsHide: true, timeout: 3500 },
+          )
+            .then((r) => r.stdout.trim())
+            .catch(() => "");
     if (!active()) return "Bekor qilindi";
     let file: string | undefined;
     if (/^[a-z]:\\.*\.docx$/i.test(current)) file = current;
     else {
       const choice = await dialog.showOpenDialog({
-        title: "Tahlil uchun Word faylini oching",
+        title: "Tahlil uchun hujjatni tanlang",
         properties: ["openFile"],
-        filters: [{ name: "Word", extensions: ["docx"] }],
+        filters: [{ name: "Hujjat", extensions }],
       });
       file = choice.filePaths[0];
     }
-    if (!file || !active() || !file.toLowerCase().endsWith(".docx")) return "Bekor qilindi";
+    if (!file || !active() || !extensions.includes(path.extname(file).slice(1).toLowerCase())) return "Bekor qilindi";
     const root = app.isPackaged ? process.resourcesPath : app.getAppPath();
     try {
       const { stdout } = await promisify(execFile)(
@@ -55,7 +73,7 @@ export async function runQuick(cmd: Quick, active: () => boolean) {
       );
       return path.basename(file) + "\n" + JSON.parse(stdout);
     } catch {
-      return "DOCX o‘qilmadi. Fayl shifrlangan, katta yoki shikastlangan bo‘lishi mumkin.";
+      return "Hujjat o‘qilmadi. Fayl shifrlangan, katta yoki shikastlangan bo‘lishi mumkin.";
     }
   }
   const id = ++generation;
