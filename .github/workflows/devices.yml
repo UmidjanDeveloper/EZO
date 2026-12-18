@@ -62,6 +62,8 @@ jobs:
           if ($LASTEXITCODE) { throw "installed models failed" }
           Pop-Location
           & "$runtime/python.exe" -B apps/desktop/voice/test_voice.py
+          if ($LASTEXITCODE) { throw "audio fixture failed" }
+          & "$runtime/python.exe" -B apps/desktop/voice/test_messenger.py
       - name: Real Windows self-test (Calculator, file search, dictation, volume keys, screenshot)
         shell: pwsh
         run: |

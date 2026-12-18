@@ -23,3 +23,22 @@ testfile = io.BytesIO()
 with zipfile.ZipFile(testfile, "w") as z:
     z.writestr("word/document.xml", '<w:document xmlns:w="urn:test"><w:p><w:r><w:t>Muddat 12.05.2026</w:t></w:r></w:p></w:document>')
 assert "12.05.2026" in summary(testfile)
+
+import tempfile
+from pathlib import Path
+from pypdf import PdfWriter
+from messenger import qr_data
+assert qr_data("tg://login?token=synthetic").startswith("data:image/png;base64,")
+with tempfile.TemporaryDirectory() as folder:
+    f = Path(folder)
+    (f / "data.csv").write_text("Nomi,Summa\nA,20\nB,30\n")
+    assert "jami 50" in summary(str(f / "data.csv"))
+    (f / "data.txt").write_text("Mas'ul: Bek")
+    assert "Bek" in summary(str(f / "data.txt"))
+    pdf = PdfWriter()
+    pdf.add_blank_page(width=120, height=100)
+    pdf.write(str(f / "data.pdf"))
+    assert "OCR" in summary(str(f / "data.pdf"))
+    with zipfile.ZipFile(f / "data.xlsx", "w") as z:
+        z.writestr("xl/worksheets/sheet1.xml", '<worksheet><row><c r="A1" t="inlineStr"><is><t>Jami</t></is></c></row><row><c r="A2"><v>45</v></c></row></worksheet>')
+    assert "jami 45" in summary(str(f / "data.xlsx"))

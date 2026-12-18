@@ -23,9 +23,9 @@ export function localVoice(
     existsSync(path.join(runtime, "speaker.onnx"));
   let child: ChildProcess | undefined,
     epoch = 0,
-    busy = false,
     mode = "idle",
     extended = false;
+  const running = new Set<string>();
   let abort = new AbortController();
   const notify = (message: string) =>
     window()?.webContents.send("local:state", {
@@ -42,7 +42,7 @@ export function localVoice(
     child?.kill();
     child = undefined;
     mode = "idle";
-    busy = false;
+    running.clear();
     extended = false;
     notify(message);
   }
@@ -62,12 +62,25 @@ export function localVoice(
       }
       return;
     }
-    if (busy) return;
+
     if (!cmd && !quick) {
       if (/^([hx]amro[hx])/i.test(text)) notify("Buyruq tanilmadi. Quyidagi namunalardan foydalaning.");
       return;
     }
-    busy = true;
+    // Slow inference, documents and messaging cannot starve unrelated local commands.
+    const lane = quick
+      ? quick.kind === "document" || quick.kind === "word"
+        ? "document"
+        : quick.kind.startsWith("telegram")
+          ? "telegram"
+          : "media"
+      : typeof cmd === "string"
+        ? cmd
+        : cmd && "volume" in cmd
+          ? "volume"
+          : "launch";
+    if (running.has(lane)) return notify("Shu turdagi ish hali davom etmoqda. Boshqa buyruq berishingiz mumkin.");
+    running.add(lane);
     const active = () => epoch === id && !!window();
     const signal = abort.signal;
     notify("Bajarilmoqda…");
@@ -126,7 +139,7 @@ export function localVoice(
             : "Amal bajarilmadi. Dastur o‘rnatilganini tekshiring.",
         );
     } finally {
-      if (active()) busy = false;
+      if (id === epoch) running.delete(lane);
     }
   }
   function start(id: number, enroll: boolean) {

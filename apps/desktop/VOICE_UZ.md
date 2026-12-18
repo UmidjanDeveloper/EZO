@@ -3,7 +3,7 @@
 Windows 10/11 x64 va mikrofon kerak. Python va modellar o‘rnatuvchiga kiritilgan.
 Windows sozlamalarida ish stoli dasturlariga mikrofon ruxsatini bering.
 
-1. Hamroh-Setup-0.3.1.exe ni ishga tushiring. Hamroh ochilganda «Tinglash»ni bosing. Server va token kerak emas.
+1. Hamroh-Setup-0.4.0.exe ni ishga tushiring. Hamroh ochilganda «Tinglash»ni bosing. Server va token kerak emas.
 2. Kerakli dastur, ovoz va ekran ruxsatlarini yoqing. Ish rejimi mahalliy dasturlar va ovoz uchun seans davomida umumiy ruxsat beradi. Ruxsatni o‘zgartirish faol seansni to‘xtatadi.
 3. Ixtiyoriy «Ovozimni tanitish» uchun tinch joyda ekranda chiqqan uch jumlani alohida o‘qing. Har biridan keyin yangi jumlani kuting. Bu qulaylik filtri. Yozuv orqali takrorlashdan himoya qilmaydi, autentifikatsiya sifatida ishlatmang. Profil bo‘lmasa atrofdagilar ham buyruq bera oladi.
 4. Zarur bo‘lsa Office va saytlarni shu seans uchun yoqing. «Tinglash»ni bosing. Tayyor xabari chiqqach «Hamroh» va buyruqni bitta gapda ayting. Bir oz jim turing. Natija shu oynada ko‘rinadi.
@@ -36,3 +36,18 @@ Ovoz filtri OpenUltron kodidan moslashtirildi. Manbalar va litsenziya voice/NOTI
 ## Hisob bilan ishlash
 
 987.uz login va parolingiz bilan «Kirish va JARVIS’ni ulash»ni bosing. Ikki bosqichli himoya yoqilgan hisoblarda yangi 6 raqamli kodni kiriting. Server manzilini yoki tokenni qo‘lda kiritish shart emas. Parol saqlanmaydi. Seans kaliti Windows tizimida shifrlanadi. Masofaviy topshiriqlar uchun papka va kompyuter ruxsatlari alohida qoladi. Mahalliy Word tahlili papkani ulashni talab qilmaydi.
+
+## Telegram · Javob va hisobot
+
+1. Hamroh hisobingizga kiring. Sozlamalarda **Telegram · Javob va hisobot** bo‘limini oching. Bu ulanish Hamroh loginidan alohida.
+2. [my.telegram.org](https://my.telegram.org) saytining API development tools bo‘limidan o‘z ilovangizning API ID va API hash qiymatlarini oling. Faqat Windows oynasiga kiriting. Chatga yubormang.
+3. **QR kod olish** tugmasini bosing. Telefonda Telegram → Sozlamalar → Qurilmalar → Kompyuterga ulash orqali skanerlang. Ikki bosqichli himoya yoqilgan bo‘lsa, Telegram parolini mahalliy oynaga kiriting.
+4. «Hamroh, Telegramda @example ga nomimdan javob ber» deb ayting. @example o‘rniga aniq username kiriting. Shaxsiy suhbatdagi oxirgi 25 xabardan eng yangi kiruvchi xabar olinadi. Bot, guruh va kanallarga yuborilmaydi.
+5. Ism, username va xabarni tekshiring. Boshlang‘ich javob qisqa andozadan tuziladi. Matnni tahrirlang yoki **Ollama bilan yozish** orqali mahalliy gemma3:4b modelidan foydalaning. **Nomimdan yuborish** bosilgandagina javob ketadi. 5 daqiqadan so‘ng, suhbatdosh o‘zgarsa yoki kiruvchi xabar yangilansa, qoralamani yangilang.
+6. «Hamroh, Telegram hisobotini ko‘rsat» orqali Telegram tasdiqlagan javoblarni ko‘ring. Qabul qiluvchining o‘qigani tekshirilmaydi. Ulanmagan holda Telegram Desktop’ga uzatilgan qoralamalar bu hisobotga kirmaydi.
+
+Seans va so‘nggi 30 ta javob hisoboti Windows hisobida shifrlanadi. Hisobotni tozalash Telegram chatini o‘chirmaydi. Qurilmani boshqa odamga berishdan oldin **Telegramni uzish** tugmasini bosing va Telegram’dagi Qurilmalar ro‘yxatini tekshiring. Hamroh hisobidan chiqish mahalliy Telegram seansi va hisobotni ham o‘chiradi.
+
+## Hujjatlar
+
+«Hamroh, hujjatni tahlil qil» — DOCX, PDF, TXT, XLSX yoki CSV faylini tanlang. Fayl serverga uzatilmaydi. Word, PDF va matndan muhim sana, topshiriq va mas’ullarga oid parchalar olinadi. Matn qatlamisiz PDF uchun OCR kerak. PDF dastlabki 30 sahifa bilan cheklanadi. Jadvalning birinchi varag‘idan 50 tagacha ustun va dastlabki 10 000 qator olinadi. Jami qiymatlar arifmetik yig‘indi, formulalar qayta hisoblanmaydi. Fayl hajmi 25 MB gacha, UTF-8 TXT va CSV uchun 4 MB gacha.

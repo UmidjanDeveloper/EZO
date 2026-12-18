@@ -1,3 +1,4 @@
+import {setupMessaging,forgetMessaging} from "./messenger";
 /**
  * Hamroh desktop: a small always-on-top pill. Ctrl+Alt+Space (by default) starts and stops
  * listening; the recording goes to the Hamroh API for speech-to-text, the words are either
@@ -419,12 +420,14 @@ async function captureScreen(): Promise<Uint8Array> {
 let currentTurn: AbortController | null = null;
 
 const assistant = createAssistant({
+  signal:()=>currentTurn?.signal,
   settings: () => settings,
   client: () => client(currentTurn?.signal),
   actions,
   findFiles,
   isInsideAllowed,
   confirm: async (message) => {
+    const signal=currentTurn?.signal;
     const { response } = await dialog.showMessageBox({
       type: "question",
       buttons: [t().dialogs.allow, t().dialogs.cancel],
@@ -433,7 +436,7 @@ const assistant = createAssistant({
       title: "Hamroh",
       message,
     });
-    return response === 0;
+    return response === 0 && !signal?.aborted;
   },
   captureScreen,
   saveConversation: (id) => saveSettings({ ...settings, conversationId: id }),
@@ -455,18 +458,22 @@ interface TurnResponse {
 }
 
 async function respond(text: string, heard: Lang | null = null): Promise<TurnResponse> {
+  const signal = currentTurn?.signal;
   const quick = quickCommand(text);
   if (quick && process.platform === "win32") {
-    const signal = currentTurn?.signal;
     tell("stage","working");
     const reply = await runQuick(quick, () => !signal?.aborted).catch(() => "Amal bajarilmadi. Dastur va internetni tekshiring.");
     return {transcript:text,reply};
   }
+  if (/^(?:hamroh[, ]+)?telegram(?:da|dan|ga)?\s+@/iu.test(text.trim())) {
+    return {transcript:text,reply:"Manzil va buyruqni tekshiring. Masalan, «Telegramda @example ga javob yoz»."};
+  }
   const result = await assistant.handle(text, heard);
+  if(signal?.aborted)return {cancelled:true};
   const out: TurnResponse = { transcript: text, reply: result.reply, acted: result.acted };
-  if (settings.speakReplies && !currentTurn?.signal.aborted) {
+  if (settings.speakReplies && !result.acted && !signal?.aborted) {
     try {
-      out.audio = await client(currentTurn?.signal).speak(result.reply, result.language);
+      out.audio = await client(signal).speak(result.reply, result.language);
     } catch (error) {
       if (error instanceof EzoApiError && error.code === "cancelled") return { cancelled: true };
       out.notice = error instanceof EzoApiError ? error.message : t().pill.readAloudFailed;
@@ -596,6 +603,7 @@ function applyLanguage(): void {
 
 let stopLocal = () => {};
 function registerIpc(): void {
+  setupMessaging(()=>settingsWindow,openSettings);
   stopLocal = localVoice(() => settingsWindow, {
     settings: () => settings,
     actions,
@@ -610,7 +618,9 @@ function registerIpc(): void {
       }
       const type = typeof mimeType === "string" && /^audio\/[a-z0-9.+-]+(;.*)?$/i.test(mimeType) ? mimeType : "audio/webm";
       tell("stage", "recognizing");
-      const heard = await client(currentTurn?.signal).transcribe(new Uint8Array(audio), type.split(";")[0]!);
+      const signal=currentTurn?.signal;
+      const heard = await client(signal).transcribe(new Uint8Array(audio), type.split(";")[0]!);
+      if(signal?.aborted)return {cancelled:true};
       if (!heard.text) return { error: t().pill.nothingHeard };
       return respond(heard.text, heard.language);
     }),
@@ -706,6 +716,7 @@ function registerIpc(): void {
 
   let signingIn=false;
   function disconnect() {
+    forgetMessaging();
     stopLocal();
     currentTurn?.abort();
     trackedTasks.clear();

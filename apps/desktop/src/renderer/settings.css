@@ -48,3 +48,9 @@ button:hover {filter:brightness(1.12)}
 button:disabled {cursor:default; opacity:.65}
 #vMessage {white-space:pre-wrap; user-select:text}
 @media(max-width:450px){.credentials {grid-template-columns:1fr}.brand span{display:none}}
+#telegram {margin-top:12px;border-radius:14px;border:1px solid #315169;padding:15px;background:#0e2034}
+#telegram button {margin:10px 0}
+#tgSend,#tgPair,#tgPrepare {background:#72ead8;color:#0c2032;font-weight:650}
+#tgName,#tgStatus {color:#96eadd}
+#telegram article,#tgReply {display:block;box-sizing:border-box;width:100%;white-space:pre-wrap;overflow-wrap:anywhere;border:1px solid #355270;border-radius:10px;background:#061321;color:#e6f4fe;padding:12px;font:inherit;line-height:1.45;margin:8px 0}
+#tgLog {max-height:320px;overflow:auto}

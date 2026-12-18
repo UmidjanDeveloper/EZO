@@ -6,6 +6,8 @@ export type Quick =
   | { kind: "youtubeHome" }
   | { kind: "youtube" | "music"; query: string }
   | { kind: "telegram"; username: string; text: string }
+  | { kind: "telegramReport" }
+  | { kind: "document"; format: string }
   | { kind: "word" };
 export function quickCommand(raw: string): Quick | null {
   const text = raw
@@ -14,6 +16,19 @@ export function quickCommand(raw: string): Quick | null {
     .replace(/[‘’ʻʼ`]/g, "'")
     .replace(/\s+/g, " ");
   if (text.length > 600) return null;
+  const phrase = text.replace(/[.!?]+$/, "");
+  if (/^telegram(?:dagi|dan|da)? (?:javoblar |bugungi )?(?:hisobot(?:i|ini)?|otchot)(?: ber| ko'rsat)?$/iu.test(phrase))
+    return { kind: "telegramReport" };
+  const auto =
+    /^telegram(?:da|dan)?\s+@?([a-z][a-z0-9_]{4,31})\s+(?:ga\s+)?(?:mening o'rnimga |nomimdan )?javob (?:ber|yoz|tayyorla)$/iu.exec(
+      phrase,
+    );
+  if (auto) return { kind: "telegram", username: auto[1]!, text: "" };
+  const doc =
+    /^(pdf|excel|eksel|xlsx|csv|txt|hujjat|fayl|dokument)(?:ni|(?: fayl| hujjat)(?:i)?(?:ni)?)? (?:ochib )?(?:tahlil qil|xulosa qil|o'qi)$/iu.exec(
+      phrase,
+    );
+  if (doc) return { kind: "document", format: doc[1]!.toLowerCase() };
   const telegram =
     /^telegram(?:da|dan|ga)?\s+@?([a-z][a-z0-9_]{4,31})(?:\s+ga)?\s+(?:javob yoz|yoz|yubor)\s*[:,—-]?\s+(.+)$/iu.exec(
       text,

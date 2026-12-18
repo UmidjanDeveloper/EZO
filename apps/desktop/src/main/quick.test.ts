@@ -34,3 +34,14 @@ it("honours OTP and never treats an error as a token", async () => {
   expect(result.otp).toBe(true);
   expect(result.token).toBeUndefined();
 });
+
+it.each([
+  ["Hamroh, Telegramda @example ga javob ber", { kind: "telegram", username: "example", text: "" }],
+  ["Telegramda @example ga nomimdan javob yoz", { kind: "telegram", username: "example", text: "" }],
+  ["Telegram hisobotini ko‘rsat", { kind: "telegramReport" }],
+  ["Telegramdan otchot ber", { kind: "telegramReport" }],
+  ["Telegramda @example ga javob berma", null],
+  ["Hamroh, PDF faylini tahlil qil", { kind: "document", format: "pdf" }],
+  ["Excelni tahlil qil", { kind: "document", format: "excel" }],
+  ["Hujjatni tahlil qil", { kind: "document", format: "hujjat" }],
+])("routes document and Telegram commands: %s", (s, cmd) => expect(quickCommand(String(s))).toEqual(cmd));

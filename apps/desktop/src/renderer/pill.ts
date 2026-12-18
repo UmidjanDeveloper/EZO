@@ -510,7 +510,7 @@ function stopEverything(detail?: string): void {
 function toggle(): void {
   if (state === "listening") stopListening();
   else if (state === "speaking") stopEverything();
-  else if (!BUSY.has(state)) void startListening();
+  else { if(BUSY.has(state))stopEverything();void startListening(); }
 }
 
 $("orb").addEventListener("click", toggle);
@@ -560,7 +560,8 @@ question.addEventListener("blur", () => {
 $("ask").addEventListener("submit", async (event) => {
   event.preventDefault();
   const text = question.value.trim();
-  if (!text || BUSY.has(state)) return;
+  if (!text || state==="listening") return;
+  if(BUSY.has(state)||state==="speaking")stopEverything();
   question.value = "";
   ezo.setFocusable(false); // give focus back to the app you were using (for dictation)
   const turn = ++turnId;

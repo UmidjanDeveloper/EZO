@@ -2,13 +2,13 @@
 <html lang="uz">
   <head>
     <meta charset="utf-8" />
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; script-src 'self'; style-src 'self'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' data:; script-src 'self'; style-src 'self'" />
     <title data-i18n="title">Hamroh sozlamalari</title>
     <link rel="stylesheet" href="settings.css" />
   </head>
   <body>
     <main>
-    <header class="brand"><img src="icon.png" width="46" height="46" alt="" /><h1>HAMROH</h1><span>WINDOWS · 0.3.1</span></header>
+    <header class="brand"><img src="icon.png" width="46" height="46" alt="" /><h1>HAMROH</h1><span>WINDOWS · 0.4.0</span></header>
     <section class="accountBox">
       <form id="account">
         <h2>Hamroh hisobiga kirish</h2>
@@ -22,6 +22,38 @@
       <span id="accountStatus" role="status"></span>
       <button hidden id="logout" class="secondary">Hisobdan chiqish</button>
     </section>
+    <details id="telegram" hidden>
+      <summary>Telegram · Javob va hisobot <span id="tgName"></span></summary>
+      <p role="status" id="tgStatus"></p>
+      <div id="tgConnect">
+        <p>Shaxsiy hisobingizni ulash uchun my.telegram.org → API development tools bo‘limidagi qiymatlarni kiriting. Seans va oxirgi 30 ta javob shu Windows hisobida shifrlanadi.</p>
+        <div class="credentials">
+          <input inputmode="numeric" id="tgId" aria-label="Telegram API ID" placeholder="API ID" />
+          <input type="password" id="tgHash" aria-label="Telegram API hash" placeholder="API hash" autocomplete="off" />
+        </div>
+        <button id="tgPair">QR kod olish</button>
+      </div>
+      <img hidden id="tgQr" width="220" alt="Telegram qurilmasini ulash uchun QR kod"/>
+      <div id="tgTwo" hidden>
+        <input type="password" id="tgPassword" aria-label="Telegram 2FA paroli" placeholder="Telegram 2FA paroli" autocomplete="off"/>
+        <button id="tgVerify">Tasdiqlash</button>
+      </div>
+      <div id="tgLinked" hidden>
+        <div id="tgDraft" hidden>
+          <article id="tgIncoming"></article>
+          <label>Javobingiz<textarea id="tgReply" rows="4" maxlength="2000"></textarea></label>
+          <button class="secondary" id="tgSuggest">Ollama bilan yozish</button>
+          <button id="tgSend">Nomimdan yuborish</button>
+          <button id="tgCancel" class="secondary">Bekor qilish</button>
+        </div>
+        <input id="tgUser" aria-label="Telegram manzili" placeholder="@username" maxlength="33"/>
+        <button id="tgPrepare">Javob tayyorlash</button>
+        <h2 id="tgCount">Hisobot</h2>
+        <div id="tgLog"></div>
+        <button class="secondary" id="tgClear">Hisobotni tozalash</button>
+        <button class="secondary" id="tgLogout">Telegramni uzish</button>
+      </div>
+    </details>
     <section id="voiceLab" hidden>
       <div class="row"><strong>MAHALLIY <small> / UZ</small></strong><span id="vBadge"></span></div>
       <h2>Ovozli boshqaruv</h2>
